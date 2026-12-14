@@ -8,9 +8,9 @@
 // PAD and PAD + length without a seam. `muted` silences everything.
 
 const SFX_V = 2;
-// Built from the module's own address by hand: Vite rewrites `new URL('./dir/', import.meta.url)`
-// and drops the trailing slash, which would send every request one folder too high.
-const BASE = `${import.meta.url.replace(/[?#].*$/, '').replace(/[^/]*$/, '')}assets/sfx/`;
+// From the page's address, like the model and the textures in render.js: in the built site
+// this module lives in assets/ with a hashed name, so its own address would point one folder off.
+const BASE = new URL('kitchen/assets/sfx/', document.baseURI).href;
 const PAD = 0.12;
 // Loop files and their loop length in seconds (the file is PAD longer on both ends).
 const LOOPS = {
