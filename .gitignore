@@ -1,0 +1,29 @@
+# Dependencias y compilación
+node_modules/
+dist/
+
+# Claves y configuración local: nunca se suben
+.env
+.env.*
+*.pem
+*.key
+.claude/
+.hallmark/
+
+# Archivos de trabajo que se quedan en el equipo
+blender/
+codex/
+gemini/
+sample/
+TURNO.md
+AGENTS.md
+CLAUDE.md
+README_INTERNO.md
+tools/kitchen-tests/out/
+tools/kitchen-tests/captures/
+*.log
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini

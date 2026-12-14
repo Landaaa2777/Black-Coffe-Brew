@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The kitchen | Black Coffee Brew</title>
+  <meta name="description" content="A first-person kitchen: pick a brew method, read the recipe and make the coffee yourself.">
+
+  <script>document.documentElement.classList.add('js');</script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,900,100,1&family=Inter:wght@400;600&display=swap">
+
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="kitchen-page">
+  <!-- THE KITCHEN: a first-person game on its own full-screen page.
+       The 3D (models/kitchen.glb, kitchen/render.js) is Gemini's; kitchen/game.js is the game. -->
+  <main class="kitchen" id="main" data-kitchen>
+    <canvas class="kitchen__canvas" data-kitchen-canvas aria-label="The kitchen, in first person"></canvas>
+
+    <div class="kitchen__picker" data-kitchen-picker>
+      <div class="kitchen__top">
+        <a class="wordmark" href="index.html" aria-label="Black Coffee Brew, back to the site">Black Coffee Brew</a>
+        <a class="kitchen__back" href="index.html">Back to the site</a>
+      </div>
+      <div class="kitchen__choose">
+        <h1 class="kitchen__ask">How do you want your coffee?</h1>
+        <p class="kitchen__sub">Pick a method, read the recipe, then brew it with what is on the counter.</p>
+        <div class="kitchen__methods">
+          <button class="btn btn--primary" type="button" data-method="espresso">Espresso</button>
+          <button class="btn btn--primary" type="button" data-method="pourover">Pour over</button>
+          <button class="btn btn--primary" type="button" data-method="frenchpress">French press</button>
+          <button class="btn btn--primary" type="button" data-method="moka">Moka pot</button>
+        </div>
+        <p class="kitchen__status" data-kitchen-status role="status"></p>
+        <noscript><p class="kitchen__status">The kitchen needs JavaScript and WebGL.</p></noscript>
+      </div>
+    </div>
+
+    <div class="kitchen__hud" data-kitchen-hud hidden>
+      <span class="kitchen__cross" aria-hidden="true"></span>
+      <p class="kitchen__target" data-kitchen-target aria-live="polite"></p>
+      <aside class="kitchen__card" aria-label="Recipe">
+        <h2 class="kitchen__recipe" data-kitchen-recipe>Espresso</h2>
+        <dl class="kitchen__facts" data-kitchen-facts></dl>
+        <ol class="kitchen__steps" data-kitchen-steps></ol>
+        <div class="kitchen__actions">
+          <button class="btn btn--primary" type="button" data-kitchen-again hidden>Brew again</button>
+          <button class="kitchen__text-btn" type="button" data-kitchen-full>Full screen</button>
+          <button class="kitchen__text-btn" type="button" data-kitchen-sound aria-pressed="false">Sound off</button>
+          <button class="kitchen__text-btn" type="button" data-kitchen-leave>Change method</button>
+          <a class="kitchen__text-btn" href="index.html">Leave the kitchen</a>
+        </div>
+      </aside>
+      <p class="kitchen__hint" data-kitchen-hint aria-live="polite"></p>
+      <p class="kitchen__keys">Mouse to look, WASD to walk, click to use or pick up, Shift+E to pick up what a step needs, Q to face the next tool, I for the fridge, Z to zoom, 1–7 to set the grind. In hand: hold E to throw, hold R to tilt, wheel to move it, F and the mouse to turn it, X to straighten it. Esc frees the mouse.</p>
+    </div>
+  </main>
+
+  <!-- Three.js from jsDelivr, loaded as modules. -->
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/", "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/+esm" } }</script>
+  <script type="module" src="kitchen/game.js"></script>
+</body>
+</html>

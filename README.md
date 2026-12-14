@@ -1,0 +1,61 @@
+# Black Coffee Brew
+
+A website about specialty coffee, with a 3D kitchen you play in the first person. Pick one of 15 brewing methods (espresso, pour over, French press, moka pot, cold brew, siphon, phin and more), read the recipe and brew it with what is on the counter. You can pick things up, throw them and break the glass and the cups.
+
+Made by Landaaa2777, with help from Claude (Anthropic).
+
+**Play it:** https://landaaa2777.github.io/Black-Coffe-Brew/ (the kitchen is at `kitchen.html`).
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 18 or newer.
+
+1. Download the project: the green **Code** button on GitHub, then **Download ZIP**, and unzip it. If you use git:
+
+   ```
+   git clone https://github.com/Landaaa2777/Black-Coffe-Brew.git
+   cd Black-Coffe-Brew
+   ```
+
+2. Install it (only the first time):
+
+   ```
+   npm install
+   ```
+
+3. Start it:
+
+   ```
+   npm run dev
+   ```
+
+   The site opens in your browser. The game is at **Play the kitchen**, or at `/kitchen.html`.
+
+To make the version that goes on the web: `npm run build` (the result is in `dist/`), and `npm run preview` to look at it.
+
+## Controls in the kitchen
+
+- **Mouse:** look around. **W A S D:** walk.
+- **Click:** use something or pick it up. **Shift + E:** pick up what the step needs.
+- **Q:** face the next tool. **I:** go to the fridge. **Z:** zoom. **1 to 7:** set the grind.
+- With something in your hand: hold **E** to throw it, hold **R** to tilt it (pour), the **wheel** brings it closer or moves it away, **F** and the mouse turn it, **X** straightens it.
+- **Esc:** frees the mouse.
+
+It runs in Chrome, Edge and Firefox on a computer. On a phone the site works; the kitchen needs a keyboard and a mouse.
+
+## How it is built
+
+- HTML, CSS and JavaScript with no framework, served by [Vite](https://vitejs.dev).
+- The kitchen uses [three.js](https://threejs.org) r170 (MIT) for the 3D and [Rapier](https://rapier.rs) 0.21 (Apache-2.0) for the physics. The model and its light were made in Blender and baked into `models/`.
+- The scroll animations on the site use [GSAP](https://gsap.com).
+- `tools/kitchen-tests/` plays every method and the physics on its own: start the server on port 5180 (`npx vite --port 5180`) and run `node tools/kitchen-tests/run-all.mjs` (needs Google Chrome).
+
+## Publishing
+
+`npm run deploy` builds the site and publishes it to the `gh-pages` branch, which GitHub Pages serves. Run it after pushing your changes.
+
+## Credits
+
+- Textures, HDRI and some props: [Poly Haven](https://polyhaven.com), CC0.
+- Kitchen sounds: [BigSoundBank](https://bigsoundbank.com) (Joseph Sardin, CC0) and [Pixabay](https://pixabay.com) (Pixabay Content License). The Pixabay sounds may be used in this site, but must not be redistributed as separate files.
+- The rest of the site's images and animation frames list their source in the footer of the site.
