@@ -6,6 +6,21 @@ Made by Landaaa2777, with help from Claude (Anthropic).
 
 **Play it:** https://landaaa2777.github.io/Black-Coffe-Brew/ (the kitchen is at `kitchen.html`).
 
+## Screenshots
+
+![The kitchen: the espresso counter in the first person](docs/screenshots/kitchen-counter.jpg)
+
+| | |
+|---|---|
+| ![Pick one of 15 brewing methods](docs/screenshots/kitchen-picker.jpg) | ![The espresso machine and the grinder up close](docs/screenshots/kitchen-espresso.jpg) |
+| Pick one of 15 brewing methods. | The espresso machine and the grinder. |
+| ![A cup in hand, ready to set down or throw](docs/screenshots/kitchen-in-hand.jpg) | ![The site's opening: Brew it black](docs/screenshots/site-hero.jpg) |
+| A cup in hand: set it down or throw it. | The site: the grinder turns as you scroll. |
+| ![Six ways to brew, with ratio, water and time](docs/screenshots/site-brew.jpg) | ![From cherry to cup, in five stages](docs/screenshots/site-journey.jpg) |
+| Six brewing methods with their ratio, grind, heat and time. | From cherry to cup. |
+
+<img src="docs/screenshots/site-phone.jpg" alt="The site on a phone" width="260">
+
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org) 18 or newer.
