@@ -31,12 +31,17 @@ export function pipe(p,m,r,points){
 }
 export function label(p,text,w,h,x,y,z,fg='#f8e5bf',bg='#242729'){
   const c=document.createElement('canvas');c.width=512;c.height=Math.round(512*h/w);
-  const ctx=c.getContext('2d');
-  ctx.fillStyle=bg;ctx.fillRect(0,0,c.width,c.height);
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=fg;
-  ctx.font='bold '+Math.round(c.height*.54)+'px Arial';ctx.fillText(text,256,c.height*.53,470);
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
-  return mesh(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}),x,y,z);
+  const ctx=c.getContext('2d'),map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
+  const write=words=>{
+    ctx.fillStyle=bg;ctx.fillRect(0,0,c.width,c.height);
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=fg;
+    ctx.font='bold '+Math.round(c.height*.54)+'px Arial';ctx.fillText(words,256,c.height*.53,470);
+    map.needsUpdate=true;
+  };
+  write(text);
+  const o=mesh(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}),x,y,z);
+  o.userData.write=write;           // the same label in another language
+  return o;
 }
 export function finish(color,metalness=0,roughness=.32,extra={}){
   return new T.MeshPhysicalMaterial({color,metalness,roughness,...extra});

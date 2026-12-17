@@ -10,7 +10,7 @@ mkdirSync(outDir, { recursive: true });
 const b = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   headless: 'new',
-  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'],
+  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US'],
 });
 const errors = [];
 const log = [];
@@ -219,7 +219,7 @@ try {
   // floor, its beans stay there, and it comes back full so the recipe can go on.
   const jarThrow=await D(async()=>{
     const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen(),fx=k.fx.grind;
-    d.aimAt('BeanJar');d.use();await new Promise(r=>setTimeout(r,600));
+    d.aimAt('BeanJar');d.grab('BeanJar');await new Promise(r=>setTimeout(r,600));
     const held=d.state().holding;
     const c=k.camera.position,f=k.camera.getWorldDirection(c.clone()).setY(0).normalize();
     d.aimAtPoint(c.x+f.x*.9,0,c.z+f.z*.9);d.throwIt(1);

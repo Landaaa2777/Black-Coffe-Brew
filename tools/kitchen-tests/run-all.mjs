@@ -1,6 +1,9 @@
 // Plays the four counter methods of kitchen.html from start to finish in headless Chrome,
 // then the physics check (pick up, throw, break, set down; physics.mjs) and the eleven
-// island methods (methods.mjs, on a hand-driven clock, so no frame rate), and prints one
+// island methods (methods.mjs, on a hand-driven clock, so no frame rate) and the café loop
+// (cafe.mjs: orders, shop, rig, station, save; cafe-methods.mjs: the first four methods,
+// stations on the counter, time away; cafe-island.mjs: the eleven island methods with
+// their rigs, the shelves, a new café) and the language switch (languages.mjs), and prints one
 // line each: steps or checks passed, console errors, frames per second.
 // Needs the dev server on port 5180 (npm run dev -- --port 5180, or the "verde-roast-5180"
 // launch config) and Chrome. Usage, from the project folder:
@@ -15,8 +18,8 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const [w = '1600', h = '900'] = process.argv.slice(2);
 const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' };
-const methods = { espresso: 5, pourover: 8, frenchpress: 9, moka: 11, physics: 6, methods: 11 };
-const checks = new Set(['physics', 'methods']);   // report { end: { ok, passed } } instead of recipe steps
+const methods = { espresso: 3, pourover: 4, frenchpress: 4, moka: 4, physics: 6, methods: 11, cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15 };
+const checks = new Set(['physics', 'methods', 'cafe', 'cafe-methods', 'cafe-island', 'languages']);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 
 for (const [name, total] of Object.entries(methods)) {

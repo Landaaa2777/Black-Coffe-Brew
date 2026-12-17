@@ -1,9 +1,10 @@
 // French press flow + carrying a liquid container, with close-ups.
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
+import { brew } from './brew.mjs';
 import { readFileSync } from 'node:fs';
 const [outDir, w = '1600', h = '900'] = process.argv.slice(2);
-const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage();
 await keepMouse(p);
 const errors = [];
@@ -40,16 +41,11 @@ const shot = async (name, off, file) => {
   await p.screenshot({ path: `${outDir}/${file}`, type: 'jpeg', quality: 88 });
   await p.evaluate(() => { window.__freeze = null; });
 };
-const log = [];
-const steps = [['Kettle', 3600], ['BeanJar', 900], ['Grinder', 2800], ['DosingCup', 900], ['Grinder', 1500], ['Grinder_Button', 5200], ['DosingCup', 900], ['FrenchPress', 3600], ['Kettle', 900], ['FrenchPress', 3000, 'pour'], ['', 4600], ['FrenchPress', 6000], ['FrenchPress', 1300, 'plunge'], ['', 2000], ['FrenchPress', 900], ['Mug', 2200, 'serve'], ['', 4500]];
-const P = [0.0, 0.16, 0.42, 0.06];
-for (const [name, ms, tag] of steps) {
-  if (name) { const r = await use(name); const st = await state(); log.push(`${name} -> ${r} step ${st.step} holding ${st.holding}`); }
-  await wait(ms);
-  if (tag === 'pour') { await shot('FrenchPress', [0.26, 0.1, 0.36, 0.08], 'fp_pour.jpg'); await shot('FrenchPress', [0.0, 0.34, 0.16, 0.0], 'fp_pour_top.jpg'); }
-  if (tag === 'plunge') await shot('FrenchPress', P, 'fp_plunge.jpg');
-  if (tag === 'serve') await shot('Mug', [0.0, 0.18, 0.40, 0.08], 'fp_serve.jpg');
-}
+const { log } = await brew(p, [
+  [5, 2500, async () => { await shot('FrenchPress', [0.26, 0.1, 0.36, 0.08], 'fp_pour.jpg'); await shot('FrenchPress', [0.0, 0.34, 0.16, 0.0], 'fp_pour_top.jpg'); }],
+  [7, 1000, () => shot('FrenchPress', [0.0, 0.16, 0.42, 0.06], 'fp_plunge.jpg')],
+  [8, 2500, () => shot('Mug', [0.0, 0.18, 0.40, 0.08], 'fp_serve.jpg')],
+]);
 await shot('FrenchPress', [0.12, 0.12, 0.40, 0.06], 'fp_done.jpg');
 await shot('Mug', [0.0, 0.3, 0.14, 0.0], 'fp_mug_top.jpg');
 await shot('Cup', [0.0, 0.3, 0.14, 0.0], 'cup_top.jpg');

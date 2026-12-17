@@ -9,7 +9,7 @@
  *                         Scale, Scale_Display, Filter_Paper, Portafilter, Cup,
  *                         BeanJar, coffee grounds/liquid & particle FX)
  *   - EffectComposer + GTAOPass + OutputPass (AgXToneMapping) honoring both passes,
- *     pixelRatio <= 1.5, and quality tiers ('high' | 'medium' | 'low')
+ *     pixelRatio <= 1.5, and quality tiers ('high' | 'medium' | 'low' | 'lowest')
  *   - Single-pass material calibration guarded by mat.userData.warmed
  *   - Graceful studio lighting fallback if lightmaps or HDR probe fail to load
  *   - No OrbitControls and no internal requestAnimationFrame loop
@@ -139,8 +139,12 @@ const DYNAMIC_ROOT_NAMES = new Set([
   'Kitchen_ShelfArt',
 ]);
 
+// What costs most on an integrated GPU, in order: pixels drawn, ambient occlusion (GTAO),
+// multisampling (msaa). `aoScale` is the size of the occlusion's buffers against the canvas.
 const QUALITY_PRESETS = {
   high: {
+    msaa: 4,
+    aoScale: 1,
     maxPixelRatio: 1.5,
     useComposer: true,
     useGTAO: true,
@@ -152,10 +156,12 @@ const QUALITY_PRESETS = {
     maxAnisotropy: 8,
   },
   medium: {
-    maxPixelRatio: 1.25,
+    msaa: 2,
+    aoScale: 0.5,
+    maxPixelRatio: 1.0,
     useComposer: true,
     useGTAO: true,
-    gtaoSamples: 12,
+    gtaoSamples: 8,
     gtaoScale: 1.05,
     shadows: true,
     shadowMapSize: 512,
@@ -163,7 +169,9 @@ const QUALITY_PRESETS = {
     maxAnisotropy: 4,
   },
   low: {
-    maxPixelRatio: 1.0,
+    msaa: 2,
+    aoScale: 0.6,
+    maxPixelRatio: 0.85,
     useComposer: false,
     useGTAO: false,
     gtaoSamples: 0,
@@ -171,9 +179,10 @@ const QUALITY_PRESETS = {
     shadows: false,
     shadowMapSize: 512,
     particleBudget: 0.35,
-    maxAnisotropy: 1,
+    maxAnisotropy: 2,
   },
 };
+QUALITY_PRESETS.lowest = { ...QUALITY_PRESETS.low, msaa: 0, maxPixelRatio: 0.65 };
 
 function baseMatName(name = '') {
   const idx = name.indexOf('__LM_');
@@ -926,9 +935,10 @@ export async function createKitchen(
     hdrUrl = './kitchen/assets/hdri/kitchen_probe.hdr',
     lightmapsUrl = './models/kitchen_lightmaps.json',
     irradianceUrl = './models/kitchen_irradiance.json',
+    quality = 'high',
   } = {}
 ) {
-  let qualityTier = 'high';
+  let qualityTier = QUALITY_PRESETS[quality] ? quality : 'high';
   let preset = QUALITY_PRESETS[qualityTier];
 
   // 1. WebGLRenderer (AgX tone mapping, sRGB output, pixelRatio capped at <= 1.5)
@@ -947,6 +957,7 @@ export async function createKitchen(
   renderer.toneMappingExposure = TONE_MAPPING_EXPOSURE;
   renderer.shadowMap.enabled = preset.shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;       // updateShadows() asks for a new map when something moved
 
   // 2. Scene & Camera
   const scene = new THREE.Scene();
@@ -1178,13 +1189,17 @@ export async function createKitchen(
   scene.environmentIntensity=.72;
 
   // 7. Two-Pass EffectComposer + GTAOPass + OutputPass
-  const rtSamples = renderer.capabilities.isWebGL2 ? 4 : 0;
+  const rtSamples = preset.msaa;
   const renderTarget = new THREE.WebGLRenderTarget(initWidth, initHeight, {
     type: THREE.HalfFloatType,
     samples: rtSamples,
+    resolveDepthBuffer: false,        // nothing reads this depth after the pass
   });
 
   const composer = new EffectComposer(renderer, renderTarget);
+  // The scene is always drawn into renderTarget2 (see render()), so only that one needs
+  // multisampling: the other only receives full-screen passes.
+  composer.renderTarget1.samples = 0;
   composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio));
   composer.setSize(initWidth, initHeight);
 
@@ -1320,7 +1335,14 @@ export async function createKitchen(
     lookPass.setQuality(preset,width < 700);
     reflection.setQuality(preset,width<700);
   };
+  // High draws the occlusion at one sample per CSS pixel; the others at a share of the canvas.
+  const sizeOcclusion = (w, h) => {
+    const share = preset.aoScale < 1 ? preset.aoScale * renderer.getPixelRatio() : 1;
+    gtaoPass.setSize(Math.max(1, Math.round(w * share)), Math.max(1, Math.round(h * share)));
+  };
   setOpticsQuality(initWidth);
+  contactShadows.setQuality(preset.shadows ? qualityTier : 'low');
+  studioKeyLight.castShadow = preset.shadows;
 
   // --- 8D. Pour-over FX (scale LCD, kettle pour, V60 drip) ---
   // The game wraps each fill in a pivot it scales and hides, so read the fill's
@@ -1478,6 +1500,7 @@ export async function createKitchen(
     renderer.shadowMap.enabled = preset.shadows;
     studioKeyLight.castShadow = preset.shadows;
     contactShadows.setQuality(preset.shadows ? qualityTier : 'low');
+    renderer.shadowMap.needsUpdate = true;
     if (studioKeyLight.shadow.mapSize.x !== preset.shadowMapSize) {
       studioKeyLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
       if (studioKeyLight.shadow.map) {
@@ -1494,9 +1517,11 @@ export async function createKitchen(
       });
     }
 
+    const target = composer.renderTarget2;
+    if (target.samples !== preset.msaa) { target.samples = preset.msaa; target.dispose(); }
     composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio));
     composer.setSize(w, h);
-    gtaoPass.setSize(w, h);
+    sizeOcclusion(w, h);
     setOpticsQuality(w);
     const nextAnisotropy = Math.min(preset.maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
     for (const mat of calibratedMaterials) applyMaterialAnisotropy(mat, nextAnisotropy);
@@ -1554,11 +1579,38 @@ export async function createKitchen(
     mokaFx.update(step);
   }
 
+  // The shadow maps were drawn again in every pass of every frame. Nothing in the kitchen
+  // moves most of the time: draw them only when a caster moved, appeared or was hidden.
+  const casterState = new Map();
+  let casterFrame = 0;
+  function updateShadows() {
+    if (!preset.shadows) return;
+    casterFrame++;
+    let changed = false, shown = 0;
+    scene.traverseVisible((o) => {
+      if (!o.isMesh || !o.castShadow) return;
+      shown++;
+      const e = o.matrixWorld.elements;
+      let was = casterState.get(o);
+      if (!was) casterState.set(o, was = { m: new Float32Array(16), geometry: null, frame: 0 });
+      if (was.frame !== casterFrame - 1 || was.geometry !== o.geometry) changed = true;
+      for (let i = 0; i < 16; i++) if (Math.abs(was.m[i] - e[i]) > 1e-5) { was.m.set(e); changed = true; break; }
+      was.frame = casterFrame; was.geometry = o.geometry;
+    });
+    if (changed || shown !== shadowCasters) renderer.shadowMap.needsUpdate = true;
+    shadowCasters = shown;
+  }
+  let shadowCasters = -1;
+
   // 11. Two-Pass Layer-Isolated Render (called externally by the game loop)
   function render() {
+    scene.updateMatrixWorld();
+    updateShadows();
     reflection.update();
     updatePenumbra();
     irradiance.update();
+    composer.writeBuffer = composer.renderTarget1;
+    composer.readBuffer = composer.renderTarget2;
     composer.render();
   }
 
@@ -1575,7 +1627,7 @@ export async function createKitchen(
 
     composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio));
     composer.setSize(w, h);
-    gtaoPass.setSize(w, h);
+    sizeOcclusion(w, h);
     setOpticsQuality(w);
   }
 
@@ -1589,5 +1641,6 @@ export async function createKitchen(
     resize,
     fx,
     irradiance,
+    composer,
   };
 }

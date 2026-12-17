@@ -91,8 +91,9 @@ export function createLab(k,fx,M,cold,sound){
     o.position.lerpVectors(a.saved.start,pose,frac);o.position.y+=lift*Math.sin(frac*Math.PI);
     o.quaternion.slerpQuaternions(a.saved.from,rotation,frac);
   }
+  let ice=0,iceClock=0;        // cubes still to fall into the glass (preset)
   function reset(r){
-    restore(action);
+    restore(action);ice=0;
     if(current)current.visible=false;
     grind.basket(null);beads.count=0;action=current=b=null;
     station.visible=!!r.kit;
@@ -118,6 +119,25 @@ export function createLab(k,fx,M,cold,sound){
     grind.basket(b.bed,b.bedRadius,b.depth);
     if(id==='turkish')b.spoon.position.y=.016;
   }
+  // A rig has done every step but the last: leave the kit as those steps would have.
+  function preset(grams){
+    if(!b)return;
+    const show=(...parts)=>{for(const p of parts)if(b[p])b[p].visible=true;};
+    if(['switch','nel','electric','siphon','phin','kyoto','cold'].includes(id))grind.fill('BrewBed',grams);
+    if(id==='switch'||id==='nel'){show('paper');primary.fill(.966,.97);}
+    if(id==='electric'){show('paper');primary.fill(.966);}
+    if(id==='phin'){show('upper','press');primary.fill(.966,.97);}
+    if(id==='siphon'){show('upper','heat');primary.fill(.106);secondary.fill(.92,1);}
+    if(id==='cowboy')primary.fill(.91,1);
+    if(id==='turkish'){primary.fill(.93,1);out.fill(.12,.6);}
+    if(id==='percolator'){show('upper','cap');primary.fill(.966,1);}
+    if(id==='napoletana'){
+      show('upper','cap');secondary.fill(1,1);
+      b.pot.rotation.z=Math.PI;b.pot.position.y=.296;      // turned over, as after the flip
+    }
+    if(id==='kyoto'){show('paper');b.lever.rotation.y=1.57;out.fill(1);ice=5;}
+    if(id==='cold'){show('cap');primary.fill(.966,1);ice=5;}
+  }
   function run(name,done,onClock){
     if(action||!times[name])return;
     sound.click();
@@ -127,6 +147,7 @@ export function createLab(k,fx,M,cold,sound){
     if(name==='chill')cold.door.rotation.y=0;
   }
   function update(dt){
+    if(ice&&(iceClock+=dt)>.15){iceClock=0;ice--;cold.unit.drop();}
     beads.count=0;if(!action)return;
     const a=action,{name,duration}=a;
     a.t=Math.min(duration,a.t+dt);
@@ -304,5 +325,5 @@ export function createLab(k,fx,M,cold,sound){
       action=null;a.done();
     }
   }
-  return {reset,run,update,cancel(){restore(action);action=null;},get kit(){return b;},get stage(){return action?.name;},station};
+  return {reset,preset,run,update,cancel(){restore(action);action=null;},get kit(){return b;},get stage(){return action?.name;},station};
 }

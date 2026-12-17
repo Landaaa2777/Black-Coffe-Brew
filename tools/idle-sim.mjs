@@ -1,0 +1,142 @@
+// Simulates a player of the café economy (kitchen/idle/economy.js with the numbers of
+// kitchen/idle/config.js) and prints when each milestone happens, so the numbers can be
+// tuned before they are played.
+//
+//   node tools/idle-sim.mjs [days=7] [--sessions=4] [--minutes=30] [--quality=0.6] [--log]
+//                           [--set=TIER.valueGrowth=6,PRESTIGE.starScale=1e9]
+//
+// --set tries other values without editing the config; copy the good ones into it.
+//
+// The player plays `sessions` sessions of `minutes` a day, evenly spaced, and is
+// away in between (offline income). While playing they hand-brew the order that
+// pays most per second and buy whatever pays itself back soonest. They open a new
+// café (prestige) when it would at least double their stars.
+import * as config from '../kitchen/idle/config.js';
+import * as E from '../kitchen/idle/economy.js';
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => {
+  const [k, ...v] = a.replace(/^--/, '').split('=');
+  return [k, v.length ? v.join('=') : true];
+}));
+for (const pair of String(args.set ?? '').split(',').filter(Boolean)) {
+  const [path, value] = pair.split('=');
+  const [group, key] = path.split('.');
+  if (!(key in (config[group] ?? {}))) throw new Error(`--set: unknown ${path}`);
+  config[group][key] = Number(value);
+}
+const { MILESTONES, ORDERS, PRESTIGE } = config;
+const METHODS = config.methodsFrom(config.TIER);
+E.useMethods(METHODS);
+const DAYS = Number(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 7);
+const SESSIONS = Number(args.sessions ?? 4);
+const MINUTES = Number(args.minutes ?? 30);
+const QUALITY = Number(args.quality ?? 0.6);      // share of the full tip the player gets
+const LOG = Boolean(args.log);
+
+const clock = (s) => {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h}h${String(m).padStart(2, '0')}` : `${m}m${String(Math.floor(s % 60)).padStart(2, '0')}`;
+};
+
+let s = E.newState();
+let cafes = 1;
+let active = 0, wall = 0;       // seconds played, seconds on the calendar
+const seen = new Set();
+const events = [];
+const note = (key, text) => {
+  if (seen.has(key)) return;
+  seen.add(key);
+  events.push([wall, active, text]);
+};
+
+// The order that pays most per second of play, at the player's usual tip.
+function bestOrder() {
+  let best = null;
+  s.methods.forEach((m, i) => {
+    if (!m.unlocked) return;
+    const time = E.par(s, i);
+    // Brewing at this pace earns QUALITY of the full tip.
+    const seconds = time * (2 - QUALITY);
+    const pay = E.orderPay(s, i) * (1 + ORDERS.maxTip * QUALITY);
+    if (!best || pay / time > best.pay / best.time) best = { i, pay, time, seconds };
+  });
+  return best;
+}
+
+// What to buy next: the purchase whose income gain pays it back soonest. An unlock or a
+// rig earns nothing alone, so it is priced together with the first station it leads to.
+function bestBuy() {
+  let best = null;
+  const order = bestOrder();
+  const manualRate = order.pay / order.time;
+  s.methods.forEach((m, i) => {
+    const d = METHODS[i];
+    let cost, due, gain, kind;
+    if (!m.unlocked) {
+      if (!E.canUnlock(s, i)) return;
+      // A new method also makes hand-brewing pay more; count that gain too.
+      const pay = ORDERS.manualValue * d.value * E.starMult(s) * (1 + ORDERS.maxTip * QUALITY);
+      const manualGain = Math.max(0, pay / E.handSeconds(d) - manualRate);
+      cost = due = d.unlock; gain = E.methodRate(s, i, 1) + manualGain; kind = 'unlock';
+    } else if (!m.rig) {
+      cost = d.rig + d.station; due = d.rig; gain = E.methodRate(s, i, 1); kind = 'rig';
+    } else {
+      cost = due = E.stationCost(s, i); gain = E.methodRate(s, i, m.n + 1) - E.methodRate(s, i); kind = 'station';
+    }
+    const payback = cost / gain;
+    if (!best || payback < best.payback) best = { i, due, kind, payback };
+  });
+  return best;
+}
+
+function buy(b) {
+  const d = METHODS[b.i];
+  if (b.kind === 'unlock') { E.unlock(s, b.i); note('u' + b.i, `unlock ${d.name}`); return; }
+  if (b.kind === 'rig') { E.buyRig(s, b.i); note('r' + b.i, `rig ${d.name}`); return; }
+  E.buyStation(s, b.i);
+  const n = s.methods[b.i].n;
+  if (n === 1) note('s' + b.i, `first ${d.name} station`);
+  if (MILESTONES.includes(n)) note(`ms${b.i}-${n}`, `${d.name} ×${n} (speed ×${E.speed(n)})`);
+}
+
+function play(seconds) {
+  let order = null, left = 0;
+  for (let t = 0; t < seconds; t++) {
+    E.tick(s, 1);
+    if (!order) { order = bestOrder(); left = order.time; }
+    left -= 1;
+    if (left <= 0) {
+      const { pay } = E.serve(s, order.i, order.seconds);
+      if (!(pay > 0)) throw new Error('an order paid nothing');
+      order = null;
+    }
+    for (let k = 0; k < 50; k++) {          // buy all that is due this second
+      const b = bestBuy();
+      if (s.coins < b.due) break;
+      buy(b);
+    }
+    const stars = E.starsFor(s);
+    if (stars >= Math.max(PRESTIGE.minStars, 2 * s.stars)) {
+      events.push([wall, active, `── new café #${++cafes}: ${stars} stars (+${Math.round(stars * PRESTIGE.bonusPerStar * 100)} % income), had ${E.format(E.income(s))}/s`]);
+      s = E.newCafe(s);
+      order = null;                         // the order in hand was for the old café
+    }
+    active += 1; wall += 1;
+  }
+}
+
+const gap = 86400 / SESSIONS - MINUTES * 60;
+const daily = [];
+for (let day = 1; day <= DAYS; day++) {
+  for (let k = 0; k < SESSIONS; k++) { play(MINUTES * 60); E.away(s, gap); wall += gap; }
+  const unlocked = s.methods.filter((m) => m.unlocked).length;
+  daily.push(`day ${day}: café #${cafes}, ${s.stars} stars, ${unlocked}/15 methods, ${E.format(E.income(s))}/s, ${s.methods.reduce((a, m) => a + m.n, 0)} stations`);
+}
+
+console.log(`\n${SESSIONS} sessions × ${MINUTES} min a day, tip share ${QUALITY}\n`);
+console.log('played   calendar  event');
+for (const [w, a, text] of events) {
+  if (!LOG && !/^(unlock|──)|Espresso station|rig Espresso/.test(text)) continue;
+  console.log(`${clock(a).padStart(6)}   ${('d' + (1 + Math.floor(w / 86400)) + ' ' + clock(w % 86400)).padEnd(9)} ${text}`);
+}
+console.log('\n' + daily.join('\n'));

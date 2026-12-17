@@ -8,7 +8,7 @@ import { keepMouse } from './keep-mouse.mjs';
 
 const [out = '.', w = '1600', h = '900'] = process.argv.slice(2);
 const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new',
-  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [], log = [];
 let results = [];
 try {
@@ -43,22 +43,26 @@ try {
       document.querySelector(`[data-method="${key}"]`).click();
       await Promise.resolve(); await Promise.resolve(); step();
       const amount = document.querySelectorAll('.kitchen__steps li').length;
+      let ticks = 0;
       for (let i = 0; i < 30 && d.state().step < amount; i++) {
         const before = d.state(), hit = d.focus(), phase = document.querySelector('li.is-now')?.textContent || '';
         if (hit !== before.want) return { key, phase, error: `aimed at ${hit}, the step wants ${before.want}` };
-        if (phase.startsWith('Set the ') && phase.includes(' · ')) {
-          const sel = document.querySelector('.kitchen__dial select');
-          sel.value = phase.match(/to (\d)/)[1]; sel.dispatchEvent(new Event('change'));
+        // The first step by the dial in half of the methods: a wrong grade does nothing, the right one starts it.
+        if (i === 0 && key.length % 2) {
+          const sel = document.querySelector('.kitchen__dial select'), right = +phase.match(/ at (\d) · /)[1];
+          sel.value = right % 7 + 1; sel.dispatchEvent(new Event('change'));
+          if (d.state().busy) return { key, phase, error: 'a wrong grade started the step' };
+          sel.value = right; sel.dispatchEvent(new Event('change'));
         } else d.use();
-        for (let j = 0; j < 400; j++) { step(); if (!d.state().busy) break; }
-        if (d.state().step === before.step && before.holding === d.state().holding) return { key, phase, error: 'no progress' };
+        for (let j = 0; j < 1500; j++) { step(); ticks++; if (!d.state().busy) break; }
+        if (d.state().step !== before.step + 1) return { key, phase, error: `one click took it from step ${before.step} to ${d.state().step}` };
       }
       const done = document.querySelectorAll('.kitchen__steps li.is-done').length;
       document.querySelector('[data-kitchen-leave]').click(); step();
-      return { key, done, amount };
+      return { key, done, amount, seconds: Math.round(ticks / 30), error: amount === (key === 'electric' ? 3 : 4) ? '' : `${amount} steps on the card` };
     }, key);
     results.push(r);
-    log.push(`${r.key}: ${r.error ? `stuck at "${r.phase}" (${r.error})` : `${r.done}/${r.amount} steps`}`);
+    log.push(`${r.key}: ${r.error ? `stuck at "${r.phase}" (${r.error})` : `${r.done}/${r.amount} steps, ${r.seconds} s`}`);
   }
 } catch (e) {
   errors.push(String(e?.message || e));

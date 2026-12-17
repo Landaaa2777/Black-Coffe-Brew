@@ -36,10 +36,11 @@ export function createCooler(k,fx,M,sound){
   cyl(fridge,black,.034,.055,1.277,-.192,.317);
   ring(fridge,metal,.033,.0035,1.25,-.192,.317);
   nodes.ColdNozzle=group(fridge,-.192,1.248,.317);
+  const titles=[];
   for(const [id,x,title] of [['ColdWater',-.253,'WATER'],['CubedIce',-.131,'ICE']]){
     const key=nodes[id]=group(fridge,x,1.369,.342,id);
     box(key,trim,.112,.082,.024,0,0,0,.009);
-    label(key,title,.106,.073,0,0,.0121,'#ebfaff','#20282d');
+    titles.push([label(key,title,.106,.073,0,0,.0121,'#ebfaff','#20282d'),title]);
     box(key,lamp,.062,.002,.001,0,-.029,.013);
   }
   const unit=iceGlass(fx,M,k.fx.waterPass,sound,k.fx.budget);
@@ -92,6 +93,7 @@ export function createCooler(k,fx,M,sound){
     unit.update(dt);
   }
   reset();
-  return {door,unit,home,destination,update,reset,run,carry,
+  const relabel=t=>titles.forEach(([o,title])=>o.userData.write(t(title)));
+  return {relabel,door,unit,home,destination,update,reset,run,carry,
     get docked(){return docked;},set docked(v){docked=v;},stats:unit.stats};
 }

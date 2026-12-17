@@ -128,6 +128,7 @@
           </ul>
         </nav>
         <button class="motion-toggle" type="button" aria-pressed="false" data-motion-toggle>Pause motion</button>
+        <select class="lang" data-lang aria-label="Language"></select>
       </div>
       <!-- The kitchen game lives on its own full-screen page. -->
       <a class="btn btn--primary nav__play" href="kitchen.html" aria-label="Play the kitchen game"><svg class="nav__play-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg><span>Play<span class="nav__play-more"> the kitchen</span></span></a>
@@ -140,7 +141,7 @@
     <!-- Scroll plays frames cut from a Gemini video (tools/key-grind.py). -->
     <section class="scene scene--grind" id="top" aria-labelledby="grind-title" data-scene="grind" data-frames="110" data-shift="3.5">
       <div class="scene__pin">
-        <div class="scene__word" aria-hidden="true" data-scene-word>Grind</div>
+        <div class="scene__word" aria-hidden="true" data-scene-word data-i18n="verb">Grind</div>
         <div class="scene__stage">
           <img class="scene__still" src="images/seq/grind/0077.webp" width="840" height="1725" alt="A stainless steel burr grinder with walnut trim, its glass hopper full of roasted coffee beans" fetchpriority="high">
           <canvas class="scene__canvas" aria-hidden="true"></canvas>
@@ -645,6 +646,11 @@
       <p class="footer__small">© 2026 Black Coffee Brew. A demo page: nothing here is for sale.</p>
     </div>
   </footer>
+
+  <!-- Languages: the texts above are the English source (i18n/i18n.js). -->
+  <script src="i18n/es.js"></script>
+  <script src="i18n/pt.js"></script>
+  <script src="i18n/i18n.js"></script>
 
   <!-- GSAP + ScrollTrigger for the scroll animations (the page still works if these fail to load). -->
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
