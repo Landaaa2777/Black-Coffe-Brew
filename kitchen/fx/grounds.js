@@ -25,7 +25,7 @@ function gritMap(){
   tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.needsUpdate=true;return tex;
 }
 
-export function createGrounds({nodes,fxGroup,DYNAMIC_LAYER,getPreset,powder},beans){
+export function createGrounds({nodes,fxGroup,DYNAMIC_LAYER,getPreset,powder,liquidFx},beans){
   const texture=gritMap();
   const material=new THREE.MeshStandardMaterial({map:texture,roughness:.94,side:THREE.DoubleSide});
   const grainMaterial=new THREE.MeshStandardMaterial({color:0x553021,roughness:.9,flatShading:true});
@@ -279,6 +279,8 @@ export function createGrounds({nodes,fxGroup,DYNAMIC_LAYER,getPreset,powder},bea
       }
       return false;
     }
+    // Into a cup, a mug or a jug with something in it: the liquid keeps it and darkens.
+    if(!p.to&&liquidFx?.swallow(prev,p.x,p.vol/2.5e-6))return true;
     const hit=physics?.deflect(prev,delta.copy(p.v).multiplyScalar(dt),p.to?'Grinder':null);
     if(hit){
       const n=tmp.copy(hit.normal);
@@ -335,9 +337,12 @@ export function createGrounds({nodes,fxGroup,DYNAMIC_LAYER,getPreset,powder},bea
       meshClock=0;
     }
   }
-  function reset(){
+  function reset(keep=false){
     air.length=0;airMesh.count=0;airMesh.visible=false;target=transfer=null;credit=clock=meshClock=0;
-    for(const b of worldBeds.values()){b.mesh.removeFromParent();b.mesh.geometry.dispose();}worldBeds.clear();
+    if(!keep){
+      for(const b of worldBeds.values()){b.mesh.removeFromParent();b.mesh.geometry.dispose();}
+      worldBeds.clear();
+    }
     for(const b of bins){b.cells.clear();b.volume=0;b.dirty=true;b.awake=b.initialized=false;b.slope.set(0,0,0);drawBed(b);}
   }
   return {update,reset,breakContainer,basket,
@@ -349,6 +354,15 @@ export function createGrounds({nodes,fxGroup,DYNAMIC_LAYER,getPreset,powder},bea
     surface(name,out){const b=grounds.get(name);if(!b || !b.volume)return null;
       return out.set(0,b.cells.get(key(0,0))?.h||.002,0).applyMatrix4(b.pose);},
     transfer(name,waiting=false){transfer={from:grounds.get('DosingCup'),to:grounds.get(name),time:.8,waiting};},
+    // Fills a vessel up to `grams` again, level. False if it is not one of those that hold grounds.
+    restock(name,grams){
+      const b=grounds.get(name),missing=grams*2.5e-6-(b?.volume??Infinity);
+      if(missing<=0)return false;
+      const spots=[],reach=(b.radius-cellSize*.75)/cellSize,n=Math.floor(reach);
+      for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)if(i*i+j*j<=reach*reach)spots.push([i,j]);
+      for(const [i,j] of spots)deposit(b,i*cellSize,j*cellSize,missing/spots.length);
+      return true;
+    },
     stats(){return {bins:Object.fromEntries(bins.map(b=>[b.name,b.volume])),air:air.length,deposited:[...worldBeds.values()].reduce((v,b)=>v+b.volume,0)};}};
 }
 

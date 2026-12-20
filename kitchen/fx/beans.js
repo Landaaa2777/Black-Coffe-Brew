@@ -261,9 +261,10 @@ export function createBeans({nodes,fxGroup,getPreset,DYNAMIC_LAYER}){
     for(const b of jars)if(b.dirty){paint(b.mesh,b.items);b.dirty=false;}
     if(looseDirty){paint(worldMesh,loose);looseDirty=false;}
   }
-  function reset(){
-    nodes.Kitchen_Grinder_HopperGlass.visible=true;
-    tier=getPreset().particleBudget;loose.length=0;hopper.items.length=0;
+  // `keep`: a new recipe. The beans on the floor and a broken hopper stay as they are.
+  function reset(keep=false){
+    if(!keep){nodes.Kitchen_Grinder_HopperGlass.visible=true;loose.length=0;}
+    tier=getPreset().particleBudget;hopper.items.length=0;
     for(const b of jars){syncPose(b);b.dirty=true;b.travel.set(0,0,0);}
     hopperOpen(false);hopper.awake=0;fillJar();paint(worldMesh,loose);paint(jar.mesh,jar.items);paint(hopper.mesh,hopper.items);
   }

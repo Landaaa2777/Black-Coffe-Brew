@@ -10,6 +10,9 @@
 import * as THREE from 'three';
 
 const STEP = 1 / 60;
+// The engine takes four short steps inside each of ours while something is loose: at 60 a
+// second a thin lid turned a whole radian between two looks at the floor and went into it.
+const FINE = 4;
 const GRAVITY = -9.81;
 
 // What each loose prop is made of: sound, mass, bounce, and whether it breaks.
@@ -76,11 +79,11 @@ const DRY_MASS = {
 };
 // Liquid name, kg at full level, local bottom and usable height in metres.
 const FILL_MASS = {
-  Cup:['Cup_Coffee',.09,.014,.052], Mug:['Mug_Coffee',.31,.009,.072],
-  WaterCarafe:['WaterCarafe_Water',1,.007,.172], MilkBottle:['MilkBottle_Milk',.52,.006,.148],
-  SyrupCaramel:['SyrupCaramel_Liquid',.55,.006,.156], SyrupVanilla:['SyrupVanilla_Liquid',.55,.006,.156],
-  V60_Server:['Server_Coffee',.60,.006,.076], FrenchPress:['FrenchPress_Coffee',.90,.007,.159],
-  MokaPot:['MokaPot_Water',.20,.006,.043], MokaPot_Top:['MokaPot_Coffee',.16,.01,.075],
+  Cup:['Cup_Coffee',.233,.014,.052], Mug:['Mug_Coffee',.319,.009,.072],
+  WaterCarafe:['WaterCarafe_Water',1.377,.007,.172], MilkBottle:['MilkBottle_Milk',.54,.006,.148],
+  SyrupCaramel:['SyrupCaramel_Liquid',.63,.006,.156], SyrupVanilla:['SyrupVanilla_Liquid',.63,.006,.156],
+  V60_Server:['Server_Coffee',.563,.006,.076], FrenchPress:['FrenchPress_Coffee',.982,.007,.159],
+  MokaPot:['MokaPot_Water',.21,.006,.043], MokaPot_Top:['MokaPot_Coffee',.209,.01,.075],
 };
 
 // Radial sections of the exported meshes, in mm. Each section gives the
@@ -94,7 +97,7 @@ const SHELLS = {
   FrenchPress:[0,7,50,186,49], V60_Server:[0,6,55,45,55,93,40,120,45],
   V60_Dripper:[0,5,15,88,60], Kitchen_Chemex:[0,6,61,68,62,114,30,132,30,214,68],
   Kettle:[0,15,73,38,73,146,52], Kitchen_KnockBox:[0,6,63,116,64],
-  Kitchen_WoodenBowl:[.5,10,69,42,97,62,101], Portafilter:[-22,6,50,18,54],
+  Kitchen_WoodenBowl:[.4,10,72,21,90,48,104], Portafilter:[-22,6,50,18,54],
   MokaPot:[0,6,47,74,47], BeanJar:[0,8,56,168,56],
   WaterCarafe:[0,7,56,145,56,188,44,216,47], MilkBottle:[0,6,39,118,39,165,22,200,22],
   SyrupVanilla:[0,6,36,135,36,175,15,205,16], SyrupCaramel:[0,6,36,135,36,175,15,205,16],
@@ -119,12 +122,17 @@ export const PROP_NAMES = Object.keys(PROP_MATERIAL);
 
 const isShadowMesh = (o) => /shadow/i.test(o.name) || o.name.startsWith('FX_');
 
-export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating } = {}) {
+// extra: more tools built in JavaScript (the brewing kits of brew-lab.js), each
+// { name, mat, mass, push, lay } with mat a key of MATERIALS and mass in kg. lay: it is
+// set down flat (a spoon), not in the pose it has in the kit.
+export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, extra = [] } = {}) {
+  const EXTRA = new Map(extra.filter((s) => MATERIALS[s.mat]).map((s) => [s.name, s]));
   const { default: RAPIER } = await import('@dimforge/rapier3d-compat');
   await RAPIER.init();
   const world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 });
   world.timestep = STEP;
   world.maxCcdSubsteps = 3;
+  world.integrationParameters.numSolverIterations = 2;
   world.lengthUnit = 0.1;             // cups and jars: tolerances and sleep thresholds at their scale
   const events = new RAPIER.EventQueue(true);
   // tick counts physics frames; alpha places the drawn pose between the last two
@@ -140,11 +148,33 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
   const ONE = new THREE.Vector3(1, 1, 1);
   k.scene.updateMatrixWorld(true);
 
-  /* ---- The fixed kitchen: every static mesh, as one triangle mesh per object ---- */
-  const dynamicRoots = new Set([...PROP_NAMES, ...Object.keys(TOOL_MATERIAL)]);
+  /* ---- The fixed kitchen: solid boxes, so what sinks in is always pushed back out ---- */
+  const dynamicRoots = new Set([...PROP_NAMES, ...Object.keys(TOOL_MATERIAL), ...EXTRA.keys()]);
   const underDynamic = (o) => { for (let p = o; p; p = p.parent) if (dynamicRoots.has(p.name)) return true; return false; };
   const fixedBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   let staticTris = 0;
+  const tops = [];                    // level surfaces things land on: the floor, the worktops, the shelf
+  const room = new THREE.Box3();
+  if (k.nodes.Kitchen_Room) room.expandByObject(k.nodes.Kitchen_Room); else room.setFromObject(k.scene);
+  const roomCentre = k.nodes.Kitchen_Floor ? new THREE.Box3().setFromObject(k.nodes.Kitchen_Floor).getCenter(new THREE.Vector3()).setY(1.3) : new THREE.Vector3(0, 1.3, 0);
+  // The floor and the walls are sheets with no thickness and the cabinets are hollow skins: as
+  // triangles, what crossed the surface in one step stayed inside, trembling, or fell out of
+  // the room. A sheet becomes half a metre of wall, and whatever fills its box, a solid box.
+  function solid(verts, idx) {
+    const box = new THREE.Box3().setFromArray(verts), centre = box.getCenter(new THREE.Vector3()), half = box.getSize(new THREE.Vector3()).multiplyScalar(.5);
+    const thin = ['x', 'y', 'z'].find((a) => half[a] < .0005);
+    if (thin) {
+      if (Math.min(Math.abs(centre[thin] - room.min[thin]), Math.abs(centre[thin] - room.max[thin])) < .002) return false;   // the slabs below
+      centre[thin] += Math.sign(centre[thin] - roomCentre[thin]) * .5; half[thin] = .5;
+    } else {
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+      let volume = 0;
+      for (let i = 0; i < idx.length; i += 3) volume += a.fromArray(verts, idx[i] * 3).sub(centre).dot(b.fromArray(verts, idx[i + 1] * 3).sub(centre).cross(c.fromArray(verts, idx[i + 2] * 3).sub(centre))) / 6;
+      if (Math.abs(volume) < .96 * 8 * half.x * half.y * half.z) return null;
+    }
+    if (half.x * half.z > .02) tops.push({ x0: centre.x - half.x, x1: centre.x + half.x, z0: centre.z - half.z, z1: centre.z + half.z, y: centre.y + half.y });
+    return RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setTranslation(centre.x, centre.y, centre.z);
+  }
   k.scene.traverse((o) => {
     if (!o.isMesh || !o.geometry?.attributes?.position || isShadowMesh(o)) return;
     if (!o.layers.isEnabled(0) || underDynamic(o)) return;      // render.js keeps moving parts off layer 0
@@ -159,18 +189,18 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
     if (g.index) idx = new Uint32Array(g.index.array);
     else { idx = new Uint32Array(pos.count); for (let i = 0; i < pos.count; i++) idx[i] = i; }
     if (idx.length < 3) return;
-    let desc;
-    try { desc = RAPIER.ColliderDesc.trimesh(verts, idx, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES | RAPIER.TriMeshFlags.DELETE_DEGENERATE_TRIANGLES); } catch { desc = null; }
-    if (!desc) desc = RAPIER.ColliderDesc.trimesh(verts, idx);
+    let desc = solid(verts, idx);
+    if (desc === false) return;
+    if (!desc) {
+      try { desc = RAPIER.ColliderDesc.trimesh(verts, idx, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES | RAPIER.TriMeshFlags.DELETE_DEGENERATE_TRIANGLES); }
+      catch { desc = RAPIER.ColliderDesc.trimesh(verts, idx); }
+      staticTris += idx.length / 3;
+    }
     const friction = /Countertop|IslandTop/.test(o.name) ? .46 : /Floor/.test(o.name) ? .60 : .72;
     const c = world.createCollider(desc.setFriction(friction).setRestitution(.09),fixedBody);
     byCollider.set(c.handle, 'static');
-    staticTris += idx.length / 3;
   });
   // Thick slabs under the floor and behind the walls, so nothing tunnels out of the room.
-  const room = new THREE.Box3();
-  for (const name of ['Kitchen_Room']) if (k.nodes[name]) room.expandByObject(k.nodes[name]);
-  if (room.isEmpty()) room.setFromObject(k.scene);
   const T = 0.5, mid = room.getCenter(new THREE.Vector3()), size = room.getSize(new THREE.Vector3());
   for (const [hx, hy, hz, x, y, z] of [
     [size.x, T, size.z, mid.x, room.min.y - T, mid.z],
@@ -180,6 +210,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
     [size.x, size.y, T, mid.x, mid.y, room.min.z - T],
     [size.x, size.y, T, mid.x, mid.y, room.max.z + T],
   ]) {
+    if (y < room.min.y) tops.push({ x0: room.min.x, x1: room.max.x, z0: room.min.z, z1: room.max.z, y: room.min.y });
     const c = world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.65).setRestitution(.09), fixedBody);
     byCollider.set(c.handle, 'static');
   }
@@ -192,6 +223,62 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
   }
   world.step();                       // builds the query structures for the rays below
 
+  // A hull with a thousand vertices touches the floor with one sliver of its base at a time:
+  // it lands off centre, spins, sinks on the other side and never stops rocking. Press its
+  // ends flat, keep only the points it needs to stay within a millimetre of the real outline
+  // and stand each end on four of them: the engine shares a blow badly among more.
+  const AROUND = [];
+  for (let i = 0; i < 400; i++) {
+    const y = 1 - 2 * (i + .5) / 400, r = Math.sqrt(1 - y * y), a = i * 2.399963;
+    AROUND.push([r * Math.cos(a), y, r * Math.sin(a)]);
+  }
+  for (const a of [0, 1, 2]) for (const way of [-1, 1]) for (let i = 0; i < 16; i++) {
+    const d = [0, 0, 0]; d[a] = way;      // the rim of each end
+    d[(a + 1) % 3] = .14 * Math.cos(i * Math.PI / 8); d[(a + 2) % 3] = .14 * Math.sin(i * Math.PI / 8);
+    AROUND.push(d);
+  }
+  // Straight walls are seen edge-on from the sides only: a belt of directions for their width.
+  for (let i = 0; i < 64; i++) AROUND.push([Math.cos(i * Math.PI / 32), i % 2 ? .02 : -.02, Math.sin(i * Math.PI / 32)]);
+  const SPARSE = AROUND.filter((d, i) => i < 400 && i % 10 === 0);   // for a splinter, forty will do
+  // The outermost points of a mesh: enough for its outline, whatever its vertex count.
+  function outermost(points, around = AROUND) {
+    const at = new Set(), out = [];
+    for (const [x, y, z] of around) {
+      let best = -Infinity, j = 0;
+      for (let i = 0; i < points.length; i += 3) { const d = points[i] * x + points[i + 1] * y + points[i + 2] * z; if (d > best) { best = d; j = i; } }
+      at.add(j);
+    }
+    for (const j of at) out.push(points[j], points[j + 1], points[j + 2]);
+    return out;
+  }
+  function blunt(points) {
+    const p = new Float32Array(points), box = new THREE.Box3().setFromArray(p), size = box.getSize(new THREE.Vector3());
+    const flat = Math.min(.0012, .06 * Math.min(size.x, size.y, size.z)), lo = box.min.toArray(), hi = box.max.toArray();
+    for (let i = 0; i < p.length; i++) { const a = i % 3; if (p[i] - lo[a] < flat) p[i] = lo[a]; else if (hi[a] - p[i] < flat) p[i] = hi[a]; }
+    const reach = [], far = [], have = new Array(AROUND.length).fill(-Infinity), out = [];
+    for (const [x, y, z] of AROUND) {
+      let best = -Infinity, at = 0;
+      for (let j = 0; j < p.length; j += 3) { const d = p[j] * x + p[j + 1] * y + p[j + 2] * z; if (d > best) { best = d; at = j; } }
+      reach.push(best); far.push(at);
+    }
+    while (out.length < 180) {
+      let worst = out.length < 4 ? -1 : .0008, pick = -1;
+      for (let i = 0; i < reach.length; i++) if (reach[i] - have[i] > worst) { worst = reach[i] - have[i]; pick = i; }
+      if (pick < 0) break;
+      const [x, y, z] = [p[far[pick]], p[far[pick] + 1], p[far[pick] + 2]];
+      out.push([x, y, z]);
+      for (let i = 0; i < reach.length; i++) have[i] = Math.max(have[i], x * AROUND[i][0] + y * AROUND[i][1] + z * AROUND[i][2]);
+    }
+    for (const a of [1, 0, 2]) for (const [end, way] of [[lo[a], 1], [hi[a], -1]]) {
+      const on = out.filter((o) => Math.abs(o[a] - end) < 1e-6), u = (a + 1) % 3, w = (a + 2) % 3;
+      if (on.length <= 4) continue;
+      const cu = on.reduce((t, o) => t + o[u], 0) / on.length, cw = on.reduce((t, o) => t + o[w], 0) / on.length;
+      const widest = (d) => on.reduce((m, o) => d(o) > d(m) ? o : m), feet = [widest((o) => Math.hypot(o[u] - cu, o[w] - cw))];
+      while (feet.length < 4) feet.push(widest((o) => Math.min(...feet.map((f) => Math.hypot(o[u] - f[u], o[w] - f[w])))));
+      for (const o of on) if (!feet.includes(o)) o[a] += way * Math.min(.0007, flat * .6 + .0001);
+    }
+    return new Float32Array(out.flat());
+  }
   // All parts share one rigid body. Only use the outer envelope for the
   // hand-to-wall sweep, never for contact with another utensil.
   function buildParts(name, node) {
@@ -199,17 +286,24 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
     node.matrixWorld.decompose(v,q,s);
     const toBody = new THREE.Matrix4().compose(v,q,ONE).invert();
     const family = familyOf(name), profile = SHELLS[family];
-    const pts = [], parts = [], base = [];
+    const pts = [], parts = [], base = [], whole = [];
     function cylinder(low,high,radius,lid) {
-      const d=RAPIER.ColliderDesc.cylinder((high-low)/2000,radius/1000);
-      parts.push({desc:d.setTranslation(0,(high+low)/2000,0),lid});
+      // Sixteen sides, standing on four corners of each end (see blunt).
+      const ring=[],h=(high-low)/2000,r=radius/1000;
+      for(let i=0;i<16;i++){
+        const a=(i+.5)*Math.PI/8,x=r*Math.cos(a),z=r*Math.sin(a),y=h-(i%4?Math.min(.0006,h*.2):0);
+        ring.push(x,-y,z,x,y,z);
+      }
+      // Queries ask with a true cylinder: between two prisms the engine's quick test now and
+      // then reports contacts that are millimetres away.
+      parts.push({desc:RAPIER.ColliderDesc.convexHull(new Float32Array(ring)).setTranslation(0,(high+low)/2000,0),lid,probe:new RAPIER.Cylinder(h,r)});
     }
     function box(x,y,z,w,h,d,pad=false) {
       parts.push({desc:RAPIER.ColliderDesc.cuboid(w/2000,h/2000,d/2000).setTranslation(x/1000,y/1000,z/1000),pad});
     }
     function convex(points,lid) {
       if(points.length<12)return;
-      const desc=RAPIER.ColliderDesc.convexHull(new Float32Array(points));
+      const desc=RAPIER.ColliderDesc.convexHull(points.length>48?blunt(points):new Float32Array(points));
       if(desc)parts.push({desc,lid});
     }
     if(profile){
@@ -268,35 +362,70 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
         convex(rim);
       }
     }
-    const split = profile || parts.length || name==='Kitchen_CoffeeSpoons' || name==='Kitchen_MilkThermometer';
+    const stool = name.startsWith('Kitchen_BarStool');
+    const split = profile || parts.length || stool || name==='Kitchen_CoffeeSpoons' || name==='Kitchen_MilkThermometer';
     node.traverse(o=>{
       for(let parent=o;parent && parent!==node;parent=parent.parent) if(dynamicRoots.has(parent.name)) return;
       if(!o.isMesh || !o.geometry?.attributes?.position || isShadowMesh(o) || o.userData.liquid_kind ||
          /Rear glass|_Grounds|_Slurry|_Beans|HopperBeans|_Content|_Meniscus|_Coffee$|_Water$|_Milk$|_Liquid$/.test(o.name))return;
       const m=new THREE.Matrix4().multiplyMatrices(toBody,o.matrixWorld), pos=o.geometry.attributes.position;
-      const local=[], stride=Math.max(1,Math.floor(pos.count/650));
-      const bounds=new THREE.Box3();
-      for(let i=0;i<pos.count;i+=stride){
+      const local=[], all=[], stride=Math.max(1,Math.floor(pos.count/650));
+      for(let i=0;i<pos.count;i++){
         v.fromBufferAttribute(pos,i).applyMatrix4(m);
-        bounds.expandByPoint(v);
-        local.push(v.x,v.y,v.z);
+        all.push(v.x,v.y,v.z);
+        if(i%stride===0)local.push(v.x,v.y,v.z);
       }
-      pts.push(...local);
+      for(const x of local)pts.push(x);
+      for(const x of outermost(all))whole.push(x);
       if(!split)return;
       if(/(Handle|CappHandle)(_[12])?$/.test(o.name) && name!=='Portafilter'){
-        // Three short pieces, instead of a solid hull through the finger hole.
-        const lo=bounds.min.multiplyScalar(1000),hi=bounds.max.multiplyScalar(1000);
-        const mid=lo.clone().lerp(hi,.5), span=hi.clone().sub(lo);
-        const t=Math.min(span.x,span.z);
-        if(span.x>span.z)box(hi.x-t/2,mid.y,mid.z,t,span.y,span.z);
-        else box(mid.x,mid.y,lo.z+t/2,span.x,span.y,t);
-        for(const y of [lo.y+t/2,hi.y-t/2])box(mid.x,y,mid.z,span.x,t,span.z);
-      } else if(/Esp_(GroupBell|GroupMount|GroupTopNut|SteamWand|WaterWand)|Grinder_(Chute$|WalnutDial|HopperKnob)|Pf_(Ear|Spout|Neck|Handle|EndCap)|KnockBox_Bar|CappSaucer|_HandleMount|_Gooseneck|_Spout$|_Pump|Sugar_Lid|Cinnamon_Lid|Therm_(Probe|Bezel)|Spoon/.test(o.name)){
-        convex(local,o.name.endsWith('HopperKnob')?o.name:null);
+        // Short pieces along the loop, which leave the finger hole open. Boxes stuck out
+        // of the rounded handles by up to 17 mm, and things came to rest on thin air.
+        const loop=new THREE.Box3().setFromArray(all),mid=loop.getCenter(new THREE.Vector3()),span=loop.getSize(new THREE.Vector3());
+        const u=span.x>span.z?0:2,wide=span.getComponent(u)/2,tall=span.y/2;
+        for(let i=0;i<8;i++){
+          const piece=[],middle=(i+.5)*Math.PI/4;
+          for(let j=0;j<all.length;j+=3){
+            const a=Math.atan2((all[j+1]-mid.y)/tall,(all[j+u]-mid.getComponent(u))/wide);
+            if(Math.cos(a-middle)>.84)piece.push(all[j],all[j+1],all[j+2]);
+          }
+          if(piece.length>=36)convex(outermost(piece));
+        }
+      } else if(name==='Kitchen_WoodenBowl'){
+        // The rim is carved higher on one side than its profile says.
+        for(let i=0;i<12;i++){
+          const lip=[],a=i*Math.PI/6;
+          for(let j=0;j<all.length;j+=3)if(all[j+1]>.042 && Math.hypot(all[j],all[j+2])>.082 && Math.cos(Math.atan2(all[j+2],all[j])-a)>.96)lip.push(all[j],all[j+1],all[j+2]);
+          if(lip.length>=12)convex(outermost(lip));
+        }
+      } else if(stool){
+        // The seat, each leg where it meets the floor, and the footrest, with open air between.
+        const seat=[],feet=[];
+        for(let j=0;j<all.length;j+=3){
+          if(all[j+1]>.6)seat.push(all[j],all[j+1],all[j+2]);
+          if(all[j+1]<.02)feet.push(Math.atan2(all[j+2],all[j]));
+        }
+        convex(outermost(seat));
+        for(let i=0;i<4;i++){
+          const first=feet[0]+i*Math.PI/2,near=feet.map(a=>Math.atan2(Math.sin(a-first),Math.cos(a-first))).filter(a=>Math.abs(a)<.5);
+          if(!near.length)continue;
+          const along=first+(Math.min(...near)+Math.max(...near))/2,leg=[];
+          for(let j=0;j<all.length;j+=3)if(all[j+1]<.62 && Math.cos(Math.atan2(all[j+2],all[j])-along)>.988)leg.push(all[j],all[j+1],all[j+2]);
+          if(leg.length>=12)convex(outermost(leg));
+        }
+        for(let i=0;i<12;i++){
+          const rail=[],a=i*Math.PI/6;
+          for(let j=0;j<all.length;j+=3)if(all[j+1]>.12 && all[j+1]<.26 && Math.hypot(all[j],all[j+2])>.19 && Math.cos(Math.atan2(all[j+2],all[j])-a)>.96)rail.push(all[j],all[j+1],all[j+2]);
+          if(rail.length>=12)convex(outermost(rail));
+        }
+      } else if(/Esp_(GroupBell|GroupMount|GroupTopNut|SteamWand|WaterWand)|Grinder_(Chute$|WalnutDial|HopperKnob)|Pf_(Ear|Spout|Neck|Handle|EndCap)|KnockBox_Bar|CappSaucer|_HandleMount|_Gooseneck|_Spout$|_Pump|Sugar_Lid|Cinnamon_Lid|_Label|Therm_(Probe|Bezel)|Spoon/.test(o.name)){
+        convex(outermost(all),o.name.endsWith('HopperKnob')?o.name:null);
       }
     });
     if(pts.length<12)return null;
-    const envelope=RAPIER.ColliderDesc.convexHull(new Float32Array(pts));
+    const outline=outermost(whole);
+    for(const x of outline)pts.push(x);
+    const envelope=RAPIER.ColliderDesc.convexHull(blunt(outline));
     if(!envelope)return null;
     if(!parts.length)parts.push({desc:envelope});
     // Sample the real bottom rather than the handle's bounding rectangle.
@@ -318,7 +447,14 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
             !base.some(p=>p.distanceToSquared(v)<.000025))base.push(v.clone());
       }
     }
-    return {parts,envelope:envelope.shape,base,minY,radius:r,upright,pts:new Float32Array(pts)};
+    // Corners of the collision shape, for level(): where it dips below a worktop.
+    const corners=[];
+    for(const {desc} of parts){
+      const c=desc.translation,shape=desc.shape;
+      if(shape.vertices)for(let i=0;i<shape.vertices.length;i+=3)corners.push(shape.vertices[i]+c.x,shape.vertices[i+1]+c.y,shape.vertices[i+2]+c.z);
+      else if(shape.halfExtents)for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])corners.push(c.x+x*shape.halfExtents.x,c.y+y*shape.halfExtents.y,c.z+z*shape.halfExtents.z);
+    }
+    return {parts,envelope:envelope.shape,skin:new Float32Array(outermost(corners)),base,minY,radius:r,upright,pts:new Float32Array(pts)};
   }
 
   // Add the contents independently, retaining the shell's inertia tensor.
@@ -337,13 +473,13 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
     const y=kg>0?((fill?liquid*(fill[2]+h*.5):0)+coffee*(coffeeBins[e.name]||0))/kg:0;
     const radius=fill?Math.sqrt(fill[1]/(1000*Math.PI*fill[3])):.04;
     const side=kg*(3*radius*radius+h*h)/12;
-    e.body.setAdditionalMassProperties(kg,{x:0,y,z:0},{x:side,y:kg*radius*radius*.5,z:side},IDENTITY,false);
+    e.body.setAdditionalMassProperties(kg,{x:0,y,z:0},{x:side+e.stout.x,y:kg*radius*radius*.5+e.stout.y,z:side+e.stout.z},IDENTITY,false);
     e.body.recomputeMassPropertiesFromColliders();
   }
   function add(name, kind) {
     const node = k.nodes[name];
     if (!node) return;
-    const matName = kind === 'prop' ? PROP_MATERIAL[name] : TOOL_MATERIAL[name];
+    const matName = kind === 'prop' ? PROP_MATERIAL[name] : TOOL_MATERIAL[name] ?? EXTRA.get(name)?.mat;
     const mat = MATERIALS[matName];
     const model=buildParts(name,node);
     if(!model)return;
@@ -366,7 +502,6 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
       .setTranslation(v.x, v.y, v.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
       .setCcdEnabled(true).setLinearDamping(0.08).setAngularDamping(0.3);
     const body = world.createRigidBody(bodyDesc);
-    if(parts.length>1)body.setAdditionalSolverIterations(3);
     for(const part of parts){
       const {desc}=part;
       part.offset=new THREE.Vector3().copy(desc.translation);
@@ -377,27 +512,37 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
       delete part.desc;
     }
     const raw=parts.reduce((sum,p)=>sum+p.collider.mass(),0);
-    const dry=DRY_MASS[familyOf(name)]??Math.max(.01,raw);
+    const dry=DRY_MASS[familyOf(name)]??EXTRA.get(name)?.mass??Math.max(.01,raw);
     if(raw>0)for(const {collider} of parts)collider.setMass(collider.mass()*dry/raw);
     body.recomputeMassPropertiesFromColliders();
     const e = {
       ...model, name, node, body, collider:parts[0].collider, kind, matName, mat,
-      dry,mass:dry,load:0,resting:false,
+      dry,mass:dry,load:0,stout:new THREE.Vector3(),resting:false,
       mode: kind === 'prop' && !onTray ? 'rest' : 'follow', onTray,
       home: { parent: node.parent, pos: node.position.clone(), quat: node.quaternion.clone(), visible: node.visible },
-      shadows: [], guided: false, supports: [], broken: false, lastHit: 0, still: 0, moved: false, settleSent: true,
+      shadows: [], guided: false, supports: [], broken: false, lastHit: 0, moved: false, settleSent: true,
       prevVel: new THREE.Vector3(), lastPos:v.clone(), lastQuat:q.clone(), moving:false,
       ipT: new THREE.Vector3(), ipR: new THREE.Quaternion(), ipOk: false, hand: null, heldTick: 0,
+      still:0, stillAt:new THREE.Vector3(), stillQ:new THREE.Quaternion(), near:0, nearAt:new THREE.Vector3(), nearQ:new THREE.Quaternion(),
     };
     node.traverse((o) => { if (o !== node && isShadowMesh(o)) e.shadows.push(o); });
     const sib = k.nodes[`${name}_ContactShadow`];
     if (sib) e.shadows.push(sib);
     entries.set(name, e);
     for(const {collider} of parts)byCollider.set(collider.handle,e);
-    updateMass(e);
+    // A spoon has a hundred times less inertia about its length than across it, and the solver
+    // spins it wildly. Give the thin axes a third of the largest.
+    const inertia=body.principalInertia(),frame=new THREE.Quaternion().copy(body.principalInertiaLocalFrame()),most=Math.max(inertia.x,inertia.y,inertia.z);
+    for(const a of ['x','y','z']){
+      const lack=.3*most-inertia[a];if(lack<=0)continue;
+      const axis=new THREE.Vector3();axis[a]=1;axis.applyQuaternion(frame);
+      e.stout.x+=lack*axis.x*axis.x;e.stout.y+=lack*axis.y*axis.y;e.stout.z+=lack*axis.z*axis.z;
+    }
+    e.load=-1;updateMass(e);
   }
   for (const name of PROP_NAMES) add(name, 'prop');
   for (const name of Object.keys(TOOL_MATERIAL)) add(name, 'tool');
+  for (const name of EXTRA.keys()) add(name, 'tool');
 
   // Group contact exceptions by body. One logical pair may now have hundreds of part pairs.
   const hulls = [...entries.values()];
@@ -468,7 +613,8 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
     // Free-standing bottles and cups are still recipe tools, but have no
     // fixed joint. Leave mounted parts and scripted machine motion alone.
     return !e.moving && !dynamicRoots.has(e.node.parent?.name) &&
-      /^(BeanJar|MilkBottle|WaterCarafe|SyrupCaramel|SyrupVanilla|Mug|Cup|DosingCup|Portafilter)$/.test(e.name);
+      (/^(BeanJar|MilkBottle|WaterCarafe|SyrupCaramel|SyrupVanilla|Mug|Cup|DosingCup|Portafilter)$/.test(e.name) ||
+       !!EXTRA.get(e.name)?.push);
   }
   function wake(e, impulse, contact) {
     release(e.name);
@@ -557,6 +703,17 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
     if(fraction<1)target.copy(eye).addScaledVector(aimDelta,fraction);
     return target;
   }
+  // Whether a shape really overlaps something. The quick test can be wrong for small solids,
+  // so what it finds is also asked for its depth.
+  function overlaps(shape,at,rot,e,filter){
+    let found=false;
+    world.intersectionsWithShape(at,rot,shape,c=>{
+      const depth=c.shape.type===RAPIER.ShapeType.TriMesh?-1:c.contactShape(shape,at,rot,0)?.distance??0;
+      found=depth<-1e-5;
+      return !found;
+    },undefined,undefined,undefined,e.body,filter);
+    return found;
+  }
   function clearAt(e,pos,rot,filter){
     for(const {child,offset,rotation} of e.members || assembly(e)){
       mountAt.copy(offset).applyQuaternion(rot).add(pos);
@@ -564,12 +721,13 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
       for(const part of child.parts){
         if(part.lid && !k.nodes[part.lid]?.visible)continue;
         partAt.copy(part.offset).applyQuaternion(mountQ).add(mountAt);
-        if(world.intersectionWithShape(partAt,mountQ,part.collider.shape,
-          undefined,undefined,undefined,e.body,filter))return false;
+        if(overlaps(part.probe??part.collider.shape,partAt,mountQ,e,filter))return false;
       }
     }
     return true;
   }
+  // Whether what is in hand (with everything mounted on it) would fit in a pose.
+  const fits=(name,pos,rot)=>{const e=entries.get(name);return !e||clearAt(e,pos,rot,obstacles(e));};
   // A release inside another object must not fire it across the room. Slide
   // back along the grip, or leave the object held if the whole path is blocked.
   function releasePoint(name,eye,pos,rot){
@@ -618,13 +776,13 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
         partAt.copy(part.offset).applyQuaternion(rot).add(pos);
         // A single circular base may touch every wall of a second cup.
         // Collect every contact, not just the first sector returned by a cast.
-        const touching=[];
+        const touching=[],shape=part.probe??part.collider.shape;
         partAt.y-=.0015;
-        world.intersectionsWithShape(partAt,rot,part.collider.shape,c=>{touching.push(c);return true;},
+        world.intersectionsWithShape(partAt,rot,shape,c=>{touching.push(c);return true;},
           undefined,undefined,undefined,e.body,filter);
         partAt.y+=.0015;
         for(const collider of touching){
-          const contact=collider.contactShape(part.collider.shape,partAt,rot,.0016);
+          const contact=collider.contactShape(shape,partAt,rot,.0016);
           if(contact && contact.normal1.y>.06)record({collider},contact.point1);
         }
       }
@@ -645,6 +803,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
       partAt.copy(UP).applyQuaternion(surface.body.rotation()).y>.995;
     if(hit.normal.y<.20 && !(nesting && point.y>rimY-.006))return {blocked:true};
     let rot=rotation?.clone() || e.upright.clone();
+    if(!rotation && EXTRA.get(name)?.lay)rot.setFromEuler(nesting?new THREE.Euler():new THREE.Euler(-Math.PI/2,0,Math.PI/2));
     if(nesting && !rotation){
       // Seat long utensils working end first. User rotation takes precedence.
       if(name==='Kitchen_MilkThermometer')rot.setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
@@ -677,7 +836,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
     let floor=null;
     for(const part of e.parts){
       partAt.copy(part.offset).applyQuaternion(rot).add(pos);
-      const h=world.castShape(partAt,rot,DOWN,part.collider.shape,0,lift+.006,true,
+      const h=world.castShape(partAt,rot,DOWN,part.probe??part.collider.shape,0,lift+.006,true,
         undefined,undefined,undefined,e.body,filter);
       if(h && (!floor || h.time_of_impact<floor.time_of_impact))floor=h;
     }
@@ -732,7 +891,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
     e.body.setLinvel(vel ? { x: vel.x, y: vel.y, z: vel.z } : { x: 0, y: 0, z: 0 }, true);
     e.body.setAngvel(spin ? { x: spin.x, y: spin.y, z: spin.z } : { x: 0, y: 0, z: 0 }, true);
     e.body.wakeUp();
-    e.mode = 'dynamic';
+    e.mode = 'dynamic'; e.near = 0;
     e.moved = true; e.settleSent = false; e.still = 0;
     hideShadows(e);
   }
@@ -753,7 +912,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
   // kp and kr in 1/s, soft = share of the velocity change applied per step. Free, it
   // keeps up; in contact it pulls gently, since a hard pull fought every contact and
   // made what is held shake against the counter or a machine.
-  const HAND = { vmax: 5, vtouch: 1.5, fmax: 90, wmax: 14, kp: 30, kr: 24, krTouch: 8, soft: 1, softTouch: .5, spinTouch: .25, fTouch: 6, snap: .6 };
+  const HAND = { vmax: 5, vtouch: 1.5, fmax: 90, wmax: 14, kp: 30, kr: 24, krTouch: 8, soft: 1, softTouch: .5, spinTouch: .25, fTouch: 6, press: .05, snap: .6 };
   const want = new THREE.Vector3(), dv = new THREE.Vector3(), qe = new THREE.Quaternion();
   const cp = new THREE.Vector3(), cq = new THREE.Quaternion(), pq = new THREE.Quaternion();
   const turnBy = new THREE.Quaternion(), spinBy = new THREE.Vector3();
@@ -780,7 +939,8 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
       e.body.setLinvel({ x: 0, y: 0, z: 0 }, true); e.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
       updateMass(e);
       e.mode = 'hand';
-      e.hand = { pos: pos.clone(), quat: quat.clone(), vel: new THREE.Vector3(), spin: new THREE.Vector3(), t: performance.now() };
+      e.hand = { pos: pos.clone(), quat: quat.clone(), vel: new THREE.Vector3(), spin: new THREE.Vector3(), push: new THREE.Vector3(),
+        at: pos.clone(), turn: quat.clone(), best: 9, calm: 0, t: performance.now() };
       e.ipOk = false; e.moved = true; e.handShow = 0; e.handTouch = false; e.handDraw = null;
     }
     // The hand's own velocity, from one frame to the next, lightly smoothed.
@@ -815,9 +975,26 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
       return;
     }
     const touch = e.handTouch;
+    // Pressed against something with the hand at rest: once it gets no closer it stays put.
+    const h = e.hand;
+    if (!touch || h.pos.distanceToSquared(h.at) > 1.6e-5 || Math.abs(h.quat.dot(h.turn)) < .99995) {
+      h.calm = 0; h.best = 9; h.at.copy(h.pos); h.turn.copy(h.quat);   // the hand moved
+    } else if (want.length() < h.best - .001) { h.best = want.length(); h.calm = 0; }
+    else if (++h.calm > 12) {
+      e.body.setLinvel({ x: 0, y: 0, z: 0 }, true); e.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      return;
+    }
     // In contact, a hand moves slowly: no flick when it slips past an obstacle. It
     // still pushes with at least fTouch newtons, however light the thing it holds.
     want.multiplyScalar(HAND.kp).add(e.hand.vel).clampLength(0, touch ? HAND.vtouch : HAND.vmax);
+    // Against something that will not move it rests with a light press and slides along it.
+    // Driving into it every step, with the engine pushing back, made it tremble.
+    if (touch) for (let i = 0; i < 3; i++) for (const n of e.walls) {
+      const into = want.dot(n);
+      if (into < -HAND.press) want.addScaledVector(n, -into - HAND.press);
+    }
+    // Wedged between two faces it would swing from one to the other: ease the push.
+    if (touch) want.copy(e.hand.push.lerp(want, .2)); else e.hand.push.copy(lv);
     dv.set(want.x - lv.x, want.y - lv.y, want.z - lv.z);
     const gap = dv.length();
     const soft = touch ? Math.min(1, Math.max(HAND.softTouch, HAND.fTouch * STEP / (m * Math.max(gap, 1e-6)))) : HAND.soft;
@@ -835,21 +1012,25 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
   function nudge(e) {
     const touched = new Set();
     let contact = false;
+    e.walls = [];   // normals, towards e, of the contacts that will not give way
     for (const p of e.parts) {
       if (!p.collider.isEnabled()) continue;
       world.contactPairsWith(p.collider, (c2) => {
         const o = byCollider.get(c2.handle);
         if (!o || o === e) return;
-        world.contactPair(p.collider, c2, (m) => {
+        world.contactPair(p.collider, c2, (m, flipped) => {
           if (m.numContacts() < 1) return;
           contact = true;
+          const push = o !== 'static' && canBePushed(o);
+          if (!push && o.mode !== 'dynamic') e.walls.push(new THREE.Vector3().copy(m.normal()).multiplyScalar(flipped ? 1 : -1));
           if (o === 'static') return;
           o.handTick = tick;
-          if (canBePushed(o)) touched.add(o);
+          if (push) touched.add(o);
         });
       });
     }
-    e.handTouch = contact;
+    e.lastTouch = contact ? 6 : Math.max(0, (e.lastTouch || 0) - 1);   // round a corner it loses contact for a step or two
+    e.handTouch = e.lastTouch > 0;
     for (const o of touched) release(o.name);
   }
   // Draw a body between its last two fixed steps (alpha), in its parent's frame.
@@ -918,9 +1099,9 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
       e.mode = 'rest';
     } else follow(e.name);
   }
-  // Every loose prop back where it started, whole. The tools are the game's to put back.
+  // Every loose prop back where it started. What broke stays broken. The tools are the game's to put back.
   function reset() {
-    for (const e of entries.values()) if (e.kind === 'prop') putHome(e);
+    for (const e of entries.values()) if (e.kind === 'prop' && !e.broken) putHome(e);
     ignore.clear();
     for (const pair of initialOverlaps) ignore.add(pair);
     initialSupports();
@@ -929,6 +1110,19 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
   /* ---- Impacts and breaking --------------------------------------------------- */
   // Fragments are ordinary dynamic bodies colliding with the kitchen and tools.
   // A separate collision group avoids a contact storm inside the unseparated shell.
+  const STOP={x:0,y:0,z:0}, pinned=new Set();
+  function unpin(dt) {
+    for (const e of entries.values()) {
+      if (!(e.mode === 'hand' || (e.mode === 'dynamic' && !e.body.isSleeping()) || (e.mode === 'follow' && e.moving && !e.guided))) continue;
+      const c = e.body.translation(), lv = e.body.linvel(), reach = e.radius + .06 + 3 * dt * Math.hypot(lv.x, lv.y, lv.z);
+      for (const f of pinned) {
+        const t = f.body.translation();
+        if (Math.hypot(t.x - c.x, t.y - c.y, t.z - c.z) > reach + f.radius) continue;
+        f.pinned = false; pinned.delete(f);
+        f.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+      }
+    }
+  }
   const fragmentWorld={
     transporting(name) {
       const e = entries.get(name);
@@ -961,40 +1155,73 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
       if(!hit)return null;
       return {point:ray.pointAt(hit.timeOfImpact),normal:hit.normal};
     },
-    fragment(mesh,velocity,spin,glass){
-      const attr=mesh.geometry.attributes.position, pts=[];
-      for(let i=0;i<attr.count;i+=Math.max(1,Math.floor(attr.count/96))) pts.push(attr.getX(i),attr.getY(i),attr.getZ(i));
+    // Everything here that a blow can break, for its pieces to be cut beforehand.
+    breakables(){
+      return [...entries.values()].filter(e=>e.mat.breaks && ['glass','ceramic','pottery'].includes(e.matName))
+        .map(e=>({object:e.node,glass:e.matName==='glass'}))
+        .concat(k.nodes.Kitchen_Grinder_HopperGlass ? {object:k.nodes.Kitchen_Grinder_HopperGlass,glass:true} : []);
+    },
+    // The outline of a piece: its furthest points all around, as a ready convex mesh.
+    hull(mesh){
+      const around=outermost(mesh.geometry.attributes.position.array,SPARSE);
+      const desc=RAPIER.ColliderDesc.convexHull(new Float32Array(around));
+      if(!desc)return null;
+      const c=world.createCollider(desc.setSensor(true));
+      c.clearShapeCache();                 // ask the engine for the hull it made, not for the points
+      const shape=c.shape;
+      const out={vertices:shape.vertices.slice(),indices:shape.indices?.slice()};
+      world.removeCollider(c,false);
+      return out.indices?.length?out:null;
+    },
+    fragment(mesh,velocity,spin,glass,hull){
+      const attr=mesh.geometry.attributes.position;
       const half=mesh.geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(.5);
-      // Include the extremities even on shards with densely tessellated lips.
-      for(const axis of ['x','y','z']){
-        let lo=0,hi=0;
-        const coord=axis==='x'?0:axis==='y'?1:2;
-        for(let i=1;i<attr.count;i++){
-          if(attr.getComponent(i,coord)<attr.getComponent(lo,coord))lo=i;
-          if(attr.getComponent(i,coord)>attr.getComponent(hi,coord))hi=i;
-        }
-        for(const i of [lo,hi])pts.push(attr.getX(i),attr.getY(i),attr.getZ(i));
-      }
-      const shape=RAPIER.ColliderDesc.convexHull(new Float32Array(pts)) ||
+      const outline=hull?.vertices ?? new Float32Array(outermost(attr.array,SPARSE));
+      const shape=(hull && RAPIER.ColliderDesc.convexMesh(hull.vertices,hull.indices)) ||
+        RAPIER.ColliderDesc.convexHull(outline) ||
         RAPIER.ColliderDesc.cuboid(Math.max(.001,half.x),Math.max(.001,half.y),Math.max(.001,half.z));
       const p=mesh.position;
-      const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z)
+      const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(mesh.quaternion)
         .setLinvel(velocity.x,velocity.y,velocity.z).setAngvel(spin)
         .setLinearDamping(.26).setAngularDamping(1.65).setCcdEnabled(true));
       world.createCollider(shape.setDensity(glass?2200:1750).setFriction(glass?.54:.76)
         .setRestitution(glass?.29:.14).setCollisionGroups(0x00020001),body);
-      let quiet=0;
-      const rec={body,t:new THREE.Vector3(),r:new THREE.Quaternion(),ok:false};
+      let quiet=0,still=0,busy=0,turns=0,nap=0;
+      const spot=new THREE.Vector3(),way=new THREE.Quaternion(),home=new THREE.Vector3(Infinity,0,0);
+      const rec={body,t:new THREE.Vector3(),r:new THREE.Quaternion(),ok:false,
+        skin:outline,radius:half.length(),comY:p.y,pinned:false};
       frags.add(rec);
-      return {sync(dt){
+      return {awake:()=>!rec.pinned&&!body.isSleeping(),sync(dt){
         const bt=body.translation(),br=body.rotation();
         mesh.position.set(bt.x,bt.y,bt.z);mesh.quaternion.set(br.x,br.y,br.z,br.w);
         if(rec.ok && !body.isSleeping()){mesh.position.lerpVectors(rec.t,mesh.position,alpha);mesh.quaternion.slerpQuaternions(rec.r,nowR.copy(mesh.quaternion),alpha);}
-        if(body.isSleeping())return;
+        if(rec.pinned)return;
+        // They doze off for an instant between two pushes: only a real rest counts as one.
+        if(body.isSleeping()){nap+=dt;if(nap>1){busy=turns=0;home.setX(Infinity);}return;}
+        nap=0;
         const v=body.linvel(),w=body.angvel();
         quiet=Math.hypot(v.x,v.y,v.z)<.024 && Math.hypot(w.x,w.y,w.z)<.78 ? quiet+dt : 0;
-        if(quiet>.32)body.sleep();
-      },dispose(){frags.delete(rec);world.removeRigidBody(body);}};
+        // A piece balancing on two corners trembles in place without ever slowing down.
+        if(spot.distanceToSquared(bt)>4e-6||Math.abs(way.dot(nowR.set(br.x,br.y,br.z,br.w)))<.9998){
+          spot.copy(bt);way.copy(nowR);still=0;
+        }else still+=dt;
+        if(quiet>.32||still>.6)body.sleep();
+        // Pieces caught inside or under a tool are pushed back and forth for ever. One that
+        // has been awake for four seconds without getting anywhere is pinned where it is,
+        // until something comes near it (see unpin).
+        busy+=dt;
+        if(busy>2){
+          busy=0;
+          if(home.distanceToSquared(bt)<.0036&&++turns>1){body.setBodyType(RAPIER.RigidBodyType.Fixed,false);rec.pinned=true;pinned.add(rec);return;}
+          home.copy(bt);
+        }
+        // Squeezed through the floor or a wall by something heavy: back inside.
+        if(bt.y<room.min.y-.03||bt.x<room.min.x||bt.x>room.max.x||bt.z<room.min.z||bt.z>room.max.z){
+          body.setTranslation({x:THREE.MathUtils.clamp(bt.x,room.min.x+.05,room.max.x-.05),
+            y:Math.max(bt.y,room.min.y+.03),z:THREE.MathUtils.clamp(bt.z,room.min.z+.05,room.max.z-.05)},true);
+          body.setLinvel(STOP,true);rec.comY=room.min.y+.03;
+        }
+      },dispose(){frags.delete(rec);pinned.delete(rec);world.removeRigidBody(body);}};
     },
   };
   k.fx.shatter?.setPhysics?.(fragmentWorld);
@@ -1123,30 +1350,106 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
     }
   }
 
-  // Stopped: hold it where it is (a prop) until something touches it again.
-  function settle(e) {
-    const supports=new Set();
-    let grounded=false;
-    const filter=obstacles(e);
-    for(const {collider} of e.parts){
-      const hit=world.castShape(collider.translation(),collider.rotation(),DOWN,collider.shape,
-        0,.0018,true,undefined,undefined,undefined,e.body,filter);
-      if(!hit || hit.normal1.y<.15)continue;
-      grounded=true;
-      const under=byCollider.get(hit.collider.handle);
-      if(under && under!=='static')supports.add(under);
+  // A corner coming down fast can be below the worktop for a step before the engine pushes it
+  // back. Nothing is ever drawn there: lift it out at once.
+  function level(e) {
+    const t = e.body.translation(), r = e.body.rotation(), centre = e.body.worldCom();
+    // Where its centre was a step ago says which side it came from: a flat one falling fast
+    // can have its centre through as well.
+    const from = Math.max(centre.y, e.comY ?? -Infinity);
+    e.comY = centre.y;
+    let lift = 0;
+    for (const top of tops) {
+      if (from < top.y || t.y - e.radius > top.y || t.x + e.radius < top.x0 || t.x - e.radius > top.x1 || t.z + e.radius < top.z0 || t.z - e.radius > top.z1) continue;
+      nowR.set(r.x, r.y, r.z, r.w);
+      for (let i = 0; i < e.skin.length; i += 3) {
+        v.fromArray(e.skin, i).applyQuaternion(nowR).add(t);
+        const deep = top.y - v.y;
+        if (deep > lift && deep < .06 && v.x > top.x0 + .002 && v.x < top.x1 - .002 && v.z > top.z0 + .002 && v.z < top.z1 - .002) lift = deep;
+      }
     }
-    if(!grounded || [...supports].some(o=>o.mode==='dynamic')){
-      e.still=0;e.body.wakeUp();return;
-    }
-    e.supports=[...supports];
-    e.resting = true;
+    if (lift < .0012) return;
+    e.body.setTranslation({ x: t.x, y: t.y + lift - .0004, z: t.z }, false);
+    e.comY += lift;
+    const lv = e.body.linvel();
+    if (lv.y < 0) e.body.setLinvel({ x: lv.x, y: 0, z: lv.z }, false);
+  }
+  // Still: it has not left a 2.5 mm, 2 degree neighbourhood for a moment. What only rocks in
+  // place loses its spin (real things roll with resistance, the engine's do not).
+  function calm(e) {
     const t = e.body.translation(), r = e.body.rotation();
-    e.node.position.set(t.x, t.y, t.z);
-    e.node.quaternion.set(r.x, r.y, r.z, r.w);
-    e.mode = e.kind === 'prop' ? 'rest' : 'follow';    // a tool stays put until the game moves it
-    e.body.setBodyType(KIN, true);
-    if (!e.settleSent) { e.settleSent = true; onSettle?.(e.name); }
+    nowR.set(r.x, r.y, r.z, r.w);
+    const lv = e.body.linvel(), av = e.body.angvel();
+    // Slow rolling, spinning and rocking on the spot run down in a second, not in five. The
+    // middle of something tall, like a stool, moves faster for the same rocking.
+    if (lv.x * lv.x + lv.y * lv.y + lv.z * lv.z < .03 + .16 * e.radius * e.radius && !e.body.isSleeping()) {
+      e.body.setLinvel({ x: lv.x * .975, y: lv.y, z: lv.z * .975 }, false);
+      e.body.setAngvel({ x: av.x * .96, y: av.y * .96, z: av.z * .96 }, false);
+    }
+    // Something heavy lying on several of its parts can tremble for ever, and creep along the
+    // floor by it. After more than a second within 4 cm and 5 degrees it counts as stopped:
+    // what really rolls turns far more than that, and what really slides goes further.
+    if (e.nearAt.distanceToSquared(t) > 1.6e-3 || Math.abs(e.nearQ.dot(nowR)) < .99905) {
+      e.nearAt.copy(t); e.nearQ.copy(nowR); e.near = 0;
+    } else e.near += STEP;
+    const tired = e.near > 1.2;
+    if (e.stillAt.distanceToSquared(t) > 6.25e-6 || Math.abs(e.stillQ.dot(nowR)) < .99985) {
+      e.stillAt.copy(t); e.stillQ.copy(nowR);
+      if (!tired) { e.still = 0; return; }
+    }
+    e.still += STEP;
+    if ((e.still < .15 && !tired) || e.body.isSleeping()) return;
+    e.body.setLinvel({ x: lv.x * .9, y: lv.y, z: lv.z * .9 }, false);
+    e.body.setAngvel({ x: av.x * .82, y: av.y * .82, z: av.z * .82 }, false);
+  }
+  // Everything loose that touches it, directly or through others: a bowl and its apples come
+  // to rest together. One by one, each waited for the other for ever.
+  function pile(e) {
+    const group = new Set([e]);
+    for (const m of group) for (const p of m.parts) {
+      if (!p.collider.isEnabled()) continue;
+      world.contactPairsWith(p.collider, (c2) => {
+        const o = byCollider.get(c2.handle);
+        if (!o || o === 'static' || group.has(o) || (o.mode !== 'dynamic' && o.mode !== 'hand')) return;
+        world.contactPair(p.collider, c2, (c) => { if (c.numContacts()) group.add(o); });
+      });
+    }
+    return group;
+  }
+  // Stopped: hold it where it is until something touches it again.
+  function settle(e) {
+    const group = pile(e);
+    for (const m of group) if (m.mode !== 'dynamic' || m.still < .4) return;
+    const under = new Map();
+    for (const m of group) {
+      const supports = new Set(), filter = obstacles(m);
+      let grounded = false;
+      for (const { collider } of m.parts) {
+        if (!collider.isEnabled()) continue;
+        const hit = world.castShape(collider.translation(), collider.rotation(), DOWN, collider.shape,
+          0, .0018, true, undefined, undefined, undefined, m.body, filter);
+        if (!hit || hit.normal1.y < .15) continue;
+        grounded = true;
+        const o = byCollider.get(hit.collider.handle);
+        if (o && o !== 'static') supports.add(o);
+      }
+      // Wedged with nothing straight below: give it a second before taking its word for it.
+      if ((!grounded && m.still < 1.2) || [...supports].some((o) => o.mode === 'dynamic' && !group.has(o))) return;
+      under.set(m, supports);
+    }
+    for (const [m, supports] of under) {
+      // Two that lean on each other: only the lower one holds the other up.
+      m.supports = [...supports].filter((o) => !(under.get(o)?.has(m) && o.body.translation().y > m.body.translation().y));
+      m.resting = true;
+      const t = m.body.translation(), r = m.body.rotation();
+      m.node.position.set(t.x, t.y, t.z);
+      m.node.quaternion.set(r.x, r.y, r.z, r.w);
+      m.lastPos.copy(t); m.lastQuat.copy(r);
+      m.mode = m.kind === 'prop' ? 'rest' : 'follow';    // a tool stays put until the game moves it
+      m.body.setBodyType(KIN, true);
+      m.prevVel.set(0, 0, 0);
+      if (!m.settleSent) { m.settleSent = true; onSettle?.(m.name); }
+    }
   }
 
   /* ---- The loop ----------------------------------------------------------------- */
@@ -1191,7 +1494,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
   let loadTimer=0, acc = 0;
   function step(dt) {
     tick++;
-    acc = Math.min(acc + dt, STEP * 4);
+    acc = Math.min(acc + Math.max(0, dt), STEP * 4);
     loadTimer-=dt;
     for(const e of variableLoads){
       if(!e.broken && (FILL_MASS[e.name] || loadTimer<=0))updateMass(e);
@@ -1223,6 +1526,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
       e.body.setNextKinematicTranslation(v);
       e.body.setNextKinematicRotation(q);
     }
+    if (pinned.size) unpin(dt);
     let n = 0;
     while (acc >= STEP && n < 3) {
       for (const e of entries.values()) {
@@ -1236,27 +1540,34 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
         const t = f.body.translation(), r = f.body.rotation();
         f.t.set(t.x, t.y, t.z); f.r.set(r.x, r.y, r.z, r.w); f.ok = true;
       }
-      for (const e of entries.values()) if (e.mode === 'dynamic') sweepBreak(e);
-      world.step(events, hooks);
-      events.drainCollisionEvents((h1, h2, started) => { if (started) impact(h1, h2); });
+      let loose = [...frags].some((f) => !f.pinned && !f.body.isSleeping());
+      for (const e of entries.values()) if (e.mode === 'dynamic') { loose = true; sweepBreak(e); }
+        else if (e.mode === 'hand') loose = true;
+      const fine = loose ? FINE : 1;
+      world.timestep = STEP / fine;
+      for (let j = 0; j < fine; j++) {
+        if (j) for (const e of entries.values()) if (e.mode === 'dynamic' || e.mode === 'hand') e.prevVel.copy(e.body.linvel());
+        world.step(events, hooks);
+        events.drainCollisionEvents((h1, h2, started) => { if (started) impact(h1, h2); });
+      }
+      for (const e of entries.values()) if (e.mode === 'dynamic') { level(e); calm(e); }
+      for (const f of frags) if (!f.pinned && !f.body.isSleeping()) level(f);
       acc -= STEP; n++;
     }
     alpha = Math.min(1, acc / STEP);
     // physics moves the rest
     for (const e of entries.values()) {
-      if(e.resting && e.kind === 'tool') k.fx.shatter?.tip?.(e.name,dt,v.set(0,0,0));
+      // Lying on its side, it goes on running out. The cinnamon only falls while the jar moves.
+      if(e.resting && e.name !== 'Kitchen_CinnamonJar') k.fx.shatter?.tip?.(e.name,dt,v.set(0,0,0));
       if (e.mode === 'hand') { writeHand(e, dt); continue; }
       if (e.mode !== 'dynamic') continue;
-      if (e.body.isSleeping()) { settle(e); continue; }
       const t = e.body.translation();
       writeNode(e);
       k.fx.shatter?.tip?.(e.name,dt,e.prevVel);
       if (!e.moved) { e.moved = true; hideShadows(e); }
       // Out of the room (it should not happen): back home.
       if (t.y < room.min.y - 1) { putHome(e); onSettle?.(e.name); continue; }
-      const lv = e.body.linvel();
-      const av = e.body.angvel();
-      if (Math.hypot(lv.x, lv.y, lv.z) < 0.03 && Math.hypot(av.x, av.y, av.z) < 0.3) { e.still += dt; if (e.still > 0.5) settle(e); } else e.still = 0;
+      if (n && e.still > .4) settle(e);
     }
     // Overlapping pairs that have come apart collide again
     if (ignore.size) {
@@ -1272,7 +1583,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
 
   // Public interface used by game.js and the kitchen test harness.
   return {
-    step, follow, hold, place, placement, limitGrip, releasePoint, release, revive, reset, breakIt: (name) => { const e = entries.get(name); if (e) breakIt(e, e.node.getWorldPosition(new THREE.Vector3()), 9); },
+    step, follow, hold, place, placement, limitGrip, fits, releasePoint, release, revive, reset, breakIt: (name) => { const e = entries.get(name); if (e) breakIt(e, e.node.getWorldPosition(new THREE.Vector3()), 9); },
     isProp: (name) => entries.get(name)?.kind === 'prop',
     has: (name) => entries.has(name),
     entry: (name) => entries.get(name),
@@ -1281,6 +1592,9 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating }
     stats: () => ({ props: [...entries.values()].filter((e) => e.kind === 'prop').length, tools: [...entries.values()].filter((e) => e.kind === 'tool').length, staticTris, ignored: ignore.size,
       broken: [...entries.values()].filter((e) => e.broken).map((e) => e.name), breaks: breakLog.slice(),
       awake: [...entries.values()].filter((e) => e.mode === 'dynamic' && !e.body.isSleeping()).map((e) => e.name) }),
+    // What a blow can break, and the pieces that come off whole when it does.
+    breakables: () => fragmentWorld.breakables(),
+    apart: () => new Set([...entries.values()].map((e) => e.node)),
     world,
   };
 }

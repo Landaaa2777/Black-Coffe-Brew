@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {V,group,box,cyl,ring,shade,finish,label,smooth} from './wares.js';
+import {V,group,box,cyl,ring,shade,finish,label,smooth,curve} from './wares.js';
 import {iceGlass} from './ice.js';
 
 export function createCooler(k,fx,M,sound){
@@ -11,15 +11,23 @@ export function createCooler(k,fx,M,sound){
   const inner=finish(0x252729,.58,.28);
   const trim=finish(0x939ba0,.89,.21);
   const lamp=new T.MeshBasicMaterial({color:0xd8f6ff});
-  box(fridge,black,.77,1.955,.50,0,1.012,-.051,.024);
+  // The right half is hollow behind its door, so the jar really goes in and the door
+  // closes in front of it: solid left half, then back, side, top and floor of the cavity.
+  box(fridge,black,.394,1.955,.50,-.188,1.012,-.051,.024);
+  box(fridge,black,.40,1.955,.16,.185,1.012,-.221,.02);
+  box(fridge,black,.02,1.955,.50,.375,1.012,-.051,.008);
+  box(fridge,black,.40,.60,.50,.185,.3345,-.051,.02);
+  box(fridge,black,.40,.05,.50,.185,1.9645,-.051,.02);
   box(fridge,inner,.751,.09,.54,0,.047,-.01,.009);
   shade(fridge,1.24,1.04,0,.002,.04);
   box(fridge,front,.766,.56,.141,0,.335,.247,.016);
   box(fridge,inner,.695,.041,.018,0,.57,.318,.009);
   box(fridge,metal,.686,.019,.034,0,.594,.331,.007);
   const door=group(fridge,.38,.62,.214);
-  box(fridge,M.enamel,.343,1.28,.026,.188,1.286,.201,.006);
-  for(const y of [.766,.995,1.255,1.547,1.789])box(fridge,trim,.35,.009,.099,.19,y,.249,.004);
+  box(fridge,M.enamel,.355,1.302,.01,.187,1.287,-.136,.003);
+  for(const x of [.0115,.362])box(fridge,M.enamel,.006,1.302,.33,x,1.287,.03,.002);
+  for(const y of [.638,1.936])box(fridge,M.enamel,.355,.006,.33,.187,y,.03,.002);
+  for(const y of [.766,.995,1.255,1.547,1.789])box(fridge,trim,.346,.009,.28,.187,y,.02,.004);
   box(door,front,.377,1.36,.122,-.19,.685,.051,.016);
   box(door,metal,.027,.765,.036,-.349,.706,.141,.012);
   label(door,'B R E W    /   0 4',.172,.035,-.181,1.167,.113,'#433e35','#d6cfc2');
@@ -45,18 +53,31 @@ export function createCooler(k,fx,M,sound){
   const unit=iceGlass(fx,M,k.fx.waterPass,sound,k.fx.budget);
   const {cup}=unit;
   nodes.IceGlass=cup;
-  const home=fridge.localToWorld(V(-.192,.954,.317)),island=V(-.388,.92,.426);
-  const destination=fridge.localToWorld(V(.19,1.001,.255));
+  // Turn 25: the glass goes to the counter beside the refrigerator, where the cold
+  // brew and Kyoto kits stand. Every trip swings out in front of the fridge
+  // (approach), clear of its side and of the open door, instead of cutting through.
+  const home=fridge.localToWorld(V(-.192,.954,.317)),spot=V(2.11,.92,.40);
+  const destination=fridge.localToWorld(V(.19,1.001,.06));
+  const approach=fridge.localToWorld(V(.19,1.06,.9));
+  const h1=V(),h2=V(),level=new T.Quaternion();
+  // Bézier handles for a trip from a to b around the front of the fridge.
+  function around(a,b,rise=.2){
+    const y=Math.max(a.y,b.y)+rise;
+    return [h1.set(approach.x,y,a.z),h2.set(approach.x,y,b.z)];
+  }
+  function path(out,a,b,t,rise){const [p,q]=around(a,b,rise);return curve(out,a,p,q,b,t);}
   let pending=null,docked=true;
   function reset(){
-    unit.reset();docked=true;cup.position.copy(home);cup.quaternion.identity();
+    unit.reset();docked=true;if(cup.parent!==fx)fx.add(cup);cup.position.copy(home);cup.quaternion.identity();
     door.rotation.y=0;pending=null;
   }
-  function carry(p){cup.position.lerpVectors(home,island,p);cup.position.y+=.277*Math.sin(p*Math.PI);}
+  function carry(p,from=home,to=spot){path(cup.position,from,to,p);}
   function run(id,done,amount=215){
     if(pending)return;
     if(id==='IceGlass'){
-      pending={id,duration:1.62,finish(){docked=!docked;done();}};
+      // From wherever the glass stands (the spot, or beside a kit after straining).
+      const from=cup.position.clone(),to=docked?spot.clone():home.clone();
+      pending={id,duration:1.62,from,to,finish(){docked=!docked;done();}};
     }else if(!docked){
       done('Return the glass to the fridge first.');return;
     }else if(id==='CubedIce'){
@@ -83,7 +104,11 @@ export function createCooler(k,fx,M,sound){
           unit.add(dose);a.volume-=dose;
           if(a.volume<=0){a.wet=false;k.fx.pour.stop();sound.pour(false);}
         }
-      }else carry(docked?smooth(a.time/a.duration):1-smooth(a.time/a.duration));
+      }else{
+        const u=smooth(a.time/a.duration);
+        carry(u,a.from,a.to);
+        if(a.turn)cup.quaternion.copy(a.turn).slerp(level,Math.min(1,u*2));
+      }
       if(a.time>=a.duration){
         if(a.id==='ColdWater'){k.fx.pour.stop();sound.pour(false);}
         pending=null;a.finish();
@@ -92,6 +117,13 @@ export function createCooler(k,fx,M,sound){
     unit.update(dt);
   }
   reset();
-  return {door,unit,home,destination,update,reset,run,carry,
+  // In the player's hand, and back to the bay of the dispenser (turn 27).
+  function take(){docked=false;sound.click();}
+  function putBack(done){
+    fx.attach(cup);
+    pending={id:'IceGlass',time:0,duration:.95,from:cup.position.clone(),to:home.clone(),turn:cup.quaternion.clone(),
+      finish(){docked=true;sound.place('glass');done?.();}};
+  }
+  return {door,unit,home,spot,destination,approach,around,path,update,reset,run,carry,take,putBack,
     get docked(){return docked;},set docked(v){docked=v;},stats:unit.stats};
 }

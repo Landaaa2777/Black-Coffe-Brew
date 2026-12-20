@@ -1,5 +1,15 @@
 import { createSurface } from './surface.js';
 import { createAeration, shakeDetector } from './aeration.js';
+import { vessels, MOKA_BASE } from './spill.js';
+import { PURE, DOSE, DRINK_GLSL, drinkUniforms, showLook, mixture, copyMix, stirIn, kindOf, makeLook, lookOf } from './blend.js';
+
+// What the recipes and the kitchen itself put in each vessel.
+const BASE={Cup_Coffee:'espresso',WaterCarafe_Water:'water',MilkBottle_Milk:'milk',SyrupCaramel_Liquid:'caramel',
+  SyrupVanilla_Liquid:'vanilla',MokaPot_Water:'water',MokaPot_Coffee:'moka'};
+// Millilitres when full, and the inner radius of those that stand open to what falls from above.
+const CAPACITY=Object.fromEntries([...Object.values(vessels),MOKA_BASE].map(([id,,m3])=>[id,m3*1e6]));
+const OPEN={Cup_Coffee:.04,Mug_Coffee:.037,Server_Coffee:.034,WaterCarafe_Water:.037};
+const STEEP=2.5;          // seconds for the grounds to give two thirds of what they have
 
 // --- Liquids (Gemini, encargo 7) ---
 export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, getPreset }) {
@@ -125,9 +135,13 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
   };
 
   const states = new Map();
+  // How the shade and the reflections see a liquid: its surface and its side, up to the level.
+  const plain = (clippingPlanes,side) => new THREE.MeshNormalMaterial({clippingPlanes,side,blending:THREE.NoBlending});
+  const surfaceNormals = plain(null,THREE.DoubleSide);
   const aeration = createAeration({ fxGroup, DYNAMIC_LAYER, getPreset });
   // The glass pass uses the very same world-space cut as the liquid mesh.
   const waterPlane = new THREE.Vector4(0,0,0,-1);
+  const planes = {WaterCarafe_Water:waterPlane,Server_Coffee:waterPlane.clone(),FrenchPress_Coffee:waterPlane.clone()};
   const _worldPos = new THREE.Vector3();
   const _transpose = new THREE.Matrix3();
   const _vel = new THREE.Vector3();
@@ -200,7 +214,7 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
       mat.attenuationColor.setHex(0xffefd8);
       mat.attenuationDistance = 0.012;
     }
-    mat.depthWrite = !style.transparent;
+    mat.depthWrite = kind !== 'water' && !kind.startsWith('syrup');
     // The separate wall pass refracts this fully composited liquid, including
     // the transparent amber edge. No nested three.js transmission surfaces.
     mat.transmission = 0;
@@ -210,40 +224,40 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
       mat.opacity = kind === 'water' ? 0.13 : 0.63;
     }
     const opticalLevel = {value:minY};
+    // One shader for all of them: light lost along its way through what is in the vessel.
+    const bore = Math.min(.11,2*radius), drink = drinkUniforms(), bodyOwn = {value:0};
+    mat.side = THREE.FrontSide;
+    mat.transparent = true;
+    if (kind !== 'milk') mat.color.setRGB(.8,.8,.8);
+    mat.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms,drink,{opticalLevel,fxBore:{value:bore},fxBodyOwn:bodyOwn});
+      shader.vertexShader = 'varying vec3 vLiquid;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n vLiquid = position;');
+      shader.fragmentShader = 'uniform float opticalLevel,fxBore,fxBodyOwn; varying vec3 vLiquid;\n'+DRINK_GLSL+shader.fragmentShader
+        .replace('#include <opaque_fragment>',`
+          float facing = clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+          float way = max(.004,facing*min(fxBore,.04+2.4*max(0.,opticalLevel-vLiquid.y)));
+          vec3 light = totalDiffuse/max(vec3(.02),diffuseColor.rgb);
+          float streak = inkStreaks(vLiquid);
+          vec4 drink = inkDrink(way,streak,light*vec3(.017,.037,.039)+totalSpecular*1.65+vec3(.008,.02,.025),
+            .085+.46*pow(1.-facing,3.),vec3(.68,.62,.54),light,.17+.05*light);
+          drink.rgb = drink.rgb*drink.a+totalSpecular*.75*clamp((drink.a-.5)*2.,0.,1.);
+          vec4 own = vec4(outgoingLight*diffuseColor.a,diffuseColor.a);
+          own = mix(vec4(drink.rgb,drink.a),own,fxBodyOwn);
+          outgoingLight = own.rgb/max(own.a,.001);
+          diffuseColor.a = own.a;
+          #include <opaque_fragment>`);
+    };
+    mat.customProgramCacheKey = () => 'kitchen-drink';
     if (name === 'WaterCarafe_Water') {
       mat.clearcoat=.95;
       mat.clearcoatRoughness=.045;
       mat.roughness=.042;
-      mat.color.setRGB(.21,.31,.32,THREE.SRGBColorSpace);
-      mat.onBeforeCompile = shader => {
-        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-          float incidence = clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-          float edge = pow(1.-incidence,3.);
-          diffuseColor.a = .085 + .46*edge;
-          outgoingLight = totalDiffuse*.47 + totalSpecular*1.65 + vec3(.008,.02,.025);
-          #include <opaque_fragment>`);
-      };
     }
     if (name === 'Server_Coffee' || name === 'FrenchPress_Coffee') {
-      mat.side = THREE.FrontSide;
-      mat.transparent = true;
       mat.roughness = 0.31;
       mat.envMapIntensity = .29;
       mat.clearcoat = 0.06;
-      mat.onBeforeCompile = shader => {
-        shader.uniforms.opticalLevel = opticalLevel;
-        shader.vertexShader = 'varying float vLiquidY;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-          '#include <begin_vertex>\n vLiquidY = position.y;');
-        shader.fragmentShader = 'uniform float opticalLevel; varying float vLiquidY;\n'+shader.fragmentShader;
-        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
-          float chord = abs(dot(normal,normalize(vViewPosition)));
-          float depth = max(0.,opticalLevel-vLiquidY);
-          float path = max(.004,chord*min(.11,.032+2.4*depth));
-          vec3 transmitted = exp(-vec3(29.,63.,112.)*path);
-          outgoingLight = .75*totalSpecular + mix(vec3(.012,.003,.001),vec3(.51,.185,.039),transmitted);
-          diffuseColor.a = 1.-.78*transmitted.r;
-          #include <opaque_fragment>`);
-      };
     }
     mat.needsUpdate = true;
     mesh.material = mat;
@@ -282,7 +296,8 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
       capMat.color.setHex(kind === 'crema' ? 0xffffff : 0x6e5040);
       capMat.roughness = kind === 'crema' ? 0.49 : 0.26;
     }
-    if (kind === 'coffee' || kind === 'crema') capMat.transparent = true;
+    // Any of them may be diluted later: changing this then would compile a new program.
+    capMat.transparent = true;
     if(name==='WaterCarafe_Water'){
       capMat.color.setRGB(.27,.38,.39,THREE.SRGBColorSpace);
       capMat.opacity=.46;
@@ -308,10 +323,15 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
       capMesh,
       surface,
       clipPlane,
+      bodyNormals:plain([clipPlane],THREE.FrontSide),
       opticalLevel,
-      content:null,
-      original:{body:mat.color.clone(),cap:capMat.color.clone(),bodyAlpha:mat.opacity,
-        capAlpha:capMat.opacity,roughness:capMat.roughness},
+      drink,
+      bodyOwn,
+      roughness:capMat.roughness,
+      base:PURE[BASE[name]||'coffee'],
+      mix:mixture(PURE[BASE[name]||'coffee']),     // what is in it
+      look:makeLook(),seen:makeLook(),             // the colour that gives, and the one on screen
+      stale:true,steep:0,swirl:0,own:1,
       kind,
       style,
       minY,
@@ -342,11 +362,11 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
 
   function applyFillVisibility(st) {
     const visible = st.fill > 0.003;
+    if (!visible) { st.stale=true; planes[st.name]?.set(0,0,0,-1); }
     if (!visible && st.surface.bottled) {
       aeration.clear(st);
       st.shake.reset();
       st.shaking=st.churn=st.waveDelay=0;
-      if (st.name==='WaterCarafe_Water') waterPlane.set(0,0,0,-1);
     }
     st.mesh.visible = visible;
     st.capMesh.visible = visible;
@@ -365,32 +385,101 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
     if (!st) return;
     const clamped = Math.max(0, Math.min(1, Number(value) || 0));
     if (clamped === 0) {st.fill=0;restoreContent(st);}
+    // Raised by the recipe itself: the vessel's own drink.
+    else if (clamped > st.targetFill) add(st,st.base,clamped-st.targetFill);
     st.targetFill = clamped;
     applyFillVisibility(st);
   }
+  function add(st,mix,amount){
+    if(!st.targetFill){copyMix(st.mix,mix);st.swirl=0;return;}
+    const apart=stirIn(st.mix,st.targetFill,mix,amount);
+    st.swirl=Math.min(1,st.swirl+Math.min(1,apart)*amount/st.targetFill*5);
+  }
 
   function restoreContent(st){
-    if(!st.content)return;
-    const o=st.original,cap=st.capMesh.material,body=st.mesh.material;
-    st.content=null;body.color.copy(o.body);cap.color.copy(o.cap);
-    cap.roughness=o.roughness;cap.opacity=o.capAlpha;body.opacity=o.bodyAlpha;
-    st.surface.uniforms.fxWater.value=0;
+    copyMix(st.mix,st.base);st.steep=st.swirl=0;st.stale=true;
   }
-  // Filling a previously empty coffee cup by hand must not turn water into coffee.
-  function receive(name,kind,amount){
+  // Poured in by hand: `mix` is what it carries (blend.js), or the plain `kind`. It blends by
+  // volume with what is there, so coffee darkens the water it falls into little by little.
+  function receive(name,kind,amount,mix=PURE[kind]||PURE.water){
     const st=states.get(name);
     if(!st||amount<=0)return 0;
     const taken=Math.min(amount,1-st.targetFill);
     if(taken<=0)return 0;
-    if(!st.targetFill)st.content=kind;
-    if(st.content==='water' && kind==='water'){
-      const cap=st.capMesh.material;
-      st.mesh.material.color.setHex(0x9db9bc);st.mesh.material.opacity=.2;
-      cap.color.setHex(0x8caeb2);cap.opacity=.36;cap.roughness=.052;
-      st.surface.uniforms.fxWater.value=1;
-    }else if(kind!=='water'&&st.content==='water')restoreContent(st);
-    setFill(name,st.targetFill+taken);
+    add(st,mix,taken);
+    st.targetFill+=taken;
+    applyFillVisibility(st);
     return taken;
+  }
+  // Grounds under the water give their coffee to it, and the water changes colour.
+  let grounds=null;
+  const PRESS='FrenchPress_Coffee';
+  function infuse(st,dt){
+    if(st.name===PRESS)st.steep=(grounds?.('FrenchPress')||0)*1000;
+    if(st.steep<.05)return;
+    const ml=st.targetFill*CAPACITY[st.name],goal=Math.min(1.5,st.steep/ml/DOSE);
+    if(goal<=st.mix.coffee)return;
+    const gained=(goal-st.mix.coffee)*(1-Math.exp(-dt/STEEP));
+    st.mix.coffee+=gained;
+    st.swirl=Math.max(st.swirl,Math.min(.8,(goal-st.mix.coffee)*.9));
+  }
+  // A grain of ground coffee falling through the surface of an open vessel stays in it.
+  function swallow(from,to,grams){
+    for(const st of states.values()){
+      if(st.name===PRESS||!st.mesh.visible||st.fill<.01||!OPEN[st.name])continue;
+      const y=st.capMesh.matrixWorld.elements[13]+st.minY+st.fill*st.height;
+      if(from.y<y||to.y>y)continue;
+      _impact.copy(to);st.mesh.worldToLocal(_impact);
+      if(Math.hypot(_impact.x,_impact.z)>OPEN[st.name])continue;
+      let hidden=false;
+      for(let o=st.mesh;o;o=o.parent)if(!o.visible)hidden=true;
+      if(hidden)continue;
+      st.steep+=grams;
+      return true;
+    }
+    return false;
+  }
+  // The colour on the screen follows what is in the vessel, a moment behind.
+  function tint(st,dt){
+    infuse(st,dt);
+    const {mix,base,look,seen,drink,surface:{uniforms}}=st,f=st.stale?1:1-Math.exp(-dt*4.2);
+    st.stale=false;
+    lookOf(mix,look);
+    seen.absorb.lerp(look.absorb,f);seen.tone.lerp(look.tone,f);seen.cloud+=(look.cloud-seen.cloud)*f;
+    st.swirl*=Math.exp(-dt*.62);
+    const strange=Math.max(Math.abs(mix.milk-base.milk),Math.abs(mix.caramel-base.caramel),Math.abs(mix.vanilla-base.vanilla));
+    // Bottles show their own look only while nothing else is in them; coffee down to a point.
+    let own=1-THREE.MathUtils.smoothstep(strange,0,.06);
+    if(base.coffee)own*=THREE.MathUtils.smoothstep(mix.coffee/base.coffee,.42,.92);
+    else own*=1-THREE.MathUtils.smoothstep(mix.coffee,0,.03);
+    if(st.name===PRESS&&st.steep>.05)own=Math.max(own,.85*THREE.MathUtils.smoothstep(mix.coffee,.05,.5));
+    st.own+=(own-st.own)*f;
+    for(const u of [uniforms,drink]){
+      showLook(u,seen);
+      u.fxSwirl.value=st.swirl;u.fxClock.value=uniforms.fxTime.value;
+    }
+    uniforms.fxOwn.value=st.own;
+    st.bodyOwn.value=base.milk?st.own:0;
+    st.capMesh.material.roughness=THREE.MathUtils.lerp(.052,st.roughness,Math.max(st.own,Math.min(1,seen.absorb.y/40),seen.cloud));
+  }
+  // Coffee and milk hide what is behind them, also for the shade in the corners and the
+  // reflections: without this the base of the press and the foot of its handle showed through.
+  function drawNormals(renderer,camera) {
+    const auto=renderer.autoClear;
+    renderer.autoClear=false;
+    for (const st of states.values()) {
+      if(st.fill<=.003||Math.max(st.seen.absorb.y/24,st.seen.cloud/.6)<1)continue;
+      let shown=true;
+      for(let o=st.mesh.parent;o;o=o.parent)shown&&=o.visible;
+      if(!shown)continue;
+      for(const [mesh,normals] of [[st.mesh,st.bodyNormals],[st.capMesh,surfaceNormals]]){
+        const {material,visible}=mesh;
+        mesh.material=normals;mesh.visible=true;
+        renderer.render(mesh,camera);
+        mesh.material=material;mesh.visible=visible;
+      }
+    }
+    renderer.autoClear=auto;
   }
   function getFill(name) {
     const st = states.get(name);
@@ -489,6 +578,7 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
       st.surface.uniforms.fxDepth.value = st.height * st.fill;
       applyFillVisibility(st);
       if (!mesh.visible) continue;
+      tint(st,step);
 
       // 3. Normal de la superficie libre en espacio mundo (gravedad + muelle de oleaje)
       _worldNormal.set(
@@ -524,7 +614,7 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
       }
       clipPlane.normal.copy(_worldNormal).negate();
       clipPlane.constant = _worldNormal.dot(_surfaceWorld);
-      if (st.name==='WaterCarafe_Water') waterPlane.set(-_worldNormal.x,-_worldNormal.y,-_worldNormal.z,clipPlane.constant);
+      planes[st.name]?.set(-_worldNormal.x,-_worldNormal.y,-_worldNormal.z,clipPlane.constant);
       capMesh.matrix.copy(mesh.matrixWorld);
       capMesh.matrixWorldNeedsUpdate = true;
       for (let parent = mesh.parent; parent; parent = parent.parent) {
@@ -552,7 +642,11 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
   }
 
   return {
-    waterPlane,receive,content:name=>states.get(name)?.content,
+    planes,receive,swallow,drawNormals,
+    meshes:[...states.values()].map(st=>st.mesh),groundsIn(fn){grounds=fn;},
+    // The nearest plain kind of what is in it (nothing when it is empty), and the exact mixture.
+    content(name){const st=states.get(name);return st?.targetFill?kindOf(st.mix):null;},
+    mixture:name=>states.get(name)?.mix,
     bottleLip(name,cos,sine){return states.get(name)?.surface.bottleLip(cos,sine);},
     setFill,
     getFill,

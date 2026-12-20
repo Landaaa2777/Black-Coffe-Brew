@@ -1,6 +1,7 @@
 // Reusable shapes for the removable brewing equipment. Dimensions in metres.
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { DRINK_GLSL, drinkUniforms } from './blend.js';
 
 export const V=(...p)=>new T.Vector3(...p);
 export const clamp=(x,min=0,max=1)=>T.MathUtils.clamp(x,min,max);
@@ -43,32 +44,36 @@ export function finish(color,metalness=0,roughness=.32,extra={}){
 }
 // Beer–Lambert tint and a narrow Fresnel highlight for a single liquid boundary.
 // Draw before the glass walls so overlapping, transparent shells retain colour.
+// In a tipped vessel the liquid stays level: `cut` is the height of its surface in the world.
+// What is above it is left out, and the far wall seen through the cut is shaded as the surface.
 export function drink(){
-  return new T.ShaderMaterial({transparent:true,depthWrite:true,
-    uniforms:{strength:{value:0}},
+  return new T.ShaderMaterial({transparent:true,depthWrite:true,side:T.DoubleSide,forceSinglePass:true,
+    uniforms:{...drinkUniforms(),cut:{value:1e9}},
     vertexShader:`
-      varying vec3 N; varying vec3 E; varying vec3 local;
+      varying vec3 N; varying vec3 E; varying vec3 local; varying float worldY; varying float edge;
       void main(){
-        local=position;
+        local=position; edge=normal.y>.9?length(2.*uv-1.):0.; worldY=(modelMatrix*vec4(position,1.)).y;
         vec4 p=modelViewMatrix*vec4(position,1.);
         E=-p.xyz; N=normalize(normalMatrix*normal);
         gl_Position=projectionMatrix*p;
       }`,
-    fragmentShader:`
-      varying vec3 N; varying vec3 E; varying vec3 local;
-      uniform float strength;
+    fragmentShader:DRINK_GLSL+`
+      varying vec3 N; varying vec3 E; varying vec3 local; varying float worldY; varying float edge;
+      uniform float cut;
       void main(){
-        vec3 n=normalize(N);
+        if(worldY>cut||(!gl_FrontFacing&&cut>1e8))discard;
+        vec3 n=gl_FrontFacing?normalize(N):normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
         float mu=clamp(dot(normalize(E),n),0.,1.);
         float fresnel=pow(1.-mu,4.);
         vec3 d=reflect(-normalize(E),n);
         float sparkle=smoothstep(.965,.995,dot(d,normalize(vec3(-.4,.72,.48))));
         float band=smoothstep(.935,1.,abs(d.x))*.15;
         float density=clamp(.98-.8*local.y,.1,1.);
-        vec3 coffee=exp(-vec3(2.74,4.39,6.4)*density);
-        vec3 base=mix(vec3(.27,.47,.54),coffee,sqrt(strength));
-        vec3 rgb=base+vec3(.85,.92,1.)*(.18*fresnel+sparkle*.68+band);
-        gl_FragColor=vec4(rgb,clamp(.18+.81*strength+.16*fresnel,.1,.997));
+        // The cylinder is one metre high before it is scaled: worldY keeps the streaks their size.
+        vec4 c=inkDrink(.092*density*(1.-.8*pow(edge,16.)),inkStreaks(vec3(local.x,worldY,local.z)),vec3(.27,.47,.54),.18+.16*fresnel,vec3(.60,.55,.48),vec3(.90,.83,.75),vec3(1.25));
+        // Seen from above, the window lies on the still surface.
+        float sheen=gl_FrontFacing&&abs(local.y)<.499?0.:.045*pow(max(0.,dot(d,normalize(vec3(-.3,.80,.52)))),5.);
+        gl_FragColor=vec4(c.rgb+mix(vec3(.85,.92,1.),vec3(.8,.7,.6),c.a)*(.18*fresnel+sparkle*.68+band*(1.-.6*c.a))+vec3(1.,.95,.88)*sheen,min(c.a,.997));
       }`});
 }
 
@@ -103,10 +108,23 @@ export function palette(){
       diffuseColor.rgb*=.91+.13*grain+.06*cos(woodP.z*2970.+grain);
     `);
   };
-  return {glass,rim,metal,wood,copper:finish(0xcb784b,.84,.235),brass:finish(0xe9b879,.91,.19),
+  const M={glass,rim,metal,wood,copper:finish(0xcb784b,.84,.235),brass:finish(0xe9b879,.91,.19),
     black:finish(0x262526,.23,.36),enamel:finish(0xece1d2,.08,.225,{clearcoat:.7}),
     paper:finish(0xeee1c6,0,.91,{side:T.DoubleSide}),rubber:finish(0x211c1a,.01,.62),
     coffee:finish(0x451a09,0,.135,{clearcoat:1}),water:finish(0xbad4da,0,.095,{transparent:true,opacity:.29,clearcoat:1,depthWrite:false})};
+  // Named for fracture.js: when glass breaks, its steel, walnut, brass, bakelite,
+  // rubber and copper fittings come away whole instead of shattering with it.
+  const names={glass:'Kit glass',rim:'Kit glass rim',metal:'Kit steel',wood:'Kit walnut',copper:'Kit copper',
+    brass:'Kit brass',black:'Kit bakelite',enamel:'Kit enamel',paper:'Kit paper',rubber:'Kit rubber',
+    coffee:'Kit coffee',water:'Kit water'};
+  for(const [key,name] of Object.entries(names))M[key].name=name;
+  return M;
+}
+// A point on the cubic Bézier a→d with handles b and c, at t in 0..1.
+export function curve(out,a,b,c,d,t){
+  const s=1-t;
+  return out.set(0,0,0).addScaledVector(a,s*s*s).addScaledVector(b,3*s*s*t)
+    .addScaledVector(c,3*s*t*t).addScaledVector(d,t*t*t);
 }
 // Small soft contact shadow for the equipment that wasn't present at bake time.
 export function shade(p,w,d,x=0,y=.001,z=0){

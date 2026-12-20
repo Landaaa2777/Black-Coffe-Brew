@@ -258,9 +258,9 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 .kitchen__text-btn:hover { color: var(--espresso); text-decoration-color: currentColor; }
 .kitchen__text-btn:active { transform: translateY(1px); }
 .kitchen__text-btn:focus-visible, .kitchen__soon:focus-visible, .kitchen__back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.kitchen__hint { position: absolute; left: 50%; bottom: var(--space-xl); transform: translateX(-50%); max-width: calc(100% - 2 * var(--space-md)); margin: 0; padding: var(--space-xs) var(--space-md); border-radius: var(--space-xs); background: color-mix(in oklab, var(--black-coffee) 78%, transparent); color: var(--crema); font-size: var(--text-sm); text-align: center; }
+.kitchen__hint { position: absolute; left: 50%; bottom: calc(var(--space-sm) + 4.6rem); transform: translateX(-50%); max-width: calc(100% - 2 * var(--space-md)); margin: 0; padding: var(--space-xs) var(--space-md); border-radius: var(--space-xs); background: color-mix(in oklab, var(--black-coffee) 78%, transparent); color: var(--crema); font-size: var(--text-sm); text-align: center; }
 .kitchen__hint:empty { display: none; }
-.kitchen__keys { position: absolute; right: var(--space-md); bottom: var(--space-sm); margin: 0; font-size: var(--text-xs); color: color-mix(in oklab, var(--crema) 80%, transparent); }
+.kitchen__keys { position: absolute; left: calc(21rem + 2 * var(--space-md)); right: var(--space-md); bottom: var(--space-sm); margin: 0; text-align: right; font-size: var(--text-xs); color: color-mix(in oklab, var(--crema) 80%, transparent); }
 @media (pointer: coarse) { .kitchen__keys { display: none; } }
 @media (max-width: 47.99rem) {
   .kitchen__card { top: auto; bottom: var(--space-sm); left: var(--space-sm); max-height: 44%; }

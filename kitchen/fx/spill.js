@@ -1,37 +1,43 @@
 import { jetSkin } from './jet.js';
 import * as THREE from 'three';
+import { createPuddles } from './puddle.js';
+import { PURE, mixture, stirIn, kindOf, makeLook, lookOf } from './blend.js';
 
-const vessels={
-  WaterCarafe:['WaterCarafe_Water','water',.00085],MilkBottle:['MilkBottle_Milk','milk',.00048],
-  SyrupCaramel:['SyrupCaramel_Liquid','caramel',.00027],SyrupVanilla:['SyrupVanilla_Liquid','vanilla',.00027],
-  Cup:['Cup_Coffee','coffee',.000085],Mug:['Mug_Coffee','coffee',.00027],
-  V60_Server:['Server_Coffee','coffee',.00048],FrenchPress:['FrenchPress_Coffee','coffee',.00046],
-  MokaPot:['MokaPot_Coffee','coffee',.00016],
+// Liquid, kind and m³ when full. Since turn 27 the volumes are the real ones of the meshes,
+// so that what leaves one vessel is what arrives in the next (kitchen/pouring.js).
+export const vessels={
+  WaterCarafe:['WaterCarafe_Water','water',.001377],MilkBottle:['MilkBottle_Milk','milk',.000524],
+  SyrupCaramel:['SyrupCaramel_Liquid','caramel',.000484],SyrupVanilla:['SyrupVanilla_Liquid','vanilla',.000484],
+  Cup:['Cup_Coffee','coffee',.000233],Mug:['Mug_Coffee','coffee',.000319],
+  V60_Server:['Server_Coffee','coffee',.000563],FrenchPress:['FrenchPress_Coffee','coffee',.000982],
+  MokaPot:['MokaPot_Coffee','coffee',.000209],
 };
+export const MOKA_BASE=['MokaPot_Water','water',.00021];
 const liquids={
-  water:[0x263733,.38,.058,.00016],coffee:[0x421a09,.92,.043,.00022],
-  milk:[0xfff1d9,1,.033,.0003],caramel:[0xb06a20,.85,.010,.00068],vanilla:[0xe0b75e,.76,.012,.0006],
+  water:[0x263733,.38],coffee:[0x421a09,.92],milk:[0xfff1d9,1],caramel:[0xb06a20,.85],vanilla:[0xe0b75e,.76],
 };
-const step=.023, area=step*step, gravity=9.81;
-const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+const GLOW={milk:.17,caramel:.55,vanilla:.4};
+const gravity=9.81;
 const V=()=>new THREE.Vector3();
 
 export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPass}){
-  const levels=['Kitchen_Floor','Kitchen_IslandTop','Kitchen_Countertop','Kitchen_OpenShelf']
-    .map(n=>new THREE.Box3().setFromObject(nodes[n])).sort((a,b)=>b.max.y-a.max.y);
+  const levels=['Kitchen_Floor','Kitchen_IslandTop','Kitchen_Countertop','Kitchen_OpenShelf','Kitchen_BrewBar_L_Top','Kitchen_BrewBar_R_Top']
+    .filter(n=>nodes[n]).map(n=>new THREE.Box3().setFromObject(nodes[n])).sort((a,b)=>b.max.y-a.max.y);
   const floor=levels.at(-1);
   const jetTime={value:0};
   const batches={}, drops=[], dummy=new THREE.Object3D(), tmp=V(), pending=new Map();
   const travel=V(), previous=V(), wallNormal=V();
   let physics;
-  let clock=0, activeTime=0, elapsed=0;
-  const key=(x,z,s)=>x+','+z+','+s;
+  let clock=0, elapsed=0;
+  const edges=[], puddles=createPuddles({group,levels,environment,onEdge:overEdge});
   function support(p,ceiling){
     return levels.findIndex(b=>b.max.y<=ceiling+.002 && b.min.x<=p.x && b.max.x>=p.x && b.min.z<=p.z && b.max.z>=p.z);
   }
   for(const [kind,[color,opacity]] of Object.entries(liquids)){
     const mat=new THREE.MeshPhysicalMaterial({color,roughness:kind==='milk'?.26:.105,clearcoat:.8,ior:1.333,
-      transparent:opacity<1,opacity,envMap:environment,envMapIntensity:kind==='water'?.9:.41,depthWrite:opacity===1});
+      transparent:opacity<1,opacity,envMap:environment,envMapIntensity:{water:.9,milk:1.25,caramel:.8,vanilla:.9}[kind]??.41,depthWrite:opacity===1});
+    // Light goes through a thin jet of milk or syrup and comes back with its colour.
+    if(GLOW[kind]){mat.emissive.set(color);mat.emissiveIntensity=GLOW[kind];}
     if(kind==='water') {
       mat.onBeforeCompile=shader=>{
         shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -43,9 +49,6 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     }
     const beads=new THREE.InstancedMesh(new THREE.SphereGeometry(1,9,6),mat,180);
     beads.name=kind+' airborne';beads.frustumCulled=false;beads.count=0;beads.visible=false;
-    const film=mat.clone();film.onBeforeCompile=mat.onBeforeCompile;film.side=THREE.FrontSide;
-    const geo=new THREE.BufferGeometry(), sheet=new THREE.Mesh(geo,film);
-    sheet.name=kind+' wet surface';sheet.visible=false;sheet.frustumCulled=false;
     const running=mat.clone();
     running.onBeforeCompile=shader=>{
       mat.onBeforeCompile(shader);
@@ -75,33 +78,47 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
       jet.setXYZ(i,jet.getX(i)*width,jet.getY(i),jet.getZ(i)*width);
     }
     threads.geometry.computeVertexNormals();
-    group.add(beads,sheet,threads,pendants);
-    batches[kind]={beads,sheet,threads,pendants,edges:new Map(),cells:new Map(),dirty:false};
+    group.add(beads,threads,pendants);
+    // The tube of a free pour is made when one starts. This stands in for it while the kitchen
+    // loads, so that its shader is ready (shatter.js precompile) and the first spill does not stall.
+    const ready=new THREE.Mesh(pendantGeo,mat);
+    ready.name=kind+' jet stand-in';ready.visible=false;ready.raycast=()=>{};group.add(ready);
+    batches[kind]={beads,threads,pendants};
   }
-  function cell(cells,x,z,s){
-    const k=key(x,z,s);
-    if(!cells.has(k)) cells.set(k,{x,z,s,vol:0,delta:0});
-    return cells.get(k);
-  }
-  function deposit(kind,p,s,vol){
-    cell(batches[kind].cells,Math.floor(p.x/step),Math.floor(p.z/step),s).vol+=vol;
-    batches[kind].dirty=true;activeTime=5;
-  }
-  function drop(kind,pos,vel,vol,splash=true){
+  // `mix`: what it is made of (fx/blend.js). That gives the puddle its colour.
+  function drop(kind,pos,vel,vol,mix,splash=true){
     if(vol<=0)return;
     if(drops.length>=Math.floor(170*getPreset().particleBudget)){
       // Coalesce parcels of the same fluid when the spray budget is exhausted.
       const peer=drops.find(p=>p.kind===kind);
-      if(peer){peer.vol+=vol;return;}
+      if(peer){stirIn(peer.mix,peer.vol*1e6,mix||PURE[kind],vol*1e6);peer.vol+=vol;return;}
       const old=drops.shift(),s=support(old.pos,old.pos.y);
-      deposit(old.kind,old.pos,s<0?levels.length-1:s,old.vol);
+      puddles.land(s<0?levels.length-1:s,old.pos,old.vol,old.mix,old.vel);
     }
-    const p={kind,pos:pos.clone(),vel:vel.clone(),vol,splash,age:0,phase:Math.random()*3};
+    const p={kind,pos:pos.clone(),vel:vel.clone(),vol,mix:mixture(mix||PURE[kind]),splash,age:0,phase:Math.random()*3};
     drops.push(p);return p;
   }
+  // The kitchen's open vessels, whatever they are, and the ones that run out by the rules of
+  // kitchen/pouring.js, which hands them over once the game is ready:
+  // { list(), leak(name,dt,velocity), burst(name), shut(name) }.
+  let others=null;
+  const owner=Object.fromEntries([...Object.entries(vessels).map(([name,[id]])=>[id,name]),[MOKA_BASE[0],'MokaPot']]);
+  const tipsHere=new Set(['Cup','Mug','V60_Server','FrenchPress','MokaPot']);
+  // Broken with something in it: it bursts where the liquid was.
+  function burst(name,velocity){
+    for(const c of others?.burst(name)||[]){
+      const count=Math.max(6,Math.ceil(72*getPreset().particleBudget*Math.sqrt(c.ml/500)));
+      for(let i=0;i<count;i++){
+        const a=Math.random()*2*Math.PI,v=V().set(Math.cos(a)*.24,Math.random()*.32,Math.sin(a)*.24);
+        if(velocity)v.addScaledVector(velocity,.32);
+        drop(c.kind,c.at(V()),v,c.ml*1e-6/count,c.mix);
+      }
+      c.empty();
+    }
+  }
   function release({name,velocity}){
-    const spec=vessels[name];if(!spec)return;
-    const [id,base,capacity]=spec,m=nodes[id],fill=liquidFx.getFill(id),kind=liquidFx.content(id)||base;
+    const spec=vessels[name];if(!spec)return burst(name,velocity);
+    const [id,base,capacity]=spec,m=nodes[id],fill=liquidFx.getFill(id),kind=liquidFx.content(id)||base,mix={...liquidFx.mixture(id)};
     if(!m || fill<=0)return;
     m.updateWorldMatrix(true,false);
     const attr=m.geometry.attributes.position;
@@ -135,31 +152,27 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
       const {p,angle}=cloud[Math.floor((i+Math.random())/count*fill*cloud.length)];
       const v=V().set(Math.cos(angle)*.24,Math.random()*.32,Math.sin(angle)*.24);
       if(velocity)v.addScaledVector(velocity,.32);
-      drop(kind,p,v,volume/count);
+      drop(kind,p,v,volume/count,mix);
     }
     liquidFx.setFill(id,0);
     pending.delete(id);
   }
   function tip(name,dt,velocity){
+    if(!tipsHere.has(name)&&name!=='MokaPot_Top'&&others)return others.leak(name,dt,velocity);
     if(name==='MokaPot' && nodes.MokaPot_Top?.parent!==nodes.MokaPot && liquidFx.getFill('MokaPot_Water')>0)
-      drain(['MokaPot_Water','water',.00015],dt,velocity);
+      drain(MOKA_BASE,dt,velocity);
     const spec=name==='MokaPot_Top'?vessels.MokaPot:vessels[name];if(!spec || dt<=0)return;
     if(name==='MokaPot' && !nodes.MokaPot.getObjectByName('MokaPot_Coffee'))return;
     drain(spec,dt,velocity);
   }
   const clearJet=waterPass.material;
-  const lanes=new Map(),local=V(),prior=V(),down=V(),orientation=new THREE.Quaternion();
-  const mouths=['Cup','Mug','FrenchPress','V60_Server'].map(name=>{
-    const [id,,capacity]=vessels[name],m=nodes[id];
-    if(!m)return null;
-    return {id,m,capacity,root:nodes[name],inv:new THREE.Matrix4(),
-      rim:m.geometry.boundingBox.max.y, radius:{Cup:.039,Mug:.038,FrenchPress:.043,V60_Server:.036}[name],
-      cooldown:0,plane:V(),up:V()};
-  }).filter(Boolean);
+  const lanes=new Map(),side=V(),down=V(),orientation=new THREE.Quaternion();
+  // One entry for each vessel of others.list(): its mouth and its surface in the world, this frame.
+  const entries=new Map(),mouths=[];
   function drain(spec,dt,velocity){
     const [id,base,capacity]=spec,fill=liquidFx.getFill(id),m=nodes[id];
     if(!m||fill<=0||dt<=0)return;
-    const kind=liquidFx.content(id)||base;
+    const kind=liquidFx.content(id)||base,mix={...liquidFx.mixture(id)};
     m.updateWorldMatrix(true,false);
     const bb=m.geometry.boundingBox;
     down.set(0,-1,0).applyQuaternion(m.getWorldQuaternion(orientation).invert());
@@ -177,10 +190,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     const flux=Math.PI*flowRadius**2*speed*(viscous?.29:.79);
     const amount=Math.min(excess*capacity,flux*dt);
     liquidFx.setFill(id,Math.max(0,fill-amount/capacity));
-    const mass=(pending.get(id)||0)+amount;
-    const interval=1/(46+54*getPreset().particleBudget);
-    if(mass<Math.max(6e-8,flux*interval)&&amount<excess*capacity){pending.set(id,mass);return;}
-    pending.delete(id);
+    if(!gathered(id,amount,flux,amount>=excess*capacity))return;
     const lip=V().set(radius*down.x/(sine||1),bb.max.y,radius*down.z/(sine||1));
     // The carafe mesh ends below the rim of the glass neck.
     if(id==='WaterCarafe_Water')lip.y=.207;
@@ -188,32 +198,68 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     const jet=V().set(0,1,0).applyQuaternion(orientation.invert());
     jet.y=Math.min(0,jet.y)-.13;
     jet.normalize().multiplyScalar(Math.min(.48,speed*.32)).addScaledVector(tmp.copy(velocity).clampLength(0,5),.78);
-    const parcel=drop(kind,lip,jet,mass);
-    if(!parcel)return;
-    parcel.source=id;
+    emit(id,kind,lip,jet,flux,true,mix);
+  }
+  // Small amounts wait until they make a parcel.
+  let parcelVolume=0;
+  function gathered(id,amount,flux,all=false){
+    parcelVolume=(pending.get(id)||0)+amount;
+    const interval=1/(46+54*getPreset().particleBudget);
+    if(parcelVolume<Math.max(6e-8,flux*interval)&&!all){pending.set(id,parcelVolume);return false;}
+    pending.delete(id);return true;
+  }
+  // What runs out of a spout with nothing under it, or over the rim of a full vessel: m³ in
+  // this step, from a point and with a velocity in the world. The cups below can catch it.
+  function stream(id,kind,point,velocity,amount,dt,catchable=true,mix){
+    if(amount<=0||dt<=0)return;
+    const flux=amount/dt;
+    if(gathered(id,amount,flux))emit(id,kind,point,velocity,flux,catchable,mix);
+  }
+  // The skin of a jet, with the colour of what it carries. One of each per lane: they share
+  // their shader with the drops, so nothing is compiled.
+  const tint=makeLook(),weak=new THREE.Color().setRGB(.46,.2,.06);
+  function skin(lane,kind,mix=PURE[kind]){
+    if(kind==='water')return clearJet;
+    const cloudy=kind==='milk'||kind==='coffee'&&mix.milk>.06,name=cloudy?'milk':kind,plain=batches[name].beads.material;
+    const mat=lane.skins[name]??=plain.clone();
+    mat.color.copy(plain.color);
+    if(cloudy&&mix.coffee>.01)mat.color.setRGB(...lookOf(mix,tint).tone);
+    else if(name==='coffee')mat.color.lerpColors(weak,plain.color,Math.min(1,mix.coffee));
+    mat.emissive.copy(mat.color);
+    return mat;
+  }
+  function emit(id,kind,lip,jet,flux,catchable=true,mix){
+    const parcel=drop(kind,lip,jet,parcelVolume,mix);
+    if(parcel)parcel.source=catchable?owner[id]||id:null;
     if(flux<.000007)return;
     let lane=lanes.get(id);
     if(!lane){
       lane={tube:jetSkin(group,'Free pour '+id,batches[kind].beads.material),
-        lip:{pos:V(),r:0,phase:0},samples:[],last:-10};
+        lip:{pos:V(),r:0,phase:0},samples:[],last:-10,skins:{}};
       lanes.set(id,lane);waterPass.sources.push(lane.tube.mesh);
     }
-    lane.tube.mesh.material=kind==='water'?clearJet:batches[kind].beads.material;
+    lane.tube.mesh.material=skin(lane,kind,mix);
     lane.last=elapsed;lane.lip.pos.copy(lip);
     lane.lip.r=Math.sqrt(flux/(Math.PI*Math.max(.16,jet.length())));
     lane.lip.phase=elapsed*85;
-    parcel.lane=lane;parcel.flux=flux;parcel.phase=lane.lip.phase;
+    // With the air full of drops the parcel joins another one; the jet still starts at the mouth.
+    if(parcel){parcel.lane=lane;parcel.flux=flux;parcel.phase=lane.lip.phase;}
   }
   function prepareReceivers(dt){
-    for(const m of mouths){
-      m.cooldown-=dt;
-      m.open=m.root.visible;
-      if(!m.open)continue;
-      m.m.updateWorldMatrix(true,false);
-      m.inv.copy(m.m.matrixWorld).invert();
-      m.open=m.m.matrixWorld.elements[5]>.67;
-      liquidFx.getSurfaceWorldPosition(m.id,m.plane);
-      liquidFx.getSurfaceNormal(m.id,m.up);
+    mouths.length=0;
+    for(const r of others?.list()||[]){
+      let m=entries.get(r.name);
+      if(!m)entries.set(r.name,m={name:r.name,cooldown:0,rim:V(),axis:V(),plane:V(),up:V()});
+      m.r=r;m.radius=r.radius;m.id=r.jet.to;m.cooldown-=dt;
+      let shown=true;
+      for(let o=r.body;o;o=o.parent)shown&&=o.visible;
+      if(!shown||r.open&&!r.open()||others.shut(r.name))continue;
+      r.mouth(m.rim);
+      m.axis.set(0,1,0).transformDirection(r.body.matrixWorld);
+      if(m.axis.y<.67)continue;
+      if(m.id){liquidFx.getSurfaceWorldPosition(m.id,m.plane);liquidFx.getSurfaceNormal(m.id,m.up);}
+      else{r.jet.at.getWorldPosition(m.plane);m.up.set(0,1,0);}
+      mouths.push(m);
     }
   }
   // Sweep the trajectory across the rim before testing the liquid plane.
@@ -221,22 +267,21 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
   function receive(p){
     if(!p.source||p.vel.y>=0)return false;
     for(const entry of mouths){
-      if(!entry.open||entry.id===p.source||(p.inside&&p.inside!==entry))continue;
+      if(entry.name===p.source||(p.inside&&p.inside!==entry))continue;
       if(p.inside&&p.pos.distanceToSquared(entry.plane)>.24**2){p.inside=null;continue;}
-      local.copy(p.pos).applyMatrix4(entry.inv);
+      const height=side.subVectors(p.pos,entry.rim).dot(entry.axis);
       if(!p.inside){
-        if(local.y>entry.rim)continue;
-        prior.copy(previous).applyMatrix4(entry.inv);
-        if(prior.y<entry.rim)continue;
-        prior.lerp(local,(prior.y-entry.rim)/Math.max(.000001,prior.y-local.y));
-        if(prior.x**2+prior.z**2>entry.radius**2)continue;
+        if(height>0)continue;
+        const before=tmp.subVectors(previous,entry.rim).dot(entry.axis);
+        if(before<0)continue;
+        tmp.lerp(side,before/Math.max(.000001,before-height));
+        if(tmp.lengthSq()-tmp.dot(entry.axis)**2>entry.radius**2)continue;
         p.inside=entry;
       }
-      const radial=Math.hypot(local.x,local.z);
+      side.addScaledVector(entry.axis,-height);
+      const radial=side.length();
       if(radial>entry.radius){
-        const scale=.96*entry.radius/radial;
-        local.x*=scale;local.z*=scale;
-        p.pos.copy(local).applyMatrix4(entry.m.matrixWorld);
+        p.pos.addScaledVector(side,.96*entry.radius/radial-1);
         p.vel.x*=.3;p.vel.z*=.3;
       }
       const distance=tmp.subVectors(p.pos,entry.plane).dot(entry.up);
@@ -249,21 +294,21 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
         for(let j=0;j<2;j++){
           const a=(Math.random()+j)*Math.PI;
           const v=V().set(.09*Math.cos(a),Math.min(.54,-p.vel.y*.23),.09*Math.sin(a));
-          const rebound=drop(p.kind,p.pos,v,portion,false);
+          const rebound=drop(p.kind,p.pos,v,portion,p.mix,false);
           rebound.source=p.source;rebound.inside=entry;
           p.vol-=portion;
         }
       }
-      const taken=liquidFx.receive(entry.id,p.kind,p.vol/entry.capacity);
+      const taken=entry.r.add(p.vol*1e6,p.kind,p.mix)*1e-6;
       if(taken>0 && entry.cooldown<=0){
         entry.cooldown=.066;
-        liquidFx.splash(entry.id,Math.min(1.1,.37*p.vel.length()),p.pos);
+        if(entry.id)liquidFx.splash(entry.id,Math.min(1.1,.37*p.vel.length()),p.pos);
       }
-      p.vol-=taken*entry.capacity;
-      if(p.vol>1e-13){
-        // Overflow leaves the lowest edge and returns to normal spill physics.
-        const a=Math.atan2(local.z,local.x);
-        p.pos.set(Math.cos(a)*(entry.radius+.01),entry.rim+.004,Math.sin(a)*(entry.radius+.01)).applyMatrix4(entry.m.matrixWorld);
+      p.vol-=taken;
+      if(p.vol>1e-12){
+        // Overflow leaves over the edge and returns to normal spill physics.
+        if(side.lengthSq()<1e-8)side.set(Math.random()-.5,0,Math.random()-.5);
+        p.pos.copy(entry.rim).addScaledVector(side.normalize(),entry.radius+.01);p.pos.y+=.004;
         p.vel.multiplyScalar(.14);p.inside=p.source=p.lane=null;
         return false;
       }
@@ -288,95 +333,26 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
       for(const p of path)p.linked=path.length>1;
     }
   }
-  function spread(kind,b,dt){
-    const [, ,mobility,retained]=liquids[kind], transfers=[];
-    for(const c of b.cells.values()){
-      const head=c.vol/area;if(head<=retained)continue;
-      for(const [dx,dz] of dirs){
-        const x=c.x+dx,z=c.z+dz,h=levels[c.s].max.y;
-        tmp.set((x+.5)*step,h,(z+.5)*step);
-        const s=support(tmp,h);if(s<0)continue;
-        const other=b.cells.get(key(x,z,s)), lower=s!==c.s;
-        const diff=head-(lower?0:(other?.vol||0)/area)-retained;
-        if(diff<=.00004)continue;
-        const vol=Math.min(c.vol*.22,diff*area*Math.min(.22,mobility*dt/(step*.21)));
-        if(vol<2e-9)continue;
-        transfers.push({c,x,z,s,vol,lower,dx,dz});
-      }
+  // What reaches the edge of a counter gathers there. Wet cells side by side feed the same
+  // contact line until surface tension pins a second outlet.
+  function overEdge(s,dx,dz,x,z,vol,mix){
+    const bounds=levels[s],at=dx?z:x,side=[s,dx,dz].join('/');
+    let edge=edges.find(e=>e.side===side && Math.abs(at-e.along)<e.width);
+    if(!edge){
+      const u=at+(Math.random()-.5)*.016;
+      edge={side,along:u,width:.022+Math.random()*.041,dx,dz,
+        pos:V().set(dx?(dx>0?bounds.max.x+.0025:bounds.min.x-.0025):u,bounds.max.y,dz?(dz>0?bounds.max.z+.0025:bounds.min.z-.0025):u),
+        mix:mixture(mix),vol:0,rate:0,feed:0,age:0,threshold:(.22+Math.random()*.57)*1e-6,neck:0};
+      edges.push(edge);
     }
-    for(const f of transfers){
-      f.c.vol-=f.vol;
-      if(f.lower){
-        const h=levels[f.c.s].max.y;
-        // Adjacent wet cells feed the same contact line until surface tension
-        // pins a second outlet. The spacing follows the wet front.
-        const along=(f.dx?f.z+.5:f.x+.5)*step;
-        const side=[f.c.s,f.dx,f.dz].join('/');
-        let edge;
-        for(const e of b.edges.values())if(e.side===side && Math.abs(along-e.along)<e.width){edge=e;break;}
-        if(!edge){
-          const bounds=levels[f.c.s],u=along+(Math.random()-.5)*step*.7;
-          const x=f.dx?(f.dx>0?bounds.max.x+.0025:bounds.min.x-.0025):u;
-          const z=f.dz?(f.dz>0?bounds.max.z+.0025:bounds.min.z-.0025):u;
-          edge={side,along:u,width:.022+Math.random()*.041,pos:V().set(x,h,z),dx:f.dx,dz:f.dz,
-            vol:0,rate:0,feed:0,age:0,threshold:(.22+Math.random()*.57)*1e-6,neck:0};
-          b.edges.set(b.edges.size,edge);
-        }
-        edge.vol+=f.vol;edge.feed+=f.vol;
-      }else cell(b.cells,f.x,f.z,f.s).vol+=f.vol;
-    }
-    if(transfers.length)b.dirty=true;
+    stirIn(edge.mix,edge.vol*1e6,mix,vol*1e6);
+    edge.kind=kindOf(edge.mix);edge.vol+=vol;edge.feed+=vol;
   }
-  // March the thin-film depth field at the wetting front. Interpolated crossings
-  // and shared vertices keep both the outline and its specular highlight smooth.
-  function surface(batch){
-    const positions=[],indices=[],vertices=new Map(),visited=new Set();
-    const threshold=.000055;
-    function vertex(x,z,s,depth){
-      const id=key(x.toFixed(4),z.toFixed(4),s);
-      if(vertices.has(id))return vertices.get(id);
-      const bounds=levels[s],index=positions.length/3;
-      positions.push(THREE.MathUtils.clamp((x+.5)*step,bounds.min.x,bounds.max.x),
-        bounds.max.y+.00055+Math.min(.016,depth),
-        THREE.MathUtils.clamp((z+.5)*step,bounds.min.z,bounds.max.z));
-      vertices.set(id,index);
-      return index;
-    }
-    function triangle(corners,s){
-      const polygon=[];
-      for(let i=0;i<3;i++){
-        const a=corners[i],b=corners[(i+1)%3];
-        if(a.h>=threshold)polygon.push(vertex(a.x,a.z,s,a.h));
-        if((a.h>=threshold)===(b.h>=threshold))continue;
-        const t=(threshold-a.h)/(b.h-a.h);
-        polygon.push(vertex(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,s,threshold));
-      }
-      for(let j=2;j<polygon.length;j++)indices.push(polygon[0],polygon[j-1],polygon[j]);
-    }
-    for(const c of batch.cells.values()){
-      if(c.vol<threshold*area)continue;
-      for(const dx of [-1,0])for(const dz of [-1,0]){
-        const x=c.x+dx,z=c.z+dz,id=key(x,z,c.s);
-        if(visited.has(id))continue;
-        visited.add(id);
-        const quad=[[x,z],[x,z+1],[x+1,z+1],[x+1,z]].map(([cx,cz])=>({
-          x:cx,z:cz,h:(batch.cells.get(key(cx,cz,c.s))?.vol||0)/area
-        }));
-        triangle([quad[0],quad[1],quad[2]],c.s);
-        triangle([quad[0],quad[2],quad[3]],c.s);
-      }
-    }
-    const geo=new THREE.BufferGeometry();
-    geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-    geo.setIndex(indices);geo.computeVertexNormals();
-    batch.sheet.geometry.dispose();batch.sheet.geometry=geo;batch.sheet.visible=indices.length>0;
-    batch.dirty=false;
-  }
-  function drawEdges(kind,batch,dt){
-    const mesh=batch.threads, bulbs=batch.pendants;
-    mesh.count=bulbs.count=0;
+  function drawEdges(dt){
     const max=Math.floor(32*getPreset().particleBudget);
-    for(const edge of batch.edges.values()){
+    for(const b of Object.values(batches))b.threads.count=b.pendants.count=0;
+    for(const edge of edges){
+      const {threads:mesh,pendants:bulbs}=batches[edge.kind];
       edge.age+=dt;
       const smooth=1-Math.exp(-dt/.10);
       edge.rate+=(edge.feed/Math.max(dt,.0001)-edge.rate)*smooth;edge.feed=0;
@@ -404,13 +380,13 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
         pos.y-=jet?length+r:1.6*r*stretch;
         pos.x+=edge.dx*fluxRadius*.65;pos.z+=edge.dz*fluxRadius*.65;
         const push=.025+Math.random()*.12;
-        drop(kind,pos,V().set(edge.dx*push+(Math.random()-.5)*.03,
-          jet?-Math.sqrt(2*gravity*length):-.05,edge.dz*push+(Math.random()-.5)*.03),mass,true);
+        drop(edge.kind,pos,V().set(edge.dx*push+(Math.random()-.5)*.03,
+          jet?-Math.sqrt(2*gravity*length):-.05,edge.dz*push+(Math.random()-.5)*.03),mass,edge.mix);
         edge.vol-=mass;edge.neck=0;edge.age=0;
         edge.threshold=(.22+Math.random()*.57)*1e-6;
       }
     }
-    for(const m of [mesh,bulbs]){m.visible=m.count>0;if(m.visible)m.instanceMatrix.needsUpdate=true;}
+    for(const b of Object.values(batches))for(const m of [b.threads,b.pendants]){m.visible=m.count>0;if(m.visible)m.instanceMatrix.needsUpdate=true;}
   }
   function update(dt){
     elapsed+=dt;jetTime.value=elapsed;
@@ -419,7 +395,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     const limit=Math.floor(170*getPreset().particleBudget);
     while(drops.length>limit){
       const p=drops.pop();
-      drop(p.kind,p.pos,p.vel,p.vol,p.splash);
+      drop(p.kind,p.pos,p.vel,p.vol,p.mix,p.splash);
     }
     for(let i=drops.length-1;i>=0;i--){
       const p=drops[i],old=p.pos.y;
@@ -430,13 +406,14 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
       p.pos.x=THREE.MathUtils.clamp(p.pos.x,floor.min.x+.005,floor.max.x-.005);
       p.pos.z=THREE.MathUtils.clamp(p.pos.z,floor.min.z+.005,floor.max.z-.005);
       const s=support(p.pos,old+.008),ground=levels[s]?.max.y??floor.max.y;
-      const hit=physics?.deflect(previous,travel,p.source==='FrenchPress_Coffee'?'FrenchPress':null);
+      const hit=physics?.deflect(previous,travel,p.source==='FrenchPress'?'FrenchPress':null);
       if(hit && (Math.abs(hit.normal.y)<.7 || hit.point.y>ground+.006)){
         wallNormal.copy(hit.normal);
         const incoming=p.vel.dot(wallNormal);
         if(incoming<0){
           p.pos.copy(hit.point).addScaledVector(wallNormal,.0008);
           p.vel.addScaledVector(wallNormal,-incoming).multiplyScalar(.91);
+          p.lane=null;                           // the jet ends where it hits; what runs on is drops
           // Surface tension carries a bead down the side of a stool or machine.
           if(wallNormal.y>.7 && p.vel.lengthSq()<.025)p.vel.x+=.16;
           continue;
@@ -446,23 +423,22 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
         drops.splice(i,1);
         let spray=0;
         if(p.splash && -p.vel.y>1 && p.vol>4e-8){
-          spray=.12*p.vol;p.pos.y=ground+.005;
-          const count=p.vol>3e-7?3:2;
+          p.pos.y=ground+.005;
+          // Unequal droplets: a few large ones close by, small ones further out.
+          const count=p.vol>3e-7?4:2,share=Array.from({length:count},()=>.12+Math.random()**3),total=share.reduce((a,b)=>a+b,0);
           for(let j=0;j<count;j++){
-            const angle=(j+Math.random())*2*Math.PI/count,kick=.12+Math.random()*.6;
-            drop(p.kind,p.pos,V().set(kick*Math.cos(angle),-p.vel.y*(.10+Math.random()*.16),kick*Math.sin(angle)),spray/count,false);
+            const angle=(j+Math.random())*2*Math.PI/count,kick=(.12+Math.random()*.6)*(1.35-.6*share[j]),bit=.12*p.vol*share[j]/total;
+            if(bit<3e-9)continue;
+            spray+=bit;
+            drop(p.kind,p.pos,V().set(kick*Math.cos(angle),-p.vel.y*(.10+Math.random()*.16),kick*Math.sin(angle)),bit,p.mix,false);
           }
         }
-        deposit(p.kind,p.pos,s<0?levels.length-1:s,p.vol-spray);
+        puddles.land(s<0?levels.length-1:s,p.pos,p.vol-spray,p.mix,p.vel);
       }
     }
     clock+=dt;
     if(clock>=1/(getPreset().particleBudget>.8?25:16)){
-      if(activeTime>0){
-        activeTime-=clock;
-        for(const [kind,b] of Object.entries(batches))spread(kind,b,clock);
-      }
-      for(const b of Object.values(batches))if(b.dirty)surface(b);
+      puddles.update(clock);
       clock=0;
     }
     if(lanes.size)drawLanes();
@@ -472,14 +448,12 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
       dummy.position.copy(p.pos);dummy.scale.set(r/Math.sqrt(stretch),r*stretch,r/Math.sqrt(stretch));dummy.updateMatrix();
       mesh.setMatrixAt(mesh.count++,dummy.matrix);
     }
-    for(const [kind,b] of Object.entries(batches)){
-      drawEdges(kind,b,dt);
-      b.beads.visible=b.beads.count>0;if(b.beads.visible)b.beads.instanceMatrix.needsUpdate=true;
-    }
+    drawEdges(dt);
+    for(const b of Object.values(batches)){b.beads.visible=b.beads.count>0;if(b.beads.visible)b.beads.instanceMatrix.needsUpdate=true;}
   }
-  return {release,tip,update,setPhysics(world){physics=world;},reset(){
+  return {release,tip,stream,update,puddles:puddles.measure,setPhysics(world){physics=world;},setVessels(api){others=api;},reset(){
     for(const lane of lanes.values()){lane.tube.mesh.visible=false;lane.last=-10;}
-    drops.length=0;pending.clear();activeTime=0;clock=0;elapsed=0;
-    for(const b of Object.values(batches)){b.cells.clear();b.edges.clear();b.pendants.count=0;b.pendants.visible=false;b.threads.visible=false;b.threads.count=0;b.dirty=false;b.sheet.visible=false;b.beads.visible=false;b.beads.count=0;}
+    drops.length=0;pending.clear();edges.length=0;puddles.reset();clock=0;elapsed=0;
+    for(const b of Object.values(batches)){b.pendants.count=0;b.pendants.visible=false;b.threads.visible=false;b.threads.count=0;b.beads.visible=false;b.beads.count=0;}
   }};
 }

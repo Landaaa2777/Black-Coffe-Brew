@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {V,clamp,mesh,finish,drink,cyl,ring,shell,group} from './wares.js';
+import {column} from './level.js';
+import {PURE,mixture,copyMix,stirIn,makeLook,lookOf,showLook} from './blend.js';
 
 // 27 mm freezer cubes. The optical core, fine fissures and bubbles move with
 // the crystal. Reuse the existing HDR scene copy rather than a transmission pass.
@@ -51,6 +53,7 @@ function crystal(pass){
 const base=.008, radius=.037, height=.126;
 const mlPerM=Math.PI*radius**2*1e6;
 const displacement=c=>c.side**3*9.2e5;
+export const tumbler=column(()=>radius,height-base);   // what the glass holds, from its floor up
 
 export function iceGlass(parent,M,pass,sound,budget){
   const cup=group(parent,0,0,0,'IceGlass');
@@ -61,6 +64,7 @@ export function iceGlass(parent,M,pass,sound,budget){
   ring(cup,M.rim,.037,.0026,.004).renderOrder=13;
   // Keep the submerged part visible through the tumbler. The liquid blends
   // after the ice, so the top cannot erase submerged faces in the depth buffer.
+  // Once it is dark or milky it hides the floor and the far wall of the glass (see update).
   const wet=drink();wet.depthWrite=false;
   const water=cyl(cup,wet,.0365,1,0,0,0,.0377);
   water.renderOrder=9;
@@ -105,11 +109,13 @@ export function iceGlass(parent,M,pass,sound,budget){
     tmp.position.set(Math.sin(a)*r,h,Math.cos(a)*r);
     tmp.scale.setScalar(.00031+.00052*(.5+.5*Math.sin(i*531)));tmp.scale.y*=1.28;tmp.updateMatrix();dew.setMatrixAt(i,tmp.matrix);
   }
-  const cubes=[],dv=V(),sep=V(),last=V(),speed=V(),accel=V(),axis=V(),deltaQ=new T.Quaternion();
-  let ml=0,coffee=0,temp=4,level=base,clock=0,tracked=false,shake=0,silent=0;
+  const cubes=[],here=V(),dv=V(),sep=V(),last=V(),speed=V(),accel=V(),axis=V(),deltaQ=new T.Quaternion();
+  const mix=mixture(),look=makeLook();
+  let swirl=0;
+  let ml=0,temp=4,level=base,clock=0,tracked=false,shake=0,silent=0;
   let frost=0;
   function reset(){
-    ml=coffee=clock=shake=frost=0;age=1;wave.visible=false;level=base;temp=4;tracked=false;
+    ml=clock=shake=frost=swirl=0;copyMix(mix,PURE.water);age=1;wave.visible=false;level=base;temp=4;tracked=false;
     water.visible=top.visible=surface.visible=dew.visible=false;
     for(const c of cubes)c.o.visible=false;
     cubes.length=0;lid.position.y=base;speed.set(0,0,0);
@@ -125,11 +131,12 @@ export function iceGlass(parent,M,pass,sound,budget){
     c.o.rotation.set(a*.7,a,.22);c.o.scale.setScalar(c.side);c.o.visible=true;c.wet=false;
     c.bubbles.count=Math.ceil(17*budget());cubes.push(c);return true;
   }
-  function add(amount,kind='water',temperature=4){
+  function add(amount,kind='water',temperature=4,from=PURE[kind]||PURE.water){
     amount=Math.min(amount,Math.max(0,mlPerM*(height-.006-level)));
     if(amount<=0)return 0;
     temp=(temp*ml+temperature*amount)/(ml+amount);
-    ml+=amount;if(kind==='coffee')coffee+=amount;
+    swirl=Math.min(1,swirl+Math.min(1,stirIn(mix,ml,from,amount))*amount/(ml+amount)*5);
+    ml+=amount;
     shake=Math.min(1,shake+amount*.024);
     return amount;
   }
@@ -198,10 +205,12 @@ export function iceGlass(parent,M,pass,sound,budget){
   function update(dt){
     if(!dt)return;
     clock+=dt;silent-=dt;
-    if(!tracked){last.copy(cup.position);tracked=true;}
-    dv.subVectors(cup.position,last).divideScalar(dt);
+    // In the world: the glass can also be in the player's hand.
+    cup.updateWorldMatrix(true,false);here.setFromMatrixPosition(cup.matrixWorld);
+    if(!tracked){last.copy(here);tracked=true;}
+    dv.subVectors(here,last).divideScalar(dt);
     accel.subVectors(dv,speed).divideScalar(dt).clampLength(0,10);
-    accel.y=0;speed.copy(dv);last.copy(cup.position);
+    accel.y=0;speed.copy(dv);last.copy(here);
     if(!ml&&!cubes.length)return;
     const n=Math.ceil(dt*180);
     for(let i=0;i<n;i++)solve(dt/n);
@@ -209,18 +218,30 @@ export function iceGlass(parent,M,pass,sound,budget){
     const h=Math.max(.0001,level-base);
     water.visible=top.visible=surface.visible=h>.00045;
     water.scale.y=h;water.position.y=base+h*.5;
+    // Tipped in the hand, the water stays level.
+    const m=cup.matrixWorld.elements,cos=m[5];
+    wet.uniforms.cut.value=1e9;
+    if(cos<.9996&&h>.00045){
+      water.scale.y=height-base-.001;water.position.y=base+.5*water.scale.y;
+      wet.uniforms.cut.value=m[13]+base*cos+tumbler.surface(tumbler.volume(h),Math.sqrt(1-cos*cos),cos);
+      top.visible=surface.visible=false;
+    }
     top.position.y=surface.position.y=lid.position.y=level;
     top.rotation.z=surface.rotation.z=.064*shake*Math.sin(23*clock)+.009*accel.x;
     age+=dt;wave.visible=age<.27;
     if(wave.visible){wave.position.y=level+.00085;wave.scale.setScalar(.004+.091*age);}
-    const f=1-Math.exp(-5*coffee/(ml||1));
-    wet.uniforms.strength.value=f;
-    top.visible=top.visible&&f<.2;
+    swirl*=Math.exp(-dt*.62);
+    showLook(wet.uniforms,lookOf(mix,look));
+    wet.uniforms.fxSwirl.value=swirl;wet.uniforms.fxClock.value=clock;
+    top.visible=top.visible&&mix.coffee+look.cloud<.08;
+    wet.depthWrite=mix.coffee+look.cloud>.3;
+    if(cos<.9996)wave.visible=false;
     if(temp<10)frost=clamp(frost+.14*dt);
     dew.visible=frost>0;dew.count=Math.round(frost*108*budget());
   }
   reset();
   return {cup,lid,tip,reset,drop,add,update,
-    drain(amount){const f=clamp(1-amount/(ml||1));coffee*=f;ml*=f;if(ml<.001){ml=0;level=base;water.visible=surface.visible=top.visible=false;}},
-    stats(){return {ml,coffee,temp,level,ice:cubes.length,grams:cubes.reduce((v,c)=>v+c.mass,0),heights:cubes.map(c=>c.p.y)};}};
+    mix,
+    drain(amount){ml*=clamp(1-amount/(ml||1));if(ml<.001){ml=0;copyMix(mix,PURE.water);level=base;water.visible=surface.visible=top.visible=false;}},
+    stats(){return {ml,coffee:ml*Math.min(1,mix.coffee),temp,level,ice:cubes.length,grams:cubes.reduce((v,c)=>v+c.mass,0),heights:cubes.map(c=>c.p.y)};}};
 }
