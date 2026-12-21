@@ -237,7 +237,8 @@ export function createCafe(root, hooks) {
     // A brew of this method starts. A locked method is practice: no order, no pay.
     begin(id) {
       const i = indexOf(id);
-      if (!awayEl.hidden && !noteTimer) noteTimer = setTimeout(() => { awayEl.hidden = true; }, 12000);
+      // Counted from the first frame drawn: the kitchen can hold the page for seconds as play starts.
+      if (!awayEl.hidden && !noteTimer) noteTimer = requestAnimationFrame(() => { noteTimer = setTimeout(() => { awayEl.hidden = true; }, 12000); });
       waiting = false;
       order = null;
       if (i < 0 || !state.methods[i].unlocked) { draw(); return; }

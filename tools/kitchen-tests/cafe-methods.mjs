@@ -28,9 +28,10 @@ function check(name, good, detail = '') {
 }
 async function open() {
   await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
-  await wait(6000);
+  await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 90000 });
   await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
-  await wait(5000);
+  await p.waitForFunction(() => document.querySelectorAll('[data-kitchen-steps] li').length > 0, { timeout: 90000 });
+  await wait(1500);
 }
 const byClicks = async () => (await brew(p)).seconds.reduce((a, s) => a + s, 0);
 async function buy(kind) {
@@ -50,7 +51,7 @@ try {
   await open();
   await cafe((c) => { c.give(1e7); c.buy('rig', 'espresso'); c.buy('station', 'espresso'); });
 
-  for (const [id, name, steps] of [['pourover', 'Pour over', 4], ['frenchpress', 'French press', 4], ['moka', 'Moka pot', 4]]) {
+  for (const [id, name, steps] of [['pourover', 'Pour over', 8], ['frenchpress', 'French press', 9], ['moka', 'Moka pot', 11]]) {
     check(`${name}: unlocked in the shop, with a ticket on the rail`, await buy('unlock') && (await cafe((c) => c.tickets())).includes(id));
     await ticket(name);
     await wait(800);
@@ -78,12 +79,12 @@ try {
   check('T takes a ticket of another method and keeps the rest', !!other && after[0] === other && [...after].sort().join() === [...before].sort().join(), `${before} > ${after}`);
 
   const shown = await kitchen((d) => d.stations().shown());
-  check('the four stations stand on the counter', shown.length === 4, `${shown} · ${await kitchen((d) => d.stations().meshes())} meshes`);
+  check('the four stations stand on the shelves', shown.length === 4, `${shown} · ${await kitchen((d) => d.stations().meshes())} meshes`);
   await cafe((c) => { for (let n = 0; n < 11; n++) c.buy('station', 'espresso'); });
-  await kitchen((d) => { d.kitchen().camera.position.set(-1.35, 1.65, -0.45); d.aimAtPoint(-2.05, 1.05, -1.7); });
+  await kitchen((d) => { d.kitchen().camera.position.set(0.3, 1.65, 0.9); d.aimAtPoint(0.2, 1.2, 2); });
   await wait(1500);
   await shot('stations');
-  await kitchen((d) => { d.kitchen().camera.position.set(0, 1.65, -0.18); d.aimAtPoint(-1.5, 1.1, -1.7); });
+  await kitchen((d) => { d.kitchen().camera.position.set(0, 1.65, -0.5); d.aimAtPoint(-0.5, 1.5, 2); });
   await wait(800);
   await shot('stations_far');
 

@@ -29,9 +29,10 @@ function check(name, good, detail = '') {
 
 async function open() {
   await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
-  await wait(6000);
+  await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 90000 });
   await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
-  await wait(6000);
+  await p.waitForFunction(() => document.querySelectorAll('[data-kitchen-steps] li').length > 0, { timeout: 90000 });
+  await wait(1500);
 }
 try {
 await open();

@@ -9,7 +9,7 @@ Los ingresos y lo que se ve están separados: `economy.js` calcula los ingresos 
 | Archivo | Papel en esta función |
 |---|---|
 | `kitchen/idle/economy.js` | `methodRate`, `income`, `stationCost`, `buyStation`, `speed`, `nextMilestone`, `tick`, `away` |
-| `kitchen/idle/stations.js` | `PLACES` (encimera: qué se copia y dónde), `SHELF` y `ROWS` (repisas), `buildShelved`, `prepare`, `update` |
+| `kitchen/idle/stations.js` | `PLACES` (métodos de la encimera: qué se copia y cómo se gira), `SHELF` y `ROWS` (repisas: dónde va cada uno), `buildShelved`, `prepare`, `update` |
 | `kitchen/fx/kit.js` | `buildKit`: los kits de los 11 métodos de la isla |
 | `kitchen/game.js` | crea las estaciones en `build()` y las actualiza en `frame()` |
 | `kitchen/idle/save.js` | `secondsAway` |
@@ -29,3 +29,4 @@ Los ingresos y lo que se ve están separados: `economy.js` calcula los ingresos 
 - 2026-12-16: implementada como números para espresso (M1), sin commit todavía.
 - 2026-12-17: visibles en la encimera para los cuatro primeros métodos (M2), sin commit todavía.
 - 2026-12-17: 11 estaciones en dos repisas (M3), sin commit todavía.
+- 2026-12-21: las 15 en las repisas; las de la encimera chocaban con el kit de la cafetera de filtro del repositorio original.

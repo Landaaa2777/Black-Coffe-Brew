@@ -72,7 +72,8 @@ try {
   await p.evaluate(() => I18N.set('es'));
 
   await p.goto(BASE + 'kitchen.html', { waitUntil: 'networkidle2' });
-  await wait(6000);
+  await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 90000 });
+  await wait(500);
   check('the kitchen keeps the language chosen on the website', await text('.kitchen__ask') === '¿Cómo quieres tu café?');
   let left = await english(), wide = await overflow();
   check('picker in es', !left.length && !wide.length && await text('[data-method=frenchpress] b') === 'Prensa francesa', [...left, ...wide].join(' | '));
@@ -84,13 +85,14 @@ try {
   await p.setViewport({ width: +w, height: +h });
 
   await p.evaluate(() => document.querySelector('[data-method=frenchpress]').click());
-  await wait(5000);
+  await p.waitForFunction(() => document.querySelectorAll('[data-kitchen-steps] li').length > 0, { timeout: 90000 });
+  await wait(1500);
   await kitchen((d) => { d.focus(); d.use(); });
   for (let n = 0; n < 160 && (await kitchen((d) => d.state())).busy; n++) await wait(250);
   const before = await kitchen((d) => d.state());
   await kitchen((d) => { d.focus(); });
   await wait(400);
-  check('the brew runs in es', before.step === 1 && await text('[data-kitchen-recipe]') === 'Prensa francesa' && await text('[data-kitchen-target]') === 'Agrega el café y 500 g de agua, y deja infusionar 4 minutos.', `step ${before.step} · ${await text('[data-kitchen-target]')}`);
+  check('the brew runs in es', before.step === 1 && await text('[data-kitchen-recipe]') === 'Prensa francesa' && await text('[data-kitchen-target]') === 'Frasco de granos: tomar', `step ${before.step} · ${await text('[data-kitchen-target]')}`);
   await p.keyboard.press('KeyB');
   await wait(500);
   left = await english(); wide = await overflow();
@@ -101,7 +103,7 @@ try {
   await wait(800);
   const after = await kitchen((d) => d.state());
   left = await english(); wide = await overflow();
-  check('changing language keeps the brew', after.step === before.step && await p.evaluate(() => document.querySelectorAll('[data-kitchen-steps] .is-done').length) === 1 && await text('[data-kitchen-target]') === 'Adicione o café e 500 g de água e deixe em infusão por 4 minutos.', `step ${after.step} · ${await text('[data-kitchen-target]')}`);
+  check('changing language keeps the brew', after.step === before.step && await p.evaluate(() => document.querySelectorAll('[data-kitchen-steps] .is-done').length) === 1 && await text('[data-kitchen-target]') === 'Pote de grãos: pegar', `step ${after.step} · ${await text('[data-kitchen-target]')}`);
   check('card, tickets and shop in pt', !left.length && !wide.length, [...left, ...wide].join(' | '));
   await shot('game_pt');
 

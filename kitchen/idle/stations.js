@@ -2,8 +2,8 @@
    BLACK COFFEE BREW · STATIONS IN THE KITCHEN
    The first station of a method stands in the kitchen: a copy of the method's own
    tools, its vessel filling once per cycle, with the number owned on a small card in
-   front of it. The first four methods stand on the free left end of the counter, the
-   eleven island methods on two shelves on the wall behind the island. Scenery only: nothing here earns coins (economy.js does)
+   front of it. All fifteen stand on two shelves on the wall behind the island: the left
+   end of the counter, where the first four stood, now holds the filter machine's kit. Scenery only: nothing here earns coins (economy.js does)
    or can be picked up.
 
    Each copy is merged into one mesh per material, so a station costs a handful of
@@ -14,27 +14,26 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildKit } from '../fx/kit.js';
 import { box, shade } from '../fx/wares.js';
 
-const COUNTER = 0.92;         // height of the counter top, m
 const DYNAMIC_LAYER = 1;      // render.js: the layer of what moves
 const MIN_CYCLE = 1.2;        // s: faster cycles are drawn at this pace, or they flicker
 const COFFEE = 0x2a1409;
 
-// Where each method's station stands, which nodes it copies, how far it is turned (the
-// player works from the right of it), and where its coffee collects: the node that holds
-// it, with the column's radius, base height and full height in metres. `card` is where its
-// count card stands, [right, front] of the station's middle.
+// The counter methods' stations: which nodes each copies, how far it is turned (it faces
+// the room from the shelf), how far from the wall it stands, and where its coffee collects:
+// the node that holds it, with the column's radius, base height and full height in metres.
+// `card` is where its count card stands, [right, front] of the station's middle.
 const PLACES = {
-  espresso: { nodes: ['Espresso'], x: -2.28, z: -1.76, yaw: 0.6, card: [0.02, 0.235], fill: { in: 'Cup', r: 0.027, y: 0.018, h: 0.034 } },
-  pourover: { nodes: ['Scale'], x: -1.93, z: -1.83, yaw: 0.4, card: [0, 0.135], fill: { in: 'V60_Server', r: 0.038, y: 0.008, h: 0.045 } },
-  frenchpress: { nodes: ['FrenchPress'], x: -2.32, z: -1.49, yaw: 0.5, card: [0.1, 0.06], fill: { in: 'FrenchPress', r: 0.041, y: 0.02, h: 0.11 } },
-  moka: { nodes: ['MokaPot'], x: -1.79, z: -1.56, yaw: 0.5, card: [0, 0.1], fill: null },
+  espresso: { nodes: ['Espresso'], z: 1.8, yaw: Math.PI, card: [0, 0.2], fill: { in: 'Cup', r: 0.027, y: 0.018, h: 0.034 } },
+  pourover: { nodes: ['Scale'], yaw: Math.PI, card: [0.12, 0.1], fill: { in: 'V60_Server', r: 0.038, y: 0.008, h: 0.045 } },
+  frenchpress: { nodes: ['FrenchPress'], yaw: Math.PI, card: [0.1, 0.06], fill: { in: 'FrenchPress', r: 0.041, y: 0.02, h: 0.11 } },
+  moka: { nodes: ['MokaPot'], yaw: Math.PI, card: [0.1, 0.06], fill: null },
 };
 // The shelves: on the wall at z = 2, seen from the island (+x is on the player's left there).
 const SHELF = { z: 1.84, depth: 0.31, from: -2.36, to: 1.0, thick: 0.03, heights: [1.08, 1.62] };
 // Unlock order reads left to right, the lower shelf first. The tall kits stand above.
 const ROWS = [
-  { ids: ['electric', 'switch', 'cowboy', 'turkish', 'nel', 'percolator'], x: 0.72, gap: 0.55 },
-  { ids: ['phin', 'siphon', 'napoletana', 'cold', 'kyoto'], x: 0.68, gap: 0.64 },
+  { ids: ['espresso', 'pourover', 'frenchpress', 'moka', 'electric', 'switch', 'cowboy', 'turkish'], x: 0.78, gap: 0.42 },
+  { ids: ['nel', 'percolator', 'phin', 'siphon', 'napoletana', 'cold', 'kyoto'], x: 0.72, gap: 0.48 },
 ];
 // Parts of a kit that are out while it works (the rest start hidden: spoons, flames, strainers).
 const OUT = { percolator: ['upper', 'cap'], napoletana: ['upper', 'cap'], siphon: ['upper'], phin: ['upper', 'cap'],
@@ -112,8 +111,8 @@ export function createStations(k, M) {
     return { card, write };
   }
 
-  function build(id) {
-    const place = PLACES[id];
+  function build(id, x, y) {
+    const place = { z: SHELF.z, ...PLACES[id], x, y };
     const roots = place.nodes.map((n) => k.nodes[n]).filter(Boolean);
     if (!roots.length) return null;
     k.scene.updateMatrixWorld(true);
@@ -143,7 +142,7 @@ export function createStations(k, M) {
     }
     // Stand the copy on its spot: centre it on the origin, then place and turn the holder.
     body.position.set(-centre.x, -box.min.y, -centre.z);
-    return stand(id, body, coffee, { ...place, y: COUNTER });
+    return stand(id, body, coffee, place);
   }
 
   // Puts a copy on its spot with its count card.
@@ -221,9 +220,11 @@ export function createStations(k, M) {
     // Copy a method's tools while they are clean and in their places (before any brew).
     prepare() {
       const keep = (id, s) => { if (s) { s.holder.visible = false; made.set(id, s); } };
-      for (const id of Object.keys(PLACES)) keep(id, build(id));
       buildShelves();
-      ROWS.forEach((row, n) => row.ids.forEach((id, i) => keep(id, buildShelved(id, row.x - i * row.gap, SHELF.heights[n]))));
+      ROWS.forEach((row, n) => row.ids.forEach((id, i) => {
+        const x = row.x - i * row.gap, y = SHELF.heights[n];
+        keep(id, PLACES[id] ? build(id, x, y) : buildShelved(id, x, y));
+      }));
     },
     // `list`: { id, n, cycle } per method with stations in play; cycle in seconds.
     update(dt, list) {

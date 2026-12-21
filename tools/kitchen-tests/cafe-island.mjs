@@ -38,7 +38,8 @@ try {
   await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 90000 });
   await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
-  await wait(4000);
+  await p.waitForFunction(() => document.querySelectorAll('[data-kitchen-steps] li').length > 0, { timeout: 90000 });
+  await wait(1500);
   await cafe((c) => { c.give(1e24); for (const id of ['pourover', 'frenchpress', 'moka']) c.buy('unlock', id); });
 
   for (const [id, name] of ISLAND) {
@@ -51,7 +52,7 @@ try {
       await ticket(name);
       await wait(800);
       const steps = await stepCount(), s = await byClicks();
-      check('Turkish coffee: brewed by hand from a ticket and paid', steps === 4 && (await text('[data-kitchen-hint]')).startsWith(`${name} served`), `${steps} steps, ${s.toFixed(0)} s`);
+      check('Turkish coffee: brewed by hand from a ticket and paid', steps === 7 && (await text('[data-kitchen-hint]')).startsWith(`${name} served`), `${steps} steps, ${s.toFixed(0)} s`);
     }
     const bought = await cafe((c, id) => c.buy('rig', id) && c.buy('station', id), id);
     await cafe((c) => c.refill());
@@ -84,7 +85,7 @@ try {
   await wait(1500);
   const s = await cafe((c) => ({ ...c.state(), open: c.state().methods.filter((m) => m.unlocked).length, n: c.state().methods.reduce((a, m) => a + m.n, 0), tickets: c.tickets() }));
   check('it asks first, then keeps only the stars', asked.length === 1 && s.stars === 12 && s.coins < 1 && s.open === 1 && s.n === 0, `${asked[0]} · ${s.stars} stars, ${s.open} method`);
-  check('the first order of the new café is a full espresso', await text('[data-kitchen-recipe]') === 'Espresso' && await stepCount() === 3 && s.tickets.every((t) => t === 'espresso'));
+  check('the first order of the new café is a full espresso', await text('[data-kitchen-recipe]') === 'Espresso' && await stepCount() === 5 && s.tickets.every((t) => t === 'espresso'));
   check('the shelves are empty again', (await kitchen((d) => d.stations().shown())).length === 0);
   check('the till shows the stars', /12 stars · \+120 % income/.test(await text('[data-cafe-stars]')), await text('[data-cafe-stars]'));
   await byClicks();
@@ -99,10 +100,10 @@ try {
   await kitchen((d) => { d.focus(); d.use(); });
   const busy = (await kitchen((d) => d.state())).busy;
   await p.evaluate(() => { document.querySelector('[data-cafe-open]').click(); document.querySelector('[data-cafe-new]').click(); });
-  for (let i = 0; i < 160 && await stepCount() !== 3; i++) await wait(250);
+  for (let i = 0; i < 160 && await stepCount() !== 5; i++) await wait(250);
   await wait(500);
   const again = await cafe((c) => ({ stars: c.state().stars, coins: c.state().coins }));
-  check('a new café opened in mid-brew drops that order and starts a new one', busy && again.stars === 20 && again.coins === 0 && await stepCount() === 3 && (await kitchen((d) => d.state())).step === 0, `busy ${busy}, ${again.stars} stars, ${again.coins} coins`);
+  check('a new café opened in mid-brew drops that order and starts a new one', busy && again.stars === 20 && again.coins === 0 && await stepCount() === 5 && (await kitchen((d) => d.state())).step === 0, `busy ${busy}, ${again.stars} stars, ${again.coins} coins`);
 } catch (err) { check('the test ran to the end', false, String(err.message)); }
 
 console.log(JSON.stringify({ log, end: { ok, passed }, errors }, null, 1));

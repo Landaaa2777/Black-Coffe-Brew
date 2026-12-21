@@ -48,9 +48,18 @@ function calls(code, name) {
   return out;
 }
 const game = read('kitchen/game.js'), cafe = read('kitchen/idle/cafe.js'), physics = read('kitchen/physics.js'), cooler = read('kitchen/fx/cooler.js'), site = read('main.js');
-for (const [file, code] of Object.entries({ 'game.js': game, 'cafe.js': cafe, 'main.js': site }))
-  for (const name of ['t', 'low', 'setStatus']) for (const text of calls(code, name)) if (text) add(text, file);
 const between = (code, a, b) => { const from = code.indexOf(a); if (from < 0) throw new Error(`not found: ${a}`); return code.slice(from, code.indexOf(b, from)); };
+const pouring = read('kitchen/pouring.js'), lab = read('kitchen/fx/brew-lab.js'), kit = read('kitchen/fx/kit.js');
+for (const [file, code] of Object.entries({ 'game.js': game, 'cafe.js': cafe, 'main.js': site, 'pouring.js': pouring }))
+  for (const name of ['t', 'low', 'setStatus']) for (const text of calls(code, name)) if (text) add(text, file);
+// doing(name, 'What to do'): the texts are after the name.
+for (const m of game.matchAll(/(?<![\w.])doing\(\w+, ([^;]+?)\);/g)) literals(m[1].replace(/===? ?'[^']*'/g, '')).forEach((s) => add(s, 'game.js'));
+// The labels of the pouring steps, the button that pours, and the pieces of the brewing kits.
+for (const [, text] of between(game, 'function counterPours', '\n  }').matchAll(/label: '([^']+)'/g)) add(text, 'game.js');
+literals(between(game, 'const BUTTON', ';')).filter((s) => !s.startsWith('(')).forEach((s) => add(s, 'game.js'));
+literals(between(lab, 'const INTO', ';')).forEach((s) => add(s, 'brew-lab.js'));
+for (const [, text] of between(lab, 'function pour(', '\n  }').matchAll(/'([A-Z][^']+)'/g)) if (/ /.test(text) || /^[A-Z][a-z]+$/.test(text)) add(text, 'brew-lab.js');
+for (const [, text] of kit.matchAll(/body\('\w+','([^']+)'/g)) add(text, 'kit.js');
 const recipes = between(game, 'const RECIPES', 'const GRADES');
 for (const [, text] of recipes.matchAll(/(?:text|name|done): '([^']+)'/g)) add(text, 'RECIPES');
 for (const [, list] of recipes.matchAll(/facts: \[(.+)\]/g)) literals(list).forEach((s) => add(s, 'RECIPES'));
@@ -64,8 +73,6 @@ for (const [, text] of game.matchAll(/(?:^|[{ ,])text:'([^']+)'/g)) add(text, 's
 for (const [, head] of game.matchAll(/facts:\[(\['Coffee'.+)\]/g)) for (const [, text] of head.matchAll(/\['([^']+)'/g)) add(text, 'specialties');
 for (const [, text] of between(game, 'const PARTS', '\n};').matchAll(/(?:label|verb): ?'([^']+)'/g)) add(text, 'PARTS');
 for (const m of between(game, 'const RIGS', '\n  };').matchAll(/text: '([^']+)'/g)) add(m[1], 'RIGS');
-for (const list of [recipes, between(game, 'const ISLAND_STAGES', '\n};')])
-  for (const [, text] of list.matchAll(/\[\d, ?'([^']+)'/g)) add(text, 'stages');
 literals(between(site, 'const states = [', ';')).forEach((s) => add(s, 'main.js'));
 for (const [, text] of cafe.matchAll(/data-cafe-t="([^"]+)"/g)) add(text, 'cafe.js');
 literals(between(game, 'againText = paid', ';')).forEach((s) => add(s, 'game.js'));

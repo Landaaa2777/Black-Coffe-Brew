@@ -5,25 +5,26 @@
    proves is what the game plays. Design notes: docs/features/.
    ========================================================================== */
 
-// The 15 methods in unlock order. `steps` is how many steps (clicks) the manual
-// recipe has in kitchen/game.js; the rig collapses them to one. `runs` is how many seconds
-// those steps take to run by themselves, as tools/kitchen-tests/ measures them.
+// The 15 methods in unlock order. `steps` is how many steps the manual recipe has in
+// kitchen/game.js (each one played by hand, pours included); the rig collapses them to one.
+// `runs` is how many seconds those steps take to run by themselves, as tools/kitchen-tests/
+// measured them before pouring was done by hand: an estimate now.
 export const METHOD_ORDER = [
-  ['espresso', 'Espresso', 3, 15],
-  ['pourover', 'Pour over', 4, 30],
-  ['frenchpress', 'French press', 4, 30],
-  ['moka', 'Moka pot', 4, 36],
-  ['electric', 'Filter machine', 3, 21],
-  ['switch', 'Hario Switch', 4, 23],
-  ['cowboy', 'Cowboy coffee', 4, 26],
-  ['turkish', 'Turkish coffee', 4, 19],
-  ['nel', 'Nel drip', 4, 23],
-  ['percolator', 'Stovetop percolator', 4, 27],
-  ['phin', 'Vietnamese phin', 4, 23],
-  ['siphon', 'Japanese siphon', 4, 26],
-  ['napoletana', 'Cuccumella', 4, 31],
-  ['cold', 'Cold brew', 4, 32],
-  ['kyoto', 'Kyoto cold drip', 4, 34],
+  ['espresso', 'Espresso', 5, 15],
+  ['pourover', 'Pour over', 8, 30],
+  ['frenchpress', 'French press', 9, 30],
+  ['moka', 'Moka pot', 11, 36],
+  ['electric', 'Filter machine', 8, 21],
+  ['switch', 'Hario Switch', 9, 23],
+  ['cowboy', 'Cowboy coffee', 11, 26],
+  ['turkish', 'Turkish coffee', 7, 19],
+  ['nel', 'Nel drip', 9, 23],
+  ['percolator', 'Stovetop percolator', 10, 27],
+  ['phin', 'Vietnamese phin', 10, 23],
+  ['siphon', 'Japanese siphon', 10, 26],
+  ['napoletana', 'Cuccumella', 12, 31],
+  ['cold', 'Cold brew', 11, 32],
+  ['kyoto', 'Kyoto cold drip', 12, 34],
 ];
 
 // Tier i is the method's place in METHOD_ORDER (0 to 14).
