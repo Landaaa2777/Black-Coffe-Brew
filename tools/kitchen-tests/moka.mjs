@@ -1,7 +1,7 @@
 // Moka pot flow, with close-ups.
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
-import { brew } from './brew.mjs';
+import { installPour } from './hand-pour.mjs';
 import { readFileSync } from 'node:fs';
 const [outDir, w = '1600', h = '900'] = process.argv.slice(2);
 const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] });
@@ -45,17 +45,32 @@ const shot = async (name, off, file) => {
 const log = [];
 const where = await p.evaluate(() => { const k = document.querySelector('[data-kitchen]').kitchenDebug.kitchen(); const c = k.camera.position; const V = c.constructor; const d = (n) => +c.distanceTo(k.nodes[n].getWorldPosition(new V())).toFixed(2); return { cam: c.toArray().map(x => +x.toFixed(2)), grinder: d('Grinder'), moka: d('MokaPot'), hob: d('Hob'), mug: d('Mug'), kettle: d('Kettle') }; });
 log.push(JSON.stringify(where));
-const { log: steps } = await brew(p, [
-  [5, 0, () => shot('MokaPot', [-0.2, 0.32, 0.36, 0.0], 'mk_open.jpg')],
-  [5, 2700, () => shot('MokaPot', [-0.22, 0.14, 0.32, 0.06], 'mk_water.jpg')],
-  [6, 2600, () => shot('MokaPot', [0.0, 0.3, 0.22, 0.0], 'mk_grounds.jpg')],
-  [9, 0, () => shot('Hob', [-0.1, 0.25, 0.45, 0.05], 'mk_onhob.jpg')],
-  [9, 4200, async () => { await shot('MokaPot', [-0.07, 0.3, 0.085, 0.14], 'mk_rise_top.jpg'); await shot('MokaPot', [-0.15, 0.24, 0.18, 0.14], 'mk_rise.jpg'); }],
-  [9, 7300, () => shot('MokaPot', [-0.07, 0.3, 0.085, 0.14], 'mk_blonde_top.jpg')],
-  [10, 0, () => shot('Hob', [-0.35, 0.35, 0.45, 0.05], 'mk_sputter_wide.jpg')],
-  [10, 2600, () => shot('Mug', [0.1, 0.18, 0.40, 0.08], 'mk_serve.jpg')],
-]);
-log.push(...steps);
+await installPour(p);
+// 'water' and 'serve': the step's vessel is in hand. Pour, with a picture on the way.
+const pour = async (file) => {
+  await p.evaluate(() => { window.pouredNow = null; pourNow().then((ml) => { window.pouredNow = ml; }); });
+  await wait(2300);
+  await p.screenshot({ path: `${outDir}/${file}`, type: 'jpeg', quality: 88 });
+  await p.waitForFunction(() => window.pouredNow !== null, { timeout: 60000 });
+  log.push('poured ' + await p.evaluate(() => window.pouredNow));
+};
+const steps = [['Kettle', 3600], ['BeanJar', 900], ['Grinder', 2800], ['DosingCup', 900], ['Grinder', 1500], ['Grinder_Button', 5200],
+  ['MokaPot', 3300, 'open'], ['Kettle', 900], ['', 100, 'water'], ['', 900],
+  ['DosingCup', 900], ['MokaPot', 3300, 'grounds'], ['MokaPot', 3000, 'closed'], ['MokaPot', 900], ['Hob', 1300, 'onhob'],
+  ['Hob_Button', 4200, 'rise'], ['', 2700, 'blonde'], ['', 2600, 'sputter'], ['MokaPot', 1200], ['', 100, 'serve'], ['', 1500]];
+for (const [name, ms, tag] of steps) {
+  if (name) { const r = await use(name); const st = await state(); log.push(`${name} -> ${r} step ${st.step} holding ${st.holding}`); if (r !== name) log.push('  hits: ' + JSON.stringify(await p.evaluate(() => document.querySelector('[data-kitchen]').kitchenDebug.hits()))); }
+  await wait(ms);
+  if (tag === 'open') await shot('MokaPot', [-0.2, 0.32, 0.36, 0.0], 'mk_open.jpg');
+  if (tag === 'water') await pour('mk_water.jpg');
+  if (tag === 'grounds') await shot('MokaPot', [0.0, 0.3, 0.22, 0.0], 'mk_grounds.jpg');
+  if (tag === 'closed') await shot('MokaPot', [0.0, 0.14, 0.34, 0.08], 'mk_closed.jpg');
+  if (tag === 'onhob') await shot('Hob', [-0.1, 0.25, 0.45, 0.05], 'mk_onhob.jpg');
+  if (tag === 'rise') { await shot('MokaPot', [-0.07, 0.3, 0.085, 0.14], 'mk_rise_top.jpg'); await shot('MokaPot', [-0.15, 0.24, 0.18, 0.14], 'mk_rise.jpg'); }
+  if (tag === 'blonde') { await shot('MokaPot', [-0.07, 0.3, 0.085, 0.14], 'mk_blonde_top.jpg'); await shot('MokaPot', [-0.15, 0.24, 0.18, 0.14], 'mk_blonde.jpg'); }
+  if (tag === 'sputter') { await shot('MokaPot', [-0.07, 0.3, 0.085, 0.14], 'mk_sputter_top.jpg'); await shot('MokaPot', [-0.15, 0.24, 0.18, 0.14], 'mk_sputter.jpg'); await shot('Hob', [-0.35, 0.35, 0.45, 0.05], 'mk_sputter_wide.jpg'); }
+  if (tag === 'serve') await pour('mk_serve.jpg');
+}
 await shot('Mug', [0.0, 0.3, 0.14, 0.0], 'mk_mug_top.jpg');
 await shot('MokaPot', [0.0, 0.14, 0.4, 0.08], 'mk_done.jpg');
 const end = await p.evaluate(() => ({ state: document.querySelector('[data-kitchen]').kitchenDebug.state(), done: document.querySelector('[data-kitchen-again]')?.hidden === false, steps: [...document.querySelectorAll('[data-kitchen-steps] li')].map(li => li.className).join(',') }));

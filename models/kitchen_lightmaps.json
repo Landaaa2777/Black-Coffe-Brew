@@ -4,17 +4,17 @@
   "colorSpace": "srgb",
   "encoding": "linear_scaled_srgb",
   "decoding": "irradiance = srgb_to_linear(texel) * atlas.intensity (multiply by Math.PI in Three.js Lambert BRDF)",
-  "lightMapIntensity": 7.5167,
+  "lightMapIntensity": 7.8125,
   "atlases": {
     "LM_CoffeeZone": {
       "file": "kitchen_lightmaps/LM_CoffeeZone.webp",
       "resolution": 4096,
-      "intensity": 9.4,
+      "intensity": 9.45,
       "stats": {
-        "p90": 5.1667,
-        "p997": 9.3503,
-        "max": 18.1385,
-        "clippedPct": 0.2742
+        "p90": 5.1148,
+        "p997": 9.4131,
+        "max": 16.3469,
+        "clippedPct": 0.2822
       }
     },
     "LM_Architecture": {
@@ -22,21 +22,32 @@
       "resolution": 3072,
       "intensity": 6.25,
       "stats": {
-        "p90": 3.0908,
-        "p997": 6.2462,
-        "max": 14.2332,
-        "clippedPct": 0.2971
+        "p90": 3.0246,
+        "p997": 6.2228,
+        "max": 14.2331,
+        "clippedPct": 0.2838
       }
     },
     "LM_Island": {
       "file": "kitchen_lightmaps/LM_Island.webp",
       "resolution": 3072,
-      "intensity": 6.9,
+      "intensity": 6.8,
       "stats": {
-        "p90": 2.8285,
-        "p997": 6.8569,
-        "max": 18.6891,
-        "clippedPct": 0.2828
+        "p90": 2.7632,
+        "p997": 6.7964,
+        "max": 18.6898,
+        "clippedPct": 0.2985
+      }
+    },
+    "LM_Bar": {
+      "file": "kitchen_lightmaps/LM_Bar.webp",
+      "resolution": 2048,
+      "intensity": 8.75,
+      "stats": {
+        "p90": 1.7142,
+        "p997": 8.727,
+        "max": 9.7304,
+        "clippedPct": 0.2757
       }
     }
   },
@@ -57,7 +68,11 @@
     "KitchenWood__LM_Island": "LM_Island",
     "EspressoDark__LM_Island": "LM_Island",
     "Brass__LM_Island": "LM_Island",
-    "WalnutVeneer__LM_Island": "LM_Island"
+    "WalnutVeneer__LM_Island": "LM_Island",
+    "EspressoDark__LM_Bar": "LM_Bar",
+    "KitchenWood__LM_Bar": "LM_Bar",
+    "Brass__LM_Bar": "LM_Bar",
+    "MarbleCounter__LM_Bar": "LM_Bar"
   },
   "objects": {
     "Kitchen_Backsplash": "LM_CoffeeZone",
@@ -159,6 +174,25 @@
     "Kitchen_IslandPull_0": "LM_Island",
     "Kitchen_IslandPull_1": "LM_Island",
     "Kitchen_IslandPull_2": "LM_Island",
-    "Kitchen_IslandTop": "LM_Island"
+    "Kitchen_IslandTop": "LM_Island",
+    "Kitchen_BrewBar_L_Carcass": "LM_Bar",
+    "Kitchen_BrewBar_L_Door_0": "LM_Bar",
+    "Kitchen_BrewBar_L_Door_1": "LM_Bar",
+    "Kitchen_BrewBar_L_Door_2": "LM_Bar",
+    "Kitchen_BrewBar_L_Door_3": "LM_Bar",
+    "Kitchen_BrewBar_L_Plinth": "LM_Bar",
+    "Kitchen_BrewBar_L_Pull_0": "LM_Bar",
+    "Kitchen_BrewBar_L_Pull_1": "LM_Bar",
+    "Kitchen_BrewBar_L_Pull_2": "LM_Bar",
+    "Kitchen_BrewBar_L_Pull_3": "LM_Bar",
+    "Kitchen_BrewBar_L_Top": "LM_Bar",
+    "Kitchen_BrewBar_L_TopFiller": "LM_Bar",
+    "Kitchen_BrewBar_R_Carcass": "LM_Bar",
+    "Kitchen_BrewBar_R_Door_0": "LM_Bar",
+    "Kitchen_BrewBar_R_Door_1": "LM_Bar",
+    "Kitchen_BrewBar_R_Plinth": "LM_Bar",
+    "Kitchen_BrewBar_R_Pull_0": "LM_Bar",
+    "Kitchen_BrewBar_R_Pull_1": "LM_Bar",
+    "Kitchen_BrewBar_R_Top": "LM_Bar"
   }
 }

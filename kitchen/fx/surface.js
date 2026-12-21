@@ -1,3 +1,5 @@
+import { DRINK_GLSL, drinkUniforms } from './blend.js';
+
 // Intersect a plane with the lathed liquid volume. Each horizontal GLB ring
 // supplies its own radius, including the shoulder of a bottle and the moka flats.
 export function createSurface(THREE, volume, material, kind, radius) {
@@ -128,7 +130,7 @@ export function createSurface(THREE, volume, material, kind, radius) {
     return cachedOffset=(lo+hi)*.5;
   }
   const uniforms = {
-    fxWater:{value:0},fxWaves: { value: waves }, fxTime: { value: 0 }, fxDepth: { value: 0 }, fxWet: { value: 0 },
+    ...drinkUniforms(),fxOwn:{value:1},fxBase:{value:kind==='water'?.46:.36},fxWaves: { value: waves }, fxTime: { value: 0 }, fxDepth: { value: 0 }, fxWet: { value: 0 },
     fxImpact: { value: new THREE.Vector2() }, fxAge: { value: 10 }, fxAgitation: {value:0},
   };
   const coffee = kind === 'coffee' || kind === 'crema';
@@ -146,7 +148,7 @@ export function createSurface(THREE, volume, material, kind, radius) {
        transformed += normal * rim * (.0028 * fxAgitation * swell + cavity);`);
     shader.fragmentShader = `
       varying float vRim; varying vec2 vPool;
-      uniform float fxTime, fxAge, fxDepth, fxWet, fxAgitation,fxWater;
+      uniform float fxTime, fxAge, fxDepth, fxWet, fxAgitation, fxOwn, fxBase;
       uniform vec2 fxImpact;
       uniform vec4 fxWaves[4];
       float grain(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 4375.5453); }
@@ -155,7 +157,7 @@ export function createSurface(THREE, volume, material, kind, radius) {
         return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),
                    mix(grain(i+vec2(0,1)),grain(i+1.0),f.x),f.y);
       }
-    ` + shader.fragmentShader;
+    ` + DRINK_GLSL + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
       float dist = length(vPool-fxImpact);
@@ -190,7 +192,15 @@ export function createSurface(THREE, volume, material, kind, radius) {
       ${kind === 'coffee' ? `float foamWave = exp(-pow((dist-.10-.19*fxAge)/.040,2.));
       float aerated = foamWave*fxWet*exp(-2.8*fxAge)*smoothstep(.16,.76,poolNoise(vPool*115.));
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55,.29,.095),aerated);` : ''}
-      if(fxWater>.5)diffuseColor.rgb=vec3(.247,.366,.393);
+      // The surface of the vessel's own drink (its crema, its crust, its milk) gives way to
+      // what is really in it: seen from above, the colour of the whole depth.
+      if(fxOwn<.999){
+        float fall=1.5*fxDepth*mix(1.,.06,pow(vRim,6.));
+        vec4 drink=inkDrink(fall,inkStreaks(vec3(vPool.x,fxDepth*9.,vPool.y)*.04),vec3(.247,.366,.393),fxBase,vec3(.52,.49,.44),vec3(1.),vec3(.45));
+        vec4 own=vec4(diffuseColor.rgb*diffuseColor.a,diffuseColor.a);
+        own=mix(vec4(drink.rgb*drink.a,drink.a),own,fxOwn);
+        diffuseColor=vec4(own.rgb/max(own.a,.001),own.a);
+      }
       vec2 cells = vPool * 35.0;
       vec2 jitter = .32*(vec2(grain(floor(cells)),grain(floor(cells)+17.3))-.5);
       float bubble = length(fract(cells)-0.5-jitter);

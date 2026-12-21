@@ -50,6 +50,7 @@ export function createSound() {
   let ctx = null;
   let master = null;
   let muted = false;
+  let paused = false;      // the tab is hidden
   const loops = new Map(); // name -> { stop(fadeSecs) }
   const lastGrip = new Map();
   const bufs = new Map(); // file -> AudioBuffer
@@ -60,7 +61,7 @@ export function createSound() {
     .catch((e) => { console.warn('[kitchen sound] could not load', f, e.message); return null; })]));
 
   function ensure() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
+    if (ctx) { if (ctx.state === 'suspended' && !paused) ctx.resume(); return ctx; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
@@ -87,7 +88,7 @@ export function createSound() {
   // A one-shot. If the file is still decoding it plays when ready, unless that is more
   // than `late` seconds after it was asked for (a late click would sound wrong).
   function play(name, { gain = 1, rate = 1, offset = 0, duration, fadeIn = 0, fadeOut = 0.03, late = 0.35 } = {}) {
-    if (!ensure()) return;
+    if (paused || !ensure()) return;
     const file = take(name), asked = ctx.currentTime;
     const go = (b) => {
       if (!b || ctx.currentTime - asked > late) return;
@@ -157,6 +158,11 @@ export function createSound() {
       if (master) master.gain.setTargetAtTime(muted ? 0 : 0.55, ctx.currentTime, 0.05);
     },
     unlock() { ensure(); },
+    // Everything waits while the tab is hidden, as the game does, and goes on from there.
+    pause(on) {
+      paused = on;
+      if (on) ctx?.suspend(); else ctx?.resume();
+    },
 
     // One-shots
     click() { play('click', { gain: 0.55, rate: rand(0.97, 1.03) }); },

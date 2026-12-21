@@ -3,7 +3,9 @@ import { createSpill } from './spill.js';
 import { createDents } from './dents.js';
 import * as THREE from 'three';
 
-const MAX_PARTICLES = 120;
+const MAX_PARTICLES = 640;          // in the air at once, of each kind
+const MAX_DUST = 120;
+const MAX_LAID = 4096;              // on the ground, where they stay
 const range = (a,b) => a + Math.random()*(b-a);
 
 function dustMaterial() {
@@ -53,7 +55,7 @@ function leafGeometry() {
 }
 
 export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liquidFx,powder,waterPass}) {
-  const surfaces=['Kitchen_OpenShelf','Kitchen_Countertop','Kitchen_IslandTop','Kitchen_Floor']
+  const surfaces=['Kitchen_OpenShelf','Kitchen_Countertop','Kitchen_BrewBar_L_Top','Kitchen_BrewBar_R_Top','Kitchen_IslandTop','Kitchen_Floor']
     .filter(name=>nodes[name]).map(name=>new THREE.Box3().setFromObject(nodes[name]))
     .sort((a,b)=>b.max.y-a.max.y);
   const floor=nodes.Kitchen_Floor ? new THREE.Box3().setFromObject(nodes.Kitchen_Floor) : null;
@@ -63,7 +65,7 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
   const group=new THREE.Group();
   group.name='Shatter FX';
   fxGroup.add(group);
-  const batches=[];
+  const batches=[], laid=new Map();
   function batch(label,geo,mat) {
     const mesh=new THREE.InstancedMesh(geo,mat,MAX_PARTICLES);
     mesh.name=label;
@@ -97,18 +99,41 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
     roughness:.76,flatShading:true,color:0xeadac2,
   }));
   const leaves=batch('Leaves',leafGeometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.60,side:THREE.DoubleSide}));
+  // Chips, splinters, soil and leaves that have landed stay where they are. They are written
+  // once and never touched again, so a floor full of them costs four draw calls.
+  for(const mesh of [soil,splinters,chips,leaves]){
+    const floorMesh=new THREE.InstancedMesh(mesh.geometry,mesh.material,MAX_LAID);
+    floorMesh.name=mesh.name+' on the ground';
+    floorMesh.castShadow=false;floorMesh.frustumCulled=false;
+    floorMesh.count=0;floorMesh.visible=false;floorMesh.userData.next=0;
+    group.add(floorMesh);laid.set(mesh,floorMesh);
+  }
+  function lay(p){
+    const mesh=laid.get(p.mesh),i=mesh.userData.next++%MAX_LAID;
+    place(p,p.radius);
+    mesh.setMatrixAt(i,dummy.matrix);
+    mesh.count=Math.min(MAX_LAID,mesh.userData.next);mesh.visible=true;
+    mesh.instanceMatrix.addUpdateRange(i*16,16);mesh.instanceMatrix.needsUpdate=true;
+  }
+  function place(p,r){
+    dummy.position.copy(p.pos);
+    if(p.mesh===dust)dummy.quaternion.copy(billboard);else dummy.rotation.copy(p.rot);
+    dummy.scale.set(r*p.aspect,p.mesh===splinters?r*.22:p.mesh===chips?r*.6:r,r);
+    dummy.updateMatrix();
+  }
   const particles=[], dummy=new THREE.Object3D(), box=new THREE.Box3(), size=new THREE.Vector3();
   const billboard=new THREE.Quaternion();
-  const limit=()=>Math.floor(MAX_PARTICLES*getPreset().particleBudget);
+  let airborneDust=0;
 
   function emit(mesh,point,radius,power) {
-    if(particles.length>=limit()) particles.shift();
     const a=range(0,2*Math.PI), horizontal=power*range(.22,1);
     const p={
       mesh, pos:point.clone(), vel:new THREE.Vector3(Math.cos(a)*horizontal,range(.24,1)*power,Math.sin(a)*horizontal),
       rot:new THREE.Euler(range(-1,1),a,range(-1,1)),spin:range(-11,11),radius,
-      aspect:range(.65,1.15),age:0,life:range(2.8,4.1),rest:false,
+      aspect:range(.65,1.15),age:0,life:8,rest:false,
     };
+    if(mesh===dust?airborneDust>=MAX_DUST*getPreset().particleBudget:particles.length>=MAX_PARTICLES)return p;
+    if(mesh===dust)airborneDust++;
     particles.push(p);
     return p;
   }
@@ -127,7 +152,6 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
       if(clone.shadow)clone.shadow.mapSize.set(16,16);
       stage.add(clone);
     }
-    fracture.prepare(nodes,stage);
     const representatives=new THREE.BoxGeometry();
     // A box only has six material groups. Give every variant a real draw,
     // including glass without its light map and the newly exposed edges.
@@ -200,7 +224,6 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
       const p=emit(glass?splinters:chips,fresh,range(.0011,.0035)*scale,power*range(.7,1.6));
       p.spin*=3;
       p.aspect=glass?range(1.15,2.35):range(.7,1.3);
-      p.life=range(4,6);
       if(hit.velocity)p.vel.addScaledVector(hit.velocity,.09);
       if(face && p.vel.dot(face)<0)p.vel.addScaledVector(face,-1.45*p.vel.dot(face));
     }
@@ -255,30 +278,24 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
     fracture.update(dt);
     spill.update(dt);
     if(!particles.length) return;
-    if(particles.length>limit()) particles.splice(0,particles.length-limit());
     camera.getWorldQuaternion(billboard);
     for(const b of batches) b.count=0;
     for(let i=particles.length-1;i>=0;i--) {
       const p=particles[i];
       p.age+=dt;
-      if(p.age>=p.life) { particles.splice(i,1);continue; }
-      if(!p.rest) {
-        const steps=Math.ceil(dt/.0167);
-        for(let j=0;j<steps && !p.rest;j++) advance(p,dt/steps);
-      }
+      if(p.mesh===dust && p.age>=p.life) { particles.splice(i,1);airborneDust--;continue; }
+      const steps=Math.ceil(dt/.0167);
+      for(let j=0;j<steps && !p.rest;j++) advance(p,dt/steps);
+      if(p.rest || (p.mesh!==dust && p.age>=p.life)) { lay(p);particles.splice(i,1);continue; }
       const t=p.age/p.life;
-      let r=p.radius*(1-THREE.MathUtils.smoothstep(t,.83,1));
+      let r=p.radius;
 
       if(p.mesh===dust) {
         r*=.6+1.65*t;
         density.setX(dust.count,1-t*t);
         silica.setX(dust.count,p.glass?1:0);
       }
-      dummy.position.copy(p.pos);
-      dummy.rotation.copy(p.rot);
-      if(p.mesh===dust) dummy.quaternion.copy(billboard);
-      dummy.scale.set(r*p.aspect,p.mesh===splinters?r*.22:p.mesh===chips?r*.6:r,r);
-      dummy.updateMatrix();
+      place(p,r);
       p.mesh.setMatrixAt(p.mesh.count++,dummy.matrix);
     }
     if(dust.count) {density.needsUpdate=true;silica.needsUpdate=true;}
@@ -290,7 +307,8 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
   shatter.reset=()=>{
     pending.length=0;clipped=false;
     dents.reset();fracture.reset();spill.reset();powder.reset();
-    particles.length=0;
+    particles.length=0;airborneDust=0;
+    for(const b of laid.values()) { b.count=0;b.visible=false;b.userData.next=0; }
     for(const b of batches) { b.count=0;b.visible=false; }
   };
   shatter.dent=dents.dent;
@@ -298,6 +316,23 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
     if(name==='Kitchen_CinnamonJar')powder.tip(name,dt,velocity);
     else spill.tip(name,dt,velocity);
   };
-  shatter.setPhysics=world=>{physics=world;spill.setPhysics(world);fracture.warmPhysics(world);};
+  shatter.stream=spill.stream;
+  shatter.puddles=spill.puddles;
+  shatter.setVessels=spill.setVessels;
+  shatter.setPhysics=world=>{physics=world;spill.setPhysics(world);};
+  // Cut everything that can break, a few at a time, and hand each batch of new pieces to
+  // `upload`, which draws them once out of sight.
+  shatter.prepare=async(list,apart,upload)=>{
+    let batch=[],since=performance.now();
+    for(const {object,glass} of list){
+      batch.push(...fracture.prepare(object,glass,physics,apart));
+      if(performance.now()-since<30)continue;
+      upload?.(batch);batch=[];
+      await new Promise(done=>setTimeout(done));
+      since=performance.now();
+    }
+    if(batch.length)upload?.(batch);
+  };
+  shatter.stats=()=>({...fracture.stats(),laid:[...laid.values()].reduce((n,m)=>n+m.count,0),air:particles.length});
   return {shatter,update,precompile};
 }

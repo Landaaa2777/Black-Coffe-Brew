@@ -1,6 +1,8 @@
 // Physics check: pick up loose things, throw them, break glass and ceramic, set things down,
-// push things with what is in hand, crush a glass under a heavy fall,
-// and make sure a broken recipe tool comes back. Usage: node physics.mjs <outDir> [w] [h]
+// push things with what is in hand, crush a glass under a heavy fall, throw and break the
+// pieces of the brewing kits (turn 25),
+// make sure that what broke stays broken with all its pieces, and that a recipe gets a new
+// tool only when a step needs it. Usage: node physics.mjs <outDir> [w] [h]
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
 import { mkdirSync } from 'node:fs';
@@ -24,7 +26,7 @@ try {
   await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.kitchen(), { timeout: 90000 });
   await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
-  await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.phys(), { timeout: 60000 });
+  await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.phys() && document.querySelector('[data-kitchen]').classList.contains('is-playing'), { timeout: 60000 });
   await wait(1500);
   const D = (fn, ...args) => p.evaluate(fn, ...args);
   const stats = await D(() => document.querySelector('[data-kitchen]').kitchenDebug.phys().stats());
@@ -83,7 +85,7 @@ try {
   log.push(`latte glass set down: broken ${res3.broken}, upright ${res3.up.toFixed(2)}, y ${res3.y.toFixed(3)}, hands ${res3.holding}`);
   const setOk = !res3.broken && res3.holding === null && res3.up > 0.8 && res3.y > 0.85;
 
-  // 4. The water carafe (a recipe tool) breaks against the machine and comes back whole.
+  // 4. The water carafe, which no step of this recipe needs, breaks and stays broken.
   const res4 = await D(async () => {
     const d = document.querySelector('[data-kitchen]').kitchenDebug;
     d.aimAt('WaterCarafe');
@@ -96,10 +98,11 @@ try {
     const brokeNow = d.phys().entry('WaterCarafe').broken;
     await new Promise((r) => setTimeout(r, 2600));
     const e = d.phys().entry('WaterCarafe');
-    return { held, brokeNow, back: !e.broken && e.node.visible };
+    const left = d.kitchen().scene.getObjectByName('Shatter FX').children.some((o) => o.visible && /WaterCarafe|heap/i.test(o.name));
+    return { held, brokeNow, stays: e.broken && !e.node.visible, left, pieces: d.kitchen().fx.shatter.stats().pieces };
   });
-  log.push(`carafe held ${res4.held}, broke ${res4.brokeNow}, back ${res4.back}`);
-  const carafeOk = res4.held === 'WaterCarafe' && res4.brokeNow && res4.back;
+  log.push(`carafe held ${res4.held}, broke ${res4.brokeNow}, stays broken ${res4.stays}, pieces ${res4.pieces}`);
+  const carafeOk = res4.held === 'WaterCarafe' && res4.brokeNow && res4.stays && res4.pieces > 1;
 
   // Drop a filled carafe on the island, close enough to its lip to feed a drip.
   // Advance fixed steps so all viewports sample the same phases of the impact.
@@ -110,6 +113,7 @@ try {
     top.geometry.computeBoundingBox();
     const edge = top.localToWorld(top.geometry.boundingBox.max.clone());
     k.fx.shatter.reset();
+    carafe.visible=true;phys.revive('WaterCarafe','follow');
     k.fx.liquid.setFill(water,.8);
     k.scene.attach(carafe);
     carafe.position.set(0,edge.y+.18,edge.z-.055);
@@ -126,12 +130,11 @@ try {
       if(k.scene.getObjectByName('water pendant drops').count>0)dripping=true;
     }
     const moved=pieces.some((o,i)=>o.position.distanceTo(first[i])>.025);
-    const sheet=k.scene.getObjectByName('water wet surface');
-    const pos=sheet.geometry.attributes.position;
+    // Millilitres left on the island and on the floor.
     let upper=0,lower=0;
-    if(sheet.visible)for(let i=0;i<pos.count;i++){
-      if(pos.getY(i)>=edge.y)upper++;
-      if(pos.getY(i)<.03)lower++;
+    for(const lies of k.fx.shatter.puddles()){
+      if(Math.abs(lies.y-edge.y)<.01)upper+=lies.ml;
+      if(lies.y<.03)lower+=lies.ml;
     }
     const tipped=k.nodes.MilkBottle;
     const initial=k.fx.liquid.getFill('MilkBottle_Milk');
@@ -153,11 +156,10 @@ try {
   const fps = await D(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 < 1000 ? requestAnimationFrame(f) : res(n); }; requestAnimationFrame(f); }));
   await p.screenshot({ path: `${outDir}/phys_done.jpg`, type: 'jpeg', quality: 85 });
 
-  // 6. A new recipe puts every loose thing back, whole, and clears the debris at once.
+  // 6. A new recipe puts every whole thing back. What broke stays broken, with its debris.
   const res6 = await D(async () => {
     const d = document.querySelector('[data-kitchen]').kitchenDebug;
-    const fx = d.kitchen().scene.getObjectByName('Shatter FX');
-    const debris = () => fx.children.reduce((n,o)=>n+(o.visible && o.isMesh ? (o.isInstancedMesh?o.count:1) : 0),0);
+    const debris = () => { const s = d.kitchen().fx.shatter.stats(); return s.pieces; };
     d.grab('Kitchen_CappuccinoCup_2'); d.aimAt('Espresso'); d.throwIt(1);
     for (let i = 0; i < 40 && !d.phys().stats().broken.includes('Kitchen_CappuccinoCup_2'); i++) await new Promise((r) => setTimeout(r, 50));
     await new Promise((r) => setTimeout(r, 100));
@@ -176,10 +178,10 @@ try {
   });
   log.push(`after reset broken: ${res6.broken.join(', ') || 'none'}; debris ${res6.before} before, ${res6.after} after`);
   log.push('machine, dock and reset: '+JSON.stringify(res6));
-  const resetOk=res6.broken.length===0 && res6.before>0 && res6.after===0 && res6.machineHeld && res6.allMovable && res6.fixed && res6.home;
+  const resetOk=res6.broken.includes('Kitchen_CappuccinoCup_2') && res6.before>0 && res6.after===res6.before && res6.machineHeld && res6.allMovable && res6.fixed && res6.home;
 
   // Follow the same inventory from jar to hopper, through the burrs into the
-  // basket, and finally onto the counter. A replacement recipe clears the spill.
+  // basket, and finally onto the counter. The next recipe gets a full jar; the spill stays.
   const coffee=await D(()=>{
     const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen(),phys=d.phys(),fx=k.fx.grind;
     const V=k.camera.position.constructor, jar=k.nodes.BeanJar,pf=k.nodes.Portafilter;
@@ -214,7 +216,7 @@ try {
     coffee.ground.bins.Portafilter>1e-7 && coffee.ground.hopper<coffee.fed.hopper &&
     coffee.spilled.deposited>coffee.ground.deposited && coffee.spilled.bins.Portafilter<coffee.ground.bins.Portafilter &&
     coffee.rest && coffee.broken.jar===0 && coffee.broken.loose>=coffee.fed.jar && coffee.broken.sleeping>0 &&
-    coffee.clean.jar===coffee.count && !coffee.clean.deposited && !coffee.clean.loose;
+    coffee.clean.jar===coffee.count && coffee.clean.deposited>0 && coffee.clean.loose>0;
   // The bean jar held for step 1 of the recipe can be thrown too: it breaks on the
   // floor, its beans stay there, and it comes back full so the recipe can go on.
   const jarThrow=await D(async()=>{
@@ -231,6 +233,11 @@ try {
   });
   log.push('bean jar thrown from step 1: '+JSON.stringify(jarThrow));
   const jarOk=jarThrow.held==='BeanJar' && jarThrow.broken && jarThrow.loose>0 && jarThrow.back && jarThrow.jar>0 && jarThrow.hands===null && jarThrow.step===0;
+  // A page just opened, with everything whole again.
+  await p.reload({ waitUntil: 'networkidle2' });
+  await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 90000 });
+  await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
+  await p.waitForFunction(() => document.querySelector('[data-kitchen]').classList.contains('is-playing'), { timeout: 60000 });
   // Validate the same collider and placement queries the hand uses. Disable
   // animation timing variability by advancing exact fixed steps.
   const stability=await D(()=>{
@@ -283,7 +290,7 @@ try {
     return {empty,half,full,stopped:low.y,stack,supported,quiet,drift,blocked,cavity,inset,fell,tipped};
   });
   log.push('phase 1 and 2: '+JSON.stringify(stability));
-  const handlingOk=Math.abs(stability.empty[0]-.4)<.001 && Math.abs(stability.full[0]-1.4)<.001 &&
+  const handlingOk=Math.abs(stability.empty[0]-.4)<.001 && Math.abs(stability.full[0]-1.777)<.001 &&
     stability.half[1]<stability.full[1] && stability.stopped>.919 && stability.stopped<.95 &&
     stability.stack && stability.supported && stability.quiet && stability.drift<1e-6 && stability.blocked &&
     stability.cavity && stability.inset>.924 && stability.inset<.939 && stability.fell && stability.tipped;
@@ -348,7 +355,145 @@ try {
   log.push('hand and crush: '+JSON.stringify(hand));
   const handOk=hand.mode==='hand' && hand.cupMoved>.03 && hand.cupOnShelf && !hand.cupBroken &&
     hand.glassToAxis>.07 && hand.grinderMoved<.001 && !hand.glassBroken && hand.shakeMm<3 && !hand.gentle && hand.crushed && /crushed/.test(hand.cause||'');
-  const checks=[cupBroke,appleOk,setOk && handlingOk,carafeOk && spillOk && jarOk,resetOk && coffeeOk,handOk];
+  // 7. The brewing kits (turn 25): every kit stays in the kitchen and each piece is a body.
+  // Another kit's jar thrown at the wall breaks and stays broken; the selected kit's glass
+  // chamber breaks on the floor and comes back; a piece left elsewhere goes home before
+  // the next kit step; "Brew again" keeps the other kit broken; choosing its recipe mends it.
+  const piece=name=>D(name=>{
+    const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen(),e=d.phys().entry(name),n=k.nodes[name];
+    const want=k.fx.lab.expected(name);
+    return {broken:e.broken,visible:n.visible,mode:e.mode,same:!!want&&n.parent===want.parent,off:want?+n.position.distanceTo(want.pos).toFixed(4):-1};
+  },name);
+  await D(async()=>{
+    document.querySelector('[data-kitchen-leave]').click();
+    await new Promise(r=>setTimeout(r,300));
+    document.querySelector('[data-method=siphon]').click();
+    await new Promise(r=>setTimeout(r,1500));
+  });
+  // At rest no piece overlaps a piece of another kit or anything else that moves, and
+  // every piece standing on its own touches a counter (its lowest point at 0.92 m).
+  const kitRest=await D(()=>{
+    const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen(),ph=d.phys(),lab=k.fx.lab;
+    let Box3=null;k.scene.traverse(o=>{if(!Box3&&o.geometry){o.geometry.computeBoundingBox();Box3=o.geometry.boundingBox.constructor;}});
+    const boxOf=n=>{
+      const bb=new Box3();
+      n.traverse(m=>{
+        if(!m.isMesh||/shadow/i.test(m.name)||m.userData.liquid_kind)return;
+        for(let q=m;q&&q!==n.parent;q=q.parent){if(!q.visible)return;if(q!==n&&q.userData.part&&ph.has(q.name))return;}
+        bb.expandByObject(m);
+      });
+      return bb;
+    };
+    const kits=lab.bodies().map(s=>({...s,box:boxOf(k.nodes[s.name]),loose:!lab.bodies().some(o=>o.name===k.nodes[s.name].parent?.name)}));
+    const overlaps=[],floating=[];
+    for(let i=0;i<kits.length;i++)for(let j=i+1;j<kits.length;j++)
+      if(kits[i].kit!==kits[j].kit&&kits[i].box.intersectsBox(kits[j].box))overlaps.push(kits[i].name+' x '+kits[j].name);
+    for(const name of Object.keys(k.nodes)){
+      if(!ph.has(name)||name.startsWith('Kit_')||!k.nodes[name].visible)continue;
+      const bb=new Box3().setFromObject(k.nodes[name]);
+      for(const s of kits)if(s.box.intersectsBox(bb))overlaps.push(s.name+' x '+name);
+    }
+    for(const s of kits)if(s.loose&&(s.box.min.y<.915||s.box.min.y>.93))floating.push(s.name+' '+s.box.min.y.toFixed(3));
+    // Every liquid stays inside its vessel: the width of its column against the nearest
+    // turned wall (shell() in wares.js) around it, at 13 heights. At the level it is drawn for,
+    // against everything; to the brim, against its own vessel (a basket can be under water).
+    const names=new Set(lab.bodies().map(s=>s.name)),owner=o=>{while(o&&!names.has(o.name))o=o.parent;return o;};
+    const leaks=[],P=k.camera.position.constructor,v=new P();let tanks=0;
+    const widths=(o,frame)=>{   // [height, radius] of a turned shape, in the liquid's frame
+      const at=o.geometry.attributes.position,out=[];
+      for(let i=0;i<at.count;i++){v.fromBufferAttribute(at,i).applyMatrix4(o.matrixWorld);frame.worldToLocal(v);out.push([v.y,Math.hypot(v.x,v.z)]);}
+      return out;
+    };
+    for(const s of lab.bodies()){const q=lab.piece(s.name);q.home=[q.node.parent,q.node.position.clone(),q.node.quaternion.clone()];
+      q.seat.parent.add(q.node);q.node.position.copy(q.seat.pos);q.node.quaternion.copy(q.seat.quat);}
+    k.scene.updateMatrixWorld(true);
+    for(const s of lab.bodies())for(const tank of lab.piece(s.name).tanks||[])for(const brim of [false,true]){
+      tanks+=brim?0:1;tank.set(brim?tank.full:tank.mark);k.scene.updateMatrixWorld(true);
+      let root=tank.group;while(root.parent&&!/^Kit_[A-Z][a-z]+$/.test(root.name))root=root.parent;
+      const col=tank.group.children.find(o=>o.geometry?.type==='CylinderGeometry'&&o.userData.liquid_kind);
+      const H=tank.surface.position.y,liquid=widths(col,tank.group).filter(([,r])=>r>1e-5).sort((a,b)=>a[0]-b[0]);
+      const wideAt=y=>{let lo=liquid[0],hi=liquid.at(-1);for(const p of liquid){if(p[0]<=y)lo=p;if(p[0]>=y){hi=p;break;}}
+        const t=hi[0]-lo[0]>1e-6?(y-lo[0])/(hi[0]-lo[0]):0;return lo[1]+(hi[1]-lo[1])*t;};
+      const walls=[],up=new P(0,1,0).transformDirection(tank.group.matrixWorld);
+      root.traverse(o=>{if(o.geometry?.type!=='LatheGeometry'||(brim&&owner(o)!==owner(tank.group)))return;
+        if(Math.abs(new P(0,1,0).transformDirection(o.matrixWorld).dot(up))<.999)return;   // a spoon's bowl
+        const n=o.geometry.parameters.points.length,c=o.getWorldPosition(new P());tank.group.worldToLocal(c);
+        if(Math.hypot(c.x,c.z)<.002)walls.push(widths(o,tank.group).slice(0,n));});   // one turn of the profile
+      for(let i=0;i<13;i++){
+        const y=H*(.03+.94*i/12),r=wideAt(y),radii=[];
+        for(const w of walls)for(let j=1;j<w.length;j++){const [a,b]=[w[j-1],w[j]];
+          if((a[0]-y)*(b[0]-y)<=0&&Math.abs(a[0]-b[0])>1e-5)radii.push(a[1]+(b[1]-a[1])*(y-a[0])/(b[0]-a[0]));}
+        const near=Math.min(...radii.filter(x=>x>.01));
+        if(!(r<near)){leaks.push(`${s.name}${brim?' to the brim,':''} at ${(y/H).toFixed(2)}: ${((r-near)*1000).toFixed(1)} mm`);break;}
+      }
+      tank.set(0);
+    }
+    for(const s of lab.bodies()){const q=lab.piece(s.name),[parent,pos,quat]=q.home;delete q.home;parent.add(q.node);q.node.position.copy(pos);q.node.quaternion.copy(quat);}
+    k.scene.updateMatrixWorld(true);
+    return {pieces:kits.length,overlaps,floating,tanks,leaks};
+  });
+  const kitA=await D(async()=>{
+    const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen();
+    const bodies=k.fx.lab.bodies(),all=bodies.length>=40 && bodies.every(s=>d.phys().has(s.name));
+    k.camera.position.set(1.25,1.65,.75);d.grab('Kit_Cold_Pot');
+    await new Promise(r=>setTimeout(r,500));
+    const held=d.state().holding;
+    d.aimAtPoint(2.5,1.25,.2);d.throwIt(1);
+    await new Promise(r=>setTimeout(r,1800));
+    k.camera.position.set(-1.35,1.65,-1);d.grab('Kit_Siphon_Upper');
+    await new Promise(r=>setTimeout(r,500));
+    const held2=d.state().holding;
+    d.aimAtPoint(-1.3,0,-.3);d.throwIt(1);
+    await new Promise(r=>setTimeout(r,1500));
+    return {all,held,held2,upperBroke:d.phys().entry('Kit_Siphon_Upper').broken};
+  });
+  await new Promise(r=>setTimeout(r,2600));
+  const kitJar=await piece('Kit_Cold_Pot'),kitUpper=await piece('Kit_Siphon_Upper');
+  const kitC=await D(async()=>{
+    const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen(),wait=ms=>new Promise(r=>setTimeout(r,ms));
+    k.camera.position.set(-1.35,1.65,-1);d.grab('Kit_Siphon_Spoon');await wait(500);
+    // It lies flat, 20 cm long: aim clear of the phin's parts.
+    k.camera.position.set(-.9,1.65,-.15);d.aimAtPoint(-.3,.92,.5);d.setDown();await wait(1500);
+    const away=k.nodes.Kit_Siphon_Spoon.parent===k.scene;
+    for(let i=0;i<12 && !d.state().pour;i++){
+      for(let j=0;j<200 && d.state().busy;j++)await wait(50);
+      if(d.state().pour)break;
+      const phase=document.querySelector('li.is-now')?.textContent||'';
+      d.focus();
+      if(phase.startsWith('Set the ') && phase.includes(' · ')){
+        const sel=document.querySelector('.kitchen__dial select');
+        sel.value=phase.match(/to (\d)/)[1];sel.dispatchEvent(new Event('change'));
+      }else d.use();
+      await wait(300);
+    }
+    for(let j=0;j<200 && d.state().busy;j++)await wait(50);
+    // The recipe wants the kettle: picking it up puts the siphon in order first.
+    const hit=d.focus();d.use();
+    for(let j=0;j<100 && d.state().holding!=='Kettle';j++)await wait(50);
+    return {away,hit,holding:d.state().holding};
+  });
+  const kitPaddle=await piece('Kit_Siphon_Spoon');
+  await D(async()=>{
+    const d=document.querySelector('[data-kitchen]').kitchenDebug;
+    for(let j=0;j<200 && d.state().busy;j++)await new Promise(r=>setTimeout(r,50));
+    document.querySelector('[data-kitchen-again]').click();
+    await new Promise(r=>setTimeout(r,800));
+  });
+  const kitAgain=await piece('Kit_Cold_Pot');
+  await D(async()=>{
+    document.querySelector('[data-kitchen-leave]').click();
+    await new Promise(r=>setTimeout(r,300));
+    document.querySelector('[data-method=cold]').click();
+    await new Promise(r=>setTimeout(r,1500));
+  });
+  const kitMended=await piece('Kit_Cold_Pot');
+  const kits={rest:kitRest,...kitA,jar:kitJar,upper:kitUpper,...kitC,paddle:kitPaddle,again:kitAgain.broken,mended:kitMended};
+  log.push('brewing kits: '+JSON.stringify(kits));
+  const kitsOk=!kits.rest.overlaps.length && !kits.rest.floating.length && kits.rest.tanks===22 && !kits.rest.leaks.length && kits.all && kits.held==='Kit_Cold_Pot' && kits.held2==='Kit_Siphon_Upper' && kits.upperBroke &&
+    kits.jar.broken && !kits.jar.visible && !kits.upper.broken && kits.upper.visible && kits.upper.off<.002 &&
+    kits.away && kits.hit==='Kettle' && kits.holding==='Kettle' && kits.paddle.same && kits.paddle.off<.002 && kits.paddle.mode==='follow' &&
+    kits.again && !kits.mended.broken && kits.mended.visible && kits.mended.off<.002;
+  const checks=[cupBroke,appleOk,setOk && handlingOk,carafeOk && spillOk && jarOk,resetOk && coffeeOk,handOk,kitsOk];
   const ok=checks.every(Boolean),passed=checks.filter(Boolean).length;
   console.log(JSON.stringify({ fps, log, end: { ok, passed, total: checks.length }, errors }, null, 1));
 } finally {

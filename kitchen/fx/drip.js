@@ -127,8 +127,10 @@ export function createDripFx({ THREE, nodes, fxGroup, liquidFx, getPreset }) {
   }
 
   return {
-    start(rate = 4.5) {
+    // `strength`: 1 is filter coffee; 0, plain water.
+    start(rate = 4.5, strength = 1) {
       state.rate = Math.max(0.5, rate);
+      optics.strength.value = strength;
       state.active = true;
     },
     stop() {

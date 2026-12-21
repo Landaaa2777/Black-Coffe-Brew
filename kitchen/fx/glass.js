@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
-const GLASS_LAYER = 3;
+export const GLASS_LAYER = 3;
 
 // One seamless material atlas for the kitchen glass. RG stores surface slopes,
 // B the roughness left by handling, and A the slow variation in wall thickness.
@@ -74,7 +74,7 @@ function smoothWall(geometry, flatBase) {
 }
 
 export class GlassPass extends Pass {
-  constructor(scene,camera,environment,waterPlane) {
+  constructor(scene,camera,environment,planes) {
     super();
     this.scene = scene;
     this.camera = camera;
@@ -148,6 +148,23 @@ export class GlassPass extends Pass {
           outgoingLight += vec3(1.,.98,.93)*(.04+.68*card)*ridge*(.28+.72*sqrt(1.-facing));
           #include <opaque_fragment>`);
     };
+    // With drink against it, the inner face of the wall hardly reflects any more: glass and water
+    // bend light almost alike. Without this the coffee looked milky through its own jug.
+    const wetted = (base,plane,key) => {
+      const m = base.clone(), dry = base.onBeforeCompile;
+      m.customProgramCacheKey = () => key;
+      m.onBeforeCompile = shader => {
+        dry(shader);
+        shader.uniforms.drinkPlane = {value:plane};
+        shader.fragmentShader = 'uniform vec4 drinkPlane;\n'+shader.fragmentShader.replace('totalDiffuse = bg*(1.-fresnel);',`
+          float drinkDepth = dot(drinkPlane,vec4(vWorldPosition,1.));
+          float wet = smoothstep(-.0005,.0005,drinkDepth);
+          totalSpecular *= 1.-.62*wet; fresnel *= 1.-.5*wet;
+          totalDiffuse = bg*(1.-fresnel);`);
+      };
+      return m;
+    };
+    const server = wetted(serverWall,planes.Server_Coffee,'moulded-server-glass'), press = wetted(front,planes.FrenchPress_Coffee,'press-glass');
     this.rearWalls = [];
     this.finish = glassFinish();
     const textured = front.clone();
@@ -182,7 +199,7 @@ export class GlassPass extends Pass {
     carafe.customProgramCacheKey = () => 'water-carafe';
     carafe.onBeforeCompile = shader => {
       textured.onBeforeCompile(shader);
-      shader.uniforms.waterPlane = {value:waterPlane};
+      shader.uniforms.waterPlane = {value:planes.WaterCarafe_Water};
       shader.fragmentShader = 'uniform vec4 waterPlane;\n'+shader.fragmentShader
         .replace('vec2 bend = uv+offset;',`
           float depth = dot(waterPlane,vec4(vWorldPosition,1.));
@@ -231,7 +248,7 @@ export class GlassPass extends Pass {
         }
         geo.setAttribute('vesselCoord',new THREE.BufferAttribute(coords,3));
       }
-      o.material = o.name.includes('V60Server_Glass') ? serverWall :
+      o.material = o.name.includes('V60Server_Glass') ? server : o.name.includes('FrenchPress_Glass') ? press :
         o.name.includes('WaterCarafe_Glass') ? carafe : handled ? textured : front;
       o.layers.set(GLASS_LAYER);
       o.castShadow=false;
@@ -256,7 +273,7 @@ export class GlassPass extends Pass {
     scene.background=null;
     renderer.autoClear=false;
     renderer.setRenderTarget(read);
-    try { renderer.render(scene,camera); }
+    try { renderer.render(this.view??scene,camera); }
     finally {camera.layers.mask=mask;scene.background=bg;renderer.autoClear=auto;}
   }
   dispose(){this.copy.material.dispose();this.copy.dispose();this.source.dispose();this.finish.dispose();}

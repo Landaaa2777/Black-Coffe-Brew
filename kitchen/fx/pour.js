@@ -1,5 +1,6 @@
 import { createCoffeeStreamMaterial, createImpactCrown } from './coffee-stream.js';
 import { jetSkin } from './jet.js';
+import { PURE, makeLook, lookOf } from './blend.js';
 
 const gravity=9.81;
 export function createPourFx({THREE,nodes,fxGroup,fxShown,fxTopOf,liquidFx,getPreset,steamFx,waterPass}){
@@ -7,7 +8,11 @@ export function createPourFx({THREE,nodes,fxGroup,fxShown,fxTopOf,liquidFx,getPr
   const water=waterPass.material,coffee=createCoffeeStreamMaterial();
   const milk=new THREE.MeshPhysicalMaterial({color:0xfff5e3,roughness:.24});
   const jet=jetSkin(fxGroup,'Pour ribbon',water);
+  const tint=makeLook(),milkColor=milk.color.clone();
   const crown=createImpactCrown(), crema=crown.material;
+  crown.name='Pour splash';
+  const syrups={caramel:new THREE.MeshPhysicalMaterial({color:0xb06a20,roughness:.11,clearcoat:.8}),
+    vanilla:new THREE.MeshPhysicalMaterial({color:0xe0b75e,roughness:.11,clearcoat:.8})};
   const clear=new THREE.MeshPhysicalMaterial({color:0xc9e5ee,transparent:true,opacity:.48,
     roughness:.062,depthWrite:false,side:THREE.DoubleSide,ior:1.333});
   fxGroup.add(crown);
@@ -16,8 +21,8 @@ export function createPourFx({THREE,nodes,fxGroup,fxShown,fxTopOf,liquidFx,getPr
   beads.name='Pour spray';beads.frustumCulled=beads.visible=false;beads.count=0;
   beads.instanceMatrix.setUsage(THREE.DynamicDrawUsage);fxGroup.add(beads);
   waterPass.sources.push(jet.mesh,beads);
-  const dummy=new THREE.Object3D(),rot=new THREE.Quaternion();
-  const lip=V(),last=V(),aim=V(),launch=V(),forward=V(),motion=V(),normal=V(),hit=V(),tmp=V();
+  const dummy=new THREE.Object3D();
+  const lip=V(),last=V(),aim=V(),launch=V(),motion=V(),normal=V(),hit=V(),tmp=V();
   const sample=()=>({pos:V(),v:V(),age:0,r:0,phase:0,flux:0});
   const pool=Array.from({length:84},sample),line=[],spray=[];
   const nozzle=sample();
@@ -75,13 +80,19 @@ export function createPourFx({THREE,nodes,fxGroup,fxShown,fxTopOf,liquidFx,getPr
     const opt=arg&&!arg.isVector3&&!arg.isObject3D?arg:null;
     target=opt?.to&&nodes[opt.to]?opt.to:null;
     custom=opt?opt.at:arg;
-    spout=nodes[opt?.from]||nodes.anc_pour_spout;
+    spout=opt?.from?.isObject3D?opt.from:nodes[opt?.from]||nodes.anc_pour_spout;
     kind=opt?.kind||'water';chilled=!!opt?.cold;
     flow=THREE.MathUtils.clamp(Number(opt?.flow??rate)||1,.1,2);
-    jet.mesh.material=beads.material=kind==='coffee'?coffee.material:kind==='milk'?milk:water;
+    // What it carries gives its colour: weak coffee runs amber, coffee with milk runs beige.
+    const mix=opt?.mix||PURE[kind]||PURE.water,cloudy=kind==='milk'||kind==='coffee'&&mix.milk>.06;
+    coffee.strength.value=Math.min(1.5,mix.coffee);
+    if(cloudy&&mix.coffee>.01)milk.color.setRGB(...lookOf(mix,tint).tone);else milk.color.copy(milkColor);
+    jet.mesh.material=beads.material=cloudy?milk:kind==='coffee'?coffee.material:syrups[kind]||water;
     crown.material=kind==='coffee'?crema:clear;
     active=!!spout;
   }
+  // The hand that pours tips the vessel more or less: the jet thickens or thins with it.
+  function setFlow(value){flow=THREE.MathUtils.clamp(value,.1,2);}
   function stop(){
     if(!active)return;
     active=false;
@@ -94,15 +105,16 @@ export function createPourFx({THREE,nodes,fxGroup,fxShown,fxTopOf,liquidFx,getPr
     landing=null;ending=acc=credit=time=cool=0;
   }
   function update(dt){
-    if(!active&&!ending&&!line.length&&!spray.length)return;
+    // The last drop may land on the frame the jet runs dry: take its splash away too.
+    if(!active&&!ending&&!line.length&&!spray.length){crown.visible=false;return;}
     time+=dt;coffee.time.value=time;cool-=dt;
     resolve();
     spout.getWorldPosition(lip);
     if(!tracked)last.copy(lip);
     tracked=true;
     motion.subVectors(lip,last).divideScalar(dt).clampLength(0,.65);
-    forward.set(0,0,1).applyQuaternion(spout.getWorldQuaternion(rot));
-    // Aim only when emitting. Already airborne water never follows a moving lip.
+    // Aim only when emitting, and at the centre: the launch speed that lands there. Already
+    // airborne water never follows a moving lip.
     const waterJet=kind==='water';
     const vy=(waterJet?-.095:-.15)+motion.y*.35;
     const flight=(vy+Math.sqrt(vy*vy+2*gravity*Math.max(.002,lip.y-aim.y)))/gravity;
@@ -112,7 +124,6 @@ export function createPourFx({THREE,nodes,fxGroup,fxShown,fxTopOf,liquidFx,getPr
     }
     launch.y=0;
     launch.divideScalar(flight).clampLength(0,.34);
-    if(waterJet&&!chilled)launch.addScaledVector(forward,.095*Math.sqrt(flow));
     launch.addScaledVector(motion,.55);launch.y=vy;
     const budget=getPreset().particleBudget;
     const interval=1/(budget>.8?180:budget>.5?128:90);
@@ -180,5 +191,5 @@ export function createPourFx({THREE,nodes,fxGroup,fxShown,fxTopOf,liquidFx,getPr
     }
     drawSpray(dt);
   }
-  return {start,stop,reset,update,onLanding(fn){landing=fn;}};
+  return {start,stop,setFlow,reset,update,onLanding(fn){landing=fn;}};
 }

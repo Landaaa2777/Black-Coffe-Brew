@@ -1,44 +1,76 @@
-// Plays the four counter methods of kitchen.html from start to finish in headless Chrome,
-// then the physics check (pick up, throw, break, set down; physics.mjs) and the eleven
-// island methods (methods.mjs, on a hand-driven clock, so no frame rate) and the café loop
-// (cafe.mjs: orders, shop, rig, station, save; cafe-methods.mjs: the first four methods,
-// stations on the counter, time away; cafe-island.mjs: the eleven island methods with
-// their rigs, the shelves, a new café) and the language switch (languages.mjs), and prints one
-// line each: steps or checks passed, console errors, frames per second.
+// Checks the kitchen in headless Chrome and prints one line per test: steps or checks passed,
+// console errors, frames per second. The target is a PC: 60 fps or more at 1600x900.
+//   espresso, pourover, frenchpress, moka   the four counter methods, start to finish
+//   physics      pick up, throw, break, set down, stack, the brewing kits
+//   methods      the eleven island methods
+//   breakage     all fifteen methods while their tools keep breaking: each recipe still
+//                finishes and no broken piece disappears
+//   pouring      the player pours, with the right button: measured, centred, spilled, overfilled
+//   vessels      each bottle over every glass, cup and pot: it fills, and runs from its own mouth
+//   collisions   every loose thing dropped twice and thrown once: nothing sinks, all rest
+//   colour       coffee looks like coffee, and water changes colour as coffee or milk mixes in
+//   walking      all fifteen methods on foot, with the keys alone; then what a player can do to
+//                upset a recipe: leave half-way, take a piece away, Alt+Tab, a stool at their feet
+//   cafe         the café loop: orders, shop, rig, station, save
+//   cafe-methods the first four methods as orders, stations on the counter, time away
+//   cafe-island  the eleven island methods with their rigs, the shelves, a new café
+//   languages    the language switch
+// The first five are timed, so they run one after the other with nothing else going on. The
+// rest run on a hand-driven clock, report no frame rate, and run side by side, four at a
+// time: all seven at once are nine kitchens, and on a busy graphics card some never finish loading.
 // Needs the dev server on port 5180 (npm run dev -- --port 5180, or the "verde-roast-5180"
 // launch config) and Chrome. Usage, from the project folder:
-//   node tools/kitchen-tests/run-all.mjs [width height]
-// Screenshots go to tools/kitchen-tests/out/<method>/. Exit code 1 if any method fails.
+//   node tools/kitchen-tests/run-all.mjs [width height [test ...]]   (all of them by default)
+// Screenshots go to tools/kitchen-tests/out/<test>/. Exit code 1 if any test fails.
 // Set CHROME_PATH if Chrome is not in the default Windows location.
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const [w = '1600', h = '900'] = process.argv.slice(2);
+const [w = '1600', h = '900', ...only] = process.argv.slice(2);
+const chosen = (tests) => Object.entries(tests).filter(([name]) => !only.length || only.includes(name));
 const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' };
-const methods = { espresso: 3, pourover: 4, frenchpress: 4, moka: 4, physics: 6, methods: 11, cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15 };
-const checks = new Set(['physics', 'methods', 'cafe', 'cafe-methods', 'cafe-island', 'languages']);   // report { end: { ok, passed } } instead of recipe steps
+const timed = { espresso: 5, pourover: 8, frenchpress: 9, moka: 11, physics: 7 };
+const untimed = { methods: 11, breakage: 15, pouring: 12, vessels: 14, collisions: 330, colour: 7, walking: 38,
+  cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15 };
+const checks = new Set(['physics', 'methods', 'breakage', 'pouring', 'vessels', 'collisions', 'colour', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages']);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 
-for (const [name, total] of Object.entries(methods)) {
+const run = (name) => new Promise((done) => {
+  const t0 = Date.now();
   const out = join(here, 'out', name);
   mkdirSync(out, { recursive: true });
-  const r = spawnSync(process.execPath, [join(here, `${name}.mjs`), out, w, h], { env, encoding: 'utf8', timeout: 400_000 });
+  const child = spawn(process.execPath, [join(here, `${name}.mjs`), out, w, h], { env, timeout: 400_000 });
+  let stdout = '', stderr = '';
+  child.stdout.on('data', (d) => { stdout += d; });
+  child.stderr.on('data', (d) => { stderr += d; });
+  child.on('error', (e) => { stderr += e.message; });
+  child.on('close', () => done({ stdout, stderr, secs: Math.round((Date.now() - t0) / 1000) }));
+});
+
+function report(name, total, r) {
   let res = null;
   try { res = JSON.parse(r.stdout.slice(r.stdout.indexOf('{'))); } catch { /* reported below */ }
   if (!res) {
     failed++;
-    console.log(`${name.padEnd(12)} FAILED to run: ${(r.stderr || r.stdout || r.error?.message || '').trim().split('\n').slice(-3).join(' | ')}`);
-    continue;
+    console.log(`${name.padEnd(12)} FAILED to run: ${(r.stderr || r.stdout).trim().split('\n').slice(-3).join(' | ')}`);
+    return;
   }
   const steps = checks.has(name) ? res.end?.passed ?? 0 : (res.end?.steps || '').split(',').filter((s) => s === 'is-done').length;
   const ok = (checks.has(name) ? res.end?.ok : res.end?.done) && res.end?.carry !== false && steps === total && res.errors.length === 0;
   if (!ok) failed++;
-  console.log(`${name.padEnd(12)} ${ok ? 'OK    ' : 'FAILED'} steps ${steps}/${total}  errors ${res.errors.length}  fps ${res.fps ?? '-'}`);
+  console.log(`${name.padEnd(12)} ${ok ? 'OK    ' : 'FAILED'} steps ${steps}/${total}  errors ${res.errors.length}  fps ${res.fps ?? '-'}  ${r.secs} s`);
   for (const e of res.errors.slice(0, 5)) console.log(`   ${e}`);
   if (checks.has(name) && !ok) for (const l of res.log || []) console.log(`   ${l}`);
   if (res.end?.carry === false) for (const l of res.carry || []) console.log(`   ${l}`);
 }
+
+for (const [name, total] of chosen(timed)) report(name, total, await run(name));
+// The longest first, so the short ones fit around them.
+const LONGEST = ['breakage', 'walking', 'vessels', 'collisions', 'methods', 'pouring', 'colour', 'cafe-island', 'cafe-methods', 'cafe', 'languages'];
+const queue = chosen(untimed).map(([name]) => name).sort((a, c) => LONGEST.indexOf(a) - LONGEST.indexOf(c)), results = {};
+await Promise.all([1, 2, 3, 4].map(async () => { while (queue.length) { const name = queue.shift(); results[name] = await run(name); } }));
+for (const [name, total] of chosen(untimed)) report(name, total, results[name]);
 process.exit(failed ? 1 : 0);
