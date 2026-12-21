@@ -6,7 +6,7 @@ const rand=(a,b)=>a+(b-a)*Math.random();
 const capacity=420;
 const dummy=new THREE.Object3D();
 function beanGeometry(){
-  const g=new THREE.SphereGeometry(1,28,18),p=g.attributes.position,colors=[];
+  const g=new THREE.SphereGeometry(1,14,9),p=g.attributes.position,colors=[];
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
     const seam=Math.exp(-Math.pow((z-.13*Math.sin(2.8*x+.15))/.13,2))*Math.max(0,y);

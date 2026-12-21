@@ -7,7 +7,7 @@ import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
 
 const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new',
-  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [], log = [];
 let drops = [], throws = [];
 // Millimetres and seconds. `low` is the deepest point below the floor at any moment, `end`

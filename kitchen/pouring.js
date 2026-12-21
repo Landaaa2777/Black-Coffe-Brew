@@ -15,6 +15,7 @@ import { tumbler } from './fx/ice.js';
 import { vessels, MOKA_BASE } from './fx/spill.js';
 import { PURE, copyMix, stirIn, kindOf } from './fx/blend.js';
 
+const { t } = window.I18N;      // languages (i18n/i18n.js)
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), GRAVITY = 9.81;
 const KETTLE = 1000;             // ml in a full kettle
 const ENOUGH = .92;              // of the goal: the step is done when the player lets go
@@ -262,7 +263,7 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
     if (ready && cur.s.ml() < .4) {
       if (cur.name === 'Kettle') { if (!st.dry) say('The kettle is empty. Set it down and pick it up again to refill it.'); st.dry = true; }
       else if (total >= spec.goal * .3) onDone(spec, total);
-      else { restock(cur.name, spec.amount); say('It all went elsewhere. Here is a fresh one: aim before you pour.', 4000); }
+      else { restock(cur.name, spec.amount); say(t('It all went elsewhere. Here is a fresh one: aim before you pour.'), 4000); }
     }
   }
 
@@ -393,7 +394,8 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
   function readout(spec) {
     if (spec && cur?.name === spec.source && (!st.into || st.into === spec.into)) {
       const total = got.get(spec.target) || 0;
-      if (st.into || total >= 1) return `${spec.label}: ${Math.round(total)} / ${spec.goal} ${spec.unit}  ${bar(total / spec.goal)}${total > spec.goal * 1.06 ? '  too much' : total >= spec.goal * ENOUGH ? '  let go' : ''}`;
+      const verdict = total > spec.goal * 1.06 ? 'too much' : total >= spec.goal * ENOUGH ? 'let go' : '';
+      if (st.into || total >= 1) return `${t(spec.label)}: ${Math.round(total)} / ${spec.goal} ${spec.unit}  ${bar(total / spec.goal)}${verdict && '  ' + t(verdict)}`;
       return '';
     }
     return st.into ? `${label(st.into.name)}: ${Math.round(st.into.ml())} ml` : '';
@@ -402,6 +404,8 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
     begin, end, hold, land, spill, restock, reset, readout, receiver, source,
     loaded: () => !!cur && cur.s.ml() > .5,
     got: (name) => got.get(name) || 0,
+    // A rig has poured this much for the player (kitchen/game.js).
+    credit: (name, ml) => got.set(name, (got.get(name) || 0) + ml),
     keep: (name, ml) => kept.set(name, ml),
     // What the vessel in hand would pour into from here: its name.
     over: (spec, mesh) => (cur && cur.s.ml() > 1 && aim(spec, mesh)?.name) || null,

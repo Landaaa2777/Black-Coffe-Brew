@@ -24,6 +24,8 @@
   const $ = (sel, ctx = document) => ctx.querySelector(sel);
   const $$ = (sel, ctx = document) => [...ctx.querySelectorAll(sel)];
   const motionOK = () => !reduceMotion.matches;
+  const t = window.I18N?.t ?? ((text) => text);       // languages (i18n/i18n.js)
+  const onLanguage = (fn) => window.I18N?.onChange(fn);
   let refreshTimer = 0;
   const refreshScroll = () => {                       // re-measure pinned sections after layout changes
     if (!hasGSAP) return;
@@ -68,8 +70,9 @@
     const setOpen = (open) => {
       nav.classList.toggle('is-open', open);
       toggle.setAttribute('aria-expanded', String(open));
-      toggle.textContent = open ? 'Close' : 'Menu';
+      toggle.textContent = t(open ? 'Close' : 'Menu');
     };
+    onLanguage(() => setOpen(nav.classList.contains('is-open')));
     toggle.addEventListener('click', () => setOpen(!nav.classList.contains('is-open')));
     links.forEach((a) => a.addEventListener('click', () => setOpen(false)));
     document.addEventListener('keydown', (e) => {
@@ -131,7 +134,7 @@
       loops.forEach((el) => el.classList.toggle('is-running', visible.has(el) && !paused && motionOK()));
       buttons.forEach((b) => {
         b.setAttribute('aria-pressed', String(paused));
-        b.textContent = paused ? 'Play motion' : 'Pause motion';
+        b.textContent = t(paused ? 'Play motion' : 'Pause motion');
       });
       root.classList.toggle('is-paused', paused);
     };
@@ -142,6 +145,7 @@
     loops.forEach((el) => io.observe(el));
     buttons.forEach((b) => b.addEventListener('click', () => { paused = !paused; sync(); }));
     if (reduceMotion.matches) buttons.forEach((b) => { b.hidden = true; });
+    onLanguage(sync);
     sync();
   }
 
@@ -179,6 +183,13 @@
      ------------------------------------------------------------------------ */
   function initScenes() {
     const scenes = $$('[data-scene]');
+    // The giant words are sized for GRIND: a longer translation is drawn smaller to fit.
+    const fitWords = () => $$('[data-scene-word]').forEach((word) => {
+      const letters = word.textContent.trim().length;
+      word.style.setProperty('--fit', (window.I18N?.lang ?? 'en') === 'en' ? 1 : Math.min(1, 4.6 / letters).toFixed(2));
+    });
+    onLanguage(fitWords);
+    fitWords();
     if (!scenes.length || !hasGSAP) return;
     const gsap = window.gsap;
     const mm = gsap.matchMedia();
@@ -742,19 +753,22 @@
     const stops = ['--bean-raw', '--bean-dry', '--bean-cinnamon', '--bean-medium', '--bean-dark']
       .map((name) => hexToRgb(css.getPropertyValue(name).trim()));
     const states = ['Raw and green', 'Dried and pale', 'Roasting brown', 'Ground, deep brown', 'Brewed, fully roasted'];
+    let state = states[0];
+    onLanguage(() => { stateLabel.textContent = t(state); });
 
     const paint = (p) => {
       const pos = p * (stops.length - 1);
       const i = Math.min(stops.length - 2, Math.floor(pos));
-      const t = pos - i;
-      const rgb = stops[i].map((c, k) => Math.round(c + (stops[i + 1][k] - c) * t));
+      const mix = pos - i;
+      const rgb = stops[i].map((c, k) => Math.round(c + (stops[i + 1][k] - c) * mix));
       bigBean.querySelectorAll('img').forEach((img, k) => {   // crossfade the five renders
-        img.style.opacity = k <= i ? 1 : k === i + 1 ? t.toFixed(3) : 0;
+        img.style.opacity = k <= i ? 1 : k === i + 1 ? mix.toFixed(3) : 0;
       });
       bigBean.style.transform = `rotate(${(-14 + p * 28).toFixed(1)}deg)`;
       bar.style.transform = `scaleX(${p.toFixed(3)})`;
       const step = Math.round(pos);
-      if (stateLabel.textContent !== states[step]) stateLabel.textContent = states[step];
+      state = states[step];
+      if (stateLabel.textContent !== t(state)) stateLabel.textContent = t(state);
       stages.forEach((s, k) => s.classList.toggle('is-current', k === step));
     };
 
@@ -792,16 +806,24 @@
      ------------------------------------------------------------------------ */
   function initCounters() {
     const els = $$('[data-count]');
+    // Written the way the language writes decimals: 2.25 or 2,25.
+    const show = (el, value) => {
+      const digits = Number(el.dataset.decimals || 0);
+      el.dataset.now = value;
+      el.textContent = value.toLocaleString(window.I18N?.locale ?? 'en', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    };
+    const rewrite = () => els.forEach((el) => show(el, Number(el.dataset.now ?? el.dataset.count)));
+    onLanguage(rewrite);
+    rewrite();
     if (!motionOK()) return;
     const run = (el) => {
       const end = parseFloat(el.dataset.count);
-      const decimals = Number(el.dataset.decimals || 0);
       const start = performance.now();
       const duration = 1700;
       const tick = (now) => {
         const t = Math.min(1, (now - start) / duration);
         const eased = 1 - Math.pow(1 - t, 3);
-        el.textContent = (end * eased).toFixed(decimals);
+        show(el, end * eased);
         if (t < 1) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -812,7 +834,7 @@
       run(e.target);
     }), { threshold: 0.6 });
     els.forEach((el) => {
-      if (el.getBoundingClientRect().top > window.innerHeight) el.textContent = (0).toFixed(Number(el.dataset.decimals || 0));
+      if (el.getBoundingClientRect().top > window.innerHeight) show(el, 0);
       io.observe(el);
     });
   }
@@ -836,4 +858,5 @@
   initAnnots();
   initLoader(heroIntro);
   window.addEventListener('load', refreshScroll);
+  onLanguage(refreshScroll);                          // longer or shorter texts move what is below
 })();

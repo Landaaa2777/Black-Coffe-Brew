@@ -1,7 +1,7 @@
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
 const [outDir, w = '1600', h = '900'] = process.argv.slice(2);
-const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US'] });
 const p = await b.newPage();
 await keepMouse(p);
 const errors = [];

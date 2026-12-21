@@ -13,7 +13,7 @@ import { installPour } from './hand-pour.mjs';
 
 const [out = '.', w = '1600', h = '900', ...only] = process.argv.slice(2);
 const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new',
-  protocolTimeout: 390_000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  protocolTimeout: 390_000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [], log = [];
 let passed = 0, total = 0;
 const check = (name, r) => { total++; if (r.ok) passed++; log.push(`${r.ok ? 'ok    ' : 'FAILED'} ${name}: ${r.say}`); };

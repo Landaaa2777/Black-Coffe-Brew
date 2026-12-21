@@ -45,6 +45,14 @@ a { color: var(--brass-deep); }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; }
 
 .motion-toggle { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-xs); border: 0; border-radius: 0; background: transparent; color: var(--ink-2); font: 400 var(--text-sm)/1 var(--font-body); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.3em; white-space: nowrap; cursor: pointer; transition: color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out); }
+/* The language switch (i18n/i18n.js): in the navbar, on the method picker and on the recipe card. */
+.lang { min-height: 44px; padding: 0 var(--space-2xs); border: 0; background: transparent; color: var(--ink-2); font: 400 var(--text-sm)/1 var(--font-body); cursor: pointer; }
+.lang:hover { color: var(--espresso); }
+.lang:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.lang option { color: var(--espresso); background: var(--cream); }
+.kitchen__top .lang { margin-left: auto; color: var(--crema); }
+@media (max-width: 36.25rem) { .kitchen__top { flex-wrap: wrap; gap: 0 var(--space-md); } }
+html:not(.js) .lang { display: none; }
 .motion-toggle:hover { color: var(--espresso); text-decoration-color: currentColor; }
 .motion-toggle:active { transform: translateY(1px); }
 .motion-toggle[aria-pressed="true"] { color: var(--brass-deep); text-decoration-color: currentColor; }
@@ -83,8 +91,8 @@ html:not(.js) .nav__toggle { display: none; }
 .nav__menu { position: absolute; top: var(--nav-h); left: 0; right: 0; padding: var(--space-md) var(--gutter) var(--space-lg); background: var(--cream); }
 .nav.is-open .nav__menu { display: grid; gap: var(--space-md); justify-items: start; }
 
-/* the full row of links needs 64rem now that the Play button sits beside them */
-@media (min-width: 64rem) {
+/* the full row of links needs 75rem in Spanish, with the language switch and the Play button beside them */
+@media (min-width: 75rem) {
   .nav__toggle { display: none; }
   .js .nav__menu, .nav__menu { position: static; display: flex; align-items: center; gap: var(--space-lg); padding: 0; background: none; }
   .nav__links { flex-direction: row; gap: var(--space-2xs); }
@@ -106,7 +114,7 @@ html:not(.js) .nav__toggle { display: none; }
 .scene { position: relative; background: var(--cream); color: var(--espresso); }
 .scene__pin { position: relative; height: 100svh; min-height: 40rem; overflow: clip; }
 /* The giant word behind the object */
-.scene__word { position: absolute; left: 50%; top: 52%; z-index: 1; margin: 0; font-family: var(--font-display); font-weight: 900; font-variation-settings: "SOFT" 100, "WONK" 1; font-size: var(--text-word); line-height: 0.9; letter-spacing: -0.04em; text-transform: uppercase; white-space: nowrap; color: var(--brass); transform: translate(-50%, -50%); pointer-events: none; user-select: none; }
+.scene__word { position: absolute; left: 50%; top: 52%; z-index: 1; margin: 0; font-family: var(--font-display); font-weight: 900; font-variation-settings: "SOFT" 100, "WONK" 1; font-size: calc(var(--text-word) * var(--fit, 1)); line-height: 0.9; letter-spacing: -0.04em; text-transform: uppercase; white-space: nowrap; color: var(--brass); transform: translate(-50%, -50%); pointer-events: none; user-select: none; }
 .scene__stage { position: absolute; inset: var(--nav-h) 0 0; z-index: 2; pointer-events: none; }
 .scene__still, .scene__canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .scene__still { object-fit: contain; }
@@ -144,7 +152,7 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 
 @media (min-width: 48rem) {
   /* keep the giant word beside the copy, behind the object */
-  .scene--grind .scene__word, .scene--pour .scene__word { left: 64%; font-size: clamp(6rem, 1rem + 13vw, 16rem); }
+  .scene--grind .scene__word, .scene--pour .scene__word { left: 64%; font-size: calc(clamp(6rem, 1rem + 13vw, 16rem) * var(--fit, 1)); }
   .scene__copy { align-content: center; min-height: 100%; padding-top: var(--nav-h); }
   .scene--grind .scene__stage { inset: calc(var(--nav-h) + var(--space-md)) 0 var(--space-md) 28%; }
   .scene--pour .scene__stage { inset: calc(var(--nav-h) + var(--space-md)) 0 var(--space-md) 22%; }
@@ -175,8 +183,8 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 .nav__play { flex: none; gap: var(--space-xs); }
 .nav__play-icon { flex: none; width: 0.875em; height: 0.875em; fill: currentColor; }
 .nav__play-more { display: none; }
-/* Below 64rem the links fold into the menu: wordmark, then Play, then Menu. */
-@media (max-width: 63.99rem) {
+/* Below 75rem the links fold into the menu: wordmark, then Play, then Menu. */
+@media (max-width: 74.99rem) {
   .nav__bar { gap: var(--space-xs); }
   .nav__bar > .wordmark { margin-right: auto; }
   .nav__play { order: 1; min-height: 48px; padding: 0 var(--space-lg); }
@@ -189,12 +197,12 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
   .nav__play-icon { width: 1.125rem; height: 1.125rem; margin-left: var(--space-3xs); }
 }
 @media (max-width: 22.49rem) { .nav .wordmark, .kitchen__top .wordmark { font-size: 1.0625rem; } .nav__toggle { padding: 0 var(--space-sm); } }
-@media (min-width: 64rem) { .nav__menu { margin-left: auto; } }
-@media (min-width: 64rem) and (max-width: 79.99rem) {
+@media (min-width: 75rem) { .nav__menu { margin-left: auto; } }
+@media (min-width: 75rem) and (max-width: 89.99rem) {
   .nav__bar, .js .nav__menu, .nav__menu { gap: var(--space-md); }
   .nav__play { padding: 0 var(--space-lg); }
 }
-@media (min-width: 80rem) { .nav__play-more { display: inline; } }
+@media (min-width: 90rem) { .nav__play-more { display: inline; } }
 
 /* The game fills the whole window: the 3D view behind, the picker and the HUD on top. */
 .kitchen-page { background: var(--black-coffee); }
@@ -262,6 +270,38 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 .kitchen__hint:empty { display: none; }
 .kitchen__keys { position: absolute; left: calc(21rem + 2 * var(--space-md)); right: var(--space-md); bottom: var(--space-sm); margin: 0; text-align: right; font-size: var(--text-xs); color: color-mix(in oklab, var(--crema) 80%, transparent); }
 @media (pointer: coarse) { .kitchen__keys { display: none; } }
+/* The café (kitchen/idle/cafe.js): the till, the ticket rail and the shop, top right. */
+.cafe { position: absolute; top: var(--space-md); right: var(--space-md); display: grid; justify-items: end; gap: var(--space-xs); max-width: min(24rem, calc(100% - 2 * var(--space-md))); pointer-events: auto; color: var(--crema); }
+.cafe p { margin: 0; }
+.cafe__till { padding: var(--space-xs) var(--space-md); border-radius: var(--space-sm); background: color-mix(in oklab, var(--black-coffee) 78%, transparent); text-align: right; }
+.cafe__coins { font-size: var(--text-sm); }
+.cafe__coins b { font: 600 var(--text-xl)/1.1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--brass-light); }
+.cafe__rate { font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--crema-dim); }
+.cafe__stars { font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--brass-light); }
+.cafe__rail { display: flex; gap: var(--space-2xs); margin: 0; padding: 0; list-style: none; }
+.cafe__ticket { display: grid; gap: 2px; border: 0; font-family: inherit; text-align: left; cursor: pointer; min-width: 5.5rem; padding: var(--space-2xs) var(--space-xs); border-radius: 4px 4px 0 0; border-top: 3px solid var(--line); background: color-mix(in oklab, var(--cream) 92%, transparent); color: var(--espresso); font-size: var(--text-xs); line-height: 1.2; opacity: 0.72; }
+.cafe__ticket.is-now { border-top-color: var(--brass); opacity: 1; }
+.cafe__ticket span { font-variant-numeric: tabular-nums; color: var(--brass-deep); }
+.cafe__ticket span::before { content: "+"; }
+.cafe__open { min-height: 44px; padding: 0 var(--space-md); border: 0; border-radius: var(--radius-pill); background: var(--brass-deep); color: var(--cream); font: 600 var(--text-sm)/1 var(--font-body); cursor: pointer; }
+.cafe__open:hover { background: var(--brass); }
+.cafe__ticket:hover { opacity: 1; }
+.cafe__ticket:focus-visible, .cafe__open:focus-visible, .cafe__row button:focus-visible { outline: 2px solid var(--brass-light); outline-offset: 2px; }
+.cafe__away { padding: var(--space-xs) var(--space-md); border-radius: var(--space-xs); background: var(--brass-deep); color: var(--cream); font-size: var(--text-sm); text-align: right; }
+.cafe__away[hidden], .cafe__shop[hidden] { display: none; }
+.cafe__shop { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(30rem, calc(100% - 2 * var(--space-md))); max-height: calc(100% - 2 * var(--space-md)); overflow: auto; padding: var(--space-md) var(--space-lg); border-radius: var(--radius-card); background: color-mix(in oklab, var(--cream) 96%, transparent); color: var(--espresso); pointer-events: auto; --color-focus: var(--brass-deep); }
+.cafe__title { font-size: var(--text-xl); line-height: 1; }
+.cafe__rows { display: grid; margin: var(--space-md) 0 0; padding: 0; list-style: none; }
+.cafe__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-sm) 0; border-top: 1px solid var(--line); }
+.cafe__row div { display: grid; gap: 2px; }
+.cafe__row b { font-size: var(--text-md); }
+.cafe__row span { font-size: var(--text-xs); color: var(--ink-2); }
+.cafe__row.is-cafe button { background: var(--brass-deep); }
+.cafe__row.is-locked b { color: var(--ink-2); }
+.cafe__row button { flex: none; min-height: 44px; padding: 0 var(--space-md); border: 0; border-radius: var(--radius-pill); background: var(--espresso); color: var(--cream); font: 600 var(--text-sm)/1 var(--font-body); font-variant-numeric: tabular-nums; cursor: pointer; }
+.cafe__row button:hover:not(:disabled) { background: var(--black-coffee); }
+.cafe__row button:disabled { opacity: 0.4; cursor: default; }
+.cafe__foot { display: flex; justify-content: space-between; margin-top: var(--space-xs); border-top: 1px solid var(--line); }
 @media (max-width: 47.99rem) {
   .kitchen__card { top: auto; bottom: var(--space-sm); left: var(--space-sm); max-height: 44%; }
   /* While a step runs (the grind, the shot, a pour) the card folds to that step, so the machine stays in view. */

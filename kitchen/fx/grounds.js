@@ -353,6 +353,11 @@ export function createGrounds({nodes,fxGroup,DYNAMIC_LAYER,getPreset,powder,liqu
     stop(){target=null;},
     surface(name,out){const b=grounds.get(name);if(!b || !b.volume)return null;
       return out.set(0,b.cells.get(key(0,0))?.h||.002,0).applyMatrix4(b.pose);},
+    // Put ground coffee in a basket at once (a rig has done the grinding).
+    fill(name,grams){
+      const b=grounds.get(name);if(!b)return;
+      for(let n=0;n<600;n++){const r=b.radius*Math.sqrt(Math.random()),a=Math.random()*Math.PI*2;deposit(b,r*Math.cos(a),r*Math.sin(a),grams*2.5e-6/600);}
+    },
     transfer(name,waiting=false){transfer={from:grounds.get('DosingCup'),to:grounds.get(name),time:.8,waiting};},
     // Fills a vessel up to `grams` again, level. False if it is not one of those that hold grounds.
     restock(name,grams){

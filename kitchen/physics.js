@@ -111,7 +111,7 @@ const LABELS = {
   Kitchen_WDTTool: 'WDT tool', Kitchen_MicrofiberCloth: 'Cloth', Kitchen_ShelfCanisterLid: 'Canister lid',
   Kitchen_ShelfCanister: 'Canister', Kitchen_ShelfCup_0: 'Cup', Kitchen_ShelfCup_1: 'Cup',
   Kitchen_WarmerCup_1: 'Cup', Kitchen_WarmerCup_2: 'Cup', Kitchen_WarmerCup_3: 'Cup', Kitchen_WarmerCup_4: 'Cup',
-  Kitchen_AeroPress: 'AeroPress', Kitchen_PottedPlant: 'Potted plant', Kitchen_GroupBrush: 'Group brush',
+  Kitchen_Esp_Saucer: 'Saucer', Kitchen_AeroPress: 'AeroPress', Kitchen_PottedPlant: 'Potted plant', Kitchen_GroupBrush: 'Group brush',
 };
 export function propLabel(name) {
   if (LABELS[name]) return LABELS[name];

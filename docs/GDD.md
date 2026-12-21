@@ -1,0 +1,88 @@
+# Black Coffee Brew: Café Tycoon — Documento de diseño
+
+**Versión:** 0.5 · **Actualizado:** 2026-12-17 · [Funciones](#índice-de-funciones) · [Decisiones](#decisiones) · [Historial](#historial-de-cambios) · [Arquitectura](ARCHITECTURE.md)
+
+## Resumen
+Diriges una barra de café de especialidad desde su cocina 3D en primera persona. Los pedidos llegan como tickets; los preparas a mano con las herramientas reales de la encimera y cobras, con propina si lo haces rápido y sin errores. Con las monedas compras métodos nuevos, máquinas pro que reducen un método a un solo paso y estaciones que preparan solas, incluso cuando no estás. Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas de cero con estrellas que suben todos los ingresos y llegas a los métodos siguientes.
+
+| | |
+|---|---|
+| Género y cámara | Incremental / idle tycoon, 3D en primera persona |
+| Público | Jugadores casuales a los que les gusta el café y los juegos idle; 16+ |
+| Plataformas y controles | Navegadores de escritorio (Chrome, Edge, Firefox), teclado y ratón. Sin móvil ([D-001](#decisiones)) |
+| Sesión | De 5 a 30 min, varias al día; los 15 métodos en una semana aprox. |
+| Motor | three.js r170 + Rapier 0.21, JS sin framework, Vite (la cocina actual) |
+| Alcance | Lanzamiento pequeño; la monetización después ([D-002](#decisiones)) |
+| Referencias | Adventure Capitalist (niveles, hitos, prestigio tipo ángeles); Cookie Clicker (jugar activo paga); Overcooked (pedidos como tickets) |
+
+## Principios
+1. **Primero tus manos, luego tus máquinas.** Cada método se prepara a mano antes de poder automatizarlo; la automatización se gana y quita pasos que ya hiciste muchas veces. Al principio nada se salta la cocina 3D.
+2. **Café real, herramientas reales.** Métodos, pasos, moliendas y ratios fieles al oficio. Las mejoras son equipo creíble (máquinas pro, estaciones), nunca magia.
+3. **Siempre hay una compra a la vista.** En la primera hora, siempre hay algo que se puede comprar o que está a menos de un minuto de juego; los hitos y los métodos nuevos se ven antes de alcanzarlos.
+4. **Irse está bien.** Las estaciones ganan mientras no estás, así que una visita corta siempre tiene algo que cobrar.
+
+## Bucle principal
+```
+coger un ticket → prepararlo a mano (3D) → monedas + propina → comprar máquina pro / estación / método
+   → más ingresos por segundo → tickets y métodos más caros → estancamiento → abrir cafetería nueva (estrellas) → otra vez
+```
+- **Segundos:** los pasos de preparación en [Preparación](features/brewing/design.md); pago y propina en [Pedidos](features/orders/design.md).
+- **Minutos:** comprar la siguiente estación o máquina pro ([Estaciones](features/stations/design.md), [Progresión](features/progression/design.md)); hitos que aceleran.
+- **Sesión y entre sesiones:** ingresos sin conexión al volver; abrir una cafetería nueva cuando la partida se estanca ([Nueva cafetería](features/new-cafe/design.md)).
+
+## Índice de funciones
+Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `implemented` (hecha); también `changed — code pending` y `cut`. Se quedan en inglés porque los lee el verificador de documentos.
+
+| Feature | Status | Alcance | Resumen | Docs |
+|---|---|---|---|---|
+| Preparación | implemented | MVP | Preparar en primera persona 15 métodos, paso a paso, dial de molienda 1–7 | [diseño](features/brewing/design.md) |
+| Pedidos | in progress | MVP | Riel de tickets; un pedido hecho a mano paga 20 ciclos o 30 s de ingresos, + hasta 50 % de propina | [diseño](features/orders/design.md) |
+| Progresión | in progress | MVP | Los métodos se desbloquean en orden fijo; la máquina pro reduce un método a un paso y habilita estaciones | [diseño](features/progression/design.md) |
+| Estaciones | in progress | MVP | Cafeteras automáticas en la encimera y en dos repisas; precio ×1.12 cada una, velocidad ×2 en hitos, sin conexión 50 % hasta 8 h | [diseño](features/stations/design.md) |
+| Caja registradora | idea | MVP | Clic en la caja de la cocina para abrir la tienda (métodos, máquinas pro, estaciones). Por ahora la tienda se abre con B ([Progresión](features/progression/implementation.md)) | — |
+| HUD de la cafetería | idea | MVP | Monedas, ingresos por segundo, riel de tickets, resumen "mientras no estabas" | — |
+| Guardado | idea | MVP | Guardado con versión en localStorage cada 10 s y al salir (hecho, ver [Arquitectura](ARCHITECTURE.md)); falta exportar e importar como texto | — |
+| Nueva cafetería | in progress | MVP | Prestigio: reinicio a cambio de estrellas, cada una +10 % de ingresos | [diseño](features/new-cafe/design.md) |
+| Sensación de juego | idea | MVP | Sonido de caja, monedas que saltan, números flotantes, vapor de las estaciones | — |
+| Especial del día | idea | después | Un pedido extra al día y una racha | — |
+| Monetización | idea | después | Por diseñar ([D-002](#decisiones)) | — |
+
+## Etapas
+1. **M1, ciclo con espresso:** Pedidos, Progresión y Estaciones solo para espresso, Caja registradora, HUD, Guardado · terminada cuando: desde una partida nueva, un jugador prepara 3 espressos a mano, compra la máquina pro y una primera estación, recarga la página y lo sigue teniendo.
+2. **M2, cuatro métodos y tiempo fuera:** las 4 recetas completas (espresso, V60, prensa francesa, moka), estaciones visibles en la encimera, ingresos sin conexión · terminada cuando: cerrar la pestaña 1 h y volver paga el 50 % de 1 h de ingresos de estaciones.
+3. **M3, todos los métodos y nueva cafetería:** los 15 métodos en orden, Nueva cafetería · terminada cuando: los objetivos del simulador se cumplen en una prueba real con un margen de ×2.
+4. **M4, sensación y pruebas:** Sensación de juego, una prueba automática del ciclo en `tools/kitchen-tests/`.
+
+## Decisiones
+
+| ID | Fecha | Decisión | Alternativas consideradas | Por qué | Afecta a |
+|---|---|---|---|---|---|
+| D-001 | 2026-12-16 | La cocina 3D es el juego; solo escritorio | Panel 2D como juego principal y 3D como modo opcional (apto para móvil) | Decisión del dueño: la cocina es lo que distingue al juego | todo |
+| D-002 | 2026-12-16 | La monetización se diseña después | anuncios con recompensa ya; pack de pago | Decisión del dueño: primero el bucle | Monetización |
+| D-003 | 2026-12-16 | Todos los números de la economía viven en `kitchen/idle/config.js`, que comparten el juego y `tools/idle-sim.mjs` | números en cada módulo | Lo que prueba el simulador es lo que se publica | Pedidos, Progresión, Estaciones |
+| D-004 | 2026-12-16 | Estrellas = ⌊√(monedas de toda la vida / 5×10⁷)⌋, +10 % de ingresos cada una; abrir cafetería nueva con 5+ estrellas o el doble de las actuales | escala 10⁹ (primera cafetería el día 2, 8/15 métodos el día 7) | Simulador, 4 × 30 min al día: primera cafetería tras 1 h de juego, los 15 métodos el día 7 | Nueva cafetería |
+| D-005 | 2026-12-17 | V60, prensa francesa y moka van justo después del espresso; la cafetera de filtro pasa al 5.º lugar | mantener la cafetera de filtro en 2.º | Son las recetas completas de la encimera, y M2 se construye con ellas | Progresión |
+| D-006 | 2026-12-17 | Las 11 estaciones que no caben en la encimera van en dos repisas en la pared detrás de la isla | otra encimera; solo un número en pantalla | Se ven todas a la vez, no estorban al preparar y los huecos vacíos son metas | Estaciones |
+| D-007 | 2026-12-17 | Preparar a mano son 3 o 4 pasos por método, con un clic cada uno; las herramientas se mueven solas. **Reemplazada por D-008** | un clic por acción (5 a 12 por método); un solo clic para todo el café | Decisión del dueño: simplificar. Se sigue viendo el proceso real, y la máquina pro (un paso) sigue valiendo la pena | Preparación, Pedidos, Progresión |
+| D-008 | 2026-12-21 | Preparar a mano es paso a paso (5 a 12 por método) y servir se hace a mano, como en el repositorio original | mantener los 3 o 4 pasos de D-007 | Decisión del dueño al unir el repositorio original: su forma de preparar manda donde choca con la del fork | Preparación, Pedidos, Progresión |
+
+## Preguntas abiertas
+- **Supuestos por confirmar:** cada `[ASSUMPTION]` de las notas de funciones; el orden de métodos en [Progresión](features/progression/design.md); 4 sesiones de 30 min al día como jugador objetivo.
+- **Riesgos:**
+  - *¿Sigue siendo divertido preparar a mano el espresso número 50?* La máquina pro es la respuesta; se comprueba en la prueba de M1 midiendo cuánto siguen preparando a mano después de comprarla.
+  - *El final se dispara:* tras unas 20 cafeterías, en el simulador las estrellas se duplican con cada una (día 7+). El final de juego no está diseñado; revisar después de M3.
+  - *El jugador simulado es codicioso y perfecto;* los reales van más lento. Comparar los tiempos de M1 con `node tools/idle-sim.mjs 1 --log`.
+  - *Los tiempos de preparación a mano son estimados* en la parte humana (4 s para apuntar y hacer clic en cada paso, 15 s con máquina pro); lo que tardan las recetas en ejecutarse ya está medido. Medir el resto con una persona jugando.
+
+## Historial de cambios
+**0.1 (2026-12-16):** primer borrador; Pedidos, Progresión y Estaciones diseñadas; D-001 a D-004 registradas. Traducido al español el mismo día.
+
+**0.2 (2026-12-16):** M1 en código para espresso: [Pedidos](features/orders/implementation.md), [Progresión](features/progression/implementation.md), [Estaciones](features/stations/implementation.md); [Arquitectura](ARCHITECTURE.md) escrita.
+
+**0.3 (2026-12-17):** M2 en código: cuatro métodos con máquina pro, tickets que se pueden elegir y estaciones visibles en la encimera ([Estaciones](features/stations/implementation.md)); D-005 registrada.
+
+**0.4 (2026-12-17):** M3 en código: los 15 métodos con máquina pro, las otras 11 estaciones en repisas (D-006) y [Nueva cafetería](features/new-cafe/design.md). Falta la prueba con una persona jugando.
+
+**0.6 (2026-12-21):** unido el repositorio original: servir a mano, los kits de los 15 métodos siempre en la cocina, roturas que duran. Preparar a mano vuelve a ser paso a paso (D-008); la máquina pro deja solo el último paso. `steps` de `config.js` con los pasos reales.
+
+**0.5 (2026-12-17):** preparar a mano simplificado a 3 o 4 clics por método (D-007); tiempo par recalculado con tiempos medidos. En el simulador el ritmo casi no cambia: primera máquina pro en 1 min 20 s (antes 2 min 14 s), moka a los 14 min, primera cafetería nueva tras 1 h.
