@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { KitchenLookPass, installContactPenumbra } from './fx/look.js';
 import { createMetalEnvironment, installApplianceFinishes } from './fx/appliance-finish.js';
 import { createPanelReflection } from './fx/panel-reflection.js';
-import { GlassPass, createCaustics } from './fx/glass.js';
+import { GlassPass, GLASS_LAYER, createCaustics } from './fx/glass.js';
 import { createPowder } from './fx/powder.js';
 import { createGrindFx } from './fx/grind.js';
 import { createBrewFx } from './fx/brew.js';
@@ -316,6 +316,9 @@ function createIrradianceGrid(data, root) {
 
   function patch(mat, entry) {
     const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey;
+    // three's own key is the text of onBeforeCompile, which from here on is the same wrapper for
+    // everything: the coffee in the glass server was drawn with the carafe's clear water.
+    const ownKey = Object.prototype.hasOwnProperty.call(mat, 'customProgramCacheKey'), source = String(prev);
     mat.onBeforeCompile = function (shader, renderer) {
       prev?.call(this, shader, renderer);
       shader.uniforms.kitchenIrradiance = { value: entry.sh };
@@ -324,7 +327,7 @@ function createIrradianceGrid(data, root) {
         .replace('#include <lights_fragment_maps>', IRRADIANCE_MAPS_CHUNK)
         .replace('void main() {', 'uniform vec3 kitchenIrradiance[ 9 ];\nuniform float kitchenIrradianceOn;\nvoid main() {');
     };
-    mat.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|kitchen-irradiance'; };
+    mat.customProgramCacheKey = function () { return (ownKey ? prevKey.call(this) : source) + '|kitchen-irradiance'; };
     mat.needsUpdate = true;
   }
 
@@ -398,6 +401,7 @@ function calibrateMaterial(mat, ownerName = '') {
   // 1. Contact Shadow Discs
   if (rawName === 'ContactShadowMat' || key.includes('contactshadow')) {
     mat.transparent = true;
+    mat.forceSinglePass = true;           // flat discs: no need to draw back and front apart
     mat.depthWrite = false;
     mat.roughness = 1.0;
     mat.envMapIntensity = 0.0;
@@ -639,8 +643,8 @@ function calibrateMaterial(mat, ownerName = '') {
   }
 
   if (rawName === 'V60Slurry') {
-    mat.color.set('#231006');
-    mat.roughness = 0.34;
+    mat.color.set('#3d1c0b');
+    mat.roughness = 0.46;
     mat.metalness = 0.0;
     mat.clearcoat = 0.08;
     mat.clearcoatRoughness = 0.28;
@@ -713,12 +717,30 @@ function calibrateMaterial(mat, ownerName = '') {
 }
 
 /**
+ * The kitchen as one pass sees it: the same objects, with a light state of its own. three
+ * keeps the lights per scene, and each layer has different ones, so drawing every layer
+ * from a single scene changed them several times a frame and made three look up the
+ * program of every material again each time.
+ */
+class PassView extends THREE.Scene {
+  constructor(source) {
+    super();
+    this.children = source.children;
+    this.matrixWorldAutoUpdate = false;
+    for (const key of ['background', 'backgroundBlurriness', 'backgroundIntensity', 'environment', 'environmentIntensity', 'environmentRotation', 'backgroundRotation', 'fog', 'overrideMaterial'])
+      Object.defineProperty(this, key, { get: () => source[key], set() {}, configurable: true });
+  }
+}
+
+/**
  * Custom RenderPass subclass that isolates a single camera layer and optionally
  * skips clearing color/depth so Pass 2 composites directly over Pass 1's depth buffer.
  */
 class LayeredRenderPass extends RenderPass {
   constructor(scene, camera, layerIndex, { clear = true, clearDepth = false, restoreAllLayers = false } = {}) {
     super(scene, camera);
+    this.source = scene;
+    this.scene = new PassView(scene);
     this.layerIndex = layerIndex;
     this.clear = clear;
     this.clearDepth = clearDepth;
@@ -729,10 +751,10 @@ class LayeredRenderPass extends RenderPass {
     this.camera.layers.set(this.layerIndex);
     // A Color background forces three to clear, which would wipe the first pass:
     // drop it while drawing on top of an earlier pass.
-    const bg = this.scene.background;
-    if (!this.clear) this.scene.background = null;
+    const bg = this.source.background;
+    if (!this.clear) this.source.background = null;
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
-    this.scene.background = bg;
+    this.source.background = bg;
     if (this.restoreAllLayers) {
       this.camera.layers.enable(STATIC_LAYER);
       this.camera.layers.enable(DYNAMIC_LAYER);
@@ -940,6 +962,14 @@ export async function createKitchen(
 ) {
   let qualityTier = QUALITY_PRESETS[quality] ? quality : 'high';
   let preset = QUALITY_PRESETS[qualityTier];
+  // Pixels drawn per CSS pixel. `share` is set by fit(): the part of the full sharpness that
+  // this graphics card can keep up with, never below about 1280 by 720 in all.
+  let share = 1;
+  const density = () => {
+    const full = Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio);
+    const area = (canvas.clientWidth || window.innerWidth || 1280) * (canvas.clientHeight || window.innerHeight || 720);
+    return Math.min(full, Math.max(full * share, Math.sqrt(921600 / area)));
+  };
 
   // 1. WebGLRenderer (AgX tone mapping, sRGB output, pixelRatio capped at <= 1.5)
   const renderer = new THREE.WebGLRenderer({
@@ -949,7 +979,7 @@ export async function createKitchen(
   });
   const initWidth = Math.max(1, canvas.clientWidth || canvas.width || window.innerWidth || 1280);
   const initHeight = Math.max(1, canvas.clientHeight || canvas.height || window.innerHeight || 720);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio));
+  renderer.setPixelRatio(density());
   renderer.setSize(initWidth, initHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
@@ -1200,7 +1230,7 @@ export async function createKitchen(
   // The scene is always drawn into renderTarget2 (see render()), so only that one needs
   // multisampling: the other only receives full-screen passes.
   composer.renderTarget1.samples = 0;
-  composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio));
+  composer.setPixelRatio(density());
   composer.setSize(initWidth, initHeight);
 
   // Pass 1: Static lightmapped geometry (Layer 0)
@@ -1253,22 +1283,36 @@ export async function createKitchen(
   // GTAO only hides Points and Lines from its depth/normal pass: steam sprites,
   // the water stream and the drops would darken the wall behind them as solid quads.
   const gtaoHideFx = gtaoPass.overrideVisibility.bind(gtaoPass);
+  const drinks = [];              // what the kits and the glasses hold (fx/brew-lab.js, tank)
   const decals=Object.values(nodes).filter(o=>o.isMesh && o.name.includes('ContactShadow'));
   gtaoPass.overrideVisibility = () => {
     gtaoHideFx();
     for(const disc of decals)disc.visible=false;
     contactShadows.receiverMesh.visible=false;
     for (const rear of glassPass.rearWalls) rear.visible = false;
-    for (const liquid of aoLiquids) liquid.visible = false;
+    for (const liquid of liquidFx.meshes) liquid.visible = false;
+    // The light of the wall behind clear water goes through it. Coffee and milk do stop it.
+    for (const { body, meniscus } of drinks) {
+      const { fxAbsorb, fxCloud } = body.material.uniforms;
+      if (fxAbsorb.value.x < 8 && fxCloud.value < .3) body.visible = meniscus.visible = false;
+    }
     fxGroup.traverse((o) => { o.visible = false; });
+  };
+  // The override material knows nothing of levels or of what is clear: liquids go in apart.
+  const gtaoDraw = gtaoPass.renderOverride.bind(gtaoPass);
+  gtaoPass.renderOverride = (renderer, material, target, ...rest) => {
+    gtaoDraw(renderer, material, target, ...rest);
+    if (target === gtaoPass.normalRenderTarget) liquidFx.drawNormals(renderer, camera);
   };
 
   const effectContext = { THREE, nodes, fxGroup, DYNAMIC_LAYER, getPreset: () => preset };
   const liquidFx = createLiquidController(effectContext);
   const powder = createPowder({ ...effectContext, liquidFx });
-  const grindFx = createGrindFx({ ...effectContext, powder });
+  const grindFx = createGrindFx({ ...effectContext, powder, liquidFx });
   const brewFx = createBrewFx({ ...effectContext, liquidFx });
   const steamFx = createSteamFx({ ...effectContext, camera, liquidFx });
+  // Ground coffee lying in the water of a vessel darkens it little by little.
+  liquidFx.groundsIn((name) => grindFx.coffeeKg(name));
 
   // --- 8C3. Realism (Gemini, encargo 7): contact shadows and photographic materials.
   // (Its live cube-map probe is left out: kitchen_probe.hdr is the same view, path-traced
@@ -1319,12 +1363,11 @@ export async function createKitchen(
   installApplianceFinishes({ nodes, environment: metalEnvironment });
   const reflection=createPanelReflection(renderer,nodes,camera,scene.environment,fxGroup);
 
-  const glassPass = new GlassPass(scene,camera,metalEnvironment,liquidFx.waterPlane);
+  const glassPass = new GlassPass(scene,camera,metalEnvironment,liquidFx.planes);
+  glassPass.view = new PassView(scene);
   composer.insertPass(glassPass, 2);
   effectContext.waterPass = new WaterRefraction(glassPass);
   composer.insertPass(effectContext.waterPass, 1);
-  const aoLiquids = ['Server_Coffee','FrenchPress_Coffee','WaterCarafe_Water','MilkBottle_Milk',
-    'SyrupVanilla_Liquid','SyrupCaramel_Liquid'].map(name=>nodes[name]).filter(Boolean);
   const updateCaustics = createCaustics(THREE,nodes,fxGroup,liquidFx);
   const lookPass = new KitchenLookPass(scene,camera,gtaoPass,{...effectContext,lightmapsLoaded});
   composer.insertPass(lookPass,composer.passes.indexOf(outputPass));
@@ -1494,7 +1537,7 @@ export async function createKitchen(
 
     const w = Math.max(1, canvas.clientWidth || canvas.width || initWidth);
     const h = Math.max(1, canvas.clientHeight || canvas.height || initHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio));
+    renderer.setPixelRatio(density());
     renderer.setSize(w, h, false);
 
     renderer.shadowMap.enabled = preset.shadows;
@@ -1519,7 +1562,7 @@ export async function createKitchen(
 
     const target = composer.renderTarget2;
     if (target.samples !== preset.msaa) { target.samples = preset.msaa; target.dispose(); }
-    composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio));
+    composer.setPixelRatio(density());
     composer.setSize(w, h);
     sizeOcclusion(w, h);
     setOpticsQuality(w);
@@ -1536,6 +1579,7 @@ export async function createKitchen(
     steam: steamFx,
     pour: pourFx,
     drip: dripFx,
+    drinks,
     shatter: shatterFx.shatter,
     scale: scaleLcd,
     liquid: liquidFx,
@@ -1559,6 +1603,30 @@ export async function createKitchen(
   const irradiance = createIrradianceGrid(await loadIrradiancePromise, gltf.scene);
   fx.irradiance = irradiance;
 
+  // The shadow maps are drawn again only when something that casts one has moved, appeared
+  // or gone: they took a quarter of the frame in a kitchen where nothing was moving.
+  renderer.shadowMap.autoUpdate = false;
+  scene.matrixWorldAutoUpdate = false;        // once per frame, in render(), not once per pass
+  let shadowState = NaN;
+  function shadowsStale() {
+    let sum = 0, i = 1;
+    const walk = (o) => {
+      if (!o.visible) return;
+      if ((o.castShadow && o.isMesh) || o.isDirectionalLight) {
+        const e = o.matrixWorld.elements;
+        sum += (i++) * (e[0] * 1.31 + e[1] * 1.73 + e[2] * 2.11 + e[4] * 2.57 + e[5] * 3.07 + e[6] * 3.61 + e[8] * 4.13 + e[10] * 4.79
+          + e[12] * 5.23 + e[13] * 5.87 + e[14] * 6.43);
+        if (o.isInstancedMesh) sum += i * (o.count + o.instanceMatrix.version * 1.7);
+        else if (o.isMesh) sum += o.geometry.id * .37;
+      }
+      for (const child of o.children) walk(child);
+    };
+    walk(scene);
+    const stale = sum !== shadowState;
+    shadowState = sum;
+    return stale;
+  }
+
   // 10. Frame Update (called externally by the game loop)
   function update(dt = 0.016) {
     const step = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
@@ -1570,7 +1638,7 @@ export async function createKitchen(
     brewFx.update(step);
     steamFx.update(step, preset);
     liquidFx.update(step);
-    contactShadows.update();
+    if (shadowsStale()) { renderer.shadowMap.needsUpdate = true; contactShadows.update(); }
     pourFx.update(step);
     dripFx.update(step);
     shatterFx.update(step);
@@ -1609,9 +1677,95 @@ export async function createKitchen(
     reflection.update();
     updatePenumbra();
     irradiance.update();
+    scene.updateMatrixWorld();
     composer.writeBuffer = composer.renderTarget1;
     composer.readBuffer = composer.renderTarget2;
     composer.render();
+  }
+
+  // The beans are tinted one by one: their program needs a colour from the start.
+  const tinted = (o) => {
+    if (o.isInstancedMesh && !o.instanceColor && /instanceColor/.test(o.material.vertexShader ?? '')) o.setColorAt(0, new THREE.Color(1, 1, 1));
+    return o;
+  };
+  // Draw everything once while the loading text is still up: what is behind the player, what
+  // is still hidden and the pieces that things will break into. Otherwise each material is
+  // compiled, and each texture sent to the graphics card, the first time it comes into view,
+  // and the picture stops for up to 150 ms.
+  async function warm(extra = []) {
+    const hidden = [], culled = [], stage = new THREE.Group();
+    for (const mesh of extra) { mesh.layers.set(DYNAMIC_LAYER); stage.add(mesh); }
+    fxGroup.add(stage);
+    // Compile side by side, on the graphics driver's own threads, and wait without blocking.
+    const passes = [[staticPass.scene, STATIC_LAYER], [dynamicPass.scene, DYNAMIC_LAYER], [glassPass.view, GLASS_LAYER]];
+    const mask = camera.layers.mask, target = renderer.getRenderTarget();
+    renderer.setRenderTarget(composer.readBuffer);
+    for (const [view, layer] of passes) {
+      camera.layers.set(layer);
+      const meshes = [];
+      scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.layers.test(camera.layers)) meshes.push(tinted(o)); });
+      renderer.compile({ traverse: (f) => meshes.forEach(f), traverseVisible() {} }, camera, view);
+    }
+    camera.layers.mask = mask;
+    renderer.setRenderTarget(target);
+    const patience = performance.now() + 30000;
+    while (renderer.info.programs.some((p) => !p.isReady()) && performance.now() < patience) await new Promise((done) => setTimeout(done, 15));
+    scene.traverse((o) => {
+      if (!o.visible) { hidden.push(o); o.visible = true; }
+      if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+    });
+    renderer.shadowMap.needsUpdate = true;
+    try { render(); } finally {
+      for (const o of hidden) o.visible = false;
+      for (const o of culled) o.frustumCulled = true;
+      stage.removeFromParent();
+      stage.clear();
+    }
+    renderer.shadowMap.needsUpdate = true;
+    render();
+  }
+
+  // The same page may run on a gaming card or, when the window is on a screen plugged into the
+  // motherboard, on the processor's own graphics, thirty times slower. Time the first view
+  // and go down a step until it fits in a frame.
+  const LEVELS = [['high', 1], ['high', .8], ['high', .65], ['medium', .65], ['medium', .5], ['low', .5], ['low', .35]];
+  const pixel = new Uint8Array(4);
+  function cost() {
+    const gl = renderer.getContext();
+    const draw = () => { render(); renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); };
+    draw();                               // the first one after a change may still be compiling
+    const t = performance.now();
+    draw();
+    return performance.now() - t;
+  }
+  let level = 0;
+  function setLevel(n) {
+    level = Math.min(LEVELS.length - 1, n);
+    share = LEVELS[level][1];
+    applyQualityTier(LEVELS[level][0]);
+  }
+  function fit(limit = 13) {
+    for (;;) {
+      const ms = cost();
+      if (ms <= limit || level === LEVELS.length - 1) return { level, ms };
+      setLevel(level + (ms > limit * 4 ? 2 : 1));
+    }
+  }
+  // While playing: `ms` is how long a frame took and `work` how much of it was the game's own
+  // sums, which fewer pixels would not shorten. After a second and a half of slow frames the
+  // drawing is timed again: a browser saving power also gives slow frames, and there sharpness
+  // is not to blame.
+  const pace = { slow: 0, t: 0, n: 0 };
+  function keepPace(ms, work) {
+    if (ms > 400) return;                 // the tab was away
+    pace.t += ms;
+    if (pace.t < 0) return;
+    pace.n++;
+    if (ms > 21 && work < ms * .4) pace.slow++;
+    if (pace.t < 1500) return;
+    const slow = pace.slow > pace.n * .6 && level < LEVELS.length - 1;
+    pace.slow = pace.t = pace.n = 0;
+    if (slow) { fit(18); pace.t = -8000; }
   }
 
   // 12. Resize Handler
@@ -1622,10 +1776,10 @@ export async function createKitchen(
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio));
+    renderer.setPixelRatio(density());
     renderer.setSize(w, h, false);
 
-    composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio));
+    composer.setPixelRatio(density());
     composer.setSize(w, h);
     sizeOcclusion(w, h);
     setOpticsQuality(w);
@@ -1638,6 +1792,12 @@ export async function createKitchen(
     nodes,
     update,
     render,
+    warm,
+    fit,
+    keepPace,
+    get level() { return level; },
+    cost,
+    setLevel,
     resize,
     fx,
     irradiance,

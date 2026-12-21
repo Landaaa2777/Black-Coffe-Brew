@@ -1,7 +1,7 @@
 // French press flow + carrying a liquid container, with close-ups.
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
-import { brew } from './brew.mjs';
+import { installPour } from './hand-pour.mjs';
 import { readFileSync } from 'node:fs';
 const [outDir, w = '1600', h = '900'] = process.argv.slice(2);
 const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] });
@@ -41,11 +41,26 @@ const shot = async (name, off, file) => {
   await p.screenshot({ path: `${outDir}/${file}`, type: 'jpeg', quality: 88 });
   await p.evaluate(() => { window.__freeze = null; });
 };
-const { log } = await brew(p, [
-  [5, 2500, async () => { await shot('FrenchPress', [0.26, 0.1, 0.36, 0.08], 'fp_pour.jpg'); await shot('FrenchPress', [0.0, 0.34, 0.16, 0.0], 'fp_pour_top.jpg'); }],
-  [7, 1000, () => shot('FrenchPress', [0.0, 0.16, 0.42, 0.06], 'fp_plunge.jpg')],
-  [8, 2500, () => shot('Mug', [0.0, 0.18, 0.40, 0.08], 'fp_serve.jpg')],
-]);
+const log = [];
+await installPour(p);
+// 'pour' and 'serve': the step's vessel is in hand. Start pouring, take the pictures, and stop at the amount.
+const pour = async (pictures) => {
+  await p.evaluate(() => { window.pouredNow = null; pourNow().then((ml) => { window.pouredNow = ml; }); });
+  await wait(2300); await pictures();
+  await p.waitForFunction(() => window.pouredNow !== null, { timeout: 60000 });
+  log.push('poured ' + await p.evaluate(() => window.pouredNow));
+};
+const steps = [['Kettle', 3600], ['BeanJar', 900], ['Grinder', 2800], ['DosingCup', 900], ['Grinder', 1500], ['Grinder_Button', 5200], ['DosingCup', 900], ['FrenchPress', 3600], ['Kettle', 900], ['', 900, 'pour'], ['FrenchPress', 6000], ['FrenchPress', 1300, 'plunge'], ['', 2000], ['FrenchPress', 900], ['', 900, 'serve'], ['', 1500]];
+const P = [0.0, 0.16, 0.42, 0.06];
+for (const [name, ms, tag] of steps) {
+  if (name) { const r = await use(name); const st = await state(); log.push(`${name} -> ${r} step ${st.step} holding ${st.holding}`); }
+  await wait(ms);
+  // Some steps take as long as they need, such as the beans for 30 g.
+  await p.waitForFunction(() => !document.querySelector('[data-kitchen]').kitchenDebug.state().busy, { timeout: 30000 });
+  if (tag === 'pour') await pour(() => p.screenshot({ path: `${outDir}/fp_pour.jpg`, type: 'jpeg', quality: 88 }));
+  if (tag === 'plunge') await shot('FrenchPress', P, 'fp_plunge.jpg');
+  if (tag === 'serve') await pour(() => p.screenshot({ path: `${outDir}/fp_serve.jpg`, type: 'jpeg', quality: 88 }));
+}
 await shot('FrenchPress', [0.12, 0.12, 0.40, 0.06], 'fp_done.jpg');
 await shot('Mug', [0.0, 0.3, 0.14, 0.0], 'fp_mug_top.jpg');
 await shot('Cup', [0.0, 0.3, 0.14, 0.0], 'cup_top.jpg');
@@ -64,17 +79,19 @@ for (const name of ['Mug', 'WaterCarafe']) {
   await p.screenshot({ path: `${outDir}/carry_${name}_tilt.jpg`, type: 'jpeg', quality: 88 });
   await p.evaluate(() => document.querySelector('[data-kitchen]').kitchenDebug.tilt(false));
   await wait(500);
-  // Set it down on a free part of the counter in front of the grinder: the first
-  // point there that the game itself would accept (a pose, not blocked, not open air).
+  // Set it down on a free part of the back counter, the nearest to the player: the first
+  // point there that the game itself would accept (a pose, not blocked, not open air) on the
+  // counter itself: on top of something else a full carafe may well topple.
   const spot = await p.evaluate((name) => {
     const d = document.querySelector('[data-kitchen]').kitchenDebug, k = d.kitchen(), ph = d.phys();
-    const V = k.camera.position.constructor, cam = k.camera.position, g = k.nodes.Grinder.getWorldPosition(new V());
-    const dx = cam.x - g.x, dz = cam.z - g.z, len = Math.hypot(dx, dz);
-    for (const side of [0, .2, -.2, .4, -.4]) for (const out of [.3, .42]) {
-      const x = g.x + (dx * out - dz * side) / len, z = g.z + (dz * out + dx * side) / len;
-      d.aimAtPoint(x, g.y + .01, z);
+    const V = k.camera.position.constructor, cam = k.camera.position, high = [], spots = [];
+    for (let x = -1.2; x < 1.7; x += .08) for (const z of [-1.42, -1.5, -1.58]) spots.push([x, z, Math.hypot(x - cam.x, z - cam.z)]);
+    for (const [x, z, far] of spots.sort((a, b) => a[2] - b[2])) {
+      if (far < .45) continue;
+      d.aimAtPoint(x, .92, z);
       const pose = ph.placement(name, k.camera.getWorldPosition(new V()), k.camera.getWorldDirection(new V()), 2.3, null);
-      if (pose?.pos) return [x, z].map((v) => +v.toFixed(3));
+      if (pose?.pos && Math.abs(pose.pos.y - .92) < .01 && Math.hypot(pose.pos.x - x, pose.pos.z - z) < .03) return { at: [x, z].map((v) => +v.toFixed(3)), high };
+      if (pose?.pos) high.push(+pose.pos.y.toFixed(3));
     }
     return null;
   }, name);

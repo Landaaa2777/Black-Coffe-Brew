@@ -8,10 +8,12 @@
 import * as THREE from 'three';
 import { createKitchen } from './render.js';
 import { createLab } from './fx/brew-lab.js';
+import { createGlassware } from './fx/glassware.js';
 import { createCooler } from './fx/cooler.js';
 import { palette } from './fx/wares.js';
 import { createSound } from './sound.js';
 import { createPhysics, propLabel } from './physics.js';
+import { createPouring } from './pouring.js';
 import { createCafe } from './idle/cafe.js';
 import { createStations } from './idle/stations.js';
 import { createQuality, CHOICES } from './quality.js';
@@ -20,7 +22,8 @@ import { createQuality, CHOICES } from './quality.js';
 // shown; a text with a number or a name in it is a function: say() resolves both.
 const { t, onChange: onLanguage } = window.I18N;
 const say = (text) => (typeof text === 'function' ? text() : t(text));
-const low = (text) => say(text).toLowerCase();
+// Translated, with a capital first letter made small: "V60" stays as it is.
+const low = (text) => say(text).replace(/^\p{Lu}(?=[\p{Ll} ])/u, (c) => c.toLowerCase());
 
 // Bump ASSET_V after each re-export so browsers fetch the new files.
 const ASSET_V = 17;
@@ -35,10 +38,7 @@ const REACH = 2.3;         // how far the player can reach
 const SPEED = 1.8;         // walking speed, m/s
 const RADIUS = 0.32;       // the player's body, for walls and counters
 
-/* ---- Recipes: one per method. Espresso, pour over, French press, moka. --
-   `steps` are the single actions. The player sees and clicks `stages`: each is
-   [how many actions it runs, text, the parts that start it]; the first part is the one
-   that Q faces, and a stage without parts starts on what its first action needs. */
+/* ---- Recipes: one per method. Espresso, pour over, French press, moka. -- */
 const RECIPES = {
   espresso: {
     name: 'Espresso',
@@ -49,11 +49,6 @@ const RECIPES = {
       { id: 'grind', text: 'Press the grinder button to grind 18 g.' },
       { id: 'pf-machine', text: 'Lock the portafilter into the espresso machine.' },
       { id: 'brew', text: 'Press the brew button and pull the shot.' },
-    ],
-    stages: [
-      [3, 'Grind 18 g into the portafilter.', ['Grinder', 'Portafilter', 'BeanJar']],
-      [1, 'Lock the portafilter into the espresso machine.', ['Espresso', 'Portafilter']],
-      [1, 'Press the brew button and pull the shot.', ['Espresso_Button', 'Espresso']],
     ],
     done: 'Espresso ready: 18 g in, 36 g out, 27 seconds.',
   },
@@ -67,16 +62,10 @@ const RECIPES = {
       { id: 'grind-cup', text: 'Press the grinder button to grind 15 g, medium-fine.' },
       { id: 'grounds', text: 'Tip the grounds into the paper filter.' },
       { id: 'tare', text: 'Press the scale to zero it.' },
-      { id: 'bloom', text: 'Pour 50 g of water to bloom, then wait 30 seconds.' },
-      { id: 'pour', text: 'Pour slowly in circles up to 250 g.' },
+      { id: 'bloom', text: 'Pick up the kettle and pour 50 g to bloom, then wait 30 seconds.' },
+      { id: 'pour', text: 'Pour the rest over the centre, up to 250 g.' },
     ],
-    stages: [
-      [4, 'Heat the water and grind 15 g, medium-fine.', ['Grinder', 'Kettle', 'DosingCup', 'BeanJar']],
-      [2, 'Tip the grounds into the filter and zero the scale.', ['V60_Dripper', 'DosingCup', 'Scale']],
-      [1, 'Pour 50 g of water to bloom, then wait 30 seconds.', ['Kettle', 'V60_Dripper']],
-      [1, 'Pour slowly in circles up to 250 g.'],
-    ],
-    done: 'Pour over ready: 15 g in, 250 g of water, about 3 minutes.',
+    done: (g) => t('Pour over ready: 15 g in, {water} g of water, about 3 minutes.', { water: g('V60_Dripper') }),
   },
   frenchpress: {
     name: 'French press',
@@ -87,18 +76,12 @@ const RECIPES = {
       { id: 'cup-grinder', text: 'Set the dosing cup under the grinder.' },
       { id: 'grind-coarse', text: 'Press the grinder button to grind 30 g, coarse.' },
       { id: 'grounds-press', text: 'Tip the grounds into the French press.' },
-      { id: 'water-press', text: 'Pour the water up to 500 g.' },
+      { id: 'water-press', text: 'Pick up the kettle and pour 500 g into the press.' },
       { id: 'steep', text: 'Put the lid on and let it steep for 4 minutes.' },
       { id: 'plunge', text: 'Press the plunger down slowly.' },
-      { id: 'serve', text: 'Pour the coffee into the mug.' },
+      { id: 'serve', text: 'Pick up the press and pour the mug: 270 ml.' },
     ],
-    stages: [
-      [4, 'Heat the water and grind 30 g, coarse.', ['Grinder', 'Kettle', 'DosingCup', 'BeanJar']],
-      [3, 'Add the coffee and 500 g of water, then steep for 4 minutes.', ['FrenchPress', 'DosingCup', 'Kettle']],
-      [1, 'Press the plunger down slowly.'],
-      [1, 'Pour the coffee into the mug.', ['FrenchPress', 'Mug']],
-    ],
-    done: 'French press ready: 30 g in, 500 g of water, 4 minutes. Pick up the mug.',
+    done: (g) => t('French press ready: 30 g in, {water} g of water, {mug} ml in the mug.', { water: g('FrenchPress'), mug: g('Mug') }),
   },
   moka: {
     name: 'Moka pot',
@@ -109,20 +92,14 @@ const RECIPES = {
       { id: 'cup-grinder', text: 'Set the dosing cup under the grinder.' },
       { id: 'grind-cup', text: 'Press the grinder button to grind 15 g, medium-fine.' },
       { id: 'moka-open', text: 'Unscrew the moka pot and lift out the funnel.' },
-      { id: 'moka-water', text: 'Fill the base with hot water, just below the valve.' },
+      { id: 'moka-water', text: 'Pick up the kettle and pour 150 g into the base, just below the valve.' },
       { id: 'moka-grounds', text: 'Fill the funnel with coffee, level and unpressed.' },
       { id: 'moka-close', text: 'Screw the top back on.' },
       { id: 'moka-hob', text: 'Set the moka pot on the hob.' },
       { id: 'hob-on', text: 'Switch on the hob and watch the coffee rise.' },
-      { id: 'moka-serve', text: 'When it gurgles, take it off the heat and pour into the mug.' },
+      { id: 'moka-serve', text: 'When it gurgles, take it off the heat and pour it into the mug.' },
     ],
-    stages: [
-      [4, 'Heat the water and grind 15 g, medium-fine.', ['Grinder', 'Kettle', 'DosingCup', 'BeanJar']],
-      [4, 'Fill the moka pot with water and coffee, and close it.', ['MokaPot', 'Kettle', 'DosingCup']],
-      [2, 'Set it on the hob and switch it on.', ['MokaPot', 'Hob', 'Hob_Button']],
-      [1, 'When it gurgles, take it off the heat and pour into the mug.', ['MokaPot', 'Mug']],
-    ],
-    done: 'Moka coffee ready: 15 g in, 150 g of water, about 5 minutes. Pick up the mug.',
+    done: (g) => t('Moka coffee ready: 15 g in, {water} g of water, {mug} ml in the mug.', { water: g('MokaPot'), mug: g('Mug') }),
   },
 };
 
@@ -131,124 +108,105 @@ const RECIPES = {
 const GRADES=['Extra fine','Fine','Medium-fine','Medium','Medium-coarse','Coarse','Very coarse'];
 const specialties={
   cowboy:['Cowboy coffee',7,20,300,'4 min',[
+    ['water','Pour 300 ml from the kettle into the saucepan.'],
     ['boil','Bring the saucepan to a boil.'],
     ['simmer','Lower the heat to a simmer.'],
     ['dose','Add the very coarse grounds.'],
     ['stir','Stir the coffee with the long spoon.'],
     ['settle','Turn off the burner and let the grounds settle for 4 min.'],
-    ['serve','Decant slowly, leaving the sediment in the pan.']]],
+    ['serve','Pour 250 ml slowly into the mug, leaving the sediment in the pan.']]],
   cold:['Cold brew',6,30,270,'24 h',[
     ['dose','Add the grounds to the tall jar.'],
     ['ColdWater','Press WATER on the refrigerator.'],
-    ['chilled','Pour the chilled water over the grounds.'],
+    ['chilled','Take the glass and pour the chilled water over the grounds.'],
     ['seal','Stir and seal the jar.'],
     ['chill','Refrigerate the jar for 24 hours.'],
     ['CubedIce','Dispense ice into the empty glass.'],
-    ['strain','Strain the infusion over the ice.']]],
+    ['strain','Pour 220 ml from the jar through the strainer, over the ice.']]],
   turkish:['Turkish coffee',1,7,70,'2 min',[
     ['mill','Turn the hand mill to make a fine powder.'],
-    ['water','Fill the copper cezve with cool water.'],
+    ['water','Pour 70 ml from the kettle into the copper cezve.'],
     ['dose','Add the powder and stir.'],
     ['foam','Heat gently until foam rises. Avoid a rolling boil.'],
     ['skim','Spoon the foam into the demitasse.'],
-    ['serve','Pour slowly under the foam.']]],
+    ['serve','Pour the cezve slowly under the foam: 55 ml.']]],
   switch:['Hario Switch',4,15,240,'2 min',[
     ['paper','Seat the paper cone and close the valve.'],
     ['dose','Add the grounds to the cone.'],
-    ['water','Fill the closed cone with hot water.'],
+    ['water','Pour 240 ml from the kettle into the closed cone.'],
     ['steep','Steep for 2 minutes with the switch closed.'],
     ['drain','Flip the switch and let the coffee drain.']]],
   nel:['Nel drip',5,18,200,'3 min',[
     ['paper','Fit the flannel sock to the wooden handle.'],
     ['dose','Spoon the grounds into the cloth.'],
-    ['bloom','Wet the bed slowly with a fine stream.'],
-    ['thread','Keep a thin thread of water over the centre.'],
+    ['bloom','Wet the bed with 40 ml from the kettle.'],
+    ['thread','Pour a thin thread over the centre, up to 200 ml.'],
     ['drain','Lift the cloth after the last drops.']]],
   percolator:['Stovetop percolator',6,24,360,'6 min',[
-    ['water','Fill the lower pot up to the stem.'],
+    ['water','Pour 360 ml from the kettle into the lower pot.'],
     ['basket','Seat the perforated basket on the tube.'],
     ['dose','Fill the basket with coarse coffee.'],
     ['seal','Close the lid with the glass knob.'],
     ['perk','Heat until coffee circulates in the sight glass.'],
-    ['serve','Switch off and serve from the spout.']]],
+    ['serve','Switch off and pour 300 ml from the spout.']]],
   electric:['Filter machine',4,20,320,'4 min',[
     ['paper','Fit the basket paper beneath the shower head.'],
     ['dose','Add the medium grounds.'],
-    ['water','Fill the rear reservoir.'],
+    ['water','Pour 320 ml from the kettle into the rear reservoir.'],
     ['shower','Start the shower and collect the brew in the carafe.']]],
   siphon:['Japanese siphon',3,18,270,'2 min',[
-    ['water','Fill the lower glass globe.'],
+    ['water','Pour 270 ml from the kettle into the glass globe.'],
     ['basket','Seat the upper chamber and hook the cloth filter.'],
     ['rise','Light the alcohol lamp and let the water rise.'],
     ['dose','Add coffee to the upper chamber.'],
     ['stir','Stir with the bamboo paddle.'],
     ['vacuum','Extinguish the lamp and watch the vacuum draw down.']]],
   napoletana:['Cuccumella',5,17,230,'4 min',[
-    ['water','Fill the boiler below the vent.'],
+    ['water','Pour 230 ml from the kettle into the boiler, below the vent.'],
     ['basket','Set the central filter in place.'],
     ['dose','Fill the metal filter.'],
     ['seal','Fit the upper pot upside down.'],
     ['boil','Heat until steam leaves the vent.'],
     ['flip','Remove from heat and turn the pot through 180°.'],
     ['gravity','Allow gravity to filter the coffee.'],
-    ['serve','Serve from the spout.']]],
+    ['serve','Pour 185 ml from the spout.']]],
   phin:['Vietnamese phin',3,16,130,'5 min',[
     ['basket','Rest the perforated plate and chamber on the glass.'],
     ['dose','Add the medium-fine coffee.'],
     ['press','Lower the inner press onto the bed.'],
-    ['bloom','Wet the coffee and allow it to swell.'],
-    ['water','Fill the phin with hot water.'],
+    ['bloom','Wet the coffee with 25 ml from the kettle and let it swell.'],
+    ['water','Pour on, up to 130 ml.'],
     ['drain','Cover the phin and let it drip into the glass.']]],
   kyoto:['Kyoto cold drip',5,24,260,'6 h',[
     ['paper','Place the filter in the middle chamber.'],
     ['dose','Fill the central bed.'],
     ['ColdWater','Press WATER on the refrigerator.'],
-    ['chilled','Fill the top reservoir with chilled water.'],
+    ['chilled','Take the glass and pour the chilled water into the top reservoir.'],
     ['valve','Open the needle valve to a slow drip.'],
     ['slow','Collect the cold infusion over 6 hours.'],
     ['CubedIce','Dispense ice into the glass.'],
-    ['strain','Pour the lower flask over ice.']]],
-};
-// The stages after the grind (all the actions are used, in order). A text left out is the
-// text of its only action.
-const ISLAND_STAGES={
-  cowboy:[[2,'Boil the water in the saucepan, then lower the heat.'],[3,'Add the coffee, stir and let it settle for 4 min.'],[1]],
-  cold:[[4,'Cover the coffee with chilled water and seal the jar.',['BrewStation','ColdWater']],[2,'Refrigerate the jar for 24 hours and get a glass of ice.',['Chiller','CubedIce']],[1]],
-  turkish:[[2,'Fill the cezve with water, add the powder and stir.'],[2,'Heat gently until foam rises, then spoon it into the cup.'],[1]],
-  switch:[[2,'Fit the paper cone and add the coffee.'],[2,'Fill it with hot water and steep for 2 minutes.'],[1]],
-  nel:[[2,'Fit the flannel filter and add the coffee.'],[2,'Pour a thin thread of water over the centre.'],[1]],
-  percolator:[[4,'Fill the pot and the basket, and close the lid.'],[1],[1]],
-  electric:[[3,'Fit the paper, add the coffee and fill the reservoir.'],[1]],
-  siphon:[[2,'Fill the lower globe and fit the upper chamber.'],[3,'Light the lamp; when the water rises, add the coffee and stir.'],[1]],
-  napoletana:[[4,'Fill the boiler and the filter, and close the pot.'],[2,'Heat until steam leaves the vent, then flip the pot.'],[2,'Let gravity filter the coffee, then serve.']],
-  phin:[[3,'Set the phin on the glass, add the coffee and the press.'],[2,'Wet the coffee, then fill the phin with hot water.'],[1]],
-  kyoto:[[4,'Fill the filter with coffee and the top with chilled water.',['BrewStation','ColdWater']],[2,'Open the valve and collect the drip over 6 hours.'],[2,'Get a glass of ice and pour the coffee over it.',['CubedIce','BrewStation']]],
+    ['strain','Take the lower flask and pour 200 ml over the ice.']]],
 };
 for(const [key,[name,grade,grams,water,time,actions]] of Object.entries(specialties)){
   const cold=key==='cold'||key==='kyoto',manual=key==='turkish';
-  // Turkish coffee grinds in the hand mill of its own kit: its first action is the milling.
-  const steps=[{id:'dial',text:()=>t(manual?'Set the hand mill to {n} · {grade}.':'Set the grinder to {n} · {grade}.',{n:grade,grade:low(GRADES[grade-1])})}];
-  if(!manual)steps.push({id:'beans',text:'Pour beans into the grinder.'},
-    {id:'cup-grinder',text:'Place the dosing cup under the grinder.'},
-    {id:'grind-lab',text:()=>t('Grind {g} g into the dosing cup.',{g:grams})});
-  const stages=[[manual?2:4,()=>t('Grind {g} g at {n} · {grade}.',{g:grams,n:grade,grade:low(GRADES[grade-1])}),
-    manual?['BrewStation']:['Grinder','DosingCup','BeanJar']],...ISLAND_STAGES[key]];
+  const steps=manual?[]:[
+    {id:'beans',text:'Pour beans into the grinder.'},
+    {id:'cup-grinder',text:'Place the dosing cup under the grinder.'}];
+  steps.push({id:'dial',text:()=>t(manual?'Set the hand mill to {n} · {grade}.':'Set the grinder to {n} · {grade}.',{n:grade,grade:low(GRADES[grade-1])})});
+  if(!manual)steps.push({id:'grind-lab',text:()=>t('Grind {g} g into the dosing cup.',{g:grams})});
   for(const [action,text] of actions)steps.push({id:'work',action,text});
-  RECIPES[key]={name,steps,stages,grade,grams,water,time,cold,kit:key,done:()=>t('{name} ready. Enjoy your coffee.',{name:t(name)}),
+  RECIPES[key]={name,steps,grade,grams,water,time,cold,kit:key,
+    done:g=>t('{name} ready: {g} g of coffee, {water} ml of water. Enjoy.',{name:t(name),g:grams,water:g('BrewStation')}),
     facts:[['Coffee',grams+' g'],['Water',water+' ml'],['Grind',GRADES[grade-1]],['Time',time]]};
 }
 for(const [method,grade] of Object.entries({espresso:2,pourover:3,frenchpress:6,moka:3}))RECIPES[method].grade=grade;
-for(const r of Object.values(RECIPES)){
-  let to=0;
-  r.stages=r.stages.map(([count,text,on])=>({to:to+=count,text:text??r.steps[to-1].text,on}));
-}
 
 const PARTS = {
   ColdWater:{label:'Dispenser',verb:'Pour chilled water'},
   CubedIce:{label:'Dispenser',verb:'Drop five ice cubes'},
   Chiller:{label:'Refrigerator',verb:'Open or close'},
-  IceGlass:{label:'Tumbler',verb:'Move between the fridge and island'},
-  BrewStation:{label:'Island',verb:'Prepare coffee'},
+  IceGlass:{label:'Tumbler',verb:'Move between the fridge and the counter'},
+  BrewStation:{label:'Brewing kit',verb:'Prepare coffee'},
   BeanJar: { label: 'Bean jar', verb: 'Pick up' },
   Portafilter: { label: 'Portafilter', verb: 'Pick up' },
   Grinder: { label: 'Grinder', verb: 'Use' },
@@ -321,10 +279,12 @@ export function initKitchen(root) {
   let busy = false;             // an animation is playing
   let running = false;
   let carrying = false;         // holding something for its own sake, not for a step
-  let auto = 0;                 // a stage is running: the action where it ends
-  let narrated = -1;            // the action whose text is on screen while a stage runs
   const sound = createSound();
-  let cold,lab,stations,normalFov;
+  let cold,lab,glassware,normalFov;
+  let pouring=null;             // pouring.js: the player tips what is in hand over something
+  let pourer=null;              // the vessel picked up for a pouring step: it goes back by itself
+  let aimedMesh=null;           // the mesh under the crosshair
+  let stations=null;            // idle/stations.js: the café's stations, scenery on the counter and shelves
   const graphics = root.querySelector('[data-kitchen-graphics]');
   const quality = createQuality((tier) => { if (k) k.fx.quality = tier; });
   function labelGraphics() { graphics.textContent = t('Graphics: {choice}', { choice: t(quality.choice) }); }
@@ -364,50 +324,123 @@ export function initKitchen(root) {
   find.addEventListener('click',()=>focusOn(wanted()));
   ice.addEventListener('click',()=>focusOn('ColdWater'));
   dial.addEventListener('change',()=>chooseGrade(Number(dial.value)));
-  function setGrade(n){dial.value=String(n);k.fx.grind.grade(n);sound.click();}
+  let grade=0,dialOpen=false;   // the grind in use, and whether this step lets the player change it
   function chooseGrade(n){
-    if(!recipe||busy||auto||dial.disabled)return;
-    setGrade(n);
+    if(!recipe||busy||!dialOpen){dial.value=String(grade);return;}   // it never shows a grind that is not in use
+    grade=n;dial.value=String(n);k.fx.grind.grade(n);sound.click();
     if(recipe.steps[step]?.id==='dial'){
-      if(n===recipe.grade)startStage();
+      if(n===recipe.grade){flash(t(GRADES[n-1])+' · '+n);next();}
       else{cafe.mistake();flash(t('For {name} choose {n} · {grade}.',{name:t(recipe.name),n:recipe.grade,grade:low(GRADES[recipe.grade-1])}));}
     }else flash(t('Grinder {n} · {grade}',{n,grade:t(GRADES[n-1])}));
   }
-  // Where to look to face a part.
-  function facing(part){
-    // The scale carries the server and the dripper: its own middle is hidden behind them.
-    const o=part==='Scale'&&k.nodes.Scale_Display||k.nodes[part];
-    if(!o)return null;
+  // Q · Find: face the next tool. The kitchen is large, so when the tool is out of
+  // reach or hidden behind something, walk to the nearest free spot that sees it: a
+  // short glide along a clear line, or around the island through one corner. Moving or
+  // looking cancels it. `instant` (the tests) jumps straight there.
+  let stroll=null;
+  function focusOn(part,instant=false){
+    if(!part||!k)return;
+    // The scale is read and pressed at its display: its middle is under the server.
+    const o=k.nodes[part==='Scale'&&k.nodes.Scale_Display?'Scale_Display':part];
+    if(!o)return;
+    stroll=null;
+    const middle=(n)=>new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3());
+    let points=[part==='Chiller'?cold.destination.clone():middle(o)];
+    if(part==='BrewStation'){
+      // The brewer in its place, or any piece of it: the player may have taken it somewhere else.
+      const main=lab.kit.main.getWorldPosition(new THREE.Vector3());
+      main.y+=recipe.kit==='kyoto'?.24:recipe.kit==='siphon'?.18:.048;
+      points=[main,...lab.pieces(recipe.kit).filter(({node})=>shown(node)).map(({node})=>middle(node))];
+    }
+    const p=k.camera.position,from=p.clone(),yaw0=look.yaw,pitch0=look.pitch,solid=solids();
+    // With the step's vessel in hand, it has to be a place from where it can be poured. If there
+    // is none (what it goes into was knocked over), the first one that sees it will do.
+    const spec=pourStep(),pours=!!spec&&holding===spec.source&&part===spec.target;
+    let spare=null;
+    const good=(c)=>{
+      if(face(c)!==part)return false;
+      if(!pours||pouring.over(spec,aimedMesh)===part)return true;
+      spare??={c,to:p.clone()};
+      return false;
+    };
+    const seenFrom=(c)=>{
+      p.copy(from);
+      if(good(c))return from;
+      const places=[];
+      for(const r of [.75,1,1.25,1.5])for(let i=0;i<24;i++){
+        const a=i*Math.PI/12,x=c.x+r*Math.sin(a),z=c.z+r*Math.cos(a);
+        if(free(x,z,solid))places.push({x,z,d:Math.hypot(x-from.x,z-from.z)});
+      }
+      places.sort((a,b)=>a.d-b.d);
+      for(const s of places){p.set(s.x,EYE,s.z);if(good(c))return p.clone();}
+      return null;
+    };
+    let to=null,c=points[0];
+    for(const at of points){to=seenFrom(at);if(to){c=at;break;}}
+    if(!to&&spare){to=spare.to;c=spare.c;p.copy(to);face(c);}
+    if(instant&&to)return;
+    const yaw1=look.yaw,pitch1=look.pitch,path=to&&route(from,to);
+    if(!path){p.copy(from);face(c);return;}        // seen from nowhere, or no way there: just turn to it
+    p.copy(from);look.yaw=yaw0;look.pitch=pitch0;applyLook();
+    let length=0;for(let i=1;i<path.length;i++)length+=path[i].distanceTo(path[i-1]);
+    stroll={path,length,yaw0,pitch0,yaw1:yaw0+Math.atan2(Math.sin(yaw1-yaw0),Math.cos(yaw1-yaw0)),pitch1,t:0,
+      secs:Math.max(.3,Math.min(1.6,length/SPEED))};
+  }
+  // A straight line if nothing stands in the way, else the shortest clear path around one
+  // corner, or around two (the room is open around one island). Null if there is none.
+  function route(a,b){
+    const solid=solids();
+    const clear=(u,v)=>{
+      const n=Math.ceil(u.distanceTo(v)/.05);
+      for(let i=1,x=u.x,z=u.z;i<=n;i++){
+        const nx=u.x+(v.x-u.x)*i/n,nz=u.z+(v.z-u.z)*i/n;
+        if(!canStep(solid,x,z,nx,nz))return false;
+        x=nx;z=nz;
+      }
+      return true;
+    };
+    if(clear(a,b))return [a,b];
+    const corners=(size)=>{
+      const out=[];
+      for(let x=bounds.minX;x<=bounds.maxX;x+=size)for(let z=bounds.minZ;z<=bounds.maxZ;z+=size)
+        if(free(x,z,solid))out.push(new THREE.Vector3(x,EYE,z));
+      return out;
+    };
+    const shortest=(paths)=>{
+      for(const p of paths)p.l=p.reduce((l,v,i)=>i?l+v.distanceTo(p[i-1]):0,0);
+      return paths.sort((u,v)=>u.l-v.l).find(p=>p.every((v,i)=>!i||clear(p[i-1],v)));
+    };
+    const one=shortest(corners(.1).map(w=>[a,w,b]));
+    if(one)return one;
+    const wide=corners(.2),near=wide.filter(w=>clear(a,w)),far=wide.filter(w=>clear(w,b));
+    return shortest(near.flatMap(u=>far.map(v=>[a,u,v,b])))||null;
+  }
+  function strollStep(dt){
+    const s=stroll;
+    s.t=Math.min(1,s.t+dt/s.secs);
+    const u=s.t*s.t*(3-2*s.t);
+    let d=u*s.length;
+    for(let i=1;i<s.path.length;i++){
+      const leg=s.path[i].distanceTo(s.path[i-1]);
+      if(d<=leg||i===s.path.length-1){k.camera.position.lerpVectors(s.path[i-1],s.path[i],leg?Math.min(1,d/leg):1);break;}
+      d-=leg;
+    }
+    look.yaw=s.yaw0+(s.yaw1-s.yaw0)*u;look.pitch=s.pitch0+(s.pitch1-s.pitch0)*u;applyLook();
+    if(s.t===1)stroll=null;
+  }
+  function face(c){
     const p=k.camera.position;
-    const c=part==='BrewStation'?lab.kit.main.getWorldPosition(new THREE.Vector3()):new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
-    if(part==='BrewStation')c.y+=recipe.kit==='kyoto'?.24:recipe.kit==='siphon'?.18:.048;
-    if(part==='Chiller')c.copy(cold.destination);
-    // Its handle pulls the middle of its box off the basket, onto the mat behind it.
-    if(part==='Portafilter')o.getWorldPosition(c);
-    return {yaw:Math.atan2(p.x-c.x,p.z-c.z),pitch:Math.atan2(c.y-p.y,Math.hypot(c.x-p.x,c.z-p.z))};
-  }
-  function focusOn(part){
-    const to=part&&k&&facing(part);
-    if(!to)return;
-    look.yaw=to.yaw;look.pitch=to.pitch;
+    look.yaw=Math.atan2(p.x-c.x,p.z-c.z);
+    look.pitch=Math.atan2(c.y-p.y,Math.hypot(c.x-p.x,c.z-p.z));
     applyLook();k.scene.updateMatrixWorld(true);
-  }
-  // While a stage runs by itself, turn to an action that happens out of sight. The turn is
-  // added to the look, so the mouse still works during it.
-  function glance(part){
-    const to=facing(part);
-    if(!to)return;
-    const yaw=Math.atan2(Math.sin(to.yaw-look.yaw),Math.cos(to.yaw-look.yaw)),pitch=to.pitch-look.pitch;
-    if(Math.abs(yaw)<.5&&Math.abs(pitch)<.4)return;
-    let done=0;
-    animate(.6,u=>{const e=THREE.MathUtils.smoothstep(u,0,1);look.yaw+=yaw*(e-done);look.pitch+=pitch*(e-done);done=e;applyLook();});
+    return aimed();
   }
 
   const start = new Map();      // first transform of every moving part
   const tweens = [];
   let phys = null;              // physics.js: loose props, throws, breaks (loads after the kitchen)
   const thrownTools = new Set();   // recipe tools the player has thrown, until they are back
-  const replacements = new Map();
+  const replacements = new Set();  // broken tools with a new one on its way
   const charge = { on: false, t0: 0, from: '', swallowClick: false };
 
   /* ---- Loading: starts as soon as the page opens, behind the picker ----- */
@@ -452,20 +485,35 @@ export function initKitchen(root) {
     const effects=k.scene.getObjectByName('Kitchen_FX_Group'),M=palette();
     cold=k.fx.cooler=createCooler(k,effects,M,sound);cold.relabel(t);
     lab=k.fx.lab=createLab(k,effects,M,cold,sound);
+    // Every brewing kit stays in the kitchen (turn 25): each piece can be picked up.
+    for(const s of lab.bodies())PARTS[s.name]={label:s.label,verb:'Pick up'};
+    glassware=createGlassware(k,M);
     stations=createStations(k,M);stations.prepare();
     buildColliders();
     placePlayer();
+    await initPhysics();
+    pouring=createPouring({k,lab,glassware,cold,sound,physics:()=>phys,label:(name)=>labelOf(name),onDone:poured,say:flash,
+      v60Busy:()=>recipe===RECIPES.pourover});
+    await warmUp();
     setStatus('');
-    initPhysics();
     return k;
   }
 
-  // Rapier loads after the kitchen; until it is ready the props are just decor.
+  // Without Rapier the props are just decor.
   function initPhysics() {
-    createPhysics(k, { sound, onBreak: broke, onSettle: settled,
-      isAnimating: node => tweens.some(t => t.obj === node) })
+    return createPhysics(k, { sound, onBreak: broke, onSettle: settled, extra: lab.bodies(),
+      isAnimating: node => tweens.some(t => t.obj === node) || lab.animating(node) })
       .then((p) => { phys = p; })
       .catch((err) => { console.info('[kitchen] physics unavailable:', err?.message || err); });
+  }
+
+  // The slow work, done once while the loading text is up: cut everything that can break and
+  // draw the whole kitchen, so nothing is compiled or sent to the graphics card mid-game.
+  async function warmUp() {
+    const pieces = [];
+    await k.fx.shatter?.prepare?.(phys?.breakables() ?? [], phys?.apart(), (batch) => pieces.push(...batch));
+    k.resize?.();
+    await k.warm?.(pieces);
   }
 
   function pivotAtBase(name) {
@@ -514,40 +562,48 @@ export function initKitchen(root) {
     look.yaw = Math.atan2(-(mid.x - p.x), -(mid.z - p.z));
     look.pitch = Math.atan2(mid.y + 0.15 - EYE, Math.hypot(mid.x - p.x, mid.z - p.z));
     applyLook();
-    // With an island method's rig there is nothing to do at the grinder: face the island.
-    if (recipe?.rig && recipe.kit) focusOn('BrewStation');
   }
   function applyLook() {
     look.pitch = Math.max(-1.35, Math.min(1.35, look.pitch));
     k.camera.quaternion.setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, 'YXZ'));
   }
 
-  // The room's floor plan: the walls bound it, and anything standing on the
-  // floor (counters, island, stools) blocks the way.
+  // The room's floor plan: the edges of the floor bound it, and anything standing on the
+  // floor (counters, island, stools) blocks the way. What is hidden does not: the effects
+  // keep invisible meshes in the middle of the room to prepare their shaders.
+  const padded = (name, box) => ({ name, minX: box.min.x - RADIUS, maxX: box.max.x + RADIUS, minZ: box.min.z - RADIUS, maxZ: box.max.z + RADIUS });
   function buildColliders() {
-    const all = new THREE.Box3().setFromObject(k.scene);
-    bounds = { minX: all.min.x + RADIUS + 0.05, maxX: all.max.x - RADIUS - 0.05, minZ: all.min.z + RADIUS + 0.05, maxZ: all.max.z - RADIUS - 0.05 };
+    k.scene.updateMatrixWorld(true);          // the fridge door has only just been hung
+    const floor = new THREE.Box3().setFromObject(k.nodes.Kitchen_Floor ?? k.scene), edge = RADIUS + 0.05;
+    bounds = { minX: floor.min.x + edge, maxX: floor.max.x - edge, minZ: floor.min.z + edge, maxZ: floor.max.z - edge };
     const box = new THREE.Box3();
     k.scene.traverse((o) => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || !shown(o)) return;
       for(let p=o;p;p=p.parent)if(p.name.startsWith('Kitchen_BarStool_'))return;
       box.setFromObject(o);
       const h = box.max.y - box.min.y, w = box.max.x - box.min.x, d = box.max.z - box.min.z;
       const floorStanding = box.min.y < 0.25 && h > 0.4 && h < 2.4;
-      const notWall = Math.min(w, d) > 0.12 && Math.max(w, d) < 4;
-      if (floorStanding && notWall) blocks.push({ minX: box.min.x - RADIUS, maxX: box.max.x + RADIUS, minZ: box.min.z - RADIUS, maxZ: box.max.z + RADIUS });
+      if (floorStanding && Math.min(w, d) > 0.12) blocks.push(padded(o.name, box));      // the walls are thin
     });
   }
-  function free(x, z) {
-    if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return false;
+  // What blocks the way right now: the furniture, and the stools wherever they are.
+  function solids() {
+    const list = [...blocks];
     for (const name of stools) {
       if (holding === name || !k.nodes[name]) continue;
       stoolBox.setFromObject(k.nodes[name]);
-      if (stoolBox.min.y < 1.55 && x > stoolBox.min.x - RADIUS && x < stoolBox.max.x + RADIUS &&
-          z > stoolBox.min.z - RADIUS && z < stoolBox.max.z + RADIUS) return false;
+      if (stoolBox.min.y < 1.55) list.push(padded(name, stoolBox));
     }
-    return !blocks.some((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ);
+    return list;
   }
+  // How far inside a box a point is, and how far outside the room: 0 when it is clear.
+  const depth = (b, x, z) => Math.max(0, Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z));
+  const outside = (x, z) => Math.max(0, bounds.minX - x, x - bounds.maxX, bounds.minZ - z, z - bounds.maxZ);
+  const free = (x, z, solid = solids()) => !outside(x, z) && !solid.some((b) => depth(b, x, z));
+  // A step may not go into anything, nor deeper into what already surrounds the player: with a
+  // stool set down at their feet, they can still walk away from it.
+  const canStep = (solid, x0, z0, x, z) => outside(x, z) <= outside(x0, z0) && solid.every((b) => depth(b, x, z) <= depth(b, x0, z0));
+  const moving = () => ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some((c) => keys.has(c));
   function walk(dt) {
     const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
@@ -556,9 +612,9 @@ export function initKitchen(root) {
     const len = Math.hypot(f, s);
     const dx = ((-sin * f) + (cos * s)) / len * SPEED * dt;
     const dz = ((-cos * f) - (sin * s)) / len * SPEED * dt;
-    const p = k.camera.position;
-    if (free(p.x + dx, p.z)) p.x += dx;     // slide along whatever blocks one axis
-    if (free(p.x, p.z + dz)) p.z += dz;
+    const p = k.camera.position, solid = solids();
+    if (canStep(solid, p.x, p.z, p.x + dx, p.z)) p.x += dx;     // slide along whatever blocks one axis
+    if (canStep(solid, p.x, p.z, p.x, p.z + dz)) p.z += dz;
   }
 
   /* ---- What is under the crosshair -------------------------------------- */
@@ -567,6 +623,8 @@ export function initKitchen(root) {
   ray.layers.enableAll();       // render.js keeps the moving parts on their own light layer
   const centre = new THREE.Vector2(0, 0);
   function aimed(physical = false) {
+    const goal = physical ? null : wanted();
+    aimedMesh = null;
     ray.setFromCamera(centre, k.camera);
     ray.camera = k.camera;
     const hits = ray.intersectObjects(k.scene.children, true);
@@ -574,13 +632,17 @@ export function initKitchen(root) {
       const o0 = h.object;
       if (!o0.isMesh || !shown(o0)) continue;        // hidden parts and effect sprites have no body
       if (holding && k.nodes[holding]?.getObjectById(o0.id)) continue;
+      aimedMesh ??= o0;
+      // What the step wants counts as a whole, with the lid, the basket or the spoon on it.
+      if (goal && !holding && lab?.piece(goal) && k.nodes[goal].getObjectById(o0.id)) return goal;
       for (let o = o0; o; o = o.parent) {
         const part = o.userData.part || o.name;
         if (phys?.isProp(o.name)) return o.name;
+        if (screwedOn(part)) continue;
         if (PARTS[part]) {
           if(physical && !phys?.has(part))continue;
           const alias=PARTS[part].alias;
-           if(!physical && alias && isTarget(alias))return alias;
+          if(!physical && alias && alias===goal)return alias;
           return phys?.has(part) ? part : alias || part;
         }
         if(phys?.has(part))return part;
@@ -599,15 +661,24 @@ export function initKitchen(root) {
     for (; o; o = o.parent) if (!o.visible) return false;
     return true;
   }
+  // The top of the moka pot, while it is screwed on, and the funnel inside it: no hand can lift them off.
+  const screwedOn = (part) => (part === 'MokaPot_Top' || part === 'MokaPot_Funnel') &&
+    k.nodes[part].parent === k.nodes.MokaPot && k.nodes.MokaPot_Top.parent === k.nodes.MokaPot;
 
-  const stageNow = () => recipe?.stages.find((s) => step < s.to);
-  // The parts that start the current stage.
-  const isTarget = (name) => !!name && !auto && (name === wanted() || !!stageNow()?.on?.includes(name)
-    || name === 'Grinder_Button' && wanted() === 'Grinder');
+  // The steps that carry something by hand: what, and where to.
+  const ERRANDS = {
+    beans: ['BeanJar', 'Grinder'], 'pf-grinder': ['Portafilter', 'Grinder'], 'pf-machine': ['Portafilter', 'Espresso'],
+    'cup-grinder': ['DosingCup', 'Grinder'], grounds: ['DosingCup', 'V60_Dripper'], 'grounds-press': ['DosingCup', 'FrenchPress'],
+    'moka-grounds': ['DosingCup', 'MokaPot'], 'moka-hob': ['MokaPot', 'Hob'],
+  };
+  const errand = () => ERRANDS[recipe?.steps[step]?.id];
+  // What the step carries is in hand, also if it was picked up with Shift+E.
+  const onErrand = () => !!holding && holding === errand()?.[0];
+
   function wanted() {
-    const on = !auto && stageNow()?.on;
-    if (on) return on[0];
-    const id = recipe?.steps[step]?.id;
+    const id = recipe?.steps[step]?.id, pour = pourStep();
+    if (pour) return holding === pour.source ? pour.target : pour.source;
+    if (errand()) return errand()[onErrand() ? 1 : 0];
     if(id==='work'){
       const action=recipe.steps[step].action;
       if(action==='ColdWater'||action==='CubedIce')return action;
@@ -615,138 +686,155 @@ export function initKitchen(root) {
       return 'BrewStation';
     }
     if(id==='dial')return recipe.kit==='turkish'?'BrewStation':'Grinder';
-    if(id==='grind-lab')return 'Grinder_Button';
-    if (id === 'beans') return holding === 'BeanJar' ? 'Grinder' : 'BeanJar';
-    if (id === 'pf-grinder') return holding === 'Portafilter' ? 'Grinder' : 'Portafilter';
-    if (id === 'grind') return 'Grinder_Button';
-    if (id === 'pf-machine') return holding === 'Portafilter' ? 'Espresso' : 'Portafilter';
-    if (id === 'brew') return 'Espresso_Button';
-    if (id === 'heat') return 'Kettle';
-    if (id === 'cup-grinder') return holding === 'DosingCup' ? 'Grinder' : 'DosingCup';
-    if (id === 'grind-cup') return 'Grinder_Button';
-    if (id === 'grounds') return holding === 'DosingCup' ? 'V60_Dripper' : 'DosingCup';
-    if (id === 'tare') return 'Scale';
-    if (id === 'bloom' || id === 'pour') return holding === 'Kettle' ? 'V60_Dripper' : 'Kettle';
-    if (id === 'grind-coarse') return 'Grinder_Button';
-    if (id === 'grounds-press') return holding === 'DosingCup' ? 'FrenchPress' : 'DosingCup';
-    if (id === 'water-press') return holding === 'Kettle' ? 'FrenchPress' : 'Kettle';
-    if (id === 'steep' || id === 'plunge') return 'FrenchPress';
-    if (id === 'serve') return holding === 'FrenchPress' ? 'Mug' : 'FrenchPress';
-    if (id === 'moka-open' || id === 'moka-close') return 'MokaPot';
-    if (id === 'moka-water') return holding === 'Kettle' ? 'MokaPot' : 'Kettle';
-    if (id === 'moka-grounds') return holding === 'DosingCup' ? 'MokaPot' : 'DosingCup';
-    if (id === 'moka-hob') return holding === 'MokaPot' ? 'Hob' : 'MokaPot';
-    if (id === 'hob-on') return 'Hob_Button';
-    if (id === 'moka-serve') return holding === 'MokaPot' ? 'Mug' : 'MokaPot';
-    return null;
+    return { heat: 'Kettle', grind: 'Grinder_Button', 'grind-cup': 'Grinder_Button', 'grind-coarse': 'Grinder_Button', 'grind-lab': 'Grinder_Button',
+      brew: 'Espresso_Button', tare: 'Scale', steep: 'FrenchPress', plunge: 'FrenchPress', 'moka-open': 'MokaPot', 'moka-close': 'MokaPot',
+      'hob-on': 'Hob_Button' }[id] ?? null;
   }
 
   const labelOf = (name) => t(PARTS[name]?.label || propLabel(name));
+  // "Label: what to do", both translated.
+  const doing = (name, what) => `${labelOf(name)}: ${low(what)}`;
   function describe(name) {
-    if (carrying) return `${labelOf(holding)}: ${t(phys?.has(holding) ? 'set it down or hold to throw' : 'put it back')}`;
-    if (!name || auto) return '';
-    if (isTarget(name)) return say(stageNow().text);
-    if (phys?.has(name) && !holding || CARRY[name] && canCarry(name)) return labelOf(name)+': '+low('Pick up');
-    return PARTS[name] ? `${labelOf(name)}: ${low(PARTS[name].verb)}` : labelOf(name);
+    if (carrying && !(name && name === wanted() && onErrand())) {
+      const spec = pourStep(), mine = spec?.source === holding, over = mine && pouring.over(spec, aimedMesh) === spec.target;
+      const into = spec && t(spec.label), button = t(BUTTON);
+      if (mine && name === spec.target && !over && upset()) return t('{thing}: click to put it right', { thing: into });
+      if (mine && !pouring.engaged && pouring.state().left <= 1) return t('{thing}: empty, click to set it down', { thing: labelOf(holding) });
+      const live = pouring.readout(spec);
+      if (live) return live;
+      if (mine) return over ? t('{thing}: hold the {button} to pour {goal} {unit}', { thing: into, button, goal: spec.goal, unit: spec.unit })
+        : t('{thing}: aim at the {target}', { thing: labelOf(holding), target: low(spec.label) });
+      const under = pouring.over(null, aimedMesh);
+      if (under) return t('{thing}: hold the {button} to pour', { thing: labelOf(under), button });
+      const shut = pouring.covered(aimedMesh);
+      if (shut) return t('{thing}: covered, lift off what is on top to pour in', { thing: labelOf(shut) });
+      if (holding === pourer) return doing(holding, 'Click to put it back');
+      return doing(holding, phys?.has(holding) ? 'Set it down or hold to throw' : 'Put it back');
+    }
+    if (!name) return '';
+    if(name===wanted()&&recipe.steps[step]?.id==='dial')return t('Choose grind · 1–7');
+    if(name==='BrewStation'&&name===wanted())return say(recipe.steps[step].text);
+    if (phys?.has(name) && !holding && name!==wanted()) return doing(name, 'Pick up');
+    if(!PARTS[name])return labelOf(name);
+    const part = PARTS[name];
+    const id = recipe?.steps[step]?.id;
+    if (name === 'Kettle' && id === 'heat') return doing(name, 'Switch on');
+    if (name === wanted() && pourStep() && id !== 'moka-serve') return doing(name, 'Pick up');
+    if (name === 'V60_Dripper' && holding === 'DosingCup') return doing(name, 'Tip the grounds in');
+    if (name === 'Grinder' && holding === 'DosingCup') return doing(name, 'Set it under the chute');
+    if (name === 'FrenchPress') {
+      if (holding === 'DosingCup') return doing(name, 'Tip the grounds in');
+      if (id === 'steep') return doing(name, 'Lid on, steep 4 min');
+      if (id === 'plunge') return doing(name, 'Press the plunger');
+      if (id === 'serve') return doing(name, 'Pick up');
+    }
+    if (name === 'MokaPot') {
+      if (id === 'moka-open') return doing(name, 'Unscrew it');
+      if (holding === 'DosingCup') return doing(name, 'Fill the funnel');
+      if (id === 'moka-close') return doing(name, 'Screw the top on');
+      if (id === 'moka-hob') return doing(name, 'Pick up');
+      if (id === 'moka-serve') return doing(name, hobLit ? 'Take it off the heat' : 'Pick up');
+    }
+    if (name === 'Hob' && holding === 'MokaPot') return doing(name, 'Set the moka pot on it');
+    if (CARRY[name] && canCarry(name)) return doing(name, 'Pick up');
+    if (holding && (name === 'Grinder' || name === 'Espresso')) {
+      return `${labelOf(name)}: ${t(holding === 'BeanJar' ? (name === 'Grinder' ? 'Pour beans in' : 'Not here') : (name === 'Grinder' ? 'Set it under the grinder' : 'Lock it in'))}`;
+    }
+    return doing(name, part.verb);
   }
 
-  // Timers of the brew in hand: a reset drops them, so a brew left halfway cannot touch the next one.
-  const timers = new Set();
-  function later(fn, ms) { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); }
   /* ---- Using things ----------------------------------------------------- */
   function use() {
-    if (busy || auto || !recipe) return;
+    if (busy || !recipe) return;
     sound.unlock();
-    // Carrying something for its own sake: any click puts it back where it was.
-    if (carrying) { if (phys?.has(holding)) setDown(); else putBack(); return; }
+    if (pouring.engaged && tilting) return;               // both hands on the pour
+    // In hand: over the vessel of this step, the right button pours. A click on the next thing
+    // the recipe needs sends back what was poured from; any other click sets it down.
+    if (carrying && onErrand() && aimed() === wanted()) letLoose();
+    if (carrying) {
+      const spec = pourStep(), at = aimed(), over = pouring.over(spec, aimedMesh);
+      if (spec && holding === spec.source && (at === spec.target || over === spec.target)) {
+        const tell = () => flash(t('Hold the {button} to pour. Let go to stop.', { button: t(BUTTON) }), 4000);
+        if (over === spec.target) tell();
+        else if (upset()) gather(tell);                               // it was knocked over, or is not in its place
+        else if (pouring.state().left <= 1) sendHome();               // empty: it is full again when it is picked up
+        else flash(t('Aim at the {target} and hold the {button} to pour.', { target: low(spec.label), button: t(BUTTON) }), 4000);
+        return;
+      }
+      if (holding === pourer && at && at === wanted()) { sendHome(use); return; }
+      if (holding === pourer && (lab.piece(holding) || !phys?.has(holding))) sendHome();
+      else if (phys?.has(holding)) setDown(); else putBack();
+      return;
+    }
     const name = aimed();
     if (!name) return;
-    if (isTarget(name)) { startStage(); return; }
-    if(!holding && ['ColdWater','CubedIce','IceGlass','Chiller'].includes(name)){
-      if(recipe.cold&&step<recipe.steps.length){flash(t('Follow the recipe before changing the cold drink.'));return;}
-      busy=true;
-      if(name==='Chiller'){
-        sound.click();const from=cold.door.rotation.y,to=from>0?0:1.52;
-        animate(.56,u=>{cold.door.rotation.y=from+(to-from)*u;if(u===1)busy=false;});
-      }else cold.run(name,msg=>{busy=false;if(msg)flash(t(msg));},recipe.water);
-      return;
+    const stage=recipe.steps[step];
+    if (pourStep() && name === wanted()) return takePourer(pourStep());
+    if(!holding&&stage?.id==='dial'&&(name===wanted()||name==='Grinder_Button')){
+      chooseGrade(Number(dial.value)%7+1);return;
     }
-    if(!holding && phys?.has(name)){grab(name);return;}
-    if (CARRY[name] && canCarry(name)) { carry(name); return; }
-    flash(name === 'Cup' ? t('The cup waits on the drip tray.') : t('Not yet: {step}', { step: low(stageNow()?.text || 'Recipe complete') }));
-  }
-
-  /* ---- A stage runs its actions one after another ----------------------- */
-  function startStage() { auto = stageNow().to; narrated = -1; }
-  // Called every frame: start the next action (or its second half, with the tool now in
-  // hand) as soon as the last one is over.
-  function drive() {
-    if (!auto || busy) return;
-    const node = holding && k.nodes[holding];
-    if (node && tweens.some((tw) => tw.obj === node)) return;       // still on its way to the hand
-    const part = wanted();
-    if (phys?.entry(part)?.broken) return;                          // its replacement is coming
-    if (narrated !== step) { narrated = step; flash(say(recipe.steps[step].text), 0); glance(part); }
-    act();
-  }
-  function act() {
-    const stage=recipe.steps[step], {action}=stage;
-    if(action==='ColdWater'||action==='CubedIce'){
-      busy=true;
-      cold.run(action,msg=>{busy=false;if(msg){auto=0;flash(t(msg));}else next();},recipe.water);
-      return;
-    }
-    if(stage.id==='work'){
-      busy=true;
+    if(!holding&&stage?.id==='work'&&name===wanted()&&(name==='BrewStation'||name==='Chiller')){
+      const {action}=stage;
       const total=action==='settle'?4:parseInt(recipe.time,10);
       let mark=-1;
-      lab.run(action,()=>{busy=false;next();},part=>{
-        const at=Math.floor(part*total*60);
-        if(mark===at)return;mark=at;
-        const hours=recipe.time.endsWith('h');
-        flash(t(hours?'Hours':'Minutes')+' · '+Math.floor(at/60)+':'+String(at%60).padStart(2,'0')+' / '+recipe.time,0);
+      gather(()=>{
+        busy=true;
+        lab.run(action,()=>{busy=false;flash('',0);next();},part=>{
+          const at=Math.floor(part*total*60);
+          if(mark===at)return;mark=at;
+          const hours=recipe.time.endsWith('h');
+          flash(t(hours?'Hours':'Minutes')+' · '+Math.floor(at/60)+':'+String(at%60).padStart(2,'0')+' / '+recipe.time,0);
+        });
       });
       return;
     }
-    if(stage.id==='dial'){setGrade(recipe.grade);next();return;}
-    const id = recipe.steps[step].id;
-    if (id === 'beans' && !holding) return pickUp('BeanJar');
-    if (id === 'beans') return pourBeans();
-    if ((id === 'pf-grinder' || id === 'pf-machine') && !holding) return pickUp('Portafilter');
-    if (id === 'pf-grinder') return place('Portafilter', 'anc_grinder_pf', next);
-    if (id === 'grind') return grind();
-    if (id === 'pf-machine') return place('Portafilter', 'anc_espresso_group', next);
-    if (id === 'brew') return brew();
-    if (id === 'heat') return heat();
-    if ((id === 'cup-grinder' || id === 'grounds') && !holding) return pickUp('DosingCup');
-    if (id === 'cup-grinder') return place('DosingCup', k.nodes.anc_grinder_cup ? 'anc_grinder_cup' : 'anc_grinder_pf', next);
-    if (id === 'grind-lab') return grind('DosingCup','custom');
-    if (id === 'grind-cup') return grind('DosingCup');
-    if (id === 'grounds') return tipGrounds();
-    if (id === 'tare') return tare();
-    if ((id === 'bloom' || id === 'pour') && !holding) return pickUp('Kettle');
-    if (id === 'bloom') return kettlePour(0, 50, 3, bloomWait);
-    if (id === 'pour') return kettlePour(50, 250, 5, drawdown);
-    if (id === 'grind-coarse') return grind('DosingCup', 'coarse');
-    if (id === 'grounds-press' && !holding) return pickUp('DosingCup');
-    if (id === 'grounds-press') return tipIntoPress();
-    if (id === 'water-press' && !holding) return pickUp('Kettle');
-    if (id === 'water-press') return pressPour();
-    if (id === 'steep') return steep();
-    if (id === 'plunge') return plunge();
-    if (id === 'serve' && !holding) return pickUp('FrenchPress');
-    if (id === 'serve') return serve();
-    if (id === 'moka-open') return mokaOpen();
-    if (id === 'moka-water' && !holding) return pickUp('Kettle');
-    if (id === 'moka-water') return mokaWater();
-    if (id === 'moka-grounds' && !holding) return pickUp('DosingCup');
-    if (id === 'moka-grounds') return mokaGrounds();
-    if (id === 'moka-close') return mokaClose();
-    if (id === 'moka-hob' && !holding) return pickUp('MokaPot');
-    if (id === 'moka-hob') return mokaOnHob();
-    if (id === 'hob-on') return hobOn();
-    if (id === 'moka-serve' && !holding) return mokaOffHeat();
-    if (id === 'moka-serve') return mokaServe();
+    if(!holding && ['ColdWater','CubedIce','IceGlass','Chiller'].includes(name)){
+      const required=name===wanted();
+      if(recipe.cold&&step<recipe.steps.length&&!required){flash(t('Follow the recipe before changing the cold drink.'));return;}
+      busy=true;
+      if(name==='Chiller'){
+        sound.click();const from=cold.door.rotation.y,to=from>0?0:1.52;
+        animate(.56,t=>{cold.door.rotation.y=from+(to-from)*t;if(t===1)busy=false;});
+      }else cold.run(name,msg=>{busy=false;if(msg)flash(t(msg));else if(required)next();},recipe.water);
+      return;
+    }
+    if(!holding && !busy && name!==wanted() && phys?.has(name)){grab(name);return;}
+    const want = wanted();
+    if (name !== want && CARRY[name] && canCarry(name)) { carry(name); return; }
+    if (name !== want) {
+      flash(name === 'Cup' ? t('The cup waits on the drip tray.') : t('Not yet: {step}', { step: low(recipe.steps[step]?.text || 'Recipe complete') }));
+      return;
+    }
+    gather(() => {
+      if (errand() && !onErrand()) return pickUp(errand()[0]);
+      if (holding) cancelGripTween(k.nodes[holding]);
+      ACTS[stage.id]?.();
+    });
+  }
+  // What each step of the counter does, once everything it works with is in its place.
+  const ACTS = {
+    heat: () => heat(), beans: () => pourBeans(),
+    'pf-grinder': () => place('Portafilter', 'anc_grinder_pf', next), grind: () => grind(),
+    'pf-machine': () => place('Portafilter', 'anc_espresso_group', next), brew: () => brew(),
+    'cup-grinder': () => place('DosingCup', k.nodes.anc_grinder_cup ? 'anc_grinder_cup' : 'anc_grinder_pf', next),
+    'grind-cup': () => grind('DosingCup'), 'grind-coarse': () => grind('DosingCup'), 'grind-lab': () => grind('DosingCup'),
+    grounds: () => tipGrounds(), tare: () => tare(),
+    'grounds-press': () => tipIntoPress(), steep: () => steep(), plunge: () => plunge(),
+    'moka-open': () => mokaOpen(), 'moka-grounds': () => mokaGrounds(), 'moka-close': () => mokaClose(),
+    'moka-hob': () => mokaOnHob(), 'hob-on': () => hobOn(),
+  };
+  // Shift+E, or a long press on a touch screen: take whatever is there. What this step pours from is
+  // taken the same way as with a click, so the hob goes off and the lids come off.
+  function seize() {
+    const name = aimed(true), spec = pourStep();
+    if (busy || holding || !phys?.has(name)) return;
+    if (spec?.source === name) takePourer(spec); else grab(name);
+  }
+  // From carried for its own sake to carried for the step.
+  function letLoose() {
+    pouring.end();
+    carrying = tilting = vessel = false; pourer = null;
+    gripBase.identity(); clearGrip();
   }
 
   // In hand: the object rides low and to the right of the view.
@@ -771,7 +859,7 @@ export function initKitchen(root) {
       const inspect=manualGrip?Math.max(.48,close):close;
       grip.x*=1-inspect;
       grip.y*=1-inspect;
-      rotatedOffset.copy(centreOffset).applyQuaternion(gripRotation);
+      rotatedOffset.copy(centreOffset).applyQuaternion(gripRotation).applyQuaternion(handFrame);
       grip.addScaledVector(rotatedOffset,-inspect);
     }
     return grip;
@@ -781,12 +869,13 @@ export function initKitchen(root) {
     holding = name;
     phys?.follow(name,true);thrownTools.delete(name);
     handPos.copy(HAND);normalReach=-HAND.z;
-    clearGrip();
+    vessel=false;gripBase.identity();
+    clearGrip();frameHand();
     n.getWorldPosition(lastHand);
     k.camera.attach(n);
     const e = phys?.entry(name);
     sound.pickup(e?.matName ?? CARRY[name], name, e?.radius);
-    tween(n, { pos: handTarget().clone(), quat: new THREE.Quaternion() }, 0.35/handling(name));
+    tween(n, { pos: handTarget().clone(), quat: handFrame.clone() }, 0.35/handling(name));
     refresh();
   }
   function place(name, anchor, then) {
@@ -796,31 +885,46 @@ export function initKitchen(root) {
     const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
     a.getWorldPosition(pos); a.getWorldQuaternion(quat);
     holding = null;
-    tween(n, { pos, quat }, 0.55, () => { a.parent.attach(n); sound.place(name === 'Portafilter' ? 'metal' : 'ceramic'); busy = false; then?.(); });
+    tween(n, { pos, quat }, 0.55, () => { a.parent.attach(n); leaveAt(name); sound.place(name === 'Portafilter' ? 'metal' : 'ceramic'); busy = false; then?.(); });
+  }
+  // The grams a recipe grinds: its own, or those of the counter methods (30 coarse, 15 in the cup, 18).
+  function dose() {
+    const asks=(id)=>recipe.steps.some((s)=>s.id===id);
+    return recipe.grams??(asks('grind-coarse')?30:asks('grind-cup')?15:18);
   }
   function pourBeans(then=next) {
     k.nodes.Kitchen_Grinder_HopperGlass.visible=true;
     const jar=k.nodes.BeanJar,home=start.get('BeanJar'),grinder=k.nodes.Grinder;
+    const need=dose()*1.04,beans=(name)=>k.fx.grind.coffeeKg(name)*1000;
+    if(beans('BeanJar')+beans('Grinder')<need*1.2)k.fx.grind.refillJar();     // the player has spilled some
     busy=true;
     k.scene.attach(jar);
     const opening=grinder.localToWorld(new THREE.Vector3(0,.38,0));
     const frame=grinder.getWorldQuaternion(new THREE.Quaternion());
     const upright=opening.clone().add(new THREE.Vector3(-.16,.053,0).applyQuaternion(frame));
-    const tilt=frame.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-2.35));
-    const lip=new THREE.Vector3(.048,.168,0).applyQuaternion(tilt);
-    const pour=opening.clone().add(new THREE.Vector3(0,.047,0)).sub(lip);
+    // Tipped by an angle, with the lip always over the opening.
+    const tipped=(angle)=>{
+      const quat=frame.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-angle));
+      return {quat,pos:opening.clone().add(new THREE.Vector3(0,.047,0)).sub(new THREE.Vector3(.048,.168,0).applyQuaternion(quat))};
+    };
     k.fx.grind.setHopperOpen(true);
     tween(jar,{pos:upright,quat:frame},.34,()=>{
       k.fx.grind.setJarOpen(true);
-      tween(jar,{pos:pour,quat:tilt},.42,()=>{
+      tween(jar,tipped(2.35),.42,()=>{
         sound.beans(.85);
-        tween(jar,{pos:pour},.85,()=>{
-          tween(jar,{pos:upright,quat:frame},.32,()=>{
-            k.fx.grind.setJarOpen(false);k.fx.grind.setHopperOpen(false);
-            holding=null;home.parent.attach(jar);
-            tween(jar,{pos:home.pos,quat:home.quat},.4,()=>{busy=false;then();});
-          });
+        const back=()=>tween(jar,{pos:upright,quat:frame},.32,()=>{
+          k.fx.grind.setJarOpen(false);k.fx.grind.setHopperOpen(false);
+          holding=null;home.parent.attach(jar);
+          tween(jar,{pos:home.pos,quat:home.quat},.4,()=>{busy=false;then();});
         });
+        // The jar tips on until the hopper holds what the recipe grinds.
+        let turns=0;
+        const more=()=>{
+          if(++turns>16||beans('Grinder')>=need)return back();
+          if(turns%5===0)sound.beans(.85);
+          tween(jar,tipped(Math.min(2.95,2.35+turns*.045)),.15,more);
+        };
+        tween(jar,tipped(2.35),.85,more);
       });
     });
   }
@@ -834,22 +938,21 @@ export function initKitchen(root) {
     const inward = b.parent.worldToLocal(away);
     tween(b, { pos: inward }, 0.12, () => tween(b, { pos: rest }, 0.18));
   }
-  function grind(into = 'Portafilter', size) {
+  function grind(into = 'Portafilter') {
     if(!k.nodes.Kitchen_Grinder_HopperGlass.visible){
+      if(phys?.entry('BeanJar')?.broken)restoreTool('BeanJar');
       flash(t('Replacing the broken hopper and adding fresh beans…'));
       k.fx.grind.refillJar();
-      return pourBeans(()=>grind(into,size));
+      return pourBeans(()=>grind(into));
     }
     busy = true;
     press('Grinder_Button');
     const secs = 4;
-    const cup = into === 'DosingCup';
-    const grams=recipe.grams??(size==='coarse'?30:cup?15:18);
+    const grams=dose();
     effect('grind', secs, into, grams);
     sound.grinder(true);
-    later(() => sound.grinder(false), secs * 1000);
-    flash(t('Grinding {g} g · {grade}…',{g:grams,grade:low(GRADES[Number(dial.value)-1])}));
-    later(() => { busy = false; next(); }, secs * 1000);
+    flash(t('Grinding {g} g · {grade}…',{g:grams,grade:low(GRADES[grade-1])}));
+    after(secs, () => { sound.grinder(false); busy = false; next(); });
   }
   function brew() {
     busy = true;
@@ -863,17 +966,94 @@ export function initKitchen(root) {
     // The liquid is wider at the top than at the bottom of the cup: narrow it as it
     // flattens (0.86 = bottom/top radius) so a low fill never pokes through the cup wall.
     else if (c) { c.visible = true; c.scale.set(0.86, 0.02, 0.86); tween(c, { scale: new THREE.Vector3(1, 1, 1) }, secs); }
-    later(() => { sound.pump(false); effect('steam', true); busy = false; next(); }, secs * 1000);
+    after(secs, () => { sound.pump(false); effect('steam', true); busy = false; next(); });
+  }
+
+  /* ---- Pouring by hand (pouring.js) -------------------------------------- */
+  // The steps where the player pours: from what, into what, and how much. The kits have their own.
+  const BUTTON = matchMedia('(pointer: coarse)').matches ? 'screen with two fingers' : 'right button';
+  let pours = null;
+  function pourStep() {
+    const s = recipe?.steps[step];
+    if (!s || !pouring) return null;
+    if (s.id === 'work') return lab.pour(s.action);
+    return (pours ??= counterPours())[s.id] ?? null;
+  }
+  function counterPours() {
+    const N = k.nodes, CONE = 330;             // grams that fit in the filter
+    const cone = { name: 'V60_Dripper', body: N.V60_Dripper, radius: .056, gap: .05, depth: .08, jet: {}, ml: () => pouring.got('V60_Dripper'),
+      mouth: (out) => N.V60_Dripper.localToWorld(out.set(0, .088, 0)), add: (ml) => Math.min(ml, Math.max(0, CONE - pouring.got('V60_Dripper'))) };
+    const brew = { source: 'Kettle', target: 'V60_Dripper', into: cone, over: [N.V60_Server], unit: 'g', label: 'V60' };
+    return {
+      bloom: { ...brew, goal: 50, secs: 4, landed: (g) => coneFills(g, 0, 10 * Math.min(1, g / 50)) },
+      pour: { ...brew, goal: 250, landed: (g, ml) => coneFills(g, scaleShow.s + 70 * ml / 200) },
+      'water-press': { source: 'Kettle', target: 'FrenchPress', into: pouring.receiver('FrenchPress'), goal: 500, unit: 'g', label: 'French press' },
+      serve: { source: 'FrenchPress', target: 'Mug', into: pouring.receiver('Mug'), goal: 270, unit: 'ml', label: 'Mug' },
+      'moka-water': { source: 'Kettle', target: 'MokaPot', into: pouring.receiver('MokaPot'), goal: 150, unit: 'g', label: 'Moka pot' },
+      'moka-serve': { source: 'MokaPot', target: 'Mug', into: pouring.receiver('Mug'), goal: 100, unit: 'ml', label: 'Mug' },
+    };
+  }
+  // The cone fills with the water that has landed, and the scale under it weighs it.
+  function coneFills(g, ...clock) {
+    const f = Math.min(1.12, g / 250), slurry = k.nodes.V60_Slurry;
+    if (slurry) { slurry.visible = true; slurry.scale.set(.6 + .4 * f, Math.max(.05, f), .6 + .4 * f); }
+    scaleSet(g, clock.at(-1));
+  }
+  // Picks up what the step pours from, with what it pours into in its place. The lid of a kit comes
+  // off first, and its glass is brought.
+  function takePourer(spec) {
+    const { id, action } = recipe.steps[step];
+    const take = () => {
+      busy = false;
+      pouring.restock(spec.source);
+      spots.delete(spec.source);              // from now on the moka pot belongs on the counter, not on the hob
+      grab(spec.source);
+      if (holding !== spec.source) return;
+      pourer = spec.source;
+      flash(t('Aim at the {target} and hold the {button} to pour {goal} {unit}.', { target: low(spec.label), button: t(BUTTON), goal: spec.goal, unit: spec.unit }), 6000);
+    };
+    gather(() => { if (id !== 'work') return take(); busy = true; lab.ready(action, take); });
+  }
+  // The player has let go with enough in the vessel.
+  function poured(spec, total) {
+    const { id, action } = recipe.steps[step], off = Math.round(total) - spec.goal;
+    const got = { amount: Math.round(total), unit: spec.unit, off: Math.abs(off) };
+    const amount = t(Math.abs(off) <= spec.goal * .06 ? '{amount} {unit}.' : off > 0 ? '{amount} {unit}, {off} over the recipe.' : '{amount} {unit}, {off} short.', got);
+    sound.click();
+    if (id === 'bloom') return bloomWait(amount);
+    if (id === 'pour') return gather(() => drawdown(amount, total));
+    flash(amount, 3200);
+    if (id === 'serve' || id === 'moka-serve') effect('steam', true, 'Mug');
+    if (id !== 'work') return next();
+    busy = true;
+    lab.finish(action, () => { busy = false; next(); });
+  }
+  // What was poured from goes back to its place.
+  function sendHome(then) {
+    const name = holding, n = k.nodes[name], piece = lab.piece(name), home = piece ? lab.expected(name) : start.get(name);
+    pouring.end();
+    spots.delete(name);
+    cancelGripTween(n);
+    holding = pourer = null; carrying = tilting = false; tiltAmt = 0; busy = true;
+    const done = () => { busy = false; refresh(); then?.(); };
+    if (name === 'IceGlass') { cold.putBack(done); return; }
+    home.parent.attach(n);
+    const land = () => tween(n, { pos: home.pos.clone(), quat: home.quat.clone() }, .42, () => {
+      if (piece) { lab.home(name); phys?.follow(name); settleSound(name); } else sound.place(name === 'FrenchPress' ? 'glass' : 'metal');
+      done();
+    });
+    const front = lab.approach(name);
+    if (front) tween(n, { pos: home.pos.clone().add(front), quat: home.quat.clone() }, .42, land); else land();
   }
 
   /* ---- Pour over -------------------------------------------------------- */
-  // The kettle heats while the next actions go on.
   function heat() {
+    busy = true;
+    flash(t('Heating the water to 94 °C…'));
     effect('steam', true, 'Kettle');
     sound.click();
     sound.kettle(true);
-    later(() => { sound.kettle(false); effect('steam', false); }, 3000);
-    next();
+    after(3, () => { sound.kettle(false); effect('steam', false); busy = false; next(); });
   }
   // Something held is tipped over the dripper, then goes back to where it was.
   function overDripper(up) {
@@ -882,6 +1062,7 @@ export function initKitchen(root) {
   }
   function goHome(name, then) {
     const n = k.nodes[name], home = start.get(name);
+    spots.delete(name);
     holding = null;
     home.parent.attach(n);
     tween(n, { pos: home.pos, quat: home.quat }, 0.5, then);
@@ -897,7 +1078,7 @@ export function initKitchen(root) {
     const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -2.0));
     tween(cup, { pos, quat: tilt }, 0.45, () => {
       k.fx.grind.transfer('V60_Dripper');
-      later(() => goHome('DosingCup', () => { busy = false; next(); }), 800);
+      after(.8, () => goHome('DosingCup', () => { busy = false; next(); }));
     });
   }
   // The scale shows grams and the brew time; render.js draws them (fx.scale).
@@ -931,71 +1112,25 @@ export function initKitchen(root) {
     }
     if (scaleShow.on && changed) scaleDraw();
   }
-  // Where the kettle is held to pour: beside the V60 on the side away from the
-  // grinder, the spout turned toward the cone and tipped ~40° down, its tip a few
-  // centimetres above the rim (so the stream and the cone both stay in view).
-  // The pourer stays on the side of the target where it lives, so it never swings across
-  // the counter; `tip` is the forward tilt in radians.
-  // Where a point (the spout) sits in a holder's own space, through any parts in between.
-  function inHolder(o, holder) {
-    const m = new THREE.Matrix4();
-    for (; o && o !== holder; o = o.parent) { o.updateMatrix(); m.premultiply(o.matrix); }
-    return o === holder ? new THREE.Vector3().applyMatrix4(m) : null;
-  }
-  function pourPose(over = 'V60_Dripper', holder = 'Kettle', spoutName = 'anc_pour_spout', tip = 0.7, above = 0.05) {
-    const kettle = k.nodes[holder], spout = k.nodes[spoutName];
-    const box = new THREE.Box3().setFromObject(k.nodes[over]);
-    const target = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y + above, (box.min.z + box.max.z) / 2);
-    let lip = spout ? inHolder(spout, kettle) : null;
-    if (!lip) lip = new THREE.Vector3(0, 0.16, 0.13);
-    const aim = Math.atan2(lip.x, lip.z);                       // the spout's heading in the pourer
-    const home = start.get(holder)?.pos.x ?? kettle.position.x;
-    const side = home > target.x ? 1 : -1;
-    const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(tip, side * -Math.PI / 2 - aim, 0, 'YXZ'));
-    const pos = target.sub(lip.clone().multiply(kettle.scale).applyQuaternion(quat));
-    return { pos, quat };
-  }
-  // The kettle goes to its pouring pose over the V60, pours, and comes back to the hand.
-  function kettlePour(fromG, toG, secs, then) {
-    const kettle = k.nodes.Kettle, slurry = k.nodes.V60_Slurry;
+  function bloomWait(amount) {
     busy = true;
-    k.scene.attach(kettle);
-    const { pos, quat } = pourPose();
-    tween(kettle, { pos, quat }, 0.6, () => {
-      effect('pour', secs, { from: 'anc_pour_spout', kind: 'water', flow: 1 });
-      pourSound(secs, 'water');
-      flash(t(toG === 50 ? 'Pouring 50 g to bloom…' : 'Pouring in slow circles…'));
-      countTo('s', scaleShow.s, scaleShow.s + (toG === 50 ? 10 : 70), secs);
-      k.fx.pour.onLanding(()=>{
-        countTo('g',fromG,toG,secs);
-        if(!slurry)return;
-        if (!slurry.visible) { slurry.visible = true; slurry.scale.set(0.6, 0.05, 0.6); }
-        const f = toG / 250;                      // the cone fills with the water
-        tween(slurry, { scale: new THREE.Vector3(0.6 + 0.4 * f, f, 0.6 + 0.4 * f) }, secs);
-      });
-      later(() => {
-        k.camera.attach(kettle);
-        tween(kettle, { pos: handTarget().clone(), quat: new THREE.Quaternion() }, 0.45, () => then());
-      }, secs * 1000 + 300);
-    });
-  }
-  function bloomWait() {
-    flash(t('Blooming: the coffee lets out its gas…'));
+    flash(amount + ' ' + t('Blooming: the coffee lets out its gas…'), 3400);
     countTo('s', scaleShow.s, 30, 3);
-    later(() => { busy = false; next(); }, 3000);
+    after(3, () => { busy = false; next(); });
   }
-  function drawdown() {
+  function drawdown(amount, water) {
     const slurry = k.nodes.V60_Slurry, server = k.nodes.Server_Coffee;
-    goHome('Kettle');
-    flash(t('Drawdown: the coffee drips into the server…'));
+    busy = true;
+    flash(amount + ' ' + t('Drawdown: the coffee drips into the server…'), 4800);
     const secs = 5;
     effect('drip', secs);
     sound.drips(true);
     countTo('s', scaleShow.s, 180, secs);
     if (slurry) tween(slurry, { scale: new THREE.Vector3(0.62, 0.08, 0.62) }, secs);
-    if (hasLiquids()) fillTo('Server_Coffee', 0.8, secs, 0.15);
+    // The 15 g of coffee keep twice their weight in water; the server holds 563 ml.
+    if (hasLiquids()) fillTo('Server_Coffee', (water - 30) / 563, secs, 0.15);
     else if (server) { server.visible = true; server.scale.set(1, 0.02, 1); tween(server, { scale: new THREE.Vector3(1, 1, 1) }, secs); }
-    later(() => { sound.drips(false); effect('steam', true, 'V60_Server'); busy = false; next(); }, secs * 1000);
+    after(secs, () => { sound.drips(false); effect('steam', true, 'V60_Server'); busy = false; next(); });
   }
 
   /* ---- French press ----------------------------------------------------- */
@@ -1003,7 +1138,8 @@ export function initKitchen(root) {
   // behind the press until the steep.
   function plungerOff(then) {
     const pl = k.nodes.FrenchPress_Plunger, press = k.nodes.FrenchPress;
-    if (!pl || pl.parent !== press) { then(); return; }
+    if (!pl) { then(); return; }
+    if (pl.parent !== press) { leaveAt('FrenchPress_Plunger'); then(); return; }      // the player took it off
     k.scene.attach(pl);
     const up = pl.position.clone().add(new THREE.Vector3(0, 0.22, 0));
     const base = new THREE.Vector3(); press.getWorldPosition(base);
@@ -1012,13 +1148,15 @@ export function initKitchen(root) {
       const drop = pl.position.y - box.min.y;               // origin height above its lowest point
       // behind and to the right: clear of the kettle (it pours from the left) and of the view
       const spot = new THREE.Vector3(base.x + 0.06, base.y + drop + 0.002, base.z - 0.12);
-      tween(pl, { pos: spot }, 0.5, () => { sound.place('metal'); then(); });
+      tween(pl, { pos: spot }, 0.5, () => { leaveAt('FrenchPress_Plunger'); sound.place('metal'); then(); });
     });
   }
   function plungerOn(then) {
     const pl = k.nodes.FrenchPress_Plunger, press = k.nodes.FrenchPress, home = start.get('FrenchPress_Plunger');
     if (!pl || !home) { then(); return; }
+    reclaim('FrenchPress_Plunger');
     press.attach(pl);
+    spots.delete('FrenchPress_Plunger');
     const above = home.pos.clone().add(new THREE.Vector3(0, 0.22, 0));
     tween(pl, { pos: above, quat: home.quat }, 0.5, () => tween(pl, { pos: home.pos }, 0.45, () => { sound.place('glass'); then(); }));
   }
@@ -1035,35 +1173,21 @@ export function initKitchen(root) {
       tween(cup, { pos, quat: tilt }, 0.45, () => {
         sound.beans(0.6);
         k.fx.grind.transfer('FrenchPress');
-        later(() => goHome('DosingCup', () => { busy = false; next(); }), 800);
+        after(.8, () => goHome('DosingCup', () => { busy = false; next(); }));
       });
     });
   }
-  function pressPour() {
-    const kettle = k.nodes.Kettle, secs = 5;
-    busy = true;
-    k.scene.attach(kettle);
-    const { pos, quat } = pourPose('FrenchPress', 'Kettle', 'anc_pour_spout', 0.7, 0.06);
-    tween(kettle, { pos, quat }, 0.6, () => {
-      effect('pour', secs, { from: 'anc_pour_spout', to: 'FrenchPress_Coffee', kind: 'water', flow: 1 });
-      pourSound(secs, 'water');
-      flash(t('Pouring 500 g of water…'));
-      k.fx.pour.onLanding(()=>fillTo('FrenchPress_Coffee', 0.9, secs, 0.05));
-      later(() => goHome('Kettle', () => { busy = false; next(); }), secs * 1000 + 300);
-    });
-  }
-  let ticking = 0;
   function steep() {
     busy = true;
     plungerOn(() => {
-      const secs = 4;
-      let left = 240;
-      flash(t('Steeping: {time}', { time: '4:00' }), 0);
-      const tick = ticking = setInterval(() => {
-        left = Math.max(0, left - 240 / (secs * 4));
-        flash(t('Steeping: {time}', { time: `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` }), 0);
-      }, 250);
-      later(() => { clearInterval(tick); busy = false; next(); flash(t('Four minutes: time to press.')); }, secs * 1000);
+      let left = -1;
+      animate(4, (u) => {                      // four minutes in four seconds, a quarter of a minute at a time
+        if (u === 1) { flash(t('Four minutes: time to press.')); busy = false; next(); return; }
+        const now = 240 - 15 * Math.floor(u * 16);
+        if (now === left) return;
+        left = now;
+        flash(t('Steeping: {time}', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` }), 0);
+      });
     });
   }
   function plunge() {
@@ -1074,29 +1198,16 @@ export function initKitchen(root) {
     flash(t('Pressing slowly…'));
     const to = down ? pl.parent.worldToLocal(down.getWorldPosition(new THREE.Vector3())) : pl.position.clone().add(new THREE.Vector3(0, -0.12, 0));
     k.fx?.liquid?.splash?.('FrenchPress_Coffee', 0.4);
-    tween(pl, { pos: to }, secs, () => { busy = false; next(); });
+    const { quat } = start.get('FrenchPress_Plunger');
+    tween(pl, { pos: to }, secs, () => { spots.set('FrenchPress_Plunger', { parent: k.nodes.FrenchPress, pos: to, quat }); busy = false; next(); });
   }
-  function serve() {
-    const press = k.nodes.FrenchPress, secs = 4;
-    busy = true;
-    k.scene.attach(press);
-    const { pos, quat } = pourPose('Mug', 'FrenchPress', 'anc_press_spout', 1.15, 0.05);
-    tween(press, { pos, quat }, 0.7, () => {
-      effect('pour', secs, { from: 'anc_press_spout', to: 'Mug_Coffee', kind: 'coffee', flow: 0.8 });
-      pourSound(secs, 'coffee');
-      flash(t('Pouring the coffee…'));
-      fillTo('FrenchPress_Coffee', 0.4, secs);
-      k.fx.pour.onLanding(()=>fillTo('Mug_Coffee', 0.85, secs, 0.2));
-      later(() => goHome('FrenchPress', () => { sound.place('glass'); effect('steam', true, 'Mug'); busy = false; next(); }), secs * 1000 + 300);
-    });
-  }
-
   /* ---- Moka pot --------------------------------------------------------- */
   // The top unscrews a turn and a half and stands behind the pot; the funnel lifts out
   // and stands beside it. Both go back the same way. On the hob the lid opens so you can
   // watch the coffee come up the chimney (render.js draws it: fx.moka, and the ring: fx.hob).
   const SCREW = Math.PI * 1.5, THREAD = 0.008, LID_OPEN = THREE.MathUtils.degToRad(100);
   const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
+  let hobLit = false;
   const spin = (axis, a) => new THREE.Quaternion().setFromAxisAngle(axis, a);
   // Stand a part on the counter at an anchor, lifted so its lowest point touches it.
   function standAt(name, anchor, then) {
@@ -1109,10 +1220,11 @@ export function initKitchen(root) {
     n.position.copy(p0); n.updateMatrixWorld(true);
     pos.y += Math.max(0, drop) + 0.001;
     const lift = n.position.clone().add(new THREE.Vector3(0, 0.08, 0));
-    tween(n, { pos: lift }, 0.3, () => tween(n, { pos, quat }, 0.5, then));
+    tween(n, { pos: lift }, 0.3, () => tween(n, { pos, quat }, 0.5, () => { leaveAt(name); then(); }));
   }
   function setHob(on) {
     const h = k.fx?.hob;
+    hobLit = on;
     if (h) (h.setOn || h.set)?.call(h, on);
     sound.hob(on);
   }
@@ -1123,23 +1235,10 @@ export function initKitchen(root) {
     sound.unscrew(0.8);
     const q0 = top.quaternion.clone(), y0 = top.position.y;
     animate(0.8, (t) => { top.quaternion.copy(q0).multiply(spin(UP, SCREW * t)); top.position.y = y0 + THREAD * t; });
-    later(() => standAt('MokaPot_Top', 'anc_moka_top_aside', () => {
+    after(.85, () => standAt('MokaPot_Top', 'anc_moka_top_aside', () => {
       sound.place('metal');
       standAt('MokaPot_Funnel', 'anc_moka_funnel_aside', () => { sound.place('metal'); busy = false; next(); });
-    }), 850);
-  }
-  function mokaWater() {
-    const kettle = k.nodes.Kettle, secs = 4;
-    busy = true;
-    k.scene.attach(kettle);
-    const { pos, quat } = pourPose('MokaPot', 'Kettle', 'anc_pour_spout', 0.7, 0.05);
-    tween(kettle, { pos, quat }, 0.6, () => {
-      effect('pour', secs, { from: 'anc_pour_spout', to: 'MokaPot_Water', kind: 'water', flow: 0.7 });
-      pourSound(secs, 'water');
-      flash(t('Filling the base to just below the valve…'));
-      k.fx.pour.onLanding(()=>fillTo('MokaPot_Water', 0.85, secs, 0.05));
-      later(() => goHome('Kettle', () => { busy = false; next(); }), secs * 1000 + 300);
-    });
+    }));
   }
   function mokaGrounds() {
     const cup = k.nodes.DosingCup, funnel = k.nodes.MokaPot_Funnel;
@@ -1153,26 +1252,29 @@ export function initKitchen(root) {
       sound.beans(0.6);
       flash(t('Filling the funnel, level, without pressing…'));
       k.fx.grind.transfer('MokaPot_Funnel');
-      later(() => goHome('DosingCup', () => {
+      after(.8, () => goHome('DosingCup', () => {
         // the full funnel goes back into the base
         const f = start.get('MokaPot_Funnel');
         f.parent.attach(funnel);
+        spots.delete('MokaPot_Funnel');
         const above = f.pos.clone().add(new THREE.Vector3(0, 0.1, 0));
         tween(funnel, { pos: above, quat: f.quat }, 0.5, () => tween(funnel, { pos: f.pos }, 0.35, () => { sound.place('metal'); busy = false; next(); }));
-      }), 800);
+      }));
     });
   }
   function mokaClose() {
     const top = k.nodes.MokaPot_Top, home = start.get('MokaPot_Top');
     busy = true;
+    reclaim('MokaPot_Top');
     home.parent.attach(top);
+    spots.delete('MokaPot_Top');
     const turned = home.quat.clone().multiply(spin(UP, SCREW));
     const seat = home.pos.clone().add(new THREE.Vector3(0, THREAD, 0));
     flash(t('Screwing the top on, hand-tight…'));
     tween(top, { pos: seat.clone().add(new THREE.Vector3(0, 0.08, 0)), quat: turned }, 0.5, () => tween(top, { pos: seat }, 0.3, () => {
       sound.unscrew(0.8);
       animate(0.8, (t) => { top.quaternion.copy(home.quat).multiply(spin(UP, SCREW * (1 - t))); top.position.y = home.pos.y + THREAD * (1 - t); });
-      later(() => { busy = false; next(); }, 850);
+      after(.85, () => { busy = false; next(); });
     }));
   }
   function mokaOnHob() {
@@ -1186,7 +1288,7 @@ export function initKitchen(root) {
     const away = pos.clone().sub(k.camera.position).setY(0).normalize();
     const quat = spin(UP, Math.atan2(-away.z, away.x));      // the moka's handle is its local +x
     tween(pot, { pos: pos.clone().add(new THREE.Vector3(0, 0.06, 0)), quat }, 0.5, () =>
-      tween(pot, { pos }, 0.3, () => { slot.parent.attach(pot); sound.place('metal'); busy = false; next(); }));
+      tween(pot, { pos }, 0.3, () => { slot.parent.attach(pot); leaveAt('MokaPot'); sound.place('metal'); busy = false; next(); }));
   }
   // The water boils, the pressure pushes it up through the coffee: dark first, then
   // blonde, then the gurgle that says it is done. The game runs it in seconds.
@@ -1197,25 +1299,29 @@ export function initKitchen(root) {
     flash(t('Heating: the water boils and pushes up through the coffee…'), 0);
     const lid = k.nodes.MokaPot_Lid, lidHome = start.get('MokaPot_Lid');
     if (lid && lidHome) tween(lid, { quat: lidHome.quat.clone().multiply(spin(FWD, -LID_OPEN)) }, 0.6);
-    const rise = 7;
-    later(() => {
+    // What goes up: all but a last 25 ml under the funnel, and what the 15 g of coffee keep.
+    const rise = 7, water = pouring.got('MokaPot') || 150, coffee = Math.max(40, water - 25 - 18);
+    pourStepOf('moka-serve').goal = Math.round(coffee * .184) * 5;
+    after(1.8, () => {
       k.fx?.moka?.start?.();
       sound.moka('flow');
       flash(t('The coffee comes up the chimney…'), 0);
-      fillTo('MokaPot_Coffee', 0.8, rise, 0.1);
-      fillTo('MokaPot_Water', 0.12, rise);
-      later(() => {
+      fillTo('MokaPot_Coffee', coffee / 209, rise, 0.1);
+      fillTo('MokaPot_Water', 25 / 210, rise);
+      after(rise * .7, () => {
         k.fx?.moka?.setPhase?.('blonde');
         flash(t('It turns blonde: nearly done…'), 0);
-        later(() => {
+        after(rise * .3, () => {
           k.fx?.moka?.setPhase?.('sputter');            // it lets off steam too
           sound.moka('sputter');
-          busy = false; next();
           flash(t('It gurgles: take it off the heat now.'), 0);
-        }, rise * 300);
-      }, rise * 700);
-    }, 1800);
+          pouring.keep('MokaPot', coffee);
+          busy = false; next();
+        });
+      });
+    });
   }
+  const pourStepOf = (id) => (pours ??= counterPours())[id];
   function mokaOffHeat() {
     k.fx?.moka?.stop?.();
     effect('steam', false);
@@ -1223,22 +1329,6 @@ export function initKitchen(root) {
     setHob(false);
     const lid = k.nodes.MokaPot_Lid, lidHome = start.get('MokaPot_Lid');
     if (lid && lidHome) tween(lid, { quat: lidHome.quat }, 0.4);
-    flash(t('Off the heat. Pour it into the mug.'));
-    pickUp('MokaPot');
-  }
-  function mokaServe() {
-    const pot = k.nodes.MokaPot, secs = 4;
-    busy = true;
-    k.scene.attach(pot);
-    const { pos, quat } = pourPose('Mug', 'MokaPot', 'anc_moka_spout', 1.2, 0.05);
-    tween(pot, { pos, quat }, 0.7, () => {
-      effect('pour', secs, { from: 'anc_moka_spout', to: 'Mug_Coffee', kind: 'coffee', flow: 0.6 });
-      pourSound(secs, 'coffee');
-      flash(t('Pouring the coffee…'));
-      fillTo('MokaPot_Coffee', 0.05, secs);
-      k.fx.pour.onLanding(()=>fillTo('Mug_Coffee', 0.6, secs, 0.2));
-      later(() => goHome('MokaPot', () => { sound.place('metal'); effect('steam', true, 'Mug'); busy = false; next(); }), secs * 1000 + 300);
-    });
   }
 
   /* ---- Liquids ---------------------------------------------------------- */
@@ -1251,16 +1341,10 @@ export function initKitchen(root) {
     animate(secs, (t) => L.setFill(name, from + (to - from) * t));
     if (splash) L.splash?.(name, splash);
   }
-  function pourSound(secs, kind) {
-    sound.pour(true, kind);
-    animate(secs, (t) => sound.pourFill(t));
-    later(() => sound.pour(false), secs * 1000);
-  }
-
   /* ---- Carrying things for their own sake -------------------------------- */
   // The cup and the mug can be carried once they hold coffee; the bottles any time.
   function canCarry(name) {
-    if (busy || auto || (holding && !carrying) || !start.has(name) || phys?.entry(name)?.broken) return false;
+    if (busy || (holding && !carrying) || !start.has(name) || phys?.entry(name)?.broken) return false;
     if (name === 'Cup') return hasLiquids() && (k.fx.liquid.getFill?.('Cup_Coffee') ?? 0) > 0.05;
     if (name === 'Mug') return wanted() !== 'Mug' && (!hasLiquids() || (k.fx.liquid.getFill?.('Mug_Coffee') ?? 0) > 0.05);
     return true;
@@ -1268,7 +1352,7 @@ export function initKitchen(root) {
   function carry(name) {
     carrying = true;
     pickUp(name);
-    flash(t('Move and look around: the liquid sways. Hold R or the right button to tilt it. Click to put it back.'), 5000);
+    flash(t('Move and look around: the liquid sways. Hold R or the right button to pour. Click to put it back.'), 5000);
   }
   function putBack() {
     const name = holding, home = start.get(name);
@@ -1292,9 +1376,24 @@ export function initKitchen(root) {
   const lastRotation=new THREE.Quaternion(), deltaRotation=new THREE.Quaternion();
   let reachGoal=0, trackingGrip=false, manualGrip=false;
   const handGoal={pos:new THREE.Vector3(),quat:new THREE.Quaternion(),set:false}, cameraRotation=new THREE.Quaternion();
+  // A vessel is held with its lip to the left, and tips that way; anything else rolls to the right.
+  const gripBase=new THREE.Quaternion(), tipAxis=new THREE.Vector3(Math.cos(-2.03),0,-Math.sin(-2.03)), tipTurn=new THREE.Quaternion();
+  let vessel=false;
+  // What holds a drink or grounds is carried level, wherever the player looks: only the heading of
+  // the camera turns it. Anything else follows the view.
+  const STEADY=new Set(['DosingCup','BeanJar','MokaPot','Kitchen_CinnamonJar']);
+  const loaded=()=>vessel?pouring.loaded():STEADY.has(holding);
+  const handFrame=new THREE.Quaternion(), cameraBack=new THREE.Quaternion(), bearing=new THREE.Euler();
+  // The hand's own axes, seen from the camera.
+  function frameHand(){
+    k.camera.getWorldQuaternion(cameraRotation);
+    if(!vessel && !STEADY.has(holding))return handFrame.identity();
+    bearing.setFromQuaternion(cameraRotation,'YXZ');bearing.x=bearing.z=0;
+    return handFrame.setFromEuler(bearing).premultiply(cameraBack.copy(cameraRotation).invert());
+  }
   function clearGrip(){
     handGoal.set=false;
-    gripRotation.identity();
+    gripRotation.copy(gripBase);
     gripLinear.set(0,0,0); gripSpin.set(0,0,0);
     trackingGrip=manualGrip=false;
     reachGoal=normalReach || -handPos.z;
@@ -1302,6 +1401,7 @@ export function initKitchen(root) {
     tiltAmt=0;
   }
   function turnGrip(x,y,roll=0){
+    if(loaded())y=roll=0;                // a full cup turns, but does not lean
     turn.setFromEuler(handAngles.set(y,x,roll,'YXZ'));
     gripRotation.premultiply(turn).normalize();
     manualGrip=true;
@@ -1310,23 +1410,26 @@ export function initKitchen(root) {
     reachGoal=THREE.MathUtils.clamp(reachGoal+amount,nearReach,Math.max(1.26,normalReach+.35));
   }
   function stepHand(dt) {
-    const n=holding && k.nodes[holding];
-    tiltAmt+=((tilting && carrying?1:0)-tiltAmt)*(1-Math.exp(-dt*7));
-    if(!n || n.parent!==k.camera || !phys?.has(holding))return;
+    const n=holding && k.nodes[holding], pressed=tilting && carrying && !busy;
+    tiltAmt+=((pressed && !pouring.engaged?1:0)-tiltAmt)*(1-Math.exp(-dt*7));
+    if(!n || n.parent!==k.camera || !(phys?.has(holding) || carrying))return;
     const lifting=tweens.some(t=>t.obj===n);
+    frameHand();
     if(!lifting){
       // The hand has its own pose: what is drawn may lag behind it when the
       // object in it is stopped by something (physics.js hold).
-      if(!handGoal.set){handGoal.pos.copy(n.position);handGoal.quat.copy(n.quaternion);handGoal.set=true;}
+      if(!handGoal.set){handGoal.pos.copy(n.position);handGoal.quat.copy(n.quaternion).premultiply(cameraBack.copy(handFrame).invert());handGoal.set=true;}
       const weight=handling(holding);
       const smooth=1-Math.exp(-dt*10*weight);
       sway.yaw+=(sway.vx-sway.yaw)*smooth;
       sway.pitch+=(sway.vy-sway.pitch)*smooth;
       sway.vx*=Math.exp(-dt*11);sway.vy*=Math.exp(-dt*11);
       handPos.z+=(-reachGoal-handPos.z)*(1-Math.exp(-dt*13*weight));
+      const lean=loaded()?.2:1;
       targetRotation.setFromEuler(handAngles.set(
-        THREE.MathUtils.clamp(sway.pitch*.6,-.35,.35),0,
-        THREE.MathUtils.clamp(sway.yaw*.8,-.45,.45)-tiltAmt*1.55,'XYZ')).multiply(gripRotation);
+        lean*THREE.MathUtils.clamp(sway.pitch*.6,-.35,.35),0,
+        lean*THREE.MathUtils.clamp(sway.yaw*.8,-.45,.45)-(vessel?0:tiltAmt*1.55),'XYZ')).multiply(gripRotation);
+      if(vessel && tiltAmt>.001)targetRotation.premultiply(tipTurn.setFromAxisAngle(tipAxis,tiltAmt*1.95));
       handGoal.quat.slerp(targetRotation,1-Math.exp(-dt*33*weight));
       const pos=handTarget(tiltAmt);
       pos.x-=THREE.MathUtils.clamp(sway.yaw*.045/weight,-.055,.055);
@@ -1339,12 +1442,19 @@ export function initKitchen(root) {
     if(lifting){n.getWorldPosition(worldGrip);n.getWorldQuaternion(worldRotation);}
     else{
       worldGrip.copy(handGoal.pos).applyMatrix4(k.camera.matrixWorld);
-      worldRotation.copy(k.camera.getWorldQuaternion(cameraRotation)).multiply(handGoal.quat);
+      worldRotation.copy(cameraRotation).multiply(handFrame).multiply(handGoal.quat);
     }
-    phys.limitGrip(holding,eye,worldGrip,worldRotation);
-    if(lifting || !phys.hold(holding,worldGrip,worldRotation)){
+    phys?.limitGrip(holding,eye,worldGrip,worldRotation);
+    // Over another vessel with the right button held: it pours instead of staying in the hand.
+    if(carrying && !lifting && pouring.hold(dt,{name:holding,pressed,spec:pourStep(),mesh:aimedMesh,pos:worldGrip,quat:worldRotation})){
       n.position.copy(worldGrip);k.camera.worldToLocal(n.position);
-      if(!lifting)n.quaternion.copy(handGoal.quat);
+      n.quaternion.copy(k.camera.getWorldQuaternion(cameraRotation)).invert().multiply(worldRotation);
+      trackingGrip=false;lastHand.copy(worldGrip);lastRotation.copy(worldRotation);
+      return;
+    }
+    if(lifting || !phys?.hold(holding,worldGrip,worldRotation)){
+      n.position.copy(worldGrip);k.camera.worldToLocal(n.position);
+      if(!lifting)n.quaternion.copy(handFrame).multiply(handGoal.quat);
     }
     if(dt>0 && !lifting && trackingGrip){
       const smooth=1-Math.exp(-dt*20);
@@ -1356,9 +1466,11 @@ export function initKitchen(root) {
       const angle=2*Math.atan2(axis.length(),Math.abs(deltaRotation.w));
       gripSpin.lerp(axis.normalize().multiplyScalar(sign*angle/dt).clampLength(0,14),smooth);
     }
-    if(carrying && dt>0){
+    // Walking, turning or looking down never spills it: only tipping it on purpose does.
+    if(carrying && dt>0 && (pressed || tiltAmt>.2)){
       handVelocity.subVectors(worldGrip,lastHand).multiplyScalar(1/dt).clampLength(0,8);
       k.fx.shatter?.tip?.(holding,dt,handVelocity);
+      pouring.spill(dt,handVelocity,pourStep()?.source===holding);
     }
     trackingGrip=!lifting;
     lastHand.copy(worldGrip);lastRotation.copy(worldRotation);
@@ -1371,31 +1483,37 @@ export function initKitchen(root) {
     return THREE.MathUtils.clamp(1.24/Math.sqrt(1+kg*1.32),.27,1.04);
   }
   function grab(name) {
-    if (busy || auto || holding || !phys) return;
-    const n = k.nodes[name], e = phys.entry(name);
-    if(!e || e.broken || !n)return;
+    const n = k.nodes[name], e = phys?.entry(name);
+    if (busy || holding || !n || e?.broken || (!e && !pouring.source(name))) return;
+    if (hobLit && (name === 'MokaPot' || name === 'Hob')) mokaOffHeat();
     thrownTools.delete(name);
-    carrying = true;
+    carrying = true; pourer = null;
     holding = name;
-    phys.follow(name,true);
+    phys?.follow(name,true);
+    if (name === 'IceGlass') cold.take();
+    if (name === 'Kettle') pouring.restock(name);          // always full when it is picked up
+    // Measured where it stands: how it has to be held for its spout to point to the left.
+    const base = pouring.begin(name);
+    vessel = !!base; gripBase.copy(base ?? new THREE.Quaternion());
     k.camera.attach(n);
-    const bounds=new THREE.Box3().setFromArray(e.pts);
+    const bounds=e ? new THREE.Box3().setFromArray(e.pts) : new THREE.Box3(new THREE.Vector3(-.05,0,-.05),new THREE.Vector3(.05,.13,.05));
     bounds.getCenter(centreOffset);
     const v=Math.tan(THREE.MathUtils.degToRad(k.camera.fov*.5))*Math.min(1,k.camera.aspect);
     const size=bounds.getSize(new THREE.Vector3()).length()*.5;
     nearReach=Math.max(.27,size*Math.hypot(1,1/v)*1.06);
-    normalReach=Math.max(.55,.36+e.radius*1.7,nearReach+.12);
+    normalReach=Math.max(.55,.36+(e?.radius??.14)*1.7,nearReach+.12);
     handPos.set(.24,-.27,-normalReach);
-    clearGrip();
+    clearGrip();frameHand();
     n.getWorldPosition(lastHand);
-    sound.pickup(e.matName, name, e.radius);
-    tween(n, { pos: handTarget().clone(), quat: new THREE.Quaternion() }, .30/handling(name));
+    sound.pickup(e?.matName ?? CARRY[name] ?? 'glass', name, e?.radius);
+    tween(n, { pos: handTarget().clone(), quat: gripBase.clone().premultiply(handFrame) }, .30/handling(name));
     const touchControls=matchMedia('(pointer: coarse)').matches;
     if(name==='Kitchen_CinnamonJar'){
       flash(t(touchControls?'Tilt the jar over coffee with two fingers to sprinkle cinnamon.':'Hold R or the right mouse button over coffee to sprinkle cinnamon.'),4800);
       refresh();return;
     }
     flash(t(touchControls ? 'Tap to place · Hold to throw · Pinch to move · Twist or drag with two fingers to rotate'
+      : vessel ? 'Right button over a cup to pour · Click to place · Hold E to throw · Wheel for distance'
       : 'Click to place · Hold E to throw · Wheel for distance · F + mouse to rotate · X to reset'), 4500);
     refresh();
   }
@@ -1404,7 +1522,8 @@ export function initKitchen(root) {
   }
   function detach(name){
     cancelGripTween(k.nodes[name]);
-    holding=null;carrying=false;tilting=false;tiltAmt=0;
+    pouring.end();
+    holding=pourer=null;carrying=false;tilting=false;tiltAmt=0;
     k.scene.attach(k.nodes[name]);
   }
   function unclippedRelease(name){
@@ -1451,7 +1570,7 @@ export function initKitchen(root) {
   }
   function throwHeld(power) {
     const name=holding;
-    if(!name || busy || auto || !phys?.has(name) || !unclippedRelease(name))return;
+    if(!name || busy || !phys?.has(name) || !unclippedRelease(name))return;
     const weight=handling(name);
     const vel=k.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(1.4+power*10);
     vel.y+=.5+power*1.2;
@@ -1466,7 +1585,7 @@ export function initKitchen(root) {
   }
   const power = () => THREE.MathUtils.clamp((performance.now() - charge.t0 - 150) / 1100, 0.06, 1);
   function startCharge(from) {
-    if (!holding || busy || auto || !phys?.has(holding)) return false;
+    if (!holding || busy || !phys?.has(holding) || pouring.engaged) return false;
     charge.on = true; charge.t0 = performance.now(); charge.from = from;
     return true;
   }
@@ -1478,42 +1597,172 @@ export function initKitchen(root) {
     throwHeld(power());
     return true;
   }
-  // A recipe tool that broke comes back whole to its place; loose props stay broken until the next recipe.
+  // The sound of a piece put back: a clink for glass, china and metal, a knock for wood,
+  // a soft pat for cloth, paper and plastic.
+  function settleSound(name) {
+    const m = phys?.entry(name)?.mat?.sound;
+    if (m === 'glass' || m === 'metal' || m === 'ceramic') sound.place(m);
+    else sound.hit(m || 'soft', .25);
+  }
+  // What each step works with, what stands under something else first. The player can take any of it
+  // away, knock it over or break it: it stays like that until a step needs it.
+  const V60 = ['Scale', 'V60_Server', 'V60_Dripper', 'Filter_Paper'], MILL = ['Grinder', 'DosingCup'], MOKA = ['MokaPot', 'MokaPot_Top', 'MokaPot_Funnel'];
+  const USES = {
+    heat: ['Kettle'], beans: ['BeanJar', 'Grinder'],
+    'pf-grinder': ['Grinder'], grind: ['Grinder', 'Portafilter'], 'pf-machine': ['Espresso'], brew: ['Espresso', 'Portafilter', 'Kitchen_Esp_Saucer', 'Cup'],
+    'cup-grinder': ['Grinder'], 'grind-cup': MILL, 'grind-coarse': MILL, 'grind-lab': MILL, dose: MILL,
+    grounds: V60, tare: V60, bloom: V60, pour: V60,
+    'grounds-press': ['FrenchPress'], 'water-press': ['FrenchPress'], steep: ['FrenchPress'],
+    plunge: ['FrenchPress', 'FrenchPress_Plunger'], serve: ['FrenchPress', 'FrenchPress_Plunger', 'Mug'],
+    'moka-open': MOKA, 'moka-water': ['MokaPot'], 'moka-grounds': ['MokaPot', 'MokaPot_Funnel'], 'moka-close': ['MokaPot', 'MokaPot_Funnel'],
+    'moka-hob': ['Hob', ...MOKA], 'hob-on': ['Hob', ...MOKA], 'moka-serve': [...MOKA, 'Mug'],
+  };
+  // The vessels that already hold the coffee or the water of the recipe when the step starts.
+  const HOLDS = {
+    'pf-machine': ['Portafilter'], brew: ['Portafilter'],
+    dose: ['DosingCup'], grounds: ['DosingCup'], 'grounds-press': ['DosingCup'], 'moka-grounds': ['DosingCup', 'MokaPot'],
+    tare: ['V60_Dripper'], bloom: ['V60_Dripper'], pour: ['V60_Dripper'],
+    'water-press': ['FrenchPress'], steep: ['FrenchPress'], plunge: ['FrenchPress'], serve: ['FrenchPress'],
+    'moka-close': ['MokaPot', 'MokaPot_Funnel'], 'moka-hob': ['MokaPot_Funnel'], 'hob-on': ['MokaPot_Funnel'],
+  };
+  // These steps stand a lid or a funnel on the counter around the vessel: it has to be in its own place.
+  const AT_HOME = { 'grounds-press': 'FrenchPress', 'moka-open': 'MokaPot' };
+  // A step's name in those lists. The kits have names of their own; their dose comes in the dosing cup,
+  // except for the Turkish coffee, which has its mill.
+  const keyOf = (s) => (s?.id !== 'work' ? s?.id : s.action === 'dose' && recipe.kit !== 'turkish' ? 'dose' : 'work');
+  const task = () => keyOf(recipe?.steps[step]);
+
+  // Where the recipe has left each of its pieces: its own place, until a step puts it somewhere else.
+  const spots = new Map();
+  const spotOf = (name) => (lab.piece(name) ? lab.expected(name) : spots.get(name) ?? start.get(name));
+  function leaveAt(name) {
+    const n = k.nodes[name];
+    spots.set(name, { parent: n.parent, pos: n.position.clone(), quat: n.quaternion.clone() });
+  }
+  // Not where the recipe needs it. What belongs on something else goes only there; what stands on
+  // its own feet may stand anywhere, as long as it stands.
+  const itsUp = new THREE.Vector3(), itsTurn = new THREE.Quaternion();
+  function astray(name) {
+    const n = k.nodes[name], e = phys.entry(name), at = spotOf(name);
+    if (!at) return false;
+    if (!lab.piece(name) && !phys.has(at.parent.name) && AT_HOME[task()] !== name) {
+      const v = e.body.linvel();
+      return itsUp.set(0, 1, 0).applyQuaternion(n.getWorldQuaternion(itsTurn)).y < .97 || !n.visible ||
+        (e.mode === 'dynamic' && Math.hypot(v.x, v.y, v.z) > .3);
+    }
+    return n.parent !== at.parent || n.position.distanceToSquared(at.pos) > 4e-6 ||
+      Math.abs(n.quaternion.dot(at.quat)) < .9998 || e.mode !== 'follow' || !n.visible;
+  }
+  function pieces() {
+    if (!phys || !recipe?.steps[step]) return [];
+    const kit = recipe.steps[step].id === 'work' ? lab.pieces(recipe.kit).map((p) => p.name) : [];
+    // What the step is about to pick up is taken from where it lies.
+    return [...kit, ...(USES[task()] ?? [])].filter((name) => phys.has(name) && name !== holding && (name !== errand()?.[0] || phys.entry(name).broken));
+  }
+  // From wherever the player left it, lying down or still rolling, a piece is the game's to move again.
+  function reclaim(name) { cancelGripTween(k.nodes[name]); thrownTools.delete(name); phys?.follow(name); }
+  const upset = () => pieces().some((name) => phys.entry(name).broken || astray(name));
+  // Before a step, what it works with goes back to its place: anything the player moved, threw or
+  // knocked over glides there, a broken piece is replaced and what it lost is made good. Then the
+  // step runs, at once if there was nothing to do.
+  function gather(then) {
+    const moves = [];
+    for (const name of pieces()) {
+      if (phys.entry(name).broken) restoreTool(name);
+      if (!astray(name)) continue;
+      const n = k.nodes[name], at = spotOf(name);
+      reclaim(name);
+      at.parent.attach(n);
+      n.visible = true;
+      moves.push([name, n, at]);
+    }
+    const ready = () => { for (const name of HOLDS[task()] ?? []) refill(name); then(); };
+    if (!moves.length) { ready(); return; }
+    busy = true;
+    flash(t('First, everything back in its place…'), 1600);
+    let left = moves.length;
+    for (const [name, n, at] of moves) tween(n, { pos: at.pos.clone(), quat: at.quat.clone() }, .7, () => {
+      if (lab.piece(name)) lab.home(name);
+      phys.follow(name);
+      if (--left) return;
+      settleSound(name); busy = false; ready();
+    });
+  }
+  // Gives a vessel back what the recipe had put in it, if it was lost: the water, and the dose of coffee.
+  function refill(name) {
+    pouring.restock(name);
+    const grams = dose();
+    if (k.fx.grind.coffeeKg(name) * 1000 < grams * .6 && k.fx.grind.restock(name, grams)) flash(t('The {thing} had lost its coffee: here are another {g} g.', { thing: low(labelOf(name)), g: grams }), 3000);
+  }
+  // What breaks stays broken, and its pieces stay where they fell. Only a tool that the
+  // recipe cannot go on without is replaced, when its step comes.
+  const needed = (from) => new Set((recipe?.steps.slice(from) ?? []).flatMap((s) => USES[keyOf(s)] ?? []));
+  function supply() {
+    for (const name of USES[task()] ?? []) if (phys?.entry(name)?.broken) replaceSoon(name);
+  }
+  function replaceSoon(name) {
+    if (replacements.has(name)) return;
+    replacements.add(name);
+    after(1.6, () => {
+      replacements.delete(name);
+      if (phys.entry(name)?.broken) restoreTool(name);
+    });
+  }
   function broke(name) {
     if(name==='Grinder_Hopper'){
       flash(t('The glass hopper broke. A replacement will be fitted before grinding.'),3800);
       return;
     }
     if (phys.isProp(name)) return;
+    // A piece of another brewing kit stays broken until its own recipe is chosen.
+    const piece = lab.piece(name);
+    if (piece && piece.kit !== recipe?.kit) { flash(t('The {thing} broke.', { thing: low(labelOf(name)) }), 2600); return; }
     const liquid = { Cup: 'Cup_Coffee', Mug: 'Mug_Coffee' }[name];
     if (liquid && hasLiquids()) k.fx.liquid.setFill(liquid, 0);
-    flash(t('The {thing} broke. A new one is back in its place.', { thing: labelOf(name).toLowerCase() }), 3500);
-    clearTimeout(replacements.get(name));
-    replacements.set(name,setTimeout(() => {
-      replacements.delete(name);
-      if (running && phys.entry(name)?.broken) restoreTool(name);
-    }, 2200));
+    const now = USES[task()]?.includes(name) || piece;
+    const then = now ? 'Here comes another one.' : needed(step).has(name) ? 'You will get another one when the recipe needs it.' : '';
+    flash(t('The {thing} broke.', { thing: low(labelOf(name)) }) + (then && ' ' + t(then)), 3500);
+    if (piece) replaceSoon(name); else supply();
   }
   function restoreTool(name) {
-    const n = k.nodes[name], home = start.get(name);
+    if (lab.piece(name)) {
+      thrownTools.delete(name);
+      lab.home(name, { empty: true });
+      phys.revive(name, 'follow');
+      settleSound(name);
+      return;
+    }
+    const n = k.nodes[name], home = spotOf(name);
     if (!n || !home) return;
     thrownTools.delete(name);
     home.parent.attach(n);
     n.position.copy(home.pos); n.quaternion.copy(home.quat); n.visible = true;
     phys.revive(name, 'follow');
     if(name==='BeanJar')k.fx.grind.refillJar();
+    // What stood on the old one, such as the dripper on its server, goes onto the new one. A lid
+    // that the recipe has set aside stays there, and what a step is moving goes on moving: the step
+    // waits for it to arrive.
+    for (const part of start.keys()) {
+      const p = k.nodes[part], s = spotOf(part);
+      if (s.parent !== n || p.parent === n || part === holding || !phys.has(part) || phys.entry(part).broken) continue;
+      const moving = tweens.some((t) => t.obj === p && t.done);
+      if (moving) { thrownTools.delete(part); phys.follow(part); } else reclaim(part);
+      n.attach(p);
+      if (!moving) tween(p, { pos: s.pos, quat: s.quat }, .6);
+    }
+    // With what the recipe had already put in it.
+    if (HOLDS[task()]?.includes(name)) refill(name); else pouring.restock(name);
     sound.place(CARRY[name] || 'ceramic');
   }
   // A thrown cup or mug that the recipe still needs slides back to its place once it stops.
   function settled(name) {
     if (!thrownTools.has(name)) return;
-    if ((name === 'Cup' || name === 'Mug') && step < recipe.steps.length) setTimeout(() => goBack(name), 900);
+    if ((name === 'Cup' || name === 'Mug') && step < recipe.steps.length) after(.9, () => goBack(name));
   }
   function goBack(name) {
     if (holding === name || !thrownTools.has(name) || phys.entry(name)?.broken) return;
     const n = k.nodes[name], home = start.get(name);
-    thrownTools.delete(name);
-    phys.follow(name);
+    reclaim(name);
     home.parent.attach(n);
     tween(n, { pos: home.pos, quat: home.quat }, 0.8, () => sound.place(CARRY[name]));
   }
@@ -1523,12 +1772,11 @@ export function initKitchen(root) {
   function labelAgain(paid) { againText = paid ? 'Next order' : 'Brew again'; again.textContent = t(againText); }
   function next() {
     step += 1;
-    if (auto && step >= auto) { auto = 0; flash('', 0); }
     refresh();
     if (step >= recipe.steps.length) {
       // A paid order says what it paid; a practice brew keeps the recipe's own line.
-      const paid = cafe.served();
-      ended = paid ?? (() => say(recipe.done));
+      const paid = cafe.served(), r = recipe;
+      ended = paid ?? (() => (typeof r.done === 'function' ? r.done((name) => Math.round(pouring.got(name))) : t(r.done)));
       flash(ended(), 0);
       labelAgain(paid);
       again.hidden = false;
@@ -1547,47 +1795,73 @@ export function initKitchen(root) {
         k.scene.attach(pf);
         group.getWorldPosition(pf.position); group.getWorldQuaternion(pf.quaternion);
         group.parent.attach(pf);
+        leaveAt('Portafilter');
+        k.fx.grind.restock('Portafilter', 18);
       },
     },
     pourover: {
       keep: ['pour'],
-      text: 'Take the kettle and pour up to 250 g. The rig has ground, dosed and bloomed the coffee.',
+      text: 'Pick up the kettle and pour up to 250 g. The rig has ground, dosed and bloomed the coffee.',
       setup() {
-        k.fx.grind.fill('V60_Dripper', 15);
-        const slurry = k.nodes.V60_Slurry;
-        if (slurry) { slurry.visible = true; slurry.scale.set(0.68, 0.2, 0.68); }     // as after the 50 g bloom
+        k.fx.grind.restock('V60_Dripper', 15);
+        pouring.credit('V60_Dripper', 50);
         scaleShow.on = true;
-        scaleSet(50, 30);
+        coneFills(50, 30);
       },
     },
     frenchpress: {
       keep: ['serve'],
-      text: 'Pour the coffee into the mug. The rig has brewed and pressed it.',
+      text: 'Pick up the press and pour the mug: 270 ml. The rig has brewed and pressed it.',
       setup() {
-        const pl = k.nodes.FrenchPress_Plunger, down = k.nodes.anc_press_down;
+        const pl = k.nodes.FrenchPress_Plunger, down = k.nodes.anc_press_down, { quat } = start.get('FrenchPress_Plunger');
         k.scene.updateMatrixWorld(true);
         if (down) pl.position.copy(pl.parent.worldToLocal(down.getWorldPosition(new THREE.Vector3())));
-        if (hasLiquids()) k.fx.liquid.setFill('FrenchPress_Coffee', 0.9);
+        spots.set('FrenchPress_Plunger', { parent: k.nodes.FrenchPress, pos: pl.position.clone(), quat });
+        k.fx.grind.restock('FrenchPress', 30);
+        pouring.receiver('FrenchPress').add(500, 'coffee');
+        pouring.keep('FrenchPress', 500);
+        pouring.credit('FrenchPress', 500);
       },
     },
     moka: {
       keep: ['moka-serve'],
-      text: 'Take the moka pot off the hob and pour into the mug. The rig has brewed it.',
+      text: 'Take the moka pot off the heat and pour it into the mug. The rig has brewed it.',
       setup() {
-        const pot = k.nodes.MokaPot, slot = k.nodes.anc_hob_slot;
+        const pot = k.nodes.MokaPot, slot = k.nodes.anc_hob_slot, coffee = 150 - 25 - 18;
         k.scene.attach(pot);
         slot.getWorldPosition(pot.position);
         slot.parent.attach(pot);
-        if (hasLiquids()) { k.fx.liquid.setFill('MokaPot_Coffee', 0.8); k.fx.liquid.setFill('MokaPot_Water', 0.12); }
-        const hob = k.fx.hob;
-        if (hob) (hob.setOn || hob.set)?.call(hob, true);
+        leaveAt('MokaPot');
+        k.fx.grind.restock('MokaPot_Funnel', 15);
+        if (hasLiquids()) { k.fx.liquid.setFill('MokaPot_Coffee', coffee / 209); k.fx.liquid.setFill('MokaPot_Water', 25 / 210); }
+        pouring.keep('MokaPot', coffee);
+        pouring.credit('MokaPot', 150);
+        setHob(true);
       },
     },
   };
-  // The island methods share one kit (fx/brew-lab.js): each rig leaves only the last step.
-  for (const key of Object.keys(specialties)) {
-    RIGS[key] = { last: true, setup() { lab.preset(recipe.grams); } };
+  // The island methods: the rig plays every step but the last at once, with the kit's own
+  // actions, and pours for the player what the recipe asks.
+  function rigIsland() {
+    const base = RECIPES[method], grams = base.grams;
+    for (const s of base.steps.slice(0, -1)) {
+      if (s.id !== 'work' || s.action === 'ColdWater') continue;   // the grind is put in below; the water comes with the pour
+      const spec = lab.pour(s.action);
+      if (spec) {
+        lab.ready(s.action, () => {});
+        const ml = Math.max(0, spec.goal - pouring.got(spec.into.name));
+        spec.into.add(ml, 'water');
+        pouring.credit(spec.into.name, ml);
+        continue;
+      }
+      if (s.action === 'CubedIce') { for (let i = 0; i < 5; i++) after(.15 * i, () => cold.unit.drop()); continue; }
+      let going = true;
+      lab.run(s.action, () => { going = false; }, () => {});
+      for (let i = 0; going && lab.stage && i < 4000; i++) lab.update(1 / 30);
+      if (s.action === 'dose' || s.action === 'mill') k.fx.grind.restock('BrewBed', grams);
+    }
   }
+  for (const key of Object.keys(specialties)) RIGS[key] = { last: true, setup: rigIsland };
   const cafe = createCafe(root, {
     rigReady: Object.keys(RIGS),
     next: (id) => nextOrder(id),
@@ -1597,14 +1871,13 @@ export function initKitchen(root) {
   function recipeFor(key) {
     const base = RECIPES[key], rig = RIGS[key];
     if (!rig || !cafe.hasRig(key)) return base;
-    const steps = rig.last ? base.steps.slice(-1) : base.steps.filter((s) => rig.keep.includes(s.id));
-    const text = rig.last ? () => `${say(steps[0].text)} ${t('The rig has done the rest.')}` : rig.text;
-    const stages = [{ to: 1, text, on: rig.last ? undefined : base.stages.at(-1).on }];
-    return { ...base, steps, stages, rig };
+    const kept = rig.last ? base.steps.slice(-1) : base.steps.filter((s) => rig.keep.includes(s.id));
+    const text = rig.last ? () => `${say(kept[0].text)} ${t('The rig has done the rest.')}` : rig.text;
+    return { ...base, steps: [{ ...kept[0], text }, ...kept.slice(1)], rig };
   }
   // Start an order: the given method, or the first ticket. False while an action is running.
   function nextOrder(key) {
-    if (!running || busy || auto) return false;
+    if (!running || busy) return false;
     const to = key ?? cafe.next(method), moved = to !== method;
     method = to;
     recipe = recipeFor(method);
@@ -1613,21 +1886,21 @@ export function initKitchen(root) {
     showRecipe(recipe);
     return true;
   }
-  const stageIndex = () => recipe?.stages.filter((s) => s.to <= step).length ?? 0;
   function refresh() {
     const phase=recipe?.steps[step]?.id;
-    dial.disabled=recipe?.kit?phase!=='dial':!phase||!['heat','beans','cup-grinder','pf-grinder','grind','grind-cup','grind-coarse'].includes(phase);
-    const at = stageIndex();
+    dialOpen=recipe?.kit?phase==='dial':['heat','beans','cup-grinder','pf-grinder','grind','grind-cup','grind-coarse'].includes(phase);
+    dial.disabled=!dialOpen;
     [...list.children].forEach((li, i) => {
-      li.classList.toggle('is-done', i < at);
-      li.classList.toggle('is-now', i === at);
-      if (i === at) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      li.classList.toggle('is-done', i < step);
+      li.classList.toggle('is-now', i === step);
+      if (i === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
     });
+    supply();
   }
   function showRecipe(r) {
     title.textContent = t(r.name);
     facts.innerHTML = r.facts.map(([term, d]) => `<div><dt>${t(term)}</dt><dd>${t(d)}</dd></div>`).join('');
-    list.innerHTML = r.stages.map((s, i) => `<li value="${i + 1}">${say(s.text)}</li>`).join('');
+    list.innerHTML = r.steps.map((s, i) => `<li value="${i + 1}">${say(s.text)}</li>`).join('');
     refresh();
   }
   let flashTimer = 0;
@@ -1639,19 +1912,29 @@ export function initKitchen(root) {
 
   function reset() {
     lab.cancel();
-    for (const timer of replacements.values()) clearTimeout(timer);
-    replacements.clear();
+    pouring.reset(); pourer = null;
+    delays.length = 0;
+    replacements.clear(); spots.clear();
+    // The new recipe gets whole tools; everything else that broke stays broken, and what
+    // used to stand on it stays where it fell.
+    for (const name of needed(0)) if (phys?.entry(name)?.broken) phys.revive(name, 'follow');
+    const gone = (n) => { for (; n; n = n.parent) if (phys?.has(n.name) && phys.entry(n.name).broken) return true; return false; };
     for (const [name, s] of start) {
       const n = k.nodes[name];
+      if (gone(n) || gone(s.parent)) continue;
       s.parent.attach(n);
       n.position.copy(s.pos); n.quaternion.copy(s.quat); n.scale.copy(s.scale); n.visible = s.visible;
     }
-    for (const name of ['grind', 'brew', 'pour', 'drip', 'scale', 'moka', 'hob', 'shatter']) k.fx[name]?.reset?.();
+    for (const name of ['grind', 'brew', 'pour', 'drip', 'scale', 'moka', 'hob']) k.fx[name]?.reset?.(true);
     k.camera.fov=normalFov;k.camera.updateProjectionMatrix();
     cold.reset();
-    lab.reset(recipe);dial.value=String(recipe.kit?0:recipe.grade);
+    // A kit piece in hand or on its way somewhere goes back to its own kit.
+    const stray = [...new Set([holding, ...tweens.map((t) => t.obj.name)])].filter((name) => phys?.has(name));
+    for (const name of stray) if (lab.piece(name) && !gone(lab.expected(name).parent)) { lab.home(name); phys.follow(name); }
+    lab.reset(recipe);grade=recipe.kit?0:recipe.grade;dial.value=String(grade);
+    for (const s of lab.bodies()) PARTS[s.name].alias = s.kit === recipe.kit ? 'BrewStation' : undefined;
     k.fx.grind.grade(recipe.grade);
-    timers.forEach(clearTimeout); timers.clear(); clearInterval(ticking);
+    hobLit = false;
     tweens.length=0;
     k.fx.steam.reset();
     sound.stopAll();
@@ -1660,16 +1943,22 @@ export function initKitchen(root) {
       k.fx.liquid.reset?.();
       for (const name of BREWED) if (k.nodes[name]) k.fx.liquid.setFill(name, 0);
     }
-    carrying = false; tilting = false; tiltAmt = 0; charge.on = false;
-    fingers.clear();touch=null;touchTilt=false;clearGrip();
+    carrying = false;
+    letGo();clearGrip();
     if (phys) {
-      for (const name of MOVERS) if (phys.has(name)) phys.revive(name, 'follow');
+      for (const name of MOVERS) if (phys.has(name) && !gone(k.nodes[name]) && !gone(start.get(name)?.parent)) phys.revive(name, 'follow');
+      for (const p of lab.pieces(recipe.kit)) {
+        if (!phys.has(p.name)) continue;
+        if (phys.entry(p.name).broken) phys.revive(p.name, 'follow'); else phys.follow(p.name);
+      }
       thrownTools.clear();
       phys.reset();
+      // Its place broke, such as the plunger's press: it falls here, instead of staying in the view.
+      for (const name of stray) if (gone((lab.piece(name) ? lab.expected(name) : start.get(name))?.parent)) phys.release(name);
     }
     scaleShow.on = false; scaleShow.g = 0; scaleShow.s = 0; counters.length = 0;
     scaleDraw();
-    holding = null; busy = false; step = 0; auto = 0;
+    holding = null; busy = false; step = 0; stroll = null;
     again.hidden = true; ended = null;
     hint.textContent = '';
     recipe.rig?.setup();
@@ -1686,6 +1975,19 @@ export function initKitchen(root) {
       a.t = Math.min(1, a.t + dt / a.secs);
       a.fn(a.t);
       if (a.t === 1) animations.splice(i, 1);
+    }
+  }
+
+  /* ---- Delays: on the game's clock -------------------------------------- */
+  // A delay waits with the game while the tab is hidden, and reset() drops it: nothing a recipe
+  // had started can finish a step of the next one.
+  const delays = [];
+  function after(secs, then) { delays.push({ left: secs, then }); }
+  function stepDelays(dt) {
+    for (const d of delays) d.left -= dt;
+    for (let i = 0; i < delays.length;) {
+      if (delays[i].left > 0) i++;
+      else delays.splice(i, 1)[0].then();       // it may add others, or drop them all
     }
   }
 
@@ -1710,30 +2012,36 @@ export function initKitchen(root) {
   let last = 0;
   function frame(now) {
     if (!running) return;
-    const dt = Math.min(0.05, (now - last) / 1000 || 0);
-    quality.frame((now - last) / 1000);
+    // A frame can be stamped earlier than the moment the game started: time never runs back.
+    const took = Math.max(0, now - last || 0), dt = Math.min(0.05, took / 1000), began = performance.now();
+    quality.frame(took / 1000);
     last = now;
-    walk(dt);
+    if (stroll && !moving()) strollStep(dt); else { stroll = null; walk(dt); }
     stepTweens(dt);
-    drive();
     stepCounters(dt);
     stepAnimations(dt);
+    stepDelays(dt);
     stepHand(dt);
+    pouring.land(dt, busy ? null : pourStep());
     phys?.step(dt);
     cold.update(dt);
     lab.update(dt);
-    stations.update(dt,cafe.stations());
+    stations.update(dt, cafe.stations());
+    glassware.update(dt,pouring.state().into,pouring.ml);
     k.update(dt);
+    k.keepPace?.(took, performance.now() - began);
     // Fold the card only for a real action, not the half-second of setting something down.
-    working = busy || auto ? working + dt : 0;
+    working = busy ? working + dt : 0;
     if ((working > .5) !== card.classList.contains('is-working')) card.classList.toggle('is-working', working > .5);
+    const locked = !dialOpen || working > .5;
+    if (dial.disabled !== locked) dial.disabled = locked;
     draw();
     const name = aimed();
     if (charge.on && performance.now() - charge.t0 > 220) {
       const n = Math.round(power() * 10);
       target.textContent = `${t('Throw')} ${'▮'.repeat(n)}${'▯'.repeat(10 - n)}`;
     } else target.textContent = describe(name);
-    target.classList.toggle('is-wanted', isTarget(name));
+    target.classList.toggle('is-wanted', !!name && name === wanted());
     requestAnimationFrame(frame);
   }
 
@@ -1749,7 +2057,7 @@ export function initKitchen(root) {
     if(name!=='grind')f.reset?.();
     if(name==='grind')f.start(target, grams);
     else f.start?.(target);
-    setTimeout(() => f.stop?.(), arg * 1000);
+    after(arg, () => f.stop?.());
   }
 
   // render.js animates; the game draws the frame (through Gemini's composer when there is one).
@@ -1778,6 +2086,7 @@ export function initKitchen(root) {
     hud.hidden = false;
     root.classList.add('is-playing');
     k.resize();
+    k.fit?.();
     running = true;
     quality.restart();
     last = performance.now();
@@ -1787,7 +2096,7 @@ export function initKitchen(root) {
   function stop() {
     running = false;
     sound.stopAll();
-    keys.clear();
+    letGo();
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     hud.hidden = true;
     picker.hidden = false;
@@ -1845,13 +2154,14 @@ export function initKitchen(root) {
       else turnGrip(e.movementX*.008,e.movementY*.008);
       return;
     }
+    stroll = null;
     look.yaw -= e.movementX * 0.0022;
     look.pitch -= e.movementY * 0.0022;
     sway.vx += e.movementX * 0.004; sway.vy += e.movementY * 0.004;
     applyLook();
   });
   canvas.addEventListener('wheel',e=>{
-    if(running&&!busy&&!holding&&!dial.disabled&&['Grinder','Grinder_Button'].includes(aimed())){
+    if(running&&!busy&&!holding&&dialOpen&&['Grinder','Grinder_Button'].includes(aimed())){
       e.preventDefault();chooseGrade(THREE.MathUtils.clamp(Number(dial.value)+Math.sign(e.deltaY),1,7));return;
     }
     if(!running || !carrying || !holding || e.ctrlKey)return;
@@ -1866,6 +2176,15 @@ export function initKitchen(root) {
   let touch = null;
   const fingers = new Map();
   let touchTilt = false;
+  // The window has lost the keyboard and the mouse (Alt+Tab, another tab, Esc): no release will
+  // arrive, so nothing is held down any more. In another tab the sound waits too.
+  function letGo() {
+    keys.clear(); fingers.clear(); touch = null;
+    tilting = touchTilt = charge.on = false;
+  }
+  window.addEventListener('blur', letGo);
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) letGo(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); sound.pause(document.hidden); });
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse') return;
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -1894,6 +2213,7 @@ export function initKitchen(root) {
     touch.moved += Math.abs(dx) + Math.abs(dy);
     if (touch.moved >= 8 && charge.from === 'touch') charge.on = false;   // dragging to look, not throwing
     touch.x = e.clientX; touch.y = e.clientY;
+    if (dx || dy) stroll = null;
     look.yaw -= dx * 0.005; look.pitch -= dy * 0.005; applyLook();
     sway.vx += dx * 0.009; sway.vy += dy * 0.009;
   });
@@ -1910,7 +2230,7 @@ export function initKitchen(root) {
     }
     const threw = charge.from === 'touch' && endCharge();
     if (touch && touch.moved < 8 && running && !threw) {
-      if(!holding && performance.now()-touch.start>460 && phys?.has(aimed(true))) grab(aimed(true));
+      if(!holding && performance.now()-touch.start>460 && phys?.has(aimed(true))) seize();
       else use();
       charge.swallowClick=true;
     }
@@ -1930,7 +2250,7 @@ export function initKitchen(root) {
     if(/^(Digit|Numpad)[1-7]$/.test(e.code)){e.preventDefault();if(!e.repeat)chooseGrade(Number(e.code.at(-1)));return;}
     if (!GAME_KEYS.includes(e.code)) return;
     e.preventDefault();
-    if(e.code==='KeyE' && e.shiftKey && !holding){const name=aimed(true);if(phys?.has(name))grab(name);return;}
+    if(e.code==='KeyE' && e.shiftKey && !holding){seize();return;}
     if(e.code==='KeyX'){
       if(carrying){tilting=false;clearGrip();}
       return;
@@ -1991,8 +2311,12 @@ export function initKitchen(root) {
         k.scene.updateMatrixWorld(true);
         return aimed();
       },
-      focus:()=>{focusOn(wanted());return aimed();},
-      use, state: () => ({ step: stageIndex(), action: step, holding, busy: busy || !!auto, carrying, want: wanted() }),
+      focus:()=>{focusOn(wanted(),true);return aimed();},
+      use, state: () => {
+        const s = pourStep();
+        return { step, id: recipe?.steps[step]?.id, grade: recipe?.grade, holding, busy, carrying, want: wanted(), pour: s && { source: s.source, target: s.target, goal: s.goal, got: pouring.got(s.target), ...pouring.state() } };
+      },
+      pouring: () => pouring,
       aimAtPoint(x, y, z) {
         const p = k.camera.position;
         look.yaw = Math.atan2(-(x - p.x), -(z - p.z));
@@ -2001,6 +2325,7 @@ export function initKitchen(root) {
         k.scene.updateMatrixWorld(true);
       },
       phys: () => phys, grab: (name) => grab(name), throwIt: (p = 1) => throwHeld(p), setDown: () => setDown(),
+      solids: () => solids(), free: (x, z) => free(x, z),
       tilt: (on) => { tilting = on; },
       sway: (x, y) => { sway.vx += x; sway.vy += y; },
       kitchen: () => k, stations: () => stations, quality: () => quality,

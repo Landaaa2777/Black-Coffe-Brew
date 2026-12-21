@@ -12,14 +12,14 @@ Comprar es cosa de `economy.js` (`unlock`, `buyRig`, `canUnlock`); la tienda de 
 | `kitchen/idle/economy.js` | `canUnlock`, `unlock`, `buyRig` |
 | `kitchen/idle/cafe.js` | `shopRows`, `openShop`; tecla B y botón "Shop" |
 | `kitchen/game.js` | `RIGS`, `recipeFor`, y `recipe.rig?.setup()` dentro de `reset()` |
-| `kitchen/fx/brew-lab.js` | `preset`: el estado del kit antes del último paso |
+| `kitchen/game.js` | `RIGS`: lo que deja hecho cada máquina pro; `rigIsland` juega al instante las acciones del kit antes del último paso y sirve por el jugador |
 
 ## Datos y configuración
 - **Constantes:** `TIER.stationBase`, `TIER.stationTierGrowth`, `TIER.unlockFactor`, `TIER.rigFactor`.
 - **Persistencia:** `unlocked` y `rig` de cada método, en el guardado versión 1.
 
 ## Diferencias con el diseño
-- **Regla 4:** en V60, prensa y moka el paso único es un clic: coger y verter van seguidos.
+- **Regla 4:** en V60, prensa y moka el paso único se sirve a mano, como el resto de la receta.
 - **La tienda se abre con B o con el botón "Shop"**, no haciendo clic en una caja registradora 3D (función Caja registradora).
 - **Comprar la máquina pro a mitad de un pedido** se aplica en el pedido siguiente.
 
@@ -27,3 +27,4 @@ Comprar es cosa de `economy.js` (`unlock`, `buyRig`, `canUnlock`); la tienda de 
 - 2026-12-16: implementada para espresso (M1), sin commit todavía.
 - 2026-12-17: V60, prensa francesa y moka (M2), sin commit todavía. `grounds.js` gana `fill(nombre, gramos)` para dejar el café ya molido en el filtro.
 - 2026-12-17: los 11 métodos de la isla (M3), sin commit todavía.
+- 2026-12-21: con el repositorio original unido, `preset` de `brew-lab.js` desaparece: la máquina pro de la isla juega las acciones del propio kit (`rigIsland` en `game.js`), así el kit queda como lo dejaría el jugador.

@@ -1,6 +1,6 @@
 # Black Coffee Brew
 
-A website about specialty coffee, with a 3D kitchen you play in the first person. Pick one of 15 brewing methods (espresso, pour over, French press, moka pot, cold brew, siphon, phin and more), read the recipe and brew it with what is on the counter. You can pick things up, throw them and break the glass and the cups.
+A website about specialty coffee, with a 3D kitchen you play in the first person. Pick one of 15 brewing methods (espresso, pour over, French press, moka pot, cold brew, siphon, phin and more), read the recipe and brew it yourself, pouring the water and the coffee by hand, with what is in the kitchen: the tools of every method stand on the counters all the time. You can pick up any of them, throw it, and break the glass and the china. What breaks stays broken.
 
 Made by Landaaa2777, with help from Claude (Anthropic).
 
@@ -18,6 +18,8 @@ Made by Landaaa2777, with help from Claude (Anthropic).
 | A cup in hand: set it down or throw it. | The site: the grinder turns as you scroll. |
 | ![Six ways to brew, with ratio, water and time](docs/screenshots/site-brew.jpg) | ![From cherry to cup, in five stages](docs/screenshots/site-journey.jpg) |
 | Six brewing methods with their ratio, grind, heat and time. | From cherry to cup. |
+| ![Every brewing kit on the counters, the island and beside the fridge](docs/screenshots/kitchen-kits.jpg) | ![Five stovetop methods on the counter under the window](docs/screenshots/kitchen-stovetop.jpg) |
+| Every brewing kit is in the kitchen, from the start. | The stovetop methods, under the window. |
 
 <img src="docs/screenshots/site-phone.jpg" alt="The site on a phone" width="260">
 
@@ -52,8 +54,9 @@ To make the version that goes on the web: `npm run build` (the result is in `dis
 
 - **Mouse:** look around. **W A S D:** walk.
 - **Click:** use something or pick it up. **Shift + E:** pick up what the step needs.
-- **Q:** face the next tool. **I:** go to the fridge. **Z:** zoom. **1 to 7:** set the grind.
-- With something in your hand: hold **E** to throw it, hold **R** to tilt it (pour), the **wheel** brings it closer or moves it away, **F** and the mouse turn it, **X** straightens it.
+- **Q:** go to the next tool (you walk there if it is out of reach). **I:** go to the fridge. **Z:** zoom. **1 to 7:** set the grind.
+- **Pour:** pick up the kettle (or a jug, a pot, a bottle), aim at any cup, glass or brewer and hold the **right mouse button** (or **R**). It pours into the middle, faster the longer you hold; let go to stop. The line under the crosshair counts what has landed, for example `V60: 126 / 250 g`. Let go at the recipe's amount. What misses or does not fit ends on the counter. Carrying a full cup never spills it, only tipping it does.
+- With something in your hand: hold **E** to throw it, the **wheel** brings it closer or moves it away, **F** and the mouse turn it, **X** straightens it.
 - **Esc:** frees the mouse.
 
 It runs in Chrome, Edge and Firefox on a computer. On a phone the site works; the kitchen needs a keyboard and a mouse.

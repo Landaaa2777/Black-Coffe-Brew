@@ -40,3 +40,4 @@ Todos en `ORDERS`, `kitchen/idle/config.js` ([D-003](../../GDD.md#decisiones)).
 - 2026-12-16: en código para espresso (M1).
 - 2026-12-17: tecla T; `rigSeconds` de 12 a 15 s, porque el V60 con máquina pro tarda 13 s incluso en la prueba automática.
 - 2026-12-17: con un clic por paso (D-007), el par suma los segundos medidos de cada receta y `secondsPerStep` baja de 9 a 4. El espresso pasa de 45 a 27 s de par.
+- 2026-12-21: con D-008 los `steps` vuelven a ser los pasos reales (5 a 12), así que el par sube: el espresso, de 27 a 35 s. Los `runs` se midieron antes de servir a mano: hay que volver a medirlos.

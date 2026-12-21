@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 
 const V = () => new THREE.Vector3();
-const cutMaterial = new THREE.MeshPhysicalMaterial({color:0x96b7ae, roughness:.12, metalness:.16, transparent:true,opacity:.68,side:THREE.DoubleSide});
+const cutMaterial = new THREE.MeshPhysicalMaterial({color:0x96b7ae, roughness:.12, metalness:.16, transparent:true,opacity:.68,side:THREE.DoubleSide,forceSinglePass:true});
 const clayCut = new THREE.MeshStandardMaterial({color:0xd2b99c, roughness:.86, side:THREE.DoubleSide});
 
 // Clip the exported shell, including its inside wall, in impact-centred coordinates.
 // Keep normals and UVs attached to each clipped polygon.
-function readShell(root, impact) {
+function readShell(root, impact, apart) {
   const polys=[], materials=[], normalMatrix=new THREE.Matrix3();
   root.updateWorldMatrix(true,true);
   root.traverse(o=>{
     if(!o.isMesh || (!o.visible && o!==root) || /shadow|reflection|_(coffee|water|milk|liquid|beans|grounds|slurry)$/i.test(o.name)) return;
-    for(let p=o;p!==root;p=p.parent) if(p.userData.liquid_kind || /_(coffee|water|milk|liquid)$/i.test(p.name)) return;
+    for(let p=o;p!==root;p=p.parent) if(apart?.has(p) || p.userData.liquid_kind || /_(coffee|water|milk|liquid)$/i.test(p.name)) return;
     const geo=o.geometry, pos=geo.attributes.position, normal=geo.attributes.normal;
     if(!pos || !normal) return;
     const source=Array.isArray(o.material)?o.material:[o.material];
@@ -114,10 +114,66 @@ function piece(c,materials,edge,thickness) {
   return new THREE.Mesh(geo,used);
 }
 
+// One mesh per material out of many pieces that have stopped moving. It is done a little at
+// a time: a generator that pauses every few thousand vertices.
+function* weld(meshes) {
+  const runs=new Map(),out=[];
+  for(const mesh of meshes){
+    mesh.updateMatrix();
+    for(const g of mesh.geometry.groups){
+      const m=mesh.material[g.materialIndex];
+      if(!g.count)continue;
+      if(!runs.has(m))runs.set(m,[]);
+      runs.get(m).push([mesh,g]);
+    }
+  }
+  let credit=0;
+  for(const [material,list] of runs){
+    const count=list.reduce((n,[,g])=>n+g.count,0);
+    const pos=new Float32Array(count*3),nor=new Float32Array(count*3),uv=new Float32Array(count*2);
+    let i=0;
+    for(const [mesh,g] of list){
+      const {position,normal,uv:map}=mesh.geometry.attributes,P=position.array,N=normal.array,e=mesh.matrix.elements;
+      uv.set(map.array.subarray(g.start*2,(g.start+g.count)*2),i*2);
+      for(let j=g.start*3,end=j+g.count*3,k=i*3;j<end;j+=3,k+=3){
+        const x=P[j],y=P[j+1],z=P[j+2],a=N[j],b=N[j+1],c=N[j+2];
+        pos[k]=e[0]*x+e[4]*y+e[8]*z+e[12];pos[k+1]=e[1]*x+e[5]*y+e[9]*z+e[13];pos[k+2]=e[2]*x+e[6]*y+e[10]*z+e[14];
+        nor[k]=e[0]*a+e[4]*b+e[8]*c;nor[k+1]=e[1]*a+e[5]*b+e[9]*c;nor[k+2]=e[2]*a+e[6]*b+e[10]*c;
+      }
+      i+=g.count;credit+=g.count;
+      if(credit>12000){credit=0;yield;}
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+    geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    geo.computeBoundingSphere();
+    const still=new THREE.Mesh(geo,material);
+    still.name='Broken pieces at rest';still.layers.set(1);still.raycast=()=>{};
+    still.matrixAutoUpdate=false;
+    out.push(still);
+  }
+  return out;
+}
+
 export function createFracture({group,getPreset,environment}) {
-  const shards=[], optical=new Map();
-  function remove(s){
-    s.physics?.dispose();s.mesh.removeFromParent();s.mesh.geometry.dispose();
+  // What breaks stays broken. Each breakage is a heap of rigid pieces: while they move,
+  // each one is its own mesh; once all of them are asleep the heap is drawn as one, and
+  // it comes apart again when something knocks it.
+  const heaps=[], optical=new Map();
+  function stand(heap,whole){
+    if(whole){
+      heap.welding ??= weld(heap.shards.map(s=>s.mesh));
+      const {done,value}=heap.welding.next();
+      if(!done)return;
+      heap.welding=null;heap.still=value;
+      for(const m of heap.still)group.add(m);
+    }else{
+      for(const m of heap.still){m.removeFromParent();m.geometry.dispose();}
+      heap.still=null;
+    }
+    heap.quiet=0;
+    for(const s of heap.shards)s.mesh.visible=!whole;
   }
   function surface(src){
     if(src.name!=='Borosilicate_2mm'&&!src.lightMap&&!(src.transmission>.5))return src;
@@ -149,54 +205,35 @@ export function createFracture({group,getPreset,environment}) {
     }
     return [...materials];
   }
-  // Prepare a single-use set for intact rigid vessels. Work in the initial
-  // world orientation, in metres, just as for a live cut. The impact still
-  // determines where each shard starts and how much impulse it receives.
+  // Everything that can break is cut while the kitchen loads: cutting a glass live took
+  // up to 40 ms, a visible jerk at the worst moment. The impact still decides where each
+  // piece starts and how hard it is pushed.
+  // The cut pieces are kept, so a replacement breaks as smoothly as the first one.
   const prepared=new WeakMap();
-  const hullSamples=[];
   const upright=V().set(0,1,0);
-  function prepare(nodes,stage){
-    const glasses=['Kitchen_LatteGlass_1','Kitchen_LatteGlass_2','Kitchen_ShotGlass_1','Kitchen_ShotGlass_2',
-      'Kitchen_Chemex','WaterCarafe','MilkBottle','BeanJar','Kitchen_CinnamonJar','Kitchen_BrownSugarJar',
-      'SyrupVanilla','SyrupCaramel','Kitchen_Grinder_HopperGlass'];
-    const ceramics=['Kitchen_CappuccinoCup_1','Kitchen_CappuccinoCup_2','Cup','Mug',
-      'Kitchen_WarmerCup_1','Kitchen_WarmerCup_2','Kitchen_WarmerCup_3','Kitchen_WarmerCup_4',
-      'Kitchen_ShelfCup_0','Kitchen_ShelfCup_1'];
-    let bytes=0;
-    for(const name of [...glasses,...ceramics]){
-      const object=nodes[name];
-      if(!object||bytes>20*1024*1024)continue;
-      const glass=glasses.includes(name),budget=getPreset().particleBudget;
-      const origin=object.getWorldPosition(V());
-      const light=[];
-      const result=cut(object,origin,glass,budget,upright,9,false,light);
-      if(!result)continue;
-      const pieces=new Set([...result,...light]);
-      for(const c of pieces){
-        const geometry=c.mesh.geometry;
-        geometry.computeBoundingSphere();
-        bytes+=geometry.attributes.position.count*32;
-        stage.add(c.mesh);
-        if(glass&&hullSamples.length<18)hullSamples.push(c.mesh);
-      }
-      prepared.set(object,{result,light,budget,glass,rotation:object.getWorldQuaternion(new THREE.Quaternion())});
+  // Returns the new meshes, for their buffers to be uploaded before they are needed.
+  // `apart` are the nodes that come off whole, such as the dripper standing on its server.
+  function prepare(object,glass,world,apart){
+    if(prepared.has(object))return [];
+    const budget=getPreset().particleBudget,light=[];
+    const result=cut(object,object.getWorldPosition(V()),glass,budget,upright,9,false,light,apart);
+    if(!result)return [];
+    const pieces=[...new Set([...result,...light])];
+    for(const c of pieces){
+      c.mesh.geometry.computeBoundingSphere();
+      c.hull=world?.hull?.(c.mesh);
     }
+    prepared.set(object,{result,light,glass,rotation:object.getWorldQuaternion(new THREE.Quaternion())});
+    return pieces.map(c=>c.mesh);
   }
-  function warmPhysics(world){
-    // Prime the actual convex hull and rigid body paths, then remove the
-    // temporary bodies before the first world step. No simulated impacts.
-    if(!world?.fragment)return;
-    for(const mesh of hullSamples)world.fragment(mesh,V(),V(),true).dispose();
-    hullSamples.length=0;
-  }
-  function cut(object,point,glass,budget,face,speed,burst,light=null){
-    const {polys,materials}=readShell(object,point);
+  function cut(object,point,glass,budget,face,speed,burst,light=null,apart=null){
+    const {polys,materials}=readShell(object,point,apart);
     if(!polys.length)return;
     for(let i=0;i<materials.length;i++)materials[i]=surface(materials[i]);
     // The glass releases a stopper or a steel lid in one piece.
     const shell=[],fittings=new Map();
     for(const p of polys){
-      if(glass && /steel|chrome|brass|walnut|cork|bakelite|rubber/i.test(materials[p.mat].name)){
+      if(glass && /steel|chrome|brass|copper|walnut|cork|bakelite|rubber/i.test(materials[p.mat].name)){
         if(!fittings.has(p.mat))fittings.set(p.mat,[]);
         fittings.get(p.mat).push(p);
       }else shell.push(p);
@@ -244,29 +281,26 @@ export function createFracture({group,getPreset,environment}) {
     if(velocity && face.dot(velocity)>0)face.negate();
     const cached=prepared.get(object);
     let cells;
-    // Bursts use fewer pieces, and changing quality invalidates the count.
-    if(cached&&!burst&&cached.budget===budget&&cached.glass===glass){
-      cells=speed<6&&cached.light.length?cached.light:cached.result;
-      const unused=cells===cached.light?cached.result:cached.light;
-      for(const c of unused)if(!cells.includes(c))c.mesh.geometry.dispose();
-      prepared.delete(object);
-      const rotation=object.getWorldQuaternion(new THREE.Quaternion()).multiply(cached.rotation.invert());
+    // Several things at once use fewer pieces.
+    let turn=null;
+    if(cached&&cached.glass===glass){
+      cells=((burst||speed<6)&&cached.light.length?cached.light:cached.result)
+        .map(c=>({...c,centre:c.centre.clone(),mesh:new THREE.Mesh(c.mesh.geometry,c.mesh.material)}));
+      const rotation=object.getWorldQuaternion(new THREE.Quaternion()).multiply(cached.rotation.clone().invert());
       const offset=object.getWorldPosition(V()).sub(point);
-      for(const c of cells){
-        c.mesh.frustumCulled=true;
-        c.centre.applyQuaternion(rotation).add(offset);
-        if(Math.abs(rotation.w)<.999999)c.mesh.geometry.applyQuaternion(rotation);
-      }
+      for(const c of cells)c.centre.applyQuaternion(rotation).add(offset);
+      turn=rotation;
     }else cells=cut(object,point,glass,budget,face,speed,burst);
     if(!cells)return;
     const tangent=V().set(Math.random()-.5,Math.random()-.5,Math.random()-.5).cross(face).normalize();
     const incoming=velocity?.clone() ?? face.clone().multiplyScalar(-speed);
     const slide=incoming.clone().addScaledVector(face,-incoming.dot(face));
     const approach=Math.max(0,-incoming.dot(face));
+    const heap={shards:[],still:null,quiet:0};
     for(const c of cells){
       const mesh=c.mesh;
       mesh.name='Fractured '+object.name;mesh.layers.set(1);mesh.raycast=()=>{};
-      mesh.position.copy(point).add(c.centre);group.add(mesh);
+      mesh.position.copy(point).add(c.centre);if(turn)mesh.quaternion.copy(turn);group.add(mesh);
       const radius=Math.max(.006,c.size.length()*.5);
       const scatter=THREE.MathUtils.clamp(.032/radius,.38,1.45)*(c.fitting?.42:glass?1:.75);
       const outward=c.centre.clone().addScaledVector(face,-c.centre.dot(face));
@@ -281,17 +315,37 @@ export function createFracture({group,getPreset,environment}) {
       const spin=outward.clone().cross(face).multiplyScalar(Math.min(34,speed*.09/radius)*(.48+Math.random()));
       spin.addScaledVector(face,(Math.random()-.5)*speed*1.4);
       mesh.position.addScaledVector(outward,.00065);
-      shards.push({mesh,impulse,spin,world:physics,physics:null,glass:glass&&!c.fitting});
+      heap.shards.push({mesh,impulse,spin,world:physics,physics:null,glass:glass&&!c.fitting,hull:c.hull});
     }
-    trim();
+    if(heap.shards.length)heaps.push(heap);
   }
-  function trim(){while(shards.length>Math.floor(74*getPreset().particleBudget)) remove(shards.shift());}
   function update(dt){
-    trim();
-    for(const s of shards){
-      s.physics ??= s.world?.fragment(s.mesh,s.impulse,s.spin,s.glass);
-      s.physics?.sync(dt);
+    let welded=false;
+    for(const heap of heaps){
+      if(heap.still){
+        if(heap.shards.some(s=>s.physics?.awake()))stand(heap,false);
+        else continue;
+      }
+      let moving=false;
+      for(const s of heap.shards){
+        s.physics ??= s.world?.fragment(s.mesh,s.impulse,s.spin,s.glass,s.hull);
+        if(!s.physics)continue;
+        s.physics.sync(dt);
+        if(s.physics.awake())moving=true;
+      }
+      heap.quiet=moving?0:heap.quiet+dt;
+      if(moving)heap.welding=null;
+      if(heap.quiet>.5&&!welded){stand(heap,true);welded=true;}
     }
   }
-  return {prepare,warmPhysics,warmMaterials,breakShell,update,reset(){for(const s of shards)remove(s);shards.length=0;}};
+  function reset(){
+    for(const heap of heaps){
+      if(heap.still)stand(heap,false);
+      for(const s of heap.shards){s.physics?.dispose();s.mesh.removeFromParent();}
+    }
+    heaps.length=0;
+  }
+  return {prepare,warmMaterials,breakShell,update,reset,
+    stats(){return {heaps:heaps.length,pieces:heaps.reduce((n,h)=>n+h.shards.length,0),
+      still:heaps.filter(h=>h.still).length};}};
 }

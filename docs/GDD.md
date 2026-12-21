@@ -63,7 +63,8 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | D-004 | 2026-12-16 | Estrellas = ⌊√(monedas de toda la vida / 5×10⁷)⌋, +10 % de ingresos cada una; abrir cafetería nueva con 5+ estrellas o el doble de las actuales | escala 10⁹ (primera cafetería el día 2, 8/15 métodos el día 7) | Simulador, 4 × 30 min al día: primera cafetería tras 1 h de juego, los 15 métodos el día 7 | Nueva cafetería |
 | D-005 | 2026-12-17 | V60, prensa francesa y moka van justo después del espresso; la cafetera de filtro pasa al 5.º lugar | mantener la cafetera de filtro en 2.º | Son las recetas completas de la encimera, y M2 se construye con ellas | Progresión |
 | D-006 | 2026-12-17 | Las 11 estaciones que no caben en la encimera van en dos repisas en la pared detrás de la isla | otra encimera; solo un número en pantalla | Se ven todas a la vez, no estorban al preparar y los huecos vacíos son metas | Estaciones |
-| D-007 | 2026-12-17 | Preparar a mano son 3 o 4 pasos por método, con un clic cada uno; las herramientas se mueven solas | un clic por acción (5 a 12 por método); un solo clic para todo el café | Decisión del dueño: simplificar. Se sigue viendo el proceso real, y la máquina pro (un paso) sigue valiendo la pena | Preparación, Pedidos, Progresión |
+| D-007 | 2026-12-17 | Preparar a mano son 3 o 4 pasos por método, con un clic cada uno; las herramientas se mueven solas. **Reemplazada por D-008** | un clic por acción (5 a 12 por método); un solo clic para todo el café | Decisión del dueño: simplificar. Se sigue viendo el proceso real, y la máquina pro (un paso) sigue valiendo la pena | Preparación, Pedidos, Progresión |
+| D-008 | 2026-12-21 | Preparar a mano es paso a paso (5 a 12 por método) y servir se hace a mano, como en el repositorio original | mantener los 3 o 4 pasos de D-007 | Decisión del dueño al unir el repositorio original: su forma de preparar manda donde choca con la del fork | Preparación, Pedidos, Progresión |
 
 ## Preguntas abiertas
 - **Supuestos por confirmar:** cada `[ASSUMPTION]` de las notas de funciones; el orden de métodos en [Progresión](features/progression/design.md); 4 sesiones de 30 min al día como jugador objetivo.
@@ -81,5 +82,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 **0.3 (2026-12-17):** M2 en código: cuatro métodos con máquina pro, tickets que se pueden elegir y estaciones visibles en la encimera ([Estaciones](features/stations/implementation.md)); D-005 registrada.
 
 **0.4 (2026-12-17):** M3 en código: los 15 métodos con máquina pro, las otras 11 estaciones en repisas (D-006) y [Nueva cafetería](features/new-cafe/design.md). Falta la prueba con una persona jugando.
+
+**0.6 (2026-12-21):** unido el repositorio original: servir a mano, los kits de los 15 métodos siempre en la cocina, roturas que duran. Preparar a mano vuelve a ser paso a paso (D-008); la máquina pro deja solo el último paso. `steps` de `config.js` con los pasos reales.
 
 **0.5 (2026-12-17):** preparar a mano simplificado a 3 o 4 clics por método (D-007); tiempo par recalculado con tiempos medidos. En el simulador el ritmo casi no cambia: primera máquina pro en 1 min 20 s (antes 2 min 14 s), moka a los 14 min, primera cafetería nueva tras 1 h.

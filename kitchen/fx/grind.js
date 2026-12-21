@@ -13,10 +13,10 @@ export function createGrindFx(context){
     get active(){return active;},
     start(target,grams){active=true;grounds.start(target,grams);},
     stop(){active=false;grounds.stop();},
-    reset(){active=false;beans.reset();grounds.reset();},
+    reset(keep){active=false;beans.reset(keep);grounds.reset(keep);},
     update(dt){beans.update(dt);grounds.update(dt);},
     setJarOpen:beans.setOpen, setHopperOpen:beans.hopperOpen, refillJar:beans.refill,
-    grade:grounds.grade,basket:grounds.basket,transfer:grounds.transfer,fill:grounds.fill,
+    grade:grounds.grade,basket:grounds.basket,transfer:grounds.transfer,fill:grounds.fill,restock:grounds.restock,
     // Align the mass before and after grinding (one unit is about 0.1 g).
     coffeeKg(name){
       const source=name==='Grinder'||name==='BeanJar'?beans:grounds;
