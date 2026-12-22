@@ -15,6 +15,7 @@
 //   cafe-methods the first four methods as orders, stations on the counter, time away
 //   cafe-island  the eleven island methods with their rigs, the shelves, a new café
 //   languages    the language switch
+//   tower        people, a branch and the takeover in the shop; the rival's tower: furniture, chairs, security, its CEO
 // The first five are timed, so they run one after the other with nothing else going on. The
 // rest run on a hand-driven clock, report no frame rate, and run side by side, four at a
 // time: all seven at once are nine kitchens, and on a busy graphics card some never finish loading.
@@ -34,8 +35,8 @@ const chosen = (tests) => Object.entries(tests).filter(([name]) => !only.length 
 const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' };
 const timed = { espresso: 5, pourover: 8, frenchpress: 9, moka: 11, physics: 7 };
 const untimed = { methods: 11, breakage: 15, pouring: 12, vessels: 14, collisions: 330, colour: 7, walking: 38,
-  cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15 };
-const checks = new Set(['physics', 'methods', 'breakage', 'pouring', 'vessels', 'collisions', 'colour', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages']);   // report { end: { ok, passed } } instead of recipe steps
+  cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15, tower: 46 };
+const checks = new Set(['physics', 'methods', 'breakage', 'pouring', 'vessels', 'collisions', 'colour', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages', 'tower']);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 
 const run = (name) => new Promise((done) => {
@@ -69,7 +70,7 @@ function report(name, total, r) {
 
 for (const [name, total] of chosen(timed)) report(name, total, await run(name));
 // The longest first, so the short ones fit around them.
-const LONGEST = ['breakage', 'walking', 'vessels', 'collisions', 'methods', 'pouring', 'colour', 'cafe-island', 'cafe-methods', 'cafe', 'languages'];
+const LONGEST = ['breakage', 'walking', 'vessels', 'collisions', 'methods', 'pouring', 'colour', 'cafe-island', 'cafe-methods', 'cafe', 'languages', 'tower'];
 const queue = chosen(untimed).map(([name]) => name).sort((a, c) => LONGEST.indexOf(a) - LONGEST.indexOf(c)), results = {};
 await Promise.all([1, 2, 3, 4].map(async () => { while (queue.length) { const name = queue.shift(); results[name] = await run(name); } }));
 for (const [name, total] of chosen(untimed)) report(name, total, results[name]);

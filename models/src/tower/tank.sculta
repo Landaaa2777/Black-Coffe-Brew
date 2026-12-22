@@ -1,0 +1,8 @@
+# The coffee tank the player carries on their back: two steel bottles on a frame, a brass
+# gauge and the hose to the sprayer. Z up, base on z = 0, the straps face -Y.
+tank = cyl(0.11, 0.5, segs=20, at=(-0.12, 0, 0), z0=0.05) | add(sphere(0.11, segs=16, at=(-0.12, 0, 0.55)))
+  | add(cyl(0.11, 0.5, segs=20, at=(0.12, 0, 0), z0=0.05)) | add(sphere(0.11, segs=16, at=(0.12, 0, 0.55)))
+  | mat("tank_steel", color=(0.6, 0.62, 0.66), metallic=0.9, roughness=0.3)
+  | add(box(0.5, 0.05, 0.62, at=(0, -0.12, 0), z0=0) | bevel(vertical, 0.02) | mat("tank_frame", color=(0.25, 0.14, 0.08), roughness=0.8))
+  | add(cyl(0.05, 0.03, segs=16, axis=y, at=(0, 0.12, 0.4)) | mat("brass", color=(0.8, 0.6, 0.25), metallic=0.9, roughness=0.3))
+  | add(tube([(0.12, 0, 0.66), (0.2, 0.02, 0.74), (0.32, -0.05, 0.6), (0.36, -0.2, 0.3)], r=0.015) | mat("hose", color=(0.06, 0.06, 0.06), roughness=0.9))

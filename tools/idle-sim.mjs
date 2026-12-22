@@ -9,8 +9,9 @@
 //
 // The player plays `sessions` sessions of `minutes` a day, evenly spaced, and is
 // away in between (offline income). While playing they hand-brew the order that
-// pays most per second and buy whatever pays itself back soonest. They open a new
-// café (prestige) when it would at least double their stars.
+// pays most per second and buy whatever pays itself back soonest: stations, people and
+// branches alike. They open a new café (prestige) when it would at least double their
+// stars, and buy the rival as soon as they can; its tower is taken as won at once.
 import * as config from '../kitchen/idle/config.js';
 import * as E from '../kitchen/idle/economy.js';
 
@@ -24,7 +25,7 @@ for (const pair of String(args.set ?? '').split(',').filter(Boolean)) {
   if (!(key in (config[group] ?? {}))) throw new Error(`--set: unknown ${path}`);
   config[group][key] = Number(value);
 }
-const { MILESTONES, ORDERS, PRESTIGE } = config;
+const { MILESTONES, ORDERS, PRESTIGE, STAFF, BRANCH, RIVAL } = config;
 const METHODS = config.methodsFrom(config.TIER);
 E.useMethods(METHODS);
 const DAYS = Number(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 7);
@@ -75,7 +76,7 @@ function bestBuy() {
     if (!m.unlocked) {
       if (!E.canUnlock(s, i)) return;
       // A new method also makes hand-brewing pay more; count that gain too.
-      const pay = ORDERS.manualValue * d.value * E.starMult(s) * (1 + ORDERS.maxTip * QUALITY);
+      const pay = ORDERS.manualValue * d.value * E.mult(s) * (1 + ORDERS.maxTip * QUALITY);
       const manualGain = Math.max(0, pay / E.handSeconds(d) - manualRate);
       cost = due = d.unlock; gain = E.methodRate(s, i, 1) + manualGain; kind = 'unlock';
     } else if (!m.rig) {
@@ -86,10 +87,21 @@ function bestBuy() {
     const payback = cost / gain;
     if (!best || payback < best.payback) best = { i, due, kind, payback };
   });
+  // People and branches multiply everything: the stations and the orders brewed by hand.
+  const all = E.income(s) + manualRate;
+  const hire = E.staffCost(s) / (all * STAFF.bonus / E.staffMult(s));
+  if (hire < best.payback) best = { due: E.staffCost(s), kind: 'hire', payback: hire };
+  // A branch is priced with the people it still needs; they are hired first.
+  let people = 0;
+  for (let n = s.staff; n < E.branchStaff(s); n++) people += STAFF.base * STAFF.growth ** n;
+  const branch = (E.branchCost(s) + people) / (all * (BRANCH.mult - 1));
+  if (branch < best.payback) best = people ? { due: E.staffCost(s), kind: 'hire', payback: branch } : { due: E.branchCost(s), kind: 'branch', payback: branch };
   return best;
 }
 
 function buy(b) {
+  if (b.kind === 'hire') { E.hire(s); note('hire', 'first person hired'); return; }
+  if (b.kind === 'branch') { E.openBranch(s); note('branch' + cafes + '-' + s.branches, `branch #${s.branches} (${s.staff} people)`); return; }
   const d = METHODS[b.i];
   if (b.kind === 'unlock') { E.unlock(s, b.i); note('u' + b.i, `unlock ${d.name}`); return; }
   if (b.kind === 'rig') { E.buyRig(s, b.i); note('r' + b.i, `rig ${d.name}`); return; }
@@ -115,6 +127,13 @@ function play(seconds) {
       if (s.coins < b.due) break;
       buy(b);
     }
+    if (E.canTakeover(s)) {
+      note('share', `half the market: the rival has ${Math.floor(E.rivalCafes(s))} cafés, its takeover costs ${E.format(E.takeoverPrice(s))}`);
+      if (E.takeover(s)) {
+        for (let f = 1; f <= RIVAL.floors; f++) E.clearFloor(s, f);
+        note('bought', `── the rival is bought (income ×${RIVAL.bonus} for good)`);
+      }
+    }
     const stars = E.starsFor(s);
     if (stars >= Math.max(PRESTIGE.minStars, 2 * s.stars)) {
       events.push([wall, active, `── new café #${++cafes}: ${stars} stars (+${Math.round(stars * PRESTIGE.bonusPerStar * 100)} % income), had ${E.format(E.income(s))}/s`]);
@@ -130,13 +149,13 @@ const daily = [];
 for (let day = 1; day <= DAYS; day++) {
   for (let k = 0; k < SESSIONS; k++) { play(MINUTES * 60); E.away(s, gap); wall += gap; }
   const unlocked = s.methods.filter((m) => m.unlocked).length;
-  daily.push(`day ${day}: café #${cafes}, ${s.stars} stars, ${unlocked}/15 methods, ${E.format(E.income(s))}/s, ${s.methods.reduce((a, m) => a + m.n, 0)} stations`);
+  daily.push(`day ${day}: café #${cafes}, ${s.stars} stars, ${unlocked}/15 methods, ${E.format(E.income(s))}/s, ${s.methods.reduce((a, m) => a + m.n, 0)} stations, ${s.staff} people, ${s.branches} branches, market ${Math.round(E.marketShare(s) * 100)} %`);
 }
 
 console.log(`\n${SESSIONS} sessions × ${MINUTES} min a day, tip share ${QUALITY}\n`);
 console.log('played   calendar  event');
 for (const [w, a, text] of events) {
-  if (!LOG && !/^(unlock|──)|Espresso station|rig Espresso/.test(text)) continue;
+  if (!LOG && !/^(unlock|──|half the market|first person|branch #1 )|Espresso station|rig Espresso/.test(text)) continue;
   console.log(`${clock(a).padStart(6)}   ${('d' + (1 + Math.floor(w / 86400)) + ' ' + clock(w % 86400)).padEnd(9)} ${text}`);
 }
 console.log('\n' + daily.join('\n'));

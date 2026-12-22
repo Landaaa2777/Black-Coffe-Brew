@@ -9,12 +9,14 @@
    This file calls: hooks.next(id) (start an order; false if busy), hooks.lock() (take the
    mouse back), hooks.click() (a button sound).
    ========================================================================== */
-import { METHODS, PRESTIGE } from './config.js';
+import { METHODS, PRESTIGE, STAFF, BRANCH, RIVAL } from './config.js';
 import * as E from './economy.js';
 import { restore, store, erase, secondsAway } from './save.js';
 
 const { t } = window.I18N;    // languages (i18n/i18n.js)
 
+const RIVAL_NAME = 'MegaBrew Corp.';   // the rival chain: the same name in every language
+const TOWER_PAGE = 'tower.html';
 const RAIL = 3;             // tickets on the rail
 const SAVE_EVERY = 10;      // seconds
 const AWAY_AFTER = 5;       // a gap this long between two ticks is time away (a sleeping tab)
@@ -74,6 +76,7 @@ export function createCafe(root, hooks) {
       <p class="cafe__coins"><b data-cafe-coins>0</b> <span data-cafe-t="coins"></span></p>
       <p class="cafe__rate"><span data-cafe-rate>0</span> <span data-cafe-t="a second"></span></p>
       <p class="cafe__stars" data-cafe-stars hidden></p>
+      <p class="cafe__stars" data-cafe-rival></p>
     </div>
     <ol class="cafe__rail" data-cafe-rail></ol>
     <button class="cafe__open" type="button" data-cafe-open data-cafe-t="Shop · B"></button>
@@ -86,6 +89,7 @@ export function createCafe(root, hooks) {
   const coinsEl = box.querySelector('[data-cafe-coins]');
   const rateEl = box.querySelector('[data-cafe-rate]');
   const starsEl = box.querySelector('[data-cafe-stars]');
+  const rivalEl = box.querySelector('[data-cafe-rival]');
   const railEl = box.querySelector('[data-cafe-rail]');
   const awayEl = box.querySelector('[data-cafe-away]');
 
@@ -123,8 +127,31 @@ export function createCafe(root, hooks) {
       <button type="button" data-cafe-new${can ? '' : ' disabled'}>${t('Open')}</button></li>`;
   }
 
+  const share = () => Math.floor(E.marketShare(state) * 100);
+  // The rival: how far its takeover is, the takeover itself, then its tower floor by floor.
+  function rivalRow() {
+    const r = state.rival;
+    if (r.bought) return `<li class="cafe__row is-cafe"><div><b>${RIVAL_NAME}</b><span>${t('The company is yours: income ×{x} for good', { x: RIVAL.bonus })}</span></div></li>`;
+    if (r.paid) return `<li class="cafe__row is-cafe"><div><b>${t('The {name} tower', { name: RIVAL_NAME })}</b><span>${t('Floor {n} of {floors} cleared. Its board will not hand the company over.', { n: r.floor, floors: RIVAL.floors })}</span></div>
+      <button type="button" data-cafe-tower>${t('Go up')}</button></li>`;
+    const can = E.canTakeover(state), price = E.takeoverPrice(state);
+    const text = can ? t('You hold {n} % of the market: its owners will sell', { n: share() })
+      : t('{cafes} cafés, {people} people. You hold {n} % of the market; it sells at {goal} %: {coins} coins more to earn', { cafes: E.format(Math.floor(E.rivalCafes(state))), people: E.format(E.rivalStaff(state)), n: share(), goal: RIVAL.share * 100, coins: E.format(E.coinsToTakeover(state)) });
+    return `<li class="cafe__row is-cafe"><div><b>${t('Buy {name}', { name: RIVAL_NAME })}</b><span>${text}</span></div>
+      <button type="button" data-cafe-takeover${can && state.coins >= price ? '' : ' disabled'}>${t('Buy')} · ${E.format(price)}</button></li>`;
+  }
+  // People and branches: both multiply every income, and a branch needs its people first.
+  function chainRows() {
+    const can = (price) => (state.coins >= price ? '' : ' disabled');
+    const need = E.branchStaff(state), short = state.staff < need;
+    return `<li class="cafe__row"><div><b>${t('Hire a person')}</b><span>${t('{n} hired · +{p} % income each', { n: state.staff, p: STAFF.bonus * 100 })}</span></div>
+      <button type="button" data-cafe-hire${can(E.staffCost(state))}>${t('Hire')} · ${E.format(E.staffCost(state))}</button></li>
+    <li class="cafe__row"><div><b>${t('Open a branch')}</b><span>${t('{n} open · income ×{x} each', { n: state.branches, x: BRANCH.mult })}${short ? ` · ${t('needs {n} people', { n: need })}` : ''}</span></div>
+      <button type="button" data-cafe-branch${short ? ' disabled' : can(E.branchCost(state))}>${t('Open')} · ${E.format(E.branchCost(state))}</button></li>`;
+  }
+
   function shopRows() {
-    const rows = [newCafeRow()];
+    const rows = [newCafeRow(), rivalRow(), chainRows()];
     for (let i = 0; i < METHODS.length; i++) {
       const d = METHODS[i], m = state.methods[i];
       const can = (price) => (state.coins >= price ? '' : ' disabled');
@@ -154,6 +181,8 @@ export function createCafe(root, hooks) {
     rateEl.textContent = perSecond(E.income(state));
     starsEl.hidden = !state.stars;
     if (state.stars) starsEl.textContent = `${starCount(state.stars)} · ${percent(state.stars)}`;
+    rivalEl.textContent = state.rival.bought ? t('{name} is yours', { name: RIVAL_NAME })
+      : t('Market {n} % · {name}: {cafes} cafés', { n: share(), name: RIVAL_NAME, cafes: E.format(Math.floor(E.rivalCafes(state))) });
     put(railEl, tickets.map((i, at) =>
       `<li><button type="button" class="cafe__ticket${at === 0 ? ' is-now' : ''}" data-ticket="${at}"${at === 0 ? ' aria-current="true"' : ''}><b>${t(METHODS[i].name)}</b><span>${E.format(E.orderPay(state, i))}</span></button></li>`).join(''));
     if (!shop.hidden) put(shop, `
@@ -192,6 +221,22 @@ export function createCafe(root, hooks) {
       startOver(E.newCafe(state));
       store(state);
       openShop(false);
+      return;
+    }
+    if (e.target.closest('[data-cafe-tower]')) {
+      hooks.click?.();
+      store(state);
+      location.href = TOWER_PAGE;
+      return;
+    }
+    const chain = e.target.closest('[data-cafe-hire], [data-cafe-branch], [data-cafe-takeover]');
+    if (chain) {
+      if (chain.disabled) return;
+      const ok = chain.matches('[data-cafe-hire]') ? E.hire(state) : chain.matches('[data-cafe-branch]') ? E.openBranch(state) : E.takeover(state);
+      if (!ok) return;
+      hooks.click?.();
+      store(state);
+      draw();
       return;
     }
     const b = e.target.closest('[data-buy]');
@@ -275,6 +320,7 @@ export function createCafe(root, hooks) {
     root.cafeDebug = {
       state: () => state, tickets: () => tickets.map((i) => METHODS[i].id),
       give(coins) { state.coins += coins; draw(); },
+      edit(fn) { fn(state, E); draw(); },          // change the state by hand (people, the rival)
       rate: () => E.income(state), save: () => store(state), erase,
       refill() { fillRail(); draw(); },            // refresh the rail after a purchase made here
       buy(kind, id) { const i = indexOf(id); const ok = kind === 'rig' ? E.buyRig(state, i) : kind === 'unlock' ? E.unlock(state, i) : E.buyStation(state, i); draw(); return ok; },

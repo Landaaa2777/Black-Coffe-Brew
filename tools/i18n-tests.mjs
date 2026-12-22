@@ -16,7 +16,7 @@ const found = new Map();            // English text → where it was found
 const add = (text, from) => { if (!SAME.has(text) && !wordless(text) && !found.has(text)) found.set(text, from); };
 
 // The pages: text between tags, and the attributes that i18n.js translates.
-for (const page of ['index.html', 'kitchen.html']) {
+for (const page of ['index.html', 'kitchen.html', 'tower.html']) {
   const html = read(page).replace(/<!--[\s\S]*?-->|<(script|style|noscript)\b[\s\S]*?<\/\1>/g, '').replace(/&nbsp;/g, ' ');
   const clean = (s) => s.replace(/\s+/g, ' ').trim();
   for (const [, tag, text] of html.matchAll(/<([^>]*)>([^<]*)/g)) {
@@ -74,6 +74,11 @@ for (const [, head] of game.matchAll(/facts:\[(\['Coffee'.+)\]/g)) for (const [,
 for (const [, text] of between(game, 'const PARTS', '\n};').matchAll(/(?:label|verb): ?'([^']+)'/g)) add(text, 'PARTS');
 for (const m of between(game, 'const RIGS', '\n  };').matchAll(/text: '([^']+)'/g)) add(m[1], 'RIGS');
 literals(between(site, 'const states = [', ';')).forEach((s) => add(s, 'main.js'));
+// The tower: its own t(…) calls, the story of each floor and the texts of its panel.
+const tower = read('tower/game.js');
+for (const text of calls(tower, 't')) if (text) add(text, 'tower/game.js');
+literals(between(tower, 'const MEMOS', '];')).forEach((s) => add(s, 'tower/game.js'));
+literals(between(tower, 'const texts = {', '}[mode]')).forEach((s) => add(s, 'tower/game.js'));
 for (const [, text] of cafe.matchAll(/data-cafe-t="([^"]+)"/g)) add(text, 'cafe.js');
 literals(between(game, 'againText = paid', ';')).forEach((s) => add(s, 'game.js'));
 literals(between(cafe, 'const keys =', ';')).forEach((s) => add(s, 'cafe.js'));

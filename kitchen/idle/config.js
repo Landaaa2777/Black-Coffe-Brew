@@ -62,6 +62,35 @@ export const PRESTIGE = {
   bonusPerStar: 0.1,     // each star adds 10 % to all income
 };
 
+// People hired for the café. Each one adds to every income; a new café (prestige) lets them go.
+export const STAFF = {
+  base: 100,             // coins: the first hire
+  growth: 1.3,           // price multiplier per person already hired
+  bonus: 0.01,           // share of income each person adds
+};
+
+// More cafés of the same chain. Each one multiplies every income; a new café (prestige) closes them.
+export const BRANCH = {
+  base: 1e7,             // coins: the first branch
+  growth: 1000,          // price multiplier per branch already open
+  mult: 1.5,             // income multiplier per branch
+  staffEach: 5,          // people the chain needs for each branch, hired before it opens
+};
+
+// The rival chain. It opens cafés at a steady pace (a straight line), so a player whose
+// income multiplies always catches it. Its clock runs with the stations: full speed while
+// playing, at the offline share while away.
+export const RIVAL = {
+  cafes: 5,              // cafés it has when the player starts
+  every: 620,            // s for it to open one more café (cafes / every a second)
+  staffPerCafe: 8,       // people it employs in each café
+  worthPerCafe: 4e7,     // its worth is this × cafés²: 10⁹ coins at the start
+  share: 0.5,            // market share the player needs before the company can be bought
+  price: 0.02,           // the takeover costs this share of the rival's worth, in coins
+  floors: 10,            // floors of its tower; the last one is the CEO's
+  bonus: 1.5,            // income multiplier for good once the company is bought
+};
+
 // One row per method, derived from TIER (a function so the simulator can try other values).
 export function methodsFrom(t) {
   return METHOD_ORDER.map(([id, name, steps, runs], i) => {

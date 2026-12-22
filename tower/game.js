@@ -1,0 +1,1446 @@
+/* ==========================================================================
+   BLACK COFFEE BREW · THE TOWER
+   The fight for the rival company: ten office floors in first person, the
+   corporates of each one, and the CEO at the top. The player throws mugs of
+   coffee and sprays it from the tank on their back.
+
+   The café state is the same save as the kitchen's (kitchen/idle/save.js):
+   the tower opens once the takeover is paid, each floor cleared is saved, and
+   the last one buys the company (economy.js › clearFloor).
+   Numbers: config.js. Models: models/tower/, made with sculta-3d from
+   models/src/tower/. Design: docs/features/tower/.
+
+   It is drawn the way the kitchen is (kitchen/render.js): AgX tone mapping, soft
+   shadows, ambient occlusion (GTAO) and multisampling. The floors are dark: half
+   the ceiling is dead, the rest flickers, and the player carries a lamp.
+   ========================================================================== */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RIVAL } from '../kitchen/idle/config.js';
+import * as E from '../kitchen/idle/economy.js';
+import { restore, store, secondsAway } from '../kitchen/idle/save.js';
+import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD } from './config.js';
+import { createSound } from './sound.js';
+
+const { t } = window.I18N;    // languages (i18n/i18n.js)
+const RIVAL_NAME = 'MegaBrew Corp.';
+const DEV = Boolean(import.meta.env?.DEV);
+
+// What the player finds on each floor: the story, one line at a time.
+const MEMOS = [
+  'Floor 1, reception. A memo on the desk: visitors who ask about the additive are to be shown out.',
+  'Floor 2, sales. The targets on the wall: sell more cups, whatever is in them.',
+  'Floor 3, marketing. A slogan in review: it only tastes like more.',
+  'Floor 4, accounts. The bribes are booked as tasting events.',
+  'Floor 5, legal. A folder of complaints from sick customers, every one settled in silence.',
+  'Floor 6, purchasing. The beans are the cheapest on the market; the additive hides it.',
+  'Floor 7, the lab. The report is clear: the additive causes cancer. It is stamped: do not share.',
+  'Floor 8, compliance. The inspectors were paid. The receipts are still here.',
+  'Floor 9, the board. They all signed: keep selling.',
+  'Floor 10, the CEO. He has not slept in years, and he has had far too much coffee.',
+];
+
+const root = document.querySelector('[data-tower]');
+const $ = (name) => root.querySelector(`[data-tower-${name}]`);
+const canvas = $('canvas'), panel = $('panel'), hud = $('hud'), fade = $('fade');
+const titleEl = $('title'), storyEl = $('story'), goEl = $('go'), leaveEl = $('leave'), statusEl = $('status');
+const floorEl = $('floor'), leftEl = $('left'), hpEl = $('hp'), tankEl = $('tank'), hurtEl = $('hurt');
+const bossEl = $('boss'), bossHpEl = $('boss-hp'), memoEl = $('memo'), hintEl = $('hint');
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const mix = ([a, b], k) => a + (b - a) * k;
+const sound = createSound();
+const HW = ROOM.w / 2, HD = ROOM.d / 2;
+const COFFEE = new THREE.Color(0x2e1a0c), TOXIC = new THREE.Color(0x58c81a);
+
+/* ---- The save -------------------------------------------------------------- */
+const saved = restore();
+const params = new URLSearchParams(location.search);
+// In development, ?floor=7 opens that floor to try it: nothing is saved.
+const practice = DEV && params.has('floor');
+let state = saved?.state ?? E.newState();
+if (practice) {
+  state = E.newState();
+  state.rival.paid = true;
+  state.rival.floor = clamp(Math.floor(Number(params.get('floor')) || 1), 1, RIVAL.floors) - 1;
+}
+// The stations keep brewing while the player is in the tower, at the pace of time away.
+let paidUntil = saved?.savedAt || Date.now();
+function keep() {
+  if (practice) return;
+  E.away(state, secondsAway(paidUntil));
+  paidUntil = Date.now();
+  store(state);
+}
+
+/* ---- Renderer, the street outside and the office ---------------------------- */
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = MOOD.exposure;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 400);
+camera.rotation.order = 'YXZ';
+
+// Something for the steel, the brass and the glass to reflect.
+const reflections = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+
+const street = new THREE.Scene();
+street.background = new THREE.Color(0x1b1530);
+street.fog = new THREE.Fog(0x1b1530, 110, 300);
+street.environment = reflections;
+street.environmentIntensity = 0.5;
+street.add(new THREE.HemisphereLight(0x9c92dc, 0x2a1c2c, 7));
+const moon = new THREE.DirectionalLight(0xffd9a8, 12);
+moon.position.set(-30, 60, 40);
+street.add(moon);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: 0x2a2230, roughness: 0.55 }));
+ground.rotation.x = -Math.PI / 2;
+street.add(ground);
+
+const office = new THREE.Scene();
+office.environment = reflections;
+office.background = new THREE.Color(0x05060a);
+office.fog = new THREE.FogExp2(0x05060a, MOOD.fog[0]);
+const hemi = new THREE.HemisphereLight(0x8f9bb5, 0x2a211b, MOOD.ambient[0]);
+office.add(hemi);
+
+// The picture goes through the same passes as the kitchen's: the scene into a
+// multisampled half-float target, ambient occlusion over it, then tone mapping.
+// What a machine cannot afford is taken away one step at a time (quality.tier):
+// 0 everything · 1 no occlusion · 2 no shadows either, fewer pixels · 3 no multisampling.
+const QUALITY_KEY = 'black-coffee-brew.tower-quality';
+const quality = { tier: 0, ratio: MOOD.pixelRatio, ao: true, shadows: true, frames: 0, spent: 0 };
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+composer.renderTarget1.samples = 0;       // the scene is always drawn into the other one (see draw)
+const scenePass = new RenderPass(office, camera);
+const aoPass = new GTAOPass(office, camera, 1, 1);
+aoPass.blendIntensity = 0.83;
+aoPass.updateGtaoMaterial({ radius: 0.4, distanceExponent: 1.65, thickness: 0.6, scale: 1.3, samples: 8, screenSpaceRadius: false });
+aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 3, radiusExponent: 1, rings: 2, samples: 8 });
+composer.addPass(scenePass);
+composer.addPass(aoPass);
+composer.addPass(new OutputPass());
+function draw(scene) {
+  scenePass.scene = scene;
+  aoPass.scene = scene;
+  aoPass.enabled = quality.ao && scene === office;      // the street is too big for it
+  // With the occlusion off the two targets would trade places every frame.
+  composer.writeBuffer = composer.renderTarget1;
+  composer.readBuffer = composer.renderTarget2;
+  composer.render();
+}
+function resize() {
+  const w = root.clientWidth || 1, h = root.clientHeight || 1;
+  const ratio = Math.min(window.devicePixelRatio || 1, quality.ratio);
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(w, h, false);
+  composer.setPixelRatio(ratio);
+  composer.setSize(w, h);
+  aoPass.setSize(Math.ceil(w * ratio / 2), Math.ceil(h * ratio / 2));   // the occlusion at half the size, as in the kitchen
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+function setTier(tier) {
+  quality.tier = clamp(Math.floor(Number(tier)) || 0, 0, 3);
+  quality.ao = quality.tier < 1;
+  quality.shadows = quality.tier < 2;
+  quality.ratio = quality.tier < 2 ? MOOD.pixelRatio : 1;
+  renderer.shadowMap.enabled = quality.shadows;
+  for (const r of rows) r.light.castShadow = quality.shadows;
+  const samples = quality.tier < 3 ? 4 : 0;
+  if (composer.renderTarget2.samples !== samples) { composer.renderTarget2.samples = samples; composer.renderTarget2.dispose(); }
+  resize();
+}
+// A machine that cannot keep up goes down one step, and remembers it for the next visit.
+// tower.html?quality=0 asks for everything again.
+function measure(seconds) {
+  if (mode !== 'play' || seconds > 0.25) return;
+  quality.frames++; quality.spent += seconds;
+  if (quality.frames < 120) return;
+  const slow = quality.spent / quality.frames > MOOD.slowFrame;
+  quality.frames = 0; quality.spent = 0;
+  if (slow) degrade();
+}
+function degrade() {
+  if (quality.tier >= 3) return;
+  setTier(quality.tier + 1);
+  try { localStorage.setItem(QUALITY_KEY, String(quality.tier)); } catch { /* private mode: it is measured again next time */ }
+}
+
+// Textures are painted on a canvas: carpet tiles, wall panels with their grime, ceiling
+// tiles, the city through the windows.
+function paint(w, h, fn, rx = 1, ry = 1) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h, seeded(w * 31 + h));
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(rx, ry);
+  tex.anisotropy = 8;
+  return tex;
+}
+const carpetTex = paint(256, 256, (g, w, h, rand) => {
+  g.fillStyle = '#b9b9b9'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 9000; k++) {
+    const v = 120 + Math.floor(rand() * 110);
+    g.fillStyle = `rgba(${v},${v},${v},0.5)`;
+    g.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1 + rand() * 2);
+  }
+  g.strokeStyle = 'rgba(20,20,20,0.55)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h);
+}, ROOM.w, ROOM.d);
+const wallPaint = (g, w, h, rand) => {
+  g.fillStyle = '#a39c90'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#6a635a'; g.fillRect(0, h * 0.68, w, h * 0.32);          // the lower panelling
+  g.fillStyle = '#3d3832'; g.fillRect(0, h * 0.67, w, 6); g.fillRect(0, h - 14, w, 14);
+  g.fillStyle = 'rgba(0,0,0,0.25)';
+  for (const x of [0, w / 2]) g.fillRect(x, 0, 3, h);
+  for (let k = 0; k < 16; k++) {                                           // what ran down from the ceiling
+    const x = rand() * w, len = 60 + rand() * 300, wide = 2 + rand() * 7;
+    const drip = g.createLinearGradient(0, 0, 0, len);
+    drip.addColorStop(0, 'rgba(30,22,14,0.3)'); drip.addColorStop(1, 'rgba(30,22,14,0)');
+    g.fillStyle = drip; g.fillRect(x, 0, wide, len);
+  }
+  const grime = g.createLinearGradient(0, 0, 0, h);
+  grime.addColorStop(0, 'rgba(0,0,0,0.3)'); grime.addColorStop(0.25, 'rgba(0,0,0,0)');
+  grime.addColorStop(0.7, 'rgba(0,0,0,0.05)'); grime.addColorStop(1, 'rgba(0,0,0,0.5)');
+  g.fillStyle = grime; g.fillRect(0, 0, w, h);
+};
+// Eight tiles by eight (0.6 m each), so that the leaks do not line up.
+const ceilingTex = paint(1024, 1024, (g, w, h, rand) => {
+  g.fillStyle = '#8d8982'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 30000; k++) { g.fillStyle = 'rgba(40,38,34,0.35)'; g.fillRect(rand() * w, rand() * h, 1.5, 1.5); }
+  for (let k = 0; k < 5; k++) {                                            // leaks
+    const x = rand() * w, y = rand() * h, r = 50 + rand() * 90;
+    const leak = g.createRadialGradient(x, y, 5, x, y, r);
+    leak.addColorStop(0, 'rgba(70,45,15,0.5)'); leak.addColorStop(0.8, 'rgba(70,45,15,0.25)'); leak.addColorStop(1, 'rgba(70,45,15,0)');
+    g.fillStyle = leak; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  g.strokeStyle = '#2b2925'; g.lineWidth = 4;
+  for (let k = 0; k < 8; k++) for (let j = 0; j < 8; j++) g.strokeRect(k * w / 8, j * h / 8, w / 8, h / 8);
+}, ROOM.w / 4.8, ROOM.d / 4.8);
+const cityTex = paint(512, 256, (g, w, h, rand) => {
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#080d1a'); sky.addColorStop(1, '#22304f');
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w;) {
+    const bw = 24 + rand() * 50, bh = 50 + rand() * 170;
+    g.fillStyle = '#05070d'; g.fillRect(x, h - bh, bw, bh);
+    for (let y = h - bh + 6; y < h - 6; y += 9) for (let wx = x + 4; wx < x + bw - 5; wx += 8) {
+      if (rand() < 0.22) { g.fillStyle = rand() < 0.85 ? 'rgba(236,196,110,0.8)' : 'rgba(120,200,90,0.8)'; g.fillRect(wx, y, 4, 5); }
+    }
+    x += bw + 2;
+  }
+  g.strokeStyle = 'rgba(190,210,255,0.16)'; g.lineWidth = 1;                // rain on the glass
+  for (let k = 0; k < 260; k++) { const x = rand() * w, y = rand() * h, l = 8 + rand() * 26; g.beginPath(); g.moveTo(x, y); g.lineTo(x - l * 0.18, y + l); g.stroke(); }
+});
+
+const carpet = new THREE.MeshStandardMaterial({ map: carpetTex, roughness: 0.95 });
+const wallLong = new THREE.MeshStandardMaterial({ map: paint(512, 512, wallPaint, ROOM.d / 3, 1), roughness: 0.85 });
+const wallShort = new THREE.MeshStandardMaterial({ map: paint(512, 512, wallPaint, ROOM.w / 3, 1), roughness: 0.85 });
+const ceilingMat = new THREE.MeshStandardMaterial({ map: ceilingTex, roughness: 0.95 });
+// Everything solid throws a shadow and takes one, as the kitchen's things do.
+const shade = (o) => { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
+const box = (w, h, d, mat, x, y, z, parent = office) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+};
+box(ROOM.w, 0.2, ROOM.d, carpet, 0, -0.1, 0);
+box(ROOM.w, 0.2, ROOM.d, ceilingMat, 0, ROOM.h + 0.1, 0);
+box(ROOM.w, ROOM.h, 0.2, wallShort, 0, ROOM.h / 2, -HD - 0.1);
+box(ROOM.w, ROOM.h, 0.2, wallShort, 0, ROOM.h / 2, HD + 0.1);
+box(0.2, ROOM.h, ROOM.d, wallLong, -HW - 0.1, ROOM.h / 2, 0);
+box(0.2, ROOM.h, ROOM.d, wallLong, HW + 0.1, ROOM.h / 2, 0);
+// Windows on both sides (the city at night, in the rain) and the light panels of the
+// ceiling: a row of three every five metres, and one lamp for each row.
+const windowMat = new THREE.MeshBasicMaterial({ map: cityTex });
+const frameMat = new THREE.MeshStandardMaterial({ color: 0x1b1a1c, roughness: 0.5, metalness: 0.6 });
+const PANEL_ON = new THREE.Color(1.9, 1.75, 1.45), PANEL_RED = new THREE.Color(2.2, 0.5, 0.3), PANEL_OFF = new THREE.Color(0x15140f);
+const rows = [];          // { panels: [{ mat, x, lit }], light, power, flickers, phase }
+for (let z = -HD + 3; z < HD; z += 5) {
+  for (const side of [-1, 1]) {
+    box(0.05, 1.5, 3.4, windowMat, side * (HW - 0.04), 1.9, z);
+    box(0.03, 1.66, 3.56, frameMat, side * (HW - 0.015), 1.9, z);
+    box(0.08, 1.5, 0.06, frameMat, side * (HW - 0.05), 1.9, z);
+  }
+  const light = new THREE.SpotLight(0xfff0d8, 0, 13, 1.15, 0.9, 2);
+  light.position.set(0, ROOM.h - 0.06, z);
+  light.target.position.set(0, 0, z);
+  light.castShadow = true;
+  light.shadow.mapSize.set(512, 512);
+  light.shadow.camera.near = 0.3; light.shadow.camera.far = 5;
+  light.shadow.bias = -0.002; light.shadow.normalBias = 0.03;
+  office.add(light, light.target);
+  const panels = [-5, 0, 5].map((x) => {
+    const mat = new THREE.MeshBasicMaterial({ color: PANEL_ON });
+    box(1.6, 0.04, 0.9, mat, x, ROOM.h - 0.02, z).receiveShadow = false;
+    return { mat, x, lit: true };
+  });
+  rows.push({ panels, light, power: 0, flickers: false, phase: z * 1.7 });
+}
+{
+  let stored = null;
+  try { stored = localStorage.getItem(QUALITY_KEY); } catch { /* private mode */ }
+  if (params.has('quality')) { stored = params.get('quality'); try { localStorage.setItem(QUALITY_KEY, stored); } catch { /* private mode */ } }
+  setTier(stored);
+}
+// The lamp on the player's head: what the dead panels leave dark, it shows.
+const torch = new THREE.SpotLight(0xfff4e0, MOOD.torch, 28, 0.44, 0.7, 1);
+torch.position.set(0, 0.1, -0.1);
+torch.target.position.set(0, 0.02, -6);
+camera.add(torch, torch.target);
+// The alarm lamp by the lift, lit from the floor where security comes up.
+const beaconMat = new THREE.MeshStandardMaterial({ color: 0x40100c, emissive: 0xff2010, emissiveIntensity: 0 });
+const beaconMesh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), beaconMat);
+beaconMesh.position.set(1.75, 2.75, -HD + 0.62);
+const beacon = new THREE.PointLight(0xff2a12, 0, 12, 1.4);
+beacon.position.set(1.75, 2.6, -HD + 1.1);
+office.add(beaconMesh, beacon);
+// The company on its own walls.
+const posterTex = paint(256, 384, (g, w, h, rand) => {
+  g.fillStyle = '#3a0d0b'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#e3b765';
+  g.fillRect(84, 150, 88, 96); g.fillRect(74, 246, 108, 10);               // the cup
+  g.lineWidth = 12; g.strokeStyle = '#e3b765'; g.beginPath(); g.arc(178, 196, 26, -1.2, 1.2); g.stroke();
+  g.fillStyle = '#58c81a'; g.fillRect(92, 158, 72, 14);                    // and what is in it
+  g.fillStyle = '#e3b765'; g.font = '900 44px Georgia, serif'; g.textAlign = 'center';
+  g.fillText(RIVAL_NAME.split(' ')[0], w / 2, 96);
+  for (let k = 0; k < 7; k++) {
+    const x = rand() * w, len = 80 + rand() * 260;
+    const drip = g.createLinearGradient(0, 0, 0, len);
+    drip.addColorStop(0, 'rgba(10,6,4,0.55)'); drip.addColorStop(1, 'rgba(10,6,4,0)');
+    g.fillStyle = drip; g.fillRect(x, 0, 4 + rand() * 9, len);
+  }
+});
+const posterMat = new THREE.MeshStandardMaterial({ map: posterTex, roughness: 0.6 });
+for (const [x, z, turn] of [[-5.5, HD - 0.01, Math.PI], [5.5, HD - 0.01, Math.PI], [-5.5, -HD + 0.01, 0], [5.5, -HD + 0.01, 0]]) {
+  const poster = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.8), posterMat);
+  poster.position.set(x, 1.85, z);
+  poster.rotation.y = turn;
+  poster.receiveShadow = true;
+  office.add(poster);
+}
+// The floor number over the lift, drawn on a canvas.
+const plate = document.createElement('canvas');
+plate.width = 256; plate.height = 128;
+const plateTex = new THREE.CanvasTexture(plate);
+plateTex.colorSpace = THREE.SRGBColorSpace;
+const plateMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.6), new THREE.MeshBasicMaterial({ map: plateTex }));
+plateMesh.position.set(0, 3.02, -HD + 0.52);
+office.add(plateMesh);
+function drawPlate(n) {
+  const g = plate.getContext('2d');
+  g.fillStyle = '#120b07'; g.fillRect(0, 0, 256, 128);
+  g.fillStyle = '#e3b765'; g.font = '900 96px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(String(n), 128, 68);
+  plateTex.needsUpdate = true;
+}
+const level = new THREE.Group();      // what changes from floor to floor
+office.add(level);
+
+// The light of one floor: the higher, the more panels are dead and the more rows flicker.
+const storm = { next: 0, flash: 0, ambient: MOOD.ambient[0], beacon: 0, panel: PANEL_ON };
+const holeMat = new THREE.MeshBasicMaterial({ color: 0x020202 });
+const cableMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.6 });
+function dress(n, mood, rand) {
+  const top = n === RIVAL.floors;
+  const fogColor = new THREE.Color(0x05060a).lerp(new THREE.Color(top ? 0x140404 : 0x040a05), mood);
+  office.background.copy(fogColor);
+  office.fog.color.copy(fogColor);
+  office.fog.density = mix(MOOD.fog, mood);
+  office.environmentIntensity = mix(MOOD.reflections, mood);
+  storm.ambient = mix(MOOD.ambient, mood);
+  storm.beacon = n >= GUARD.from ? 14 : 0;
+  storm.next = time + 3 + rand() * 6;
+  storm.flash = 0;
+  storm.panel = top ? PANEL_RED : PANEL_ON;
+  carpet.color.setHex(0x59636f).lerp(new THREE.Color(0x4a1512), mood);
+  for (const m of [wallLong, wallShort]) m.color.setHex(0xffffff).lerp(new THREE.Color(top ? 0x8a5a55 : 0x7d8a78), mood);
+  // The CEO keeps his lights on, and red. Below him the ceiling dies floor by floor.
+  const lampColor = top ? new THREE.Color(0xff6a48) : new THREE.Color(0xfff0d8).lerp(new THREE.Color(0xc9e6b4), mood);
+  rows.forEach((r, k) => {
+    let x = 0, lit = 0;
+    for (const p of r.panels) {
+      p.lit = top || rand() >= mix(MOOD.deadPanels, mood);
+      if (p.lit) { x += p.x; lit++; }
+    }
+    // The row by the lift never dies whole: the way out can always be seen.
+    if (!lit && k === 0) { r.panels[1].lit = true; lit = 1; x = 0; }
+    r.flickers = lit > 0 && rand() < (top ? 0.4 : mix(MOOD.flicker, mood));
+    r.power = MOOD.lamp * lit * (top ? 0.7 : 1);
+    r.light.color.copy(lampColor);
+    r.light.visible = lit > 0;
+    if (lit) { r.light.position.x = x / lit; r.light.target.position.x = x / lit; }
+    // Where a panel is dead, sometimes the tile beside it is gone and its cables hang.
+    for (const p of r.panels) {
+      if (p.lit || rand() > 0.45) continue;
+      const hx = p.x + (rand() < 0.5 ? -1.5 : 1.5), hz = r.light.position.z + (rand() - 0.5);
+      box(1.2, 0.02, 1.2, holeMat, hx, ROOM.h - 0.005, hz, level).receiveShadow = false;
+      for (let c = 0; c < 2; c++) {
+        const len = 0.35 + rand() * 0.9;
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, len, 5), cableMat);
+        cable.position.set(hx + (rand() - 0.5) * 0.8, ROOM.h - len / 2, hz + (rand() - 0.5) * 0.8);
+        cable.rotation.z = (rand() - 0.5) * 0.3;
+        cable.castShadow = true;
+        level.add(cable);
+      }
+    }
+  });
+}
+// Lightning through the windows, the flicker of the dying rows, the turn of the alarm.
+function ambience(dt) {
+  if (time > storm.next) {
+    storm.next = time + mix(MOOD.lightning, Math.random());
+    storm.flash = 1;
+    sound.thunder();
+  }
+  storm.flash *= Math.exp(-4 * dt);
+  const flash = storm.flash > 0.02 ? storm.flash * (0.55 + 0.45 * Math.sin(time * 50)) : 0;
+  hemi.intensity = storm.ambient + flash * MOOD.lightningPower;
+  windowMat.color.setScalar(1 + flash * 7);
+  for (const r of rows) {
+    let k = 1;
+    if (r.flickers) {
+      const n = Math.sin(time * 13 + r.phase) + Math.sin(time * 37 + r.phase * 2.3);
+      k = Math.sin(time * 0.7 + r.phase) > 0.8 ? 0 : n > -0.7 ? 1 : 0.08;
+    }
+    r.light.intensity = r.power * k;
+    for (const p of r.panels) p.mat.color.copy(p.lit ? storm.panel : PANEL_OFF).multiplyScalar(p.lit ? 0.1 + 0.9 * k : 1);
+  }
+  const turn = 0.5 + 0.5 * Math.sin(time * 5);
+  beacon.intensity = storm.beacon * turn;
+  beaconMat.emissiveIntensity = storm.beacon ? 0.3 + 3 * turn : 0;
+}
+
+/* ---- Models ----------------------------------------------------------------- */
+const models = {};
+const loader = new GLTFLoader();
+const load = (name) => loader.loadAsync(new URL(`models/tower/${name}.glb`, document.baseURI).href).then((g) => { models[name] = g.scene; });
+
+// A copy of a character with its own materials (they stain) and its limbs hung from a
+// pivot at their top, so they swing from the shoulder and the hip.
+function rig(model) {
+  const body = model.clone(true);
+  const own = new Map();
+  body.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!own.has(o.material)) own.set(o.material, o.material.clone());
+    o.material = own.get(o.material);
+  });
+  shade(body);
+  body.updateMatrixWorld(true);
+  const parts = {};
+  for (const name of ['arm_l', 'arm_r', 'leg_l', 'leg_r', 'head', 'body', 'eyes']) {
+    const node = body.getObjectByName(name);
+    if (!node) continue;
+    if (!/arm|leg/.test(name)) { parts[name] = node; continue; }
+    const size = new THREE.Box3().setFromObject(node);
+    const pivot = new THREE.Group();
+    pivot.position.set((size.min.x + size.max.x) / 2, size.max.y, (size.min.z + size.max.z) / 2);
+    body.add(pivot);
+    pivot.attach(node);
+    parts[name] = pivot;
+  }
+  const holder = new THREE.Group();      // turns to face; the body inside leans and falls
+  holder.add(body);
+  const stains = [...own.values()].filter((m) => !m.emissive || m.emissive.getHex() === 0).map((m) => ({ m, base: m.color.clone() }));
+  const eyes = [...own.values()].find((m) => /_eyes$/.test(m.name)) ?? null;
+  return { holder, body, parts, stains, eyes };
+}
+
+// Two mugs to copy: the player's coffee, and the green one of the corporates.
+let goodMug, toxicMug;
+function mugs() {
+  goodMug = models.mug.clone(true);
+  toxicMug = models.mug.clone(true);
+  toxicMug.traverse((o) => {
+    if (!o.isMesh || o.material.name !== 'coffee') return;
+    o.material = o.material.clone();
+    o.material.color.copy(TOXIC);
+    o.material.emissive = TOXIC.clone().multiplyScalar(0.6);
+  });
+  for (const m of [goodMug, toxicMug]) m.scale.setScalar(1.7);
+}
+
+/* ---- The lift ---------------------------------------------------------------- */
+let lift = null;       // { doorL, doorR, lampMat, open: 0 to 1 }
+function buildLift() {
+  const model = models.elevator.clone(true);
+  model.position.set(0, 0, -HD + 0.25);
+  office.add(shade(model));
+  const lampNode = model.getObjectByName('lamp');
+  let lampMat = null;
+  lampNode.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); lampMat = o.material; } });
+  lift = { doorL: model.getObjectByName('door_l'), doorR: model.getObjectByName('door_r'), lampMat, open: 0, x0: 0 };
+  lift.xL = lift.doorL.position.x;
+  lift.xR = lift.doorR.position.x;
+}
+function liftLamp(green) {
+  const c = green ? 0x2fd35a : 0xe2180c;
+  lift.lampMat.color.setHex(c);
+  lift.lampMat.emissive.setHex(c);
+}
+
+/* ---- The world of one floor --------------------------------------------------- */
+let mode = 'loading';     // loading, locked, intro, play, dead, lift (between floors), won
+let floor = 1;
+let noLock = false;       // tests play without the mouse lock
+const keys = new Set();
+const player = { x: 0, z: 0, yaw: 0, pitch: 0, hp: PLAYER.hp, tank: JET.tank, cool: 0, spraying: false, kx: 0, kz: 0, hurt: 0 };
+let desks = [];           // { x, z, hx, hz }
+let enemies = [];
+let shots = [];           // mugs in the air
+let pickups = [];
+let props = [];           // what stands on the floor and on the desks, and falls
+let clearedAt = 0, wonAt = 0, time = 0;
+let shake = 0;            // of the camera, after something heavy lands
+let hintUntil = 0;        // a hint that goes away by itself
+const stats = { knocked: 0, thrown: 0, chairHits: 0 };   // of this floor, for the tests
+
+// The same floor is laid out the same way every time.
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Keeps a circle inside the room and out of the desks.
+function pushOut(p, r, throughDesks = false) {
+  p.x = clamp(p.x, -HW + r, HW - r);
+  p.z = clamp(p.z, -HD + r, HD - r);
+  if (throughDesks) return;
+  for (const d of desks) {
+    const nx = clamp(p.x, d.x - d.hx, d.x + d.hx), nz = clamp(p.z, d.z - d.hz, d.z + d.hz);
+    const dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) continue;
+    if (d2 > 1e-8) {
+      const l = Math.sqrt(d2);
+      p.x = nx + dx / l * r; p.z = nz + dz / l * r;
+    } else if (d.hx - Math.abs(p.x - d.x) < d.hz - Math.abs(p.z - d.z)) p.x = d.x + (p.x < d.x ? -1 : 1) * (d.hx + r);
+    else p.z = d.z + (p.z < d.z ? -1 : 1) * (d.hz + r);
+  }
+}
+const inDesk = (x, z, r) => desks.some((d) => Math.abs(x - d.x) < d.hx + r && Math.abs(z - d.z) < d.hz + r);
+
+/* ---- What falls: chairs, plants, dispensers, monitors, papers -------------------- */
+// r: how wide it is to walk into. lie: how high its middle rests once it is down.
+const KINDS = {
+  chair: { r: 0.3, lie: 0.26 }, plant: { r: 0.22, lie: 0.17 }, cooler: { r: 0.24, lie: 0.17 },
+  monitor: { r: 0.2, lie: 0.03 }, papers: { r: 0.16, lie: 0 },
+};
+const HALF = Math.PI / 2;
+const stackGeo = new THREE.BoxGeometry(0.3, 0.035, 0.22);
+const paperMat = new THREE.MeshStandardMaterial({ color: 0xe9e5d8, roughness: 0.9, side: THREE.DoubleSide });
+const tiltQ = new THREE.Quaternion(), yawQ = new THREE.Quaternion(), tiltAxis = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+
+function place(p) {
+  tiltAxis.set(p.ax, 0, p.az);
+  tiltQ.setFromAxisAngle(tiltAxis, p.tilt);
+  yawQ.setFromAxisAngle(UP, p.yaw);
+  p.mesh.quaternion.copy(tiltQ).multiply(yawQ);
+  p.mesh.position.set(p.x, p.y + Math.abs(Math.sin(p.tilt)) * p.lie, p.z);
+}
+// base: the height it rests at (the top of a desk, or 0). down: already on its side.
+function addProp(kind, x, z, yaw, base = 0, down = false) {
+  const mesh = kind === 'papers' ? new THREE.Mesh(stackGeo, paperMat) : models[kind].clone(true);
+  const p = { kind, mesh: shade(mesh), ...KINDS[kind], x, y: base, z, base, yaw, vx: 0, vy: 0, vz: 0, tilt: 0, ax: Math.cos(yaw), az: -Math.sin(yaw), down, air: false, held: null, thrown: 0, wait: 0, gone: false };
+  if (down) { p.tilt = HALF; p.ax = Math.cos(yaw * 3); p.az = Math.sin(yaw * 3); }
+  level.add(mesh);
+  place(p);
+  props.push(p);
+  return p;
+}
+// Something walked into it, towards (dx, dz), at `force` m/s.
+function knock(p, dx, dz, force) {
+  if (p.held || p.gone || p.wait > 0) return;
+  const l = Math.hypot(dx, dz) || 1;
+  dx /= l; dz /= l;
+  p.wait = PROP.again;
+  if (p.kind === 'papers') {
+    p.gone = true;
+    level.remove(p.mesh);
+    for (let k = 0; k < PROP.sheets; k++) sheet(p.x, p.y + 0.05, p.z, dx * force * 0.5 + (Math.random() - 0.5) * 2.5, 1.5 + Math.random() * 2.5, dz * force * 0.5 + (Math.random() - 0.5) * 2.5);
+    stats.knocked++;
+    sound.paper();
+    return;
+  }
+  p.vx += dx * force; p.vz += dz * force;
+  p.vy = Math.max(p.vy, force * (p.down ? 0.15 : 0.4));
+  p.base = 0;
+  if (p.down) return;
+  p.down = true;
+  stats.knocked++;
+  sound.crash();
+  // It tips over the way it was pushed; a monitor only on its face or its back.
+  if (p.kind === 'monitor') { const back = -p.az * dx + p.ax * dz < 0; if (back) { p.ax = -p.ax; p.az = -p.az; } }
+  else { p.ax = dz; p.az = -dx; }
+}
+// Whoever walks sends flying what they walk into, and sweeps the desks they brush.
+function trample(who, [lo, hi]) {
+  for (const p of props) {
+    if (p.held || p.gone || p.wait > 0 || p.thrown || p.y > who.h) continue;
+    const dx = p.x - who.x, dz = p.z - who.z;
+    if (Math.hypot(dx, dz) > who.r + p.r + (p.y > 0.5 ? who.sweep : 0)) continue;
+    knock(p, dx + (Math.random() - 0.5) * 0.5, dz + (Math.random() - 0.5) * 0.5, (lo + Math.random() * (hi - lo)) * (p.down ? 0.5 : 1));
+  }
+  for (const s of sheets) {
+    if (!s.on || !s.flat || Math.hypot(s.x - who.x, s.z - who.z) > who.r + 0.1) continue;
+    s.flat = false;
+    s.vx = (s.x - who.x) * 3 + (Math.random() - 0.5) * 2; s.vz = (s.z - who.z) * 3 + (Math.random() - 0.5) * 2;
+    s.vy = 1 + Math.random() * 1.6;
+  }
+}
+function moveProps(dt) {
+  for (const p of props) {
+    if (p.gone) continue;
+    p.wait -= dt;
+    if (p.held) {
+      // Over the head of whoever picked it up, legs in the air.
+      p.x = p.held.x; p.z = p.held.z; p.y = p.held.h + 0.1; p.tilt = Math.PI;
+      place(p);
+      continue;
+    }
+    const lying = Math.round((p.tilt - HALF) / Math.PI) * Math.PI + HALF;
+    if (p.y <= p.base + 1e-3 && p.vy <= 0 && Math.abs(p.vx) + Math.abs(p.vz) < 0.05 && (!p.down || Math.abs(p.tilt - lying) < 1e-3)) continue;
+    p.vy -= PROP.gravity * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    if (p.air) p.tilt += 9 * dt;
+    else if (p.down) p.tilt += clamp(lying - p.tilt, -7 * dt, 7 * dt);
+    if (p.y <= p.base) {
+      p.y = p.base;
+      if (p.vy < -3) { sound.thud(); p.vy *= -0.25; } else p.vy = 0;
+      const drag = Math.exp(-6 * dt);
+      p.vx *= drag; p.vz *= drag;
+      p.thrown = 0; p.air = false;
+    }
+    if (Math.abs(p.x) > HW - p.r) { p.x = Math.sign(p.x) * (HW - p.r); p.vx *= -0.4; }
+    if (Math.abs(p.z) > HD - p.r) { p.z = Math.sign(p.z) * (HD - p.r); p.vz *= -0.4; }
+    if (p.base === 0 && p.y < 0.6) pushOut(p, p.r * 0.8);
+    if (p.thrown && p.y > 0.2 && p.y < 2.1 && Math.hypot(player.x - p.x, player.z - p.z) < PLAYER.radius + 0.4) {
+      hurtPlayer(p.thrown, p.x - p.vx, p.z - p.vz, CHAIR.knock);
+      p.thrown = 0;
+      p.vx *= -0.3; p.vz *= -0.3;
+      stats.chairHits++;
+      shake = Math.max(shake, 0.6);
+      sound.crash();
+    }
+    place(p);
+  }
+}
+
+// Loose sheets of paper: they come out of a stack that was hit, drift down, and lie
+// there until someone walks through them.
+const SHEETS = 110;
+const sheetMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.21, 0.297), paperMat, SHEETS);
+sheetMesh.frustumCulled = false;
+sheetMesh.receiveShadow = true;
+office.add(sheetMesh);
+const sheets = Array.from({ length: SHEETS }, () => ({ on: false, flat: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, turn: 0, flip: 0, sway: 0 }));
+let sheetAt = 0;
+const sheetEuler = new THREE.Euler(0, 0, 0, 'YXZ'), sheetQ = new THREE.Quaternion(), sheetPos = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
+function sheet(x, y, z, vx = 0, vy = 0, vz = 0, flat = false) {
+  const s = sheets[sheetAt++ % SHEETS];
+  Object.assign(s, { on: true, flat, x, y, z, vx, vy, vz, turn: Math.random() * 6.3, flip: Math.random() * 6.3, sway: Math.random() * 6.3 });
+}
+function moveSheets(dt) {
+  sheets.forEach((s, k) => {
+    if (s.on && !s.flat) {
+      s.vy = Math.max(s.vy - 6 * dt, -1.1);
+      const drag = Math.exp(-1.6 * dt);
+      s.vx *= drag; s.vz *= drag;
+      s.x = clamp(s.x + (s.vx + Math.sin(time * 5 + s.sway) * 0.6) * dt, -HW + 0.2, HW - 0.2);
+      s.z = clamp(s.z + (s.vz + Math.cos(time * 4 + s.sway) * 0.6) * dt, -HD + 0.2, HD - 0.2);
+      s.y += s.vy * dt;
+      s.flip += 6 * dt;
+      const rest = (inDesk(s.x, s.z, 0) && s.y > 0.5 ? 0.785 : 0.012) + k * 0.0004;
+      if (s.y <= rest && s.vy < 0) { s.y = rest; s.flat = true; }
+    }
+    sheetPos.set(s.x, s.on ? s.y : -50, s.z);
+    sheetEuler.set(s.flat ? -HALF : -HALF + Math.sin(s.flip) * 1.1, s.turn, s.flat ? 0 : Math.cos(s.flip) * 0.6);
+    sheetMesh.setMatrixAt(k, dropMatrix.compose(sheetPos, sheetQ.setFromEuler(sheetEuler), ONE));
+  });
+  sheetMesh.instanceMatrix.needsUpdate = true;
+}
+
+// What the coffee leaves on the carpet: it stays for the rest of the floor.
+const STAINS = 56;
+const stainGeo = new THREE.CircleGeometry(0.5, 18);
+const stains = Array.from({ length: STAINS }, () => {
+  const m = new THREE.Mesh(stainGeo, new THREE.MeshStandardMaterial({ color: COFFEE, roughness: 0.08, transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.x = -HALF;
+  m.visible = false;
+  m.receiveShadow = true;
+  office.add(m);
+  return m;
+});
+let stainAt = 0;
+function stain(x, z, color, size = 1) {
+  const k = stainAt++ % STAINS, m = stains[k];
+  m.material.color.copy(color);
+  m.material.emissive.copy(color === TOXIC ? TOXIC : COFFEE).multiplyScalar(color === TOXIC ? 0.35 : 0);
+  m.position.set(clamp(x, -HW + 0.4, HW - 0.4), 0.004 + k * 0.0002, clamp(z, -HD + 0.4, HD - 0.4));
+  m.rotation.z = Math.random() * 6.3;
+  m.scale.set(size * (0.7 + Math.random() * 0.6), size * (0.7 + Math.random() * 0.6), 1);
+  m.visible = true;
+}
+
+function spawnSuit(rand, ranged, x, z, chairs = false) {
+  const r = rig(models.suit);
+  const e = {
+    kind: 'suit', ...r, ranged, chairs, carry: null, hold: 0, seek: 0, chairCool: 1 + rand() * 3,
+    x, z, r: SUIT.radius, h: SUIT.height, sweep: PROP.sweep, got: 0,
+    hp: SUIT.hp + SUIT.hpPerFloor * floor, speed: SUIT.speed + SUIT.speedPerFloor * floor,
+    cool: 1 + rand() * 1.5, side: rand() < 0.5 ? -1 : 1, step: rand() * 6, wet: 0, swing: 0, dead: 0,
+  };
+  e.max = e.hp;
+  // The throwers wear a lighter suit: the player can tell them apart.
+  if (ranged) for (const s of e.stains) if (s.m.name === 'suit') { s.base.setHex(0x5b5f6b); s.m.color.copy(s.base); }
+  // High in the tower they have drunk their own coffee for years: it shows behind the glasses.
+  const glow = clamp((floor - MOOD.eyesFrom + 1) / 3, 0, 1);
+  if (glow) for (const s of e.stains) if (s.m.name === 'glasses') { s.m.emissive.copy(TOXIC); s.m.emissiveIntensity = glow * 1.6; }
+  e.holder.position.set(x, 0, z);
+  level.add(e.holder);
+  enemies.push(e);
+  return e;
+}
+function spawnGuard(rand, x, z) {
+  const r = rig(models.guard);
+  const e = {
+    kind: 'guard', ...r, x, z, r: GUARD.radius, h: GUARD.height, sweep: PROP.sweep, got: 0,
+    hp: GUARD.hp + GUARD.hpPerFloor * floor, speed: GUARD.speed + GUARD.speedPerFloor * floor,
+    state: 'walk', timer: rand() * GUARD.chargeEvery * 0.6, cool: 1 + rand(), dx: 0, dz: 1, hit: false,
+    side: rand() < 0.5 ? -1 : 1, step: rand() * 6, wet: 0, swing: 0, dead: 0,
+  };
+  e.max = e.hp;
+  e.holder.position.set(x, 0, z);
+  level.add(e.holder);
+  enemies.push(e);
+  return e;
+}
+function spawnCeo() {
+  const r = rig(models.ceo);
+  const e = {
+    kind: 'ceo', ...r, x: 0, z: -HD + 5, r: CEO.radius, h: CEO.height, sweep: PROP.sweep, got: 0, hp: CEO.hp, max: CEO.hp, speed: CEO.speed,
+    state: 'chase', timer: 0, cool: 1, dx: 0, dz: 1, hit: false, raged: false, step: 0, wet: 0, swing: 0, dead: 0,
+  };
+  e.holder.position.set(e.x, 0, e.z);
+  level.add(e.holder);
+  enemies.push(e);
+  return e;
+}
+
+// What stands on a desk and beside it. (lx, lz) is a place in the desk's own frame:
+// the sitter is at +z.
+function furnish(d, turn, rand, mood) {
+  const at = (lx, lz) => [d.x + lx * Math.cos(turn) + lz * Math.sin(turn), d.z - lx * Math.sin(turn) + lz * Math.cos(turn)];
+  const [cx, cz] = at((rand() - 0.5) * 0.5, 0.8 + rand() * 0.25);
+  addProp('chair', cx, cz, turn + Math.PI + (rand() - 0.5) * 1.2, 0, rand() < MOOD.fallen * mood);
+  if (rand() < 0.85) { const [x, z] = at(0.2, -0.1); addProp('monitor', x, z, turn + (rand() - 0.5) * 0.3, 0.77); }
+  if (rand() < 0.8) { const [x, z] = at(-0.4, 0.08); addProp('papers', x, z, turn + (rand() - 0.5), 0.79); }
+}
+// Along the walls: plants nobody waters and the dispensers of the company's coffee.
+function alongWalls(rand, plants, coolers) {
+  for (let k = 0; k < plants + coolers; k++) {
+    for (let tries = 0; tries < 12; tries++) {
+      const side = rand() < 0.5 ? -1 : 1, x = side * (HW - 0.5), z = -HD + 2.5 + rand() * (ROOM.d - 4);
+      if (props.some((p) => Math.hypot(p.x - x, p.z - z) < 1.2)) continue;
+      addProp(k < plants ? 'plant' : 'cooler', x, z, side * -HALF + (rand() - 0.5) * 0.4);
+      break;
+    }
+  }
+}
+
+function loadFloor(n) {
+  floor = n;
+  level.clear();
+  enemies = []; shots = []; pickups = []; desks = []; props = [];
+  clearedAt = 0; wonAt = 0; shake = 0; hintUntil = 0;
+  Object.assign(stats, { knocked: 0, thrown: 0, chairHits: 0 });
+  for (const s of sheets) s.on = false;
+  for (const m of stains) m.visible = false;
+  // Two sequences: the desks and the corporates keep their places whatever is added
+  // to the rest of the floor.
+  const rand = seeded(n * 7919), deco = seeded(n * 104729);
+  const mood = (n - 1) / (RIVAL.floors - 1);
+  dress(n, mood, deco);
+  drawPlate(n);
+  liftLamp(false);
+  lift.open = 0;
+
+  if (n < RIVAL.floors) {
+    // Desks on a loose grid, each turned one way or the other; the two ends stay clear.
+    for (const gx of [-5.6, 0, 5.6]) for (const gz of [-6.5, -1.5, 3.5]) {
+      if (rand() < 0.3) continue;
+      const turned = rand() < 0.4;
+      const d = { x: gx + (rand() - 0.5) * 1.6, z: gz + (rand() - 0.5) * 1.4, hx: turned ? 0.4 : 0.8, hz: turned ? 0.8 : 0.4 };
+      const mesh = shade(models.desk.clone(true));
+      mesh.position.set(d.x, 0, d.z);
+      mesh.rotation.y = (turned ? Math.PI / 2 : 0) + (rand() < 0.5 ? Math.PI : 0);
+      level.add(mesh);
+      desks.push(d);
+      furnish(d, mesh.rotation.y, deco, mood);
+    }
+    alongWalls(deco, 2 + Math.floor(deco() * 3), 1 + Math.floor(deco() * 2));
+    for (let k = Math.round(MOOD.mess * mood); k > 0; k--) sheet((deco() - 0.5) * (ROOM.w - 1), 0.012 + k * 0.0004, (deco() - 0.5) * (ROOM.d - 1), 0, 0, 0, true);
+
+    // Who is on the floor: throwers first, then those who throw chairs, then those who
+    // only hit, and security in the place of the last ones.
+    const count = SUIT.count(n);
+    const throwers = n >= SUIT.rangedFrom ? Math.round(count * SUIT.rangedShare) : 0;
+    const guards = n >= GUARD.from ? Math.min(GUARD.count(n), count - throwers) : 0;
+    const byHand = count - throwers - guards;
+    const chairs = n >= CHAIR.from ? Math.max(1, Math.round(byHand * CHAIR.share)) : 0;
+    for (let k = 0; k < count; k++) {
+      let x = 0, z = 0;
+      for (let tries = 0; tries < 30; tries++) {
+        x = (rand() - 0.5) * (ROOM.w - 2); z = -HD + 2 + rand() * (HD + 1);
+        if (!inDesk(x, z, SUIT.radius + 0.1) && !enemies.some((e) => Math.hypot(e.x - x, e.z - z) < 1)) break;
+      }
+      if (k >= count - guards) spawnGuard(rand, x, z);
+      else spawnSuit(rand, k < throwers, x, z, k >= throwers && k < throwers + chairs);
+    }
+  } else {
+    // The CEO's floor: no desks to hide behind, only what he will run through.
+    for (const side of [-1, 1]) for (let k = 0; k < 4; k++) addProp('chair', side * 3.2, -5 + k * 3, side * HALF + (deco() - 0.5) * 0.6);
+    alongWalls(deco, 4, 3);
+    spawnCeo();
+  }
+
+  Object.assign(player, { x: 0, z: HD - 2, yaw: 0, pitch: 0, hp: PLAYER.hp, tank: JET.tank, cool: 0, spraying: false, kx: 0, kz: 0, hurt: 0, moving: false });
+  memoEl.textContent = t(MEMOS[n - 1]);
+  hintEl.textContent = '';
+  if (n >= GUARD.from && n < RIVAL.floors) {
+    hintEl.textContent = t('Security is on this floor.');
+    hintUntil = time + 4;
+    sound.alarm();
+  }
+  bossEl.hidden = n < RIVAL.floors;
+  drawHud();
+}
+
+/* ---- Mugs, the jet, splashes --------------------------------------------------- */
+function throwMug(from, x, y, z, vx, vy, vz, damage) {
+  const mesh = (from === 'player' ? goodMug : toxicMug).clone(true);
+  mesh.position.set(x, y, z);
+  level.add(mesh);
+  shots.push({ from, mesh, x, y, z, vx, vy, vz, damage, spin: 6 + Math.random() * 6 });
+}
+
+const SPLASHES = 28;
+const splashes = [];
+const splashGeo = new THREE.CircleGeometry(0.5, 14);
+for (let k = 0; k < SPLASHES; k++) {
+  const m = new THREE.Mesh(splashGeo, new THREE.MeshBasicMaterial({ color: COFFEE, transparent: true, opacity: 0, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.visible = false;
+  office.add(m);
+  splashes.push({ m, life: 0 });
+}
+let splashAt = 0;
+function splash(x, y, z, color, size = 1) {
+  const s = splashes[splashAt++ % SPLASHES];
+  s.m.material.color.copy(color);
+  s.m.position.set(x, Math.max(0.02, y), z);
+  // On the floor it lies flat; in the air it faces the player.
+  if (y > 0.1) s.m.lookAt(camera.position); else s.m.rotation.set(-Math.PI / 2, 0, 0);
+  s.m.visible = true;
+  s.life = 1; s.size = size;
+  if (y <= 0.1) stain(x, z, color, size * 0.8);
+  sound.splash();
+}
+
+const DROPS = 140;
+const dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ color: 0x4a2a12 }), DROPS);
+dropMesh.frustumCulled = false;
+office.add(dropMesh);
+const drops = Array.from({ length: DROPS }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
+let dropAt = 0;
+const dropMatrix = new THREE.Matrix4();
+
+const aim = new THREE.Vector3();
+const eye = () => camera.position;
+
+function hurtPlayer(damage, fromX, fromZ, knock = 0) {
+  if (mode !== 'play' || damage <= 0) return;
+  player.hp -= damage;
+  player.hurt = 1;
+  sound.hurt();
+  if (knock) {
+    const dx = player.x - fromX, dz = player.z - fromZ, l = Math.hypot(dx, dz) || 1;
+    player.kx += dx / l * knock; player.kz += dz / l * knock;
+  }
+  if (player.hp <= 0) {
+    player.hp = 0;
+    mode = 'dead';
+    hintEl.textContent = t('You are down. Click, or press Enter, to try the floor again.');
+  }
+}
+
+function hurtEnemy(e, damage) {
+  if (e.dead || e.hp <= 0) return;
+  if (e.kind === 'ceo' && e.state === 'tired') damage *= CEO.tiredDamage;
+  e.hp -= damage;
+  const soaked = 0.75 * (1 - Math.max(0, e.hp) / e.max);
+  for (const s of e.stains) s.m.color.copy(s.base).lerp(COFFEE, soaked);
+  if (e.hp > 0) return;
+  e.dead = 0.001;
+  stain(e.x, e.z, COFFEE, 1.8);
+  sound.thud();
+  if (e.carry) { e.carry.held = null; e.carry.air = true; e.carry = null; }    // the chair comes down with them
+  // Security always leaves an espresso; a corporate, sometimes.
+  if (e.kind === 'guard' || (e.kind === 'suit' && Math.random() < PICKUP.chance)) {
+    const mesh = goodMug.clone(true);
+    mesh.position.set(e.x, 0.5, e.z);
+    level.add(mesh);
+    pickups.push({ mesh, x: e.x, z: e.z });
+  }
+  if (e.kind === 'ceo') {
+    // The company falls with him: whoever is left gives up.
+    for (const o of enemies) if (o !== e && !o.dead) { o.hp = 0; o.dead = 0.001; if (o.carry) { o.carry.held = null; o.carry.air = true; o.carry = null; } }
+    wonAt = time + 2;
+    hintEl.textContent = t('The CEO is down.');
+  }
+}
+
+/* ---- The corporates ------------------------------------------------------------ */
+function lob(e, damage, spread = 0) {
+  // A mug thrown to land where the player stands now, a little off to the side.
+  const T = SUIT.throwTime, y0 = e.h * 0.75;
+  const tx = player.x + spread * (player.z - e.z) * 0.25, tz = player.z - spread * (player.x - e.x) * 0.25;
+  throwMug('enemy', e.x, y0, e.z, (tx - e.x) / T, (1.2 - y0 + 0.5 * CUP.gravity * T * T) / T, (tz - e.z) / T, damage);
+  e.swing = 1;
+}
+
+function moveEnemy(e, vx, vz, dt) {
+  const slow = e.wet > 0 ? (e.kind === 'guard' ? GUARD.slow : JET.slow) : 1;
+  const x0 = e.x, z0 = e.z;
+  e.x += vx * slow * dt; e.z += vz * slow * dt;
+  pushOut(e, e.r, e.kind === 'ceo');
+  const want = Math.hypot(vx, vz) * slow * dt, got = Math.hypot(e.x - x0, e.z - z0);
+  // Held by a desk: slide along it.
+  if (e.kind !== 'ceo' && e.state !== 'charge' && want > 1e-4 && got < want * 0.4) {
+    const l = Math.hypot(vx, vz);
+    e.x += -vz / l * e.side * e.speed * dt; e.z += vx / l * e.side * e.speed * dt;
+    pushOut(e, e.r);
+  }
+  e.step += got * 3.2;
+  e.got += Math.hypot(e.x - x0, e.z - z0);
+  return got;
+}
+
+function suitThinks(e, dt, ux, uz, dist) {
+  e.cool -= dt;
+  if (e.ranged) {
+    const [near, far] = SUIT.keep;
+    let vx = 0, vz = 0;
+    if (dist > far) { vx = ux; vz = uz; }
+    else if (dist < near) { vx = -ux; vz = -uz; }
+    else { vx = -uz * e.side * 0.6; vz = ux * e.side * 0.6; }
+    if (moveEnemy(e, vx * e.speed, vz * e.speed, dt) < 1e-4) e.side = -e.side;
+    if (e.cool <= 0 && dist < 16) { e.cool = SUIT.throwEvery; lob(e, SUIT.throwDamage + SUIT.throwPerFloor * floor); }
+    return;
+  }
+  if (e.chairs && chairThinks(e, dt, ux, uz, dist)) return;
+  if (dist > SUIT.reach) moveEnemy(e, ux * e.speed, uz * e.speed, dt);
+  else if (e.cool <= 0) {
+    e.cool = SUIT.hitEvery;
+    e.swing = 1;
+    hurtPlayer(SUIT.hit + SUIT.hitPerFloor * floor, e.x, e.z, 3);
+  }
+}
+
+// Walks to the nearest chair, lifts it over the head, and throws it to where the player
+// stands. Says whether that was this corporate's turn.
+function chairThinks(e, dt, ux, uz, dist) {
+  if (e.carry) {
+    e.hold += dt;
+    if (dist > CHAIR.range) moveEnemy(e, ux * e.speed * 0.8, uz * e.speed * 0.8, dt);
+    else if (e.hold > CHAIR.windup) hurl(e);
+    return true;
+  }
+  e.chairCool -= dt;
+  if (e.chairCool > 0 || dist < CHAIR.far) return false;
+  let best = null, near = CHAIR.seek;
+  for (const p of props) {
+    if (p.kind !== 'chair' || p.held || p.thrown || p.y > 0.05) continue;
+    const d = Math.hypot(p.x - e.x, p.z - e.z);
+    if (d < near) { near = d; best = p; }
+  }
+  e.seek += dt;
+  if (!best || e.seek > CHAIR.giveUp) { e.seek = 0; e.chairCool = CHAIR.giveUp; return false; }
+  if (near < e.r + best.r + 0.3) {
+    Object.assign(best, { held: e, down: true, base: 0, vx: 0, vy: 0, vz: 0, thrown: 0 });
+    e.carry = best; e.hold = 0; e.seek = 0;
+    return true;
+  }
+  moveEnemy(e, (best.x - e.x) / near * e.speed, (best.z - e.z) / near * e.speed, dt);
+  return true;
+}
+function hurl(e) {
+  const p = e.carry, T = CHAIR.time;
+  e.carry = null; e.chairCool = CHAIR.every; e.swing = 1;
+  p.held = null; p.air = true; p.wait = PROP.again;
+  p.y = e.h + 0.1;
+  p.vx = (player.x - e.x) / T; p.vz = (player.z - e.z) / T;
+  p.vy = (1 - p.y + 0.5 * PROP.gravity * T * T) / T;
+  p.thrown = CHAIR.damage + CHAIR.damagePerFloor * floor;
+  stats.thrown++;
+  sound.whoosh();
+}
+
+// Security walks at the player and hits hard; from a few metres it leans back, then
+// charges in a straight line. A desk stops the charge.
+function guardThinks(e, dt, ux, uz, dist) {
+  e.cool -= dt;
+  e.timer += dt;
+  if (e.state === 'walk') {
+    if (dist > GUARD.reach) moveEnemy(e, ux * e.speed, uz * e.speed, dt);
+    else if (e.cool <= 0) {
+      e.cool = GUARD.hitEvery; e.swing = 1;
+      hurtPlayer(GUARD.hit + GUARD.hitPerFloor * floor, e.x, e.z, GUARD.knock);
+      shake = Math.max(shake, 0.5);
+    }
+    if (e.timer > GUARD.chargeEvery && dist > GUARD.chargeFrom[0] && dist < GUARD.chargeFrom[1]) { e.state = 'windup'; e.timer = 0; sound.roar(); }
+  } else if (e.state === 'windup') {
+    if (e.timer > GUARD.windup) { e.state = 'charge'; e.timer = 0; e.dx = ux; e.dz = uz; e.hit = false; }
+  } else {
+    const x0 = e.x, z0 = e.z;
+    const got = moveEnemy(e, e.dx * GUARD.chargeSpeed, e.dz * GUARD.chargeSpeed, dt);
+    if (!e.hit && Math.hypot(player.x - e.x, player.z - e.z) < e.r + PLAYER.radius + 0.2) {
+      e.hit = true;
+      hurtPlayer(GUARD.chargeDamage, x0, z0, GUARD.chargeKnock);
+      shake = Math.max(shake, 0.8);
+    }
+    const stopped = got < GUARD.chargeSpeed * dt * 0.4;
+    if (stopped) { shake = Math.max(shake, 0.4); sound.thud(); }
+    if (stopped || e.timer > GUARD.chargeTime) { e.state = 'walk'; e.timer = 0; e.cool = Math.max(e.cool, 0.6); }
+  }
+}
+
+function ceoThinks(e, dt, ux, uz, dist) {
+  const rage = e.raged ? CEO.rage : 1;
+  e.timer += dt;
+  e.cool -= dt;
+  if (!e.raged && e.hp <= e.max * CEO.phase2) {
+    e.raged = true;
+    const rand = seeded(Math.floor(time * 1000));
+    for (let k = 0; k < CEO.guards; k++) spawnGuard(rand, (k % 2 ? 1 : -1) * (HW - 2), -HD + 2);
+    hintEl.textContent = t('Security!');
+    sound.alarm();
+  }
+  if (e.state === 'chase') {
+    if (dist > CEO.reach) moveEnemy(e, ux * e.speed * rage, uz * e.speed * rage, dt);
+    else if (e.cool <= 0) { e.cool = CEO.slapEvery; e.swing = 1; hurtPlayer(CEO.slap, e.x, e.z, 5); }
+    if (e.timer > CEO.chase / rage) { e.state = 'windup'; e.timer = 0; sound.roar(); }
+  } else if (e.state === 'windup') {
+    if (e.timer > CEO.windup / rage) { e.state = 'charge'; e.timer = 0; e.dx = ux; e.dz = uz; e.hit = false; }
+  } else if (e.state === 'charge') {
+    const x0 = e.x, z0 = e.z;
+    const got = moveEnemy(e, e.dx * CEO.chargeSpeed * rage, e.dz * CEO.chargeSpeed * rage, dt);
+    if (!e.hit && Math.hypot(player.x - e.x, player.z - e.z) < e.r + PLAYER.radius + 0.25) {
+      e.hit = true;
+      hurtPlayer(CEO.chargeDamage, x0, z0, 11);
+      shake = 1;
+    }
+    const wall = got < CEO.chargeSpeed * rage * dt * 0.5;
+    if (wall || e.timer > CEO.chargeTime) { e.state = 'tired'; e.timer = wall ? -0.6 : 0; if (wall) { splash(e.x, 1.2, e.z, COFFEE, 2.4); shake = Math.max(shake, 0.8); sound.crash(); } }
+  } else if (e.state === 'tired') {
+    if (e.timer > CEO.tired / rage) {
+      e.timer = 0;
+      e.state = 'chase';
+      if (e.raged) for (let k = 0; k < CEO.volley; k++) lob(e, CEO.volleyDamage, k - (CEO.volley - 1) / 2);
+    }
+  }
+}
+
+function animate(e, dt) {
+  const p = e.parts, walk = Math.sin(e.step);
+  e.swing = Math.max(0, e.swing - dt * 3);
+  if (e.dead) {
+    // Falls back, lies a moment, then sinks through the carpet.
+    e.dead += dt;
+    e.body.rotation.x = -Math.min(1, e.dead / 0.45) * Math.PI / 2;
+    if (e.dead > 1.6) e.holder.position.y = -(e.dead - 1.6) * 0.8;
+    return;
+  }
+  e.holder.position.set(e.x, 0, e.z);
+  e.holder.rotation.y = Math.atan2(player.x - e.x, player.z - e.z);
+  if (p.leg_l) p.leg_l.rotation.x = walk * 0.55;
+  if (p.leg_r) p.leg_r.rotation.x = -walk * 0.55;
+  if (p.arm_l) p.arm_l.rotation.x = -walk * 0.45;
+  if (p.arm_r) p.arm_r.rotation.x = walk * 0.45 - e.swing * 2.2;
+  if (e.carry) { p.arm_l.rotation.x = -2.9; p.arm_r.rotation.x = -2.9; }
+  if (e.kind === 'guard') {
+    e.body.rotation.x = e.state === 'windup' ? -0.22 : e.state === 'charge' ? 0.4 : 0;
+    if (e.state === 'charge') e.holder.rotation.y = Math.atan2(e.dx, e.dz);
+    if (e.eyes) e.eyes.emissiveIntensity = e.state === 'windup' ? 5 : 1.6;
+  }
+  if (e.kind !== 'ceo') return;
+  const shake = e.state === 'windup' ? Math.sin(time * 60) * 0.03 : 0;
+  e.body.position.x = shake;
+  e.body.rotation.x = e.state === 'charge' ? 0.35 : e.state === 'tired' ? 0.25 + Math.sin(time * 7) * 0.05 : 0;
+  if (e.state === 'charge') e.holder.rotation.y = Math.atan2(e.dx, e.dz);
+  // The eyes burn brighter before a charge and in the second half.
+  if (e.eyes) e.eyes.emissiveIntensity = (e.state === 'windup' ? 4 : e.raged ? 2.4 : 1.4) + Math.sin(time * 12) * 0.5;
+}
+
+/* ---- One step of the fight ------------------------------------------------------ */
+function step(dt) {
+  time += dt;
+  ambience(dt);
+  shake = Math.max(0, shake - dt * 2.2);
+  if (hintUntil && time > hintUntil) { hintUntil = 0; hintEl.textContent = ''; }
+  player.moving = false;
+  if (mode === 'play') {
+    // Walk.
+    const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+    const l = Math.hypot(f, s) || 1, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    player.x += ((-sin * f + cos * s) / l * PLAYER.speed + player.kx) * dt;
+    player.z += ((-cos * f - sin * s) / l * PLAYER.speed + player.kz) * dt;
+    player.kx *= Math.exp(-6 * dt); player.kz *= Math.exp(-6 * dt);
+    pushOut(player, PLAYER.radius);
+    player.moving = Boolean(f || s);
+
+    // The jet: drains the tank, soaks everyone in its cone.
+    player.cool -= dt;
+    const spray = player.spraying && player.tank > 0;
+    sound.jet(spray);
+    player.tank = clamp(player.tank + (spray ? -JET.drain : JET.refill) * dt, 0, JET.tank);
+    if (spray) {
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const to = new THREE.Vector3(e.x - player.x, e.h * 0.55 - PLAYER.eye, e.z - player.z);
+        const dist = to.length();
+        if (dist > JET.range + e.r) continue;
+        if (to.angleTo(aim) < JET.cone + Math.atan2(e.r, dist)) { hurtEnemy(e, JET.dps * dt); e.wet = 0.25; }
+      }
+      for (let k = 0; k < 3; k++) {
+        const d = drops[dropAt++ % DROPS];
+        d.life = JET.range / 16;
+        d.x = player.x + aim.x * 0.5; d.y = PLAYER.eye - 0.25 + aim.y * 0.5; d.z = player.z + aim.z * 0.5;
+        d.vx = aim.x * 16 + (Math.random() - 0.5) * 1.6; d.vy = aim.y * 16 + (Math.random() - 0.5) * 1.6 + 1; d.vz = aim.z * 16 + (Math.random() - 0.5) * 1.6;
+      }
+    }
+
+    // Lying on the floor: an espresso heals.
+    for (const p of pickups) {
+      if (p.taken || Math.hypot(p.x - player.x, p.z - player.z) > 0.9 || player.hp >= PLAYER.hp) continue;
+      p.taken = true;
+      level.remove(p.mesh);
+      player.hp = Math.min(PLAYER.hp, player.hp + PICKUP.heal);
+    }
+    pickups = pickups.filter((p) => !p.taken);
+  }
+
+  // The corporates think only while the player stands.
+  for (const e of enemies) {
+    e.wet -= dt;
+    e.got = 0;
+    if (!e.dead && mode === 'play') {
+      const dx = player.x - e.x, dz = player.z - e.z, dist = Math.hypot(dx, dz) || 1e-6;
+      (e.kind === 'ceo' ? ceoThinks : e.kind === 'guard' ? guardThinks : suitThinks)(e, dt, dx / dist, dz / dist, dist);
+      // Their way through the office: what they walk into goes flying.
+      if (e.got > 1e-4) trample(e, PROP.kick[e.kind]);
+    }
+    animate(e, dt);
+  }
+  if (player.moving) trample({ x: player.x, z: player.z, r: PLAYER.radius, h: PLAYER.eye, sweep: 0 }, PROP.kick.player);
+  moveProps(dt);
+  moveSheets(dt);
+  // Nobody stands inside anybody.
+  for (let a = 0; a < enemies.length; a++) for (let b = a + 1; b < enemies.length; b++) {
+    const p = enemies[a], q = enemies[b];
+    if (p.dead || q.dead) continue;
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1e-6, over = p.r + q.r - d;
+    if (over <= 0) continue;
+    const pm = p.kind === 'ceo' ? 0 : q.kind === 'ceo' ? 1 : 0.5;
+    p.x -= dx / d * over * pm; p.z -= dz / d * over * pm;
+    q.x += dx / d * over * (1 - pm); q.z += dz / d * over * (1 - pm);
+  }
+  for (const e of enemies) if (e.dead > 3) level.remove(e.holder);
+  enemies = enemies.filter((e) => !(e.dead > 3));
+
+  // Mugs in the air.
+  for (const m of shots) {
+    m.vy -= CUP.gravity * dt;
+    m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
+    m.mesh.position.set(m.x, m.y, m.z);
+    m.mesh.rotation.x += m.spin * dt; m.mesh.rotation.z += m.spin * 0.6 * dt;
+    const color = m.from === 'player' ? COFFEE : TOXIC;
+    if (m.from === 'player') {
+      const e = enemies.find((o) => !o.dead && m.y > 0 && m.y < o.h && Math.hypot(o.x - m.x, o.z - m.z) < o.r + 0.14);
+      if (e) { hurtEnemy(e, m.damage); m.done = true; splash(m.x, m.y, m.z, color, 1.2); continue; }
+    } else if (m.y > 0.2 && m.y < 1.95 && Math.hypot(player.x - m.x, player.z - m.z) < PLAYER.radius + 0.12) {
+      hurtPlayer(m.damage, m.x - m.vx, m.z - m.vz, 2);
+      m.done = true;
+      continue;
+    }
+    const wall = Math.abs(m.x) > HW || Math.abs(m.z) > HD;
+    if (m.y <= 0.02 || wall || (m.y < 0.8 && inDesk(m.x, m.z, 0))) { m.done = true; splash(m.x, wall ? m.y : m.y < 0.1 ? 0 : 0.8, m.z, color, m.y <= 0.02 ? 1.6 : 1); }
+  }
+  for (const m of shots) if (m.done) level.remove(m.mesh);
+  shots = shots.filter((m) => !m.done);
+
+  // Drops of the jet, splashes on what was hit.
+  drops.forEach((d, k) => {
+    if (d.life > 0) {
+      d.life -= dt;
+      d.vy -= 9 * dt;
+      d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+      if (d.y < 0.03 || Math.abs(d.x) > HW || Math.abs(d.z) > HD) d.life = 0;
+    }
+    dropMatrix.makeTranslation(d.x, d.life > 0 ? d.y : -50, d.z);
+    dropMesh.setMatrixAt(k, dropMatrix);
+  });
+  dropMesh.instanceMatrix.needsUpdate = true;
+  for (const s of splashes) {
+    if (s.life <= 0) continue;
+    s.life -= dt * 0.7;
+    s.m.material.opacity = Math.max(0, s.life) * 0.85;
+    s.m.scale.setScalar(s.size * (1.6 - s.life * 0.9));
+    if (s.life <= 0) s.m.visible = false;
+  }
+  pickups.forEach((p) => { p.mesh.rotation.y += dt * 2; p.mesh.position.y = 0.45 + Math.sin(time * 3) * 0.08; });
+
+  // The floor is cleared: the lift opens, and stepping into it goes up.
+  const standing = enemies.some((e) => !e.dead);
+  if (mode === 'play' && floor < RIVAL.floors && !standing) {
+    if (!clearedAt) { clearedAt = time; liftLamp(true); hintUntil = 0; hintEl.textContent = t('Floor cleared. Take the lift.'); sound.ding(); }
+    if (lift.open > 0.9 && Math.abs(player.x) < 0.8 && player.z < -HD + 1.1) goUp();
+  }
+  lift.open = clamp(lift.open + (clearedAt ? dt : -dt) * 1.4, 0, 1);
+  lift.doorL.position.x = lift.xL - lift.open * 0.8;
+  lift.doorR.position.x = lift.xR + lift.open * 0.8;
+  if (wonAt && time >= wonAt && mode === 'play') win();
+
+  player.hurt = Math.max(0, player.hurt - dt * 1.8);
+}
+
+function goUp() {
+  if (mode !== 'play') return;
+  mode = 'lift';
+  E.clearFloor(state, floor);
+  keep();
+  fade.classList.add('is-on');
+  setTimeout(() => {
+    loadFloor(floor + 1);
+    mode = 'play';
+    fade.classList.remove('is-on');
+  }, 450);
+}
+
+function win() {
+  mode = 'won';
+  E.clearFloor(state, RIVAL.floors);
+  keep();
+  document.exitPointerLock?.();
+  showPanel();
+}
+
+/* ---- Screen ---------------------------------------------------------------------- */
+function drawHud() {
+  floorEl.textContent = t('Floor {n} of {floors}', { n: floor, floors: RIVAL.floors });
+  const left = enemies.filter((e) => !e.dead).length;
+  leftEl.textContent = left ? t('{n} left', { n: left }) : '';
+  hpEl.style.transform = `scaleX(${player.hp / PLAYER.hp})`;
+  tankEl.style.transform = `scaleX(${player.tank / JET.tank})`;
+  hurtEl.style.opacity = String(Math.max(player.hurt, player.hp < 30 ? 0.35 : 0));
+  const ceo = enemies.find((e) => e.kind === 'ceo');
+  if (ceo) bossHpEl.style.transform = `scaleX(${Math.max(0, ceo.hp) / ceo.max})`;
+}
+
+// The panel over the game: before the first floor, when the tower is closed, at the end.
+function showPanel() {
+  const texts = {
+    loading: ['The {name} tower', 'Loading the tower…'],
+    locked: ['The {name} tower', 'The doors are shut. The tower opens once you buy {name} in the shop of the kitchen.'],
+    intro: ['The {name} tower', 'You paid for the company, but its board will not hand it over. Ten floors of corporates, and the CEO at the top. Your coffee is the good one: throw it.'],
+    won: ['{name} is yours', 'The additive is gone and its cafés pour honest coffee. Your income is ×{x} for good.'],
+  }[mode];
+  panel.hidden = !texts;
+  hud.hidden = Boolean(texts);
+  root.classList.toggle('is-playing', !texts);
+  if (!texts) return;
+  titleEl.textContent = t(texts[0], { name: RIVAL_NAME });
+  storyEl.textContent = t(texts[1], { name: RIVAL_NAME, x: RIVAL.bonus });
+  goEl.hidden = mode !== 'intro';
+  goEl.textContent = floor > 1 ? t('Go up to floor {n}', { n: floor }) : t('Go up');
+  leaveEl.hidden = mode === 'intro' || mode === 'loading';
+}
+window.I18N.onChange(() => {
+  showPanel();
+  if (!hud.hidden) { memoEl.textContent = t(MEMOS[floor - 1]); drawHud(); }
+});
+
+function start() {
+  if (mode !== 'intro') return;
+  street.remove(camera);
+  office.add(camera);
+  camera.remove(kit);
+  camera.add(hands);
+  loadFloor(floor);
+  mode = 'play';
+  showPanel();
+}
+function retry() {
+  if (mode !== 'dead') return;
+  loadFloor(floor);
+  mode = 'play';
+}
+
+/* ---- Hands: the sprayer on the right, the next mug on the left -------------------- */
+const hands = new THREE.Group();
+const kit = new THREE.Group();        // on the panel: the tower behind, the gear in front
+let handMug = null, handSprayer = null;
+function buildHands() {
+  handSprayer = models.sprayer.clone(true);
+  handSprayer.rotation.y = Math.PI;                 // the model points to +Z, the camera looks to -Z
+  handSprayer.scale.setScalar(0.8);
+  handSprayer.position.set(0.3, -0.32, -0.5);
+  handMug = goodMug.clone(true);
+  handMug.scale.setScalar(1);
+  handMug.position.set(-0.34, -0.3, -0.6);
+  hands.add(handSprayer, handMug);
+  const tank = models.tank.clone(true), spr = models.sprayer.clone(true), mug = goodMug.clone(true);
+  tank.position.set(0, -0.35, 0); tank.rotation.y = Math.PI;
+  spr.position.set(0.55, 0, 0.1); spr.rotation.y = Math.PI * 0.75;
+  mug.position.set(-0.5, -0.3, 0.15);
+  kit.add(tank, spr, mug);
+  kit.position.set(1.15, -0.55, -2.2);
+}
+
+/* ---- Input ------------------------------------------------------------------------ */
+const locked = () => noLock || document.pointerLockElement === canvas;
+goEl.addEventListener('click', () => { sound.wake(); start(); canvas.requestPointerLock?.(); });
+canvas.addEventListener('click', () => {
+  sound.wake();
+  if (mode === 'dead') retry();
+  if (!locked() && (mode === 'play' || mode === 'dead')) canvas.requestPointerLock?.();
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+function fire() {
+  if (mode !== 'play' || player.cool > 0) return;
+  player.cool = CUP.cooldown;
+  const e3 = eye();
+  throwMug('player', e3.x + aim.x * 0.5, e3.y - 0.15 + aim.y * 0.5, e3.z + aim.z * 0.5, aim.x * CUP.speed, aim.y * CUP.speed + CUP.lift, aim.z * CUP.speed, CUP.damage);
+}
+canvas.addEventListener('mousedown', (e) => {
+  if (!locked()) return;
+  if (e.button === 0) fire();
+  if (e.button === 2) player.spraying = true;
+});
+window.addEventListener('mouseup', (e) => { if (e.button === 2) player.spraying = false; });
+document.addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement !== canvas || mode !== 'play') return;
+  player.yaw -= e.movementX * 0.0022;
+  player.pitch = clamp(player.pitch - e.movementY * 0.0022, -1.4, 1.4);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Enter' && mode === 'dead') { retry(); return; }
+  if (e.code === 'KeyR') player.spraying = true;
+  if (e.code === 'KeyM' && !e.repeat) sound.toggle();
+  keys.add(e.code);
+});
+document.addEventListener('keyup', (e) => {
+  if (e.code === 'KeyR') player.spraying = false;
+  keys.delete(e.code);
+});
+window.addEventListener('blur', () => { keys.clear(); player.spraying = false; });
+document.addEventListener('visibilitychange', () => {
+  sound.hush(document.hidden);
+  if (document.hidden && mode !== 'loading' && mode !== 'locked') keep();
+});
+
+/* ---- The loop ---------------------------------------------------------------------- */
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  measure((now - last) / 1000);
+  last = now;
+  if (mode === 'loading' || mode === 'locked' || mode === 'intro' || mode === 'won') {
+    // The tower from the street, the camera walking slowly around it.
+    const a = now / 9000;
+    camera.position.set(Math.sin(a) * 62, 9, Math.cos(a) * 62);
+    camera.lookAt(0, 21, 0);
+    draw(street);
+    return;
+  }
+  camera.position.set(player.x, PLAYER.eye, player.z);
+  camera.rotation.set(player.pitch, player.yaw, 0);
+  camera.getWorldDirection(aim);
+  // The game waits while the mouse is free: Esc is the pause.
+  const paused = mode === 'play' && !locked();
+  if (!paused) step(dt);
+  if (paused) sound.jet(false);
+  if (shake > 0) {
+    camera.position.x += (Math.random() - 0.5) * shake * 0.14;
+    camera.position.y += (Math.random() - 0.5) * shake * 0.14;
+    camera.rotation.z = (Math.random() - 0.5) * shake * 0.03;
+  }
+  if (mode === 'play') {
+    if (paused) hintEl.textContent = t('Paused. Click to go on.');
+    else if (hintEl.textContent === t('Paused. Click to go on.')) hintEl.textContent = '';
+  }
+  handMug.visible = player.cool <= 0.15;
+  handSprayer.position.z = -0.5 + (player.spraying && player.tank > 0 ? Math.sin(now / 30) * 0.006 : 0);
+  drawHud();
+  draw(office);
+}
+
+/* ---- Start -------------------------------------------------------------------------- */
+showPanel();
+requestAnimationFrame(frame);
+Promise.all(['suit', 'ceo', 'guard', 'mug', 'sprayer', 'tank', 'desk', 'chair', 'monitor', 'plant', 'cooler', 'elevator', 'tower'].map(load)).then(() => {
+  street.add(models.tower, camera);
+  mugs();
+  buildLift();
+  buildHands();
+  camera.add(kit);
+  floor = Math.min(RIVAL.floors, state.rival.floor + 1);
+  mode = state.rival.bought ? 'won' : state.rival.paid ? 'intro' : 'locked';
+  showPanel();
+  if (DEV) {
+    // Tests and tuning: document.querySelector('[data-tower]').towerDebug
+    root.towerDebug = {
+      mode: () => mode, floor: () => floor, state: () => state,
+      player: () => ({ ...player }),
+      enemies: () => enemies.filter((e) => !e.dead).map((e) => ({ kind: e.kind, ranged: Boolean(e.ranged), chairs: Boolean(e.chairs), carrying: Boolean(e.carry), hp: e.hp, x: e.x, z: e.z, state: e.state })),
+      shots: () => shots.length,
+      props: () => props.filter((p) => !p.gone).map((p) => ({ kind: p.kind, down: p.down, held: Boolean(p.held), x: p.x, y: p.y, z: p.z })),
+      stats: () => ({ ...stats, sheets: sheets.filter((s) => s.on).length, stains: stains.filter((m) => m.visible).length }),
+      lights: () => rows.map((r) => ({ lit: r.panels.filter((q) => q.lit).length, flickers: r.flickers })),
+      quality: () => ({ ...quality }), degrade,
+      heal() { player.hp = PLAYER.hp; },
+      start() { noLock = true; start(); },
+      retry,
+      step(seconds, dt = 1 / 60) { for (let s = 0; s < seconds; s += dt) step(dt); drawHud(); },
+      look(x, z, y = 1) { player.yaw = Math.atan2(-(x - player.x), -(z - player.z)); player.pitch = Math.atan2(y - PLAYER.eye, Math.hypot(x - player.x, z - player.z)); camera.position.set(player.x, PLAYER.eye, player.z); camera.rotation.set(player.pitch, player.yaw, 0); camera.getWorldDirection(aim); },
+      move(x, z) { player.x = x; player.z = z; },
+      fire, spray(on) { player.spraying = on; },
+      hurt: (n) => hurtPlayer(n, player.x, player.z + 1),
+      hit(index, damage) { const e = enemies.filter((o) => !o.dead)[index]; if (e) hurtEnemy(e, damage); },
+      killAll() { for (const e of enemies) hurtEnemy(e, 1e9); },
+    };
+  }
+}).catch((err) => {
+  statusEl.textContent = t('The tower could not load.');
+  console.error(err);
+});

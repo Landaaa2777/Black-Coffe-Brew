@@ -1,6 +1,6 @@
 # Arquitectura
 
-**Actualizado:** 2026-12-17 · [GDD](GDD.md)
+**Actualizado:** 2026-12-22 · [GDD](GDD.md)
 
 Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (render, física, sonido) está descrita en el README.
 
@@ -13,6 +13,10 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `kitchen/idle/cafe.js` | La pantalla (caja, riel, tienda), el reloj de las estaciones y el enlace con la cocina |
 | `kitchen/idle/stations.js` | Las estaciones en 3D: copias de las herramientas en la encimera y en las repisas, solo decorado |
 | `kitchen/game.js` | La cocina; llama a `cafe.begin`, `cafe.mistake`, `cafe.served`, `cafe.next`, `cafe.hasRig`, `cafe.stations` |
+| `tower.html`, `tower/game.js` | La torre: una página y una escena propias; comparte con la cocina solo el guardado y `economy.js` |
+| `tower/config.js` | Los números de la pelea de la torre |
+| `tower/sound.js` | El sonido de la torre, sintetizado con Web Audio |
+| `models/src/tower/*.sculta` → `models/tower/*.glb` | Los modelos de la torre, generados con sculta-3d |
 | `i18n/i18n.js` | Los idiomas: traduce la página, `I18N.t()` para el código y el selector; ver [Idiomas](#idiomas) |
 | `i18n/es.js`, `i18n/pt.js` | Un diccionario por idioma: texto en inglés → traducción |
 | `tools/idle-sim.mjs` | Simulador de ritmo; ejecuta `economy.js` |
@@ -20,17 +24,18 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `tools/kitchen-tests/cafe.mjs` | Prueba del ciclo en Chrome sin ventana (servidor en el puerto 5180) |
 | `tools/kitchen-tests/cafe-methods.mjs` | Lo mismo para los cuatro métodos, las estaciones en 3D y el tiempo fuera |
 | `tools/kitchen-tests/cafe-island.mjs` | Los 11 métodos de la isla con máquina pro, las repisas y la nueva cafetería |
+| `tools/kitchen-tests/tower.mjs` | Personal, sucursal y compra del rival en la tienda; la torre hasta el director general |
 | `tools/i18n-tests.mjs` | Comprueba en Node que no falte ni sobre ninguna traducción y que conserven los números |
 | `tools/kitchen-tests/languages.mjs` | El cambio de idioma en Chrome: web, selector, 15 recetas y tienda, y que nada se desborde |
 
 ## Estado
-`{ coins, earned, lifetime, stars, methods: [{ unlocked, rig, n }] }`, un elemento de `methods` por método, en el orden de `METHOD_ORDER`. Solo `economy.js` lo modifica.
+`{ coins, earned, lifetime, stars, staff, branches, rival: { age, paid, floor, bought }, methods: [{ unlocked, rig, n }] }`, un elemento de `methods` por método, en el orden de `METHOD_ORDER`. Solo `economy.js` lo modifica.
 
 ## Guardado
-- Clave de `localStorage`: `black-coffee-brew.cafe`. Versión actual: `SAVE_VERSION = 1`.
-- Formato: `{ v, savedAt, coins, earned, lifetime, stars, methods: { <id>: { unlocked, rig, n } } }`. Los métodos van por id, no por posición, para que cambiar el orden no rompa partidas.
-- Se guarda cada 10 s, al ocultar la pestaña, al salir y tras cada compra o pedido servido.
-- Al cargar, cada número se comprueba (NaN o negativo → 0) y no se aceptan estados imposibles (método desbloqueado tras uno bloqueado, estaciones sin máquina pro).
+- Clave de `localStorage`: `black-coffee-brew.cafe`. Versión actual: `SAVE_VERSION = 2` (la 1 no tenía personal, sucursales ni rival; `MIGRATIONS[1]` los añade en cero).
+- Formato: `{ v, savedAt, coins, earned, lifetime, stars, staff, branches, rival, methods: { <id>: { unlocked, rig, n } } }`. Los métodos van por id, no por posición, para que cambiar el orden no rompa partidas.
+- Se guarda cada 10 s, al ocultar la pestaña, al salir y tras cada compra o pedido servido. La torre guarda al despejar cada piso y al ocultar la pestaña, y antes paga el tiempo pasado como tiempo fuera.
+- Al cargar, cada número se comprueba (NaN o negativo → 0) y no se aceptan estados imposibles (método desbloqueado tras uno bloqueado, estaciones sin máquina pro, pisos de la torre sin la compra pagada).
 - Cambiar el formato: subir `SAVE_VERSION` y añadir `MIGRATIONS[versión anterior]`. Nunca borrar una migración.
 
 ## Reloj
@@ -43,8 +48,8 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 - La lógica nunca compara textos visibles: usa la clave del método (`pourover`) o el id del paso.
 - La elección se guarda en `localStorage`, clave `black-coffee-brew.lang`; sin elección, manda el idioma del navegador.
 - Al cambiar de idioma, `I18N.onChange` avisa a `main.js` y a `game.js`, que reescriben sus textos sin reiniciar la preparación.
-- Añadir un idioma: un diccionario nuevo en `i18n/`, su `<script>` en las dos páginas y su entrada en `LANGS` y `LOCALES`.
+- Añadir un idioma: un diccionario nuevo en `i18n/`, su `<script>` en las tres páginas y su entrada en `LANGS` y `LOCALES`.
 - Al cambiar o añadir un texto, ejecutar `node tools/i18n-tests.mjs`.
 
 ## Depuración
-Solo en desarrollo (Vite): `document.querySelector('[data-kitchen]').cafeDebug` (`state()`, `give(monedas)`, `buy(tipo, id)`, `rate()`, `save()`, `erase()`).
+Solo en desarrollo (Vite): `document.querySelector('[data-kitchen]').cafeDebug` (`state()`, `give(monedas)`, `edit(fn)`, `buy(tipo, id)`, `rate()`, `save()`, `erase()`). En la torre: `document.querySelector('[data-tower]').towerDebug`, y `tower.html?floor=7` para abrir un piso sin guardar.

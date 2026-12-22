@@ -6,12 +6,16 @@
    never delete a migration, or saves of that version are stranded.
    ========================================================================== */
 import { newState, methods } from './economy.js';
+import { RIVAL } from './config.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 const KEY = 'black-coffee-brew.cafe';
 
 // MIGRATIONS[v] turns a save of version v into version v + 1.
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  // 2: people, branches and the rival chain. An older café starts with none, the rival at its start.
+  1: (d) => ({ ...d, v: 2, staff: 0, branches: 0, rival: { age: 0, paid: false, floor: 0, bought: false } }),
+};
 
 const num = (x) => (Number.isFinite(x) && x >= 0 ? x : 0);
 
@@ -21,6 +25,8 @@ export function encode(state, now = Date.now()) {
   return JSON.stringify({
     v: SAVE_VERSION, savedAt: now,
     coins: num(state.coins), earned: num(state.earned), lifetime: num(state.lifetime), stars: num(state.stars),
+    staff: num(state.staff), branches: num(state.branches),
+    rival: { age: num(state.rival.age), paid: Boolean(state.rival.paid), floor: num(state.rival.floor), bought: Boolean(state.rival.bought) },
     methods: byId,
   });
 }
@@ -40,6 +46,13 @@ export function decode(text) {
   state.coins = num(data.coins);
   state.earned = num(data.earned);
   state.lifetime = Math.max(num(data.lifetime), state.earned);
+  state.staff = Math.floor(num(data.staff));
+  state.branches = Math.floor(num(data.branches));
+  // The tower needs the takeover paid, and the company is bought only from its last floor.
+  const r = data.rival ?? {};
+  const paid = Boolean(r.paid);
+  const floor = paid ? Math.min(RIVAL.floors, Math.floor(num(r.floor))) : 0;
+  state.rival = { age: num(r.age), paid, floor, bought: floor === RIVAL.floors };
   methods().forEach((d, i) => {
     const m = data.methods?.[d.id];
     if (!m) return;

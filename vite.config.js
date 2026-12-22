@@ -30,6 +30,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         kitchen: resolve(__dirname, 'kitchen.html'),
+        tower: resolve(__dirname, 'tower.html'),
       },
     },
   },

@@ -1,9 +1,9 @@
 # Black Coffee Brew: Café Tycoon — Documento de diseño
 
-**Versión:** 0.5 · **Actualizado:** 2026-12-17 · [Funciones](#índice-de-funciones) · [Decisiones](#decisiones) · [Historial](#historial-de-cambios) · [Arquitectura](ARCHITECTURE.md)
+**Versión:** 0.8 · **Actualizado:** 2026-12-22 · [Funciones](#índice-de-funciones) · [Decisiones](#decisiones) · [Historial](#historial-de-cambios) · [Arquitectura](ARCHITECTURE.md)
 
 ## Resumen
-Diriges una barra de café de especialidad desde su cocina 3D en primera persona. Los pedidos llegan como tickets; los preparas a mano con las herramientas reales de la encimera y cobras, con propina si lo haces rápido y sin errores. Con las monedas compras métodos nuevos, máquinas pro que reducen un método a un solo paso y estaciones que preparan solas, incluso cuando no estás. Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas de cero con estrellas que suben todos los ingresos y llegas a los métodos siguientes.
+Diriges una barra de café de especialidad desde su cocina 3D en primera persona. Los pedidos llegan como tickets; los preparas a mano con las herramientas reales de la encimera y cobras, con propina si lo haces rápido y sin errores. Con las monedas compras métodos nuevos, máquinas pro que reducen un método a un solo paso y estaciones que preparan solas, incluso cuando no estás. Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas de cero con estrellas que suben todos los ingresos y llegas a los métodos siguientes. Mientras tanto contratas personal y abres sucursales, y le ganas terreno a MegaBrew Corp., la cadena rival: con la mitad del mercado la compras, y para quedártela subes los diez pisos de su torre peleando a tazazos hasta su director general.
 
 | | |
 |---|---|
@@ -25,10 +25,13 @@ Diriges una barra de café de especialidad desde su cocina 3D en primera persona
 ```
 coger un ticket → prepararlo a mano (3D) → monedas + propina → comprar máquina pro / estación / método
    → más ingresos por segundo → tickets y métodos más caros → estancamiento → abrir cafetería nueva (estrellas) → otra vez
+
+contratar personal → abrir sucursales → más cuota de mercado que el rival → comprar la empresa → la torre (10 pisos) → el director general
 ```
 - **Segundos:** los pasos de preparación en [Preparación](features/brewing/design.md); pago y propina en [Pedidos](features/orders/design.md).
 - **Minutos:** comprar la siguiente estación o máquina pro ([Estaciones](features/stations/design.md), [Progresión](features/progression/design.md)); hitos que aceleran.
 - **Sesión y entre sesiones:** ingresos sin conexión al volver; abrir una cafetería nueva cuando la partida se estanca ([Nueva cafetería](features/new-cafe/design.md)).
+- **La partida entera:** [personal y sucursales](features/chain/design.md) para crecer más rápido que el [rival](features/rival/design.md), y [la torre](features/tower/design.md) como final.
 
 ## Índice de funciones
 Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `implemented` (hecha); también `changed — code pending` y `cut`. Se quedan en inglés porque los lee el verificador de documentos.
@@ -43,6 +46,9 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | HUD de la cafetería | idea | MVP | Monedas, ingresos por segundo, riel de tickets, resumen "mientras no estabas" | — |
 | Guardado | idea | MVP | Guardado con versión en localStorage cada 10 s y al salir (hecho, ver [Arquitectura](ARCHITECTURE.md)); falta exportar e importar como texto | — |
 | Nueva cafetería | in progress | MVP | Prestigio: reinicio a cambio de estrellas, cada una +10 % de ingresos | [diseño](features/new-cafe/design.md) |
+| Personal y sucursales | in progress | MVP | Contratar personas (+1 % de ingresos cada una) y abrir sucursales (×1.5 cada una, 5 personas por sucursal) | [diseño](features/chain/design.md) |
+| Rival | in progress | MVP | MegaBrew Corp. abre cafeterías a ritmo fijo; con el 50 % del mercado se compra, y comprarla da ×1.5 de ingresos para siempre | [diseño](features/rival/design.md) |
+| La torre | in progress | MVP | Diez pisos oscuros en primera persona contra los corporativos y, desde el piso 5, seguridad; tazas y chorro de café; el director general en el piso 10 | [diseño](features/tower/design.md) |
 | Sensación de juego | idea | MVP | Sonido de caja, monedas que saltan, números flotantes, vapor de las estaciones | — |
 | Especial del día | idea | después | Un pedido extra al día y una racha | — |
 | Monetización | idea | después | Por diseñar ([D-002](#decisiones)) | — |
@@ -52,6 +58,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 2. **M2, cuatro métodos y tiempo fuera:** las 4 recetas completas (espresso, V60, prensa francesa, moka), estaciones visibles en la encimera, ingresos sin conexión · terminada cuando: cerrar la pestaña 1 h y volver paga el 50 % de 1 h de ingresos de estaciones.
 3. **M3, todos los métodos y nueva cafetería:** los 15 métodos en orden, Nueva cafetería · terminada cuando: los objetivos del simulador se cumplen en una prueba real con un margen de ×2.
 4. **M4, sensación y pruebas:** Sensación de juego, una prueba automática del ciclo en `tools/kitchen-tests/`.
+5. **M5, cadena, rival y torre:** Personal y sucursales, Rival, La torre · terminada cuando: una persona llega a la mitad del mercado hacia el día 4, compra la empresa, sube los diez pisos y vence al director general sin trucos.
 
 ## Decisiones
 
@@ -65,6 +72,10 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | D-006 | 2026-12-17 | Las 11 estaciones que no caben en la encimera van en dos repisas en la pared detrás de la isla | otra encimera; solo un número en pantalla | Se ven todas a la vez, no estorban al preparar y los huecos vacíos son metas | Estaciones |
 | D-007 | 2026-12-17 | Preparar a mano son 3 o 4 pasos por método, con un clic cada uno; las herramientas se mueven solas. **Reemplazada por D-008** | un clic por acción (5 a 12 por método); un solo clic para todo el café | Decisión del dueño: simplificar. Se sigue viendo el proceso real, y la máquina pro (un paso) sigue valiendo la pena | Preparación, Pedidos, Progresión |
 | D-008 | 2026-12-21 | Preparar a mano es paso a paso (5 a 12 por método) y servir se hace a mano, como en el repositorio original | mantener los 3 o 4 pasos de D-007 | Decisión del dueño al unir el repositorio original: su forma de preparar manda donde choca con la del fork | Preparación, Pedidos, Progresión |
+| D-009 | 2026-12-22 | Personal (+1 % cada persona, precio ×1.3) y sucursales (×1.5 cada una, precio ×1000, 5 personas por sucursal), débiles a propósito | +5 % por persona y ×2 por sucursal con precio ×25 | Con los valores fuertes el simulador compraba al rival en 49 min y abría una cafetería nueva cada minuto; con estos, la primera cafetería nueva sigue llegando tras 1 h | Personal y sucursales, Nueva cafetería |
+| D-010 | 2026-12-22 | El rival crece en línea recta (una cafetería cada 620 s, valor = 4×10⁷ × cafeterías²) y la cuota se mide con las monedas de toda la vida | rival exponencial; rival simulado con la misma economía | Un rival exponencial con ritmo parecido al del jugador no se alcanza nunca si juegas un poco más lento; el lineal siempre se alcanza, y un jugador más rápido lo alcanza antes. La cuota no baja al abrir cafetería nueva | Rival |
+| D-011 | 2026-12-22 | Comprar al rival se resuelve en una torre de 10 pisos: una pelea en primera persona, en página aparte, con tazas y chorro de café, y un director general como jefe final | comprar con un clic; una pelea dentro de la cocina | Decisión del dueño. En página aparte no toca la cocina ni su física, y comparte solo el guardado. El tono de caricatura es una excepción al principio 2 | La torre, Rival |
+| D-012 | 2026-12-22 | Los modelos 3D nuevos se hacen con sculta-3d, desde un `.sculta` en `models/src/` | Blender, como los de la cocina | Decisión del dueño. Son texto: se pueden revisar, cambiar y regenerar con un comando | La torre |
 
 ## Preguntas abiertas
 - **Supuestos por confirmar:** cada `[ASSUMPTION]` de las notas de funciones; el orden de métodos en [Progresión](features/progression/design.md); 4 sesiones de 30 min al día como jugador objetivo.
@@ -72,6 +83,8 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
   - *¿Sigue siendo divertido preparar a mano el espresso número 50?* La máquina pro es la respuesta; se comprueba en la prueba de M1 midiendo cuánto siguen preparando a mano después de comprarla.
   - *El final se dispara:* tras unas 20 cafeterías, en el simulador las estrellas se duplican con cada una (día 7+). El final de juego no está diseñado; revisar después de M3.
   - *El jugador simulado es codicioso y perfecto;* los reales van más lento. Comparar los tiempos de M1 con `node tools/idle-sim.mjs 1 --log`.
+  - *Comprar al rival dispara el final:* en el simulador, de 211 estrellas el día 3 a 4.7 millones el día 4. Con la torre el juego ya tiene un final; falta decidir qué queda después.
+  - *La torre no la ha jugado nadie:* salud, daño y el director general salen de cálculo. Probar con una persona antes de dar M5 por hecha.
   - *Los tiempos de preparación a mano son estimados* en la parte humana (4 s para apuntar y hacer clic en cada paso, 15 s con máquina pro); lo que tardan las recetas en ejecutarse ya está medido. Medir el resto con una persona jugando.
 
 ## Historial de cambios
@@ -86,3 +99,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 **0.6 (2026-12-21):** unido el repositorio original: servir a mano, los kits de los 15 métodos siempre en la cocina, roturas que duran. Preparar a mano vuelve a ser paso a paso (D-008); la máquina pro deja solo el último paso. `steps` de `config.js` con los pasos reales.
 
 **0.5 (2026-12-17):** preparar a mano simplificado a 3 o 4 clics por método (D-007); tiempo par recalculado con tiempos medidos. En el simulador el ritmo casi no cambia: primera máquina pro en 1 min 20 s (antes 2 min 14 s), moka a los 14 min, primera cafetería nueva tras 1 h.
+
+**0.7 (2026-12-22):** [personal y sucursales](features/chain/design.md), el [rival](features/rival/design.md) MegaBrew Corp. y [la torre](features/tower/design.md) con su director general, en código (M5); D-009 a D-012 registradas. Guardado versión 2. Modelos de la torre hechos con sculta-3d. En el simulador: primera persona a los 2 min, primera sucursal a los 27 min, primera cafetería nueva tras 1 h, mitad del mercado el día 3.
+
+**0.8 (2026-12-22):** [la torre](features/tower/design.md) se dibuja como la cocina (tono AgX, sombras, oclusión) y sus pisos se oscurecen al subir. Los corporativos tiran lo que encuentran a su paso, algunos lanzan sillas desde el piso 3 y seguridad sube desde el piso 5. Sonido sintetizado. Cinco modelos más con sculta-3d.

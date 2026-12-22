@@ -1,7 +1,7 @@
 // Tests of the café economy and its save. No browser needed:
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
-import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER } from '../kitchen/idle/config.js';
+import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL } from '../kitchen/idle/config.js';
 import * as E from '../kitchen/idle/economy.js';
 import { encode, decode, secondsAway, SAVE_VERSION } from '../kitchen/idle/save.js';
 
@@ -178,6 +178,111 @@ test('a save time in the future pays nothing', () => {
   assert.equal(secondsAway(5000, 3000), 0);
   assert.equal(secondsAway(0, 3000), 0);
   assert.equal(secondsAway(1000, 3000), 2);
+});
+
+/* ---- People, branches and the rival chain --------------------------------- */
+test('each person hired costs more and adds to every income', () => {
+  const s = rich();
+  E.buyRig(s, 0); E.buyStation(s, 0);
+  const rate = E.income(s), pay = E.orderPay(s, 0);
+  assert.equal(E.staffCost(s), STAFF.base);
+  assert.ok(E.hire(s));
+  near(E.staffCost(s), STAFF.base * STAFF.growth);
+  near(E.income(s), rate * (1 + STAFF.bonus));
+  near(E.orderPay(s, 0), pay * (1 + STAFF.bonus));
+  const poor = E.newState();
+  assert.equal(E.hire(poor), false);
+  assert.equal(poor.staff, 0);
+});
+test('a branch needs its people first, then multiplies the income', () => {
+  const s = rich();
+  E.buyRig(s, 0); E.buyStation(s, 0);
+  assert.equal(E.openBranch(s), false, 'no people yet');
+  for (let n = 0; n < BRANCH.staffEach; n++) E.hire(s);
+  const rate = E.income(s);
+  assert.ok(E.canBranch(s));
+  assert.ok(E.openBranch(s));
+  near(E.income(s), rate * BRANCH.mult);
+  near(E.branchCost(s), BRANCH.base * BRANCH.growth);
+  assert.equal(E.branchStaff(s), BRANCH.staffEach * 2);
+  assert.equal(E.openBranch(s), false, 'the second branch needs more people');
+});
+test('the rival opens cafés with the clock, at the offline share while away', () => {
+  const s = E.newState();
+  assert.equal(E.rivalCafes(s), RIVAL.cafes);
+  near(E.rivalWorth(s), RIVAL.worthPerCafe * RIVAL.cafes ** 2);
+  E.tick(s, RIVAL.every);
+  near(E.rivalCafes(s), RIVAL.cafes + 1);
+  E.away(s, RIVAL.every * 2);
+  near(E.rivalCafes(s), RIVAL.cafes + 1 + 2 * OFFLINE.efficiency);
+  assert.equal(E.rivalStaff(s), (RIVAL.cafes + 2) * RIVAL.staffPerCafe);
+  assert.equal(E.marketShare(s), 0);
+});
+test('the takeover opens at half the market, costs coins and stops the rival', () => {
+  const s = E.newState();
+  s.lifetime = E.rivalWorth(s) * 0.9;
+  assert.equal(E.canTakeover(s), false);
+  assert.ok(E.coinsToTakeover(s) > 0);
+  s.lifetime = E.rivalWorth(s);
+  near(E.marketShare(s), 0.5);
+  assert.ok(E.canTakeover(s));
+  assert.equal(E.coinsToTakeover(s), 0);
+  assert.equal(E.takeover(s), false, 'no coins');
+  s.coins = E.takeoverPrice(s);
+  assert.ok(E.takeover(s));
+  assert.equal(s.coins, 0);
+  const age = s.rival.age;
+  E.tick(s, 1000); E.away(s, 1000);
+  assert.equal(s.rival.age, age, 'the rival stopped');
+  assert.equal(E.takeover(s), false, 'paid only once');
+});
+test('tower floors go in order and the last one buys the company for good', () => {
+  const s = rich();
+  E.buyRig(s, 0); E.buyStation(s, 0);
+  assert.equal(E.clearFloor(s, 1), false, 'the takeover is not paid');
+  s.lifetime = E.rivalWorth(s);
+  assert.ok(E.takeover(s));
+  assert.equal(E.clearFloor(s, 2), false, 'floor 1 comes first');
+  const rate = E.income(s);
+  for (let f = 1; f <= RIVAL.floors; f++) {
+    assert.equal(s.rival.bought, false);
+    assert.ok(E.clearFloor(s, f));
+  }
+  assert.ok(s.rival.bought);
+  near(E.income(s), rate * RIVAL.bonus);
+  assert.equal(E.marketShare(s), 1);
+  assert.equal(E.clearFloor(s, RIVAL.floors + 1), false);
+  // A new café lets the people go and closes the branches, but the company stays bought.
+  E.hire(s);
+  s.lifetime = PRESTIGE.starScale * PRESTIGE.minStars ** 2;
+  const fresh = E.newCafe(s);
+  assert.equal(fresh.staff, 0);
+  assert.equal(fresh.branches, 0);
+  assert.deepEqual(fresh.rival, s.rival);
+  assert.notEqual(fresh.rival, s.rival);
+});
+test('people, branches and the rival survive a save; a version 1 save gains them', () => {
+  const s = rich();
+  for (let n = 0; n < 7; n++) E.hire(s);
+  E.openBranch(s);
+  s.lifetime = E.rivalWorth(s);
+  E.takeover(s);
+  E.clearFloor(s, 1); E.clearFloor(s, 2);
+  E.tick(s, 0);
+  const back = decode(encode(s)).state;
+  assert.equal(back.staff, 7);
+  assert.equal(back.branches, 1);
+  assert.deepEqual(back.rival, s.rival);
+  const old = decode(JSON.stringify({ v: 1, savedAt: 5, coins: 12, earned: 30, lifetime: 30, stars: 1, methods: { espresso: { unlocked: true, rig: true, n: 3 } } }));
+  assert.equal(old.state.coins, 12);
+  assert.equal(old.state.methods[0].n, 3);
+  assert.equal(old.state.staff, 0);
+  assert.deepEqual(old.state.rival, { age: 0, paid: false, floor: 0, bought: false });
+  // A damaged save cannot hold tower floors without the takeover, nor a company bought early.
+  const bad = decode(JSON.stringify({ v: SAVE_VERSION, staff: -3, branches: 'x', rival: { age: -1, paid: false, floor: 9, bought: true }, methods: {} }));
+  assert.equal(bad.state.staff, 0);
+  assert.equal(bad.state.branches, 0);
+  assert.deepEqual(bad.state.rival, { age: 0, paid: false, floor: 0, bought: false });
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
