@@ -216,9 +216,10 @@ try {
     'leaving with the plunger of a broken press in hand': async () => {
       await begin('frenchpress'); d.grab('FrenchPress_Plunger'); run(1);
       const held = d.state().holding; d.phys().breakIt('FrenchPress'); run(.5);
-      await begin('espresso'); run(2); const there = at('FrenchPress_Plunger'), left = k.nodes.FrenchPress_Plunger.parent !== k.camera;
-      await begin('frenchpress'); const back = k.nodes.FrenchPress_Plunger.parent === k.nodes.FrenchPress && !d.phys().entry('FrenchPress').broken;
-      return { ok: held === 'FrenchPress_Plunger' && left && there.y < 1 && back, say: `it lies at ${there.toArray().map((v) => v.toFixed(2)).join(', ')}; ${back ? 'back on a new press' : 'not back'} for the next French press` };
+      const alone = d.phys().entry('FrenchPress').broken;
+      await begin('espresso'); run(2); const whole = () => k.nodes.FrenchPress_Plunger.parent === k.nodes.FrenchPress && !d.phys().entry('FrenchPress').broken, there = whole();
+      await begin('frenchpress'); const back = whole();
+      return { ok: held === 'FrenchPress_Plunger' && alone && there && back, say: `the press was ${alone ? 'broken' : 'whole'}; ${there && back ? 'whole, with its plunger on,' : 'not mended'} in the next modes` };
     },
     'another tab while grinding': async () => {
       await begin('espresso'); await upTo(2); useIt(); run(1); key('keydown', 'KeyS'); run(.2);

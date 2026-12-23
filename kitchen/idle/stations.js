@@ -200,7 +200,7 @@ export function createStations(k, M) {
   function buildShelves() {
     const shelves = new THREE.Group();
     const length = SHELF.to - SHELF.from, middle = (SHELF.to + SHELF.from) / 2;
-    const wood = new THREE.MeshStandardMaterial({ color: 0x3a2114, roughness: 0.55 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x3a2114, roughness: 0.55, name: 'Station shelf' });
     for (const y of SHELF.heights) {
       box(shelves, wood, length, SHELF.thick, SHELF.depth, middle, y - SHELF.thick / 2, SHELF.z, 0.004);
       for (const at of [0.06, 0.35, 0.65, 0.94]) {

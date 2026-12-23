@@ -34,7 +34,6 @@
 .tower__memo { position: absolute; right: var(--space-md); top: var(--space-md); max-width: 24rem; margin: 0; padding: var(--space-sm) var(--space-md); border-left: 3px solid var(--brass); border-radius: var(--space-2xs); background: color-mix(in oklab, var(--black-coffee) 78%, transparent); font-size: var(--text-sm); line-height: 1.4; }
 .tower__memo:empty, .tower__hint:empty { display: none; }
 .tower__hint { position: absolute; left: 50%; bottom: calc(var(--space-sm) + 3.4rem); transform: translateX(-50%); max-width: calc(100% - 2 * var(--space-md)); margin: 0; padding: var(--space-xs) var(--space-md); border-radius: var(--space-xs); background: color-mix(in oklab, var(--black-coffee) 78%, transparent); font-size: var(--text-md); text-align: center; }
-.tower__keys { position: absolute; left: calc(18rem + 3 * var(--space-md)); right: var(--space-md); bottom: var(--space-sm); margin: 0; text-align: right; font-size: var(--text-xs); color: color-mix(in oklab, var(--crema) 80%, transparent); }
 .tower__fade { position: absolute; inset: 0; opacity: 0; background: var(--black-coffee); pointer-events: none; transition: opacity var(--dur-short) var(--ease-in-out); }
 .tower__fade.is-on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .tower__fade { transition: none; } }

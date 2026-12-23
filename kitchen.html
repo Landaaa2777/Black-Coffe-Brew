@@ -30,11 +30,37 @@
       <div class="kitchen__choose">
         <h1 class="kitchen__ask">How do you want your coffee?</h1>
         <p class="kitchen__sub">Pick a method, read the recipe, then brew it with what is on the counter.</p>
+        <div class="kitchen__menu">
+        <div class="kitchen__modes">
         <div class="kitchen__methods">
           <button class="btn btn--primary" type="button" data-method="espresso">Espresso</button>
           <button class="btn btn--primary" type="button" data-method="pourover">Pour over</button>
           <button class="btn btn--primary" type="button" data-method="frenchpress">French press</button>
           <button class="btn btn--primary" type="button" data-method="moka">Moka pot</button>
+        </div>
+        <button class="kitchen__free" type="button" data-free><b>Free play</b> <span>No recipe: do whatever you like</span></button>
+        </div>
+        <section class="keys" aria-labelledby="keys-title">
+          <h2 id="keys-title">Controls</h2>
+          <dl>
+            <div><dt><kbd>Mouse</kbd></dt><dd>Look around</dd></div>
+            <div><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk</dd></div>
+            <div><dt><kbd>Click</kbd> <kbd>E</kbd></dt><dd>Use or pick up</dd></div>
+            <div><dt><kbd>Shift</kbd> <kbd>E</kbd></dt><dd>Always pick up</dd></div>
+            <div><dt><kbd>Right button</kbd> <kbd>R</kbd></dt><dd>Hold: pour, tilt or light the torch</dd></div>
+            <div><dt><kbd>E</kbd></dt><dd>Hold: throw what is in your hand</dd></div>
+            <div><dt><kbd>Wheel</kbd></dt><dd>Bring it closer or further</dd></div>
+            <div><dt><kbd>F</kbd> <kbd>Mouse</kbd></dt><dd>Turn it round</dd></div>
+            <div><dt><kbd>X</kbd></dt><dd>Straighten it</dd></div>
+            <div><dt><kbd>Q</kbd></dt><dd>Face the next tool</dd></div>
+            <div><dt><kbd>I</kbd></dt><dd>Face the fridge</dd></div>
+            <div><dt><kbd>Z</kbd></dt><dd>Zoom</dd></div>
+            <div><dt><kbd>1</kbd> – <kbd>7</kbd></dt><dd>Set the grind</dd></div>
+            <div><dt><kbd>B</kbd> <kbd>T</kbd></dt><dd>Shop, another order</dd></div>
+            <div><dt><kbd>Backspace</kbd></dt><dd>Restart, with everything whole</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Free the mouse</dd></div>
+          </dl>
+        </section>
         </div>
         <p class="kitchen__status" data-kitchen-status role="status"></p>
         <noscript><p class="kitchen__status">The kitchen needs JavaScript and WebGL.</p></noscript>
@@ -48,8 +74,10 @@
         <h2 class="kitchen__recipe" data-kitchen-recipe>Espresso</h2>
         <dl class="kitchen__facts" data-kitchen-facts></dl>
         <ol class="kitchen__steps" data-kitchen-steps></ol>
+        <p class="kitchen__about" data-kitchen-about hidden></p>
         <div class="kitchen__actions">
           <button class="btn btn--primary" type="button" data-kitchen-again hidden>Brew again</button>
+          <button class="kitchen__text-btn" type="button" data-kitchen-restart>Restart</button>
           <button class="kitchen__text-btn" type="button" data-kitchen-full>Full screen</button>
           <button class="kitchen__text-btn" type="button" data-kitchen-sound aria-pressed="false">Sound off</button>
           <button class="kitchen__text-btn" type="button" data-kitchen-graphics title="Auto, high, medium or low">Graphics: auto</button>
@@ -59,7 +87,6 @@
         </div>
       </aside>
       <p class="kitchen__hint" data-kitchen-hint aria-live="polite"></p>
-      <p class="kitchen__keys">Mouse to look, WASD to walk, click to use or pick up, Q to face the next tool. To pour: pick up the kettle or a jug, aim at a cup and hold the right mouse button (or R); let go to stop. Also in hand: hold E to throw, wheel to move it, F and the mouse to turn it, X to straighten it. I for the fridge, Z to zoom, 1–7 to set the grind. Esc frees the mouse.</p>
     </div>
   </main>
 

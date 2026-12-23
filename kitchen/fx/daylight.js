@@ -244,6 +244,6 @@ export const sunlight=common+`
     // The luminous pane itself isn't a diffuse receiver.
     float pane=1.-smoothstep(-2.73,-2.72,p.x);
     vec2 coord=windowUV(p)-.5;
-    light=mix(light,vec3(1.06,1.14,1.28)*(.97+.95*coord.y-.49*dot(coord,coord)),pane);
+    light=mix(light,vec3(1.06,1.14,1.28)*max(.2,.97+.95*coord.y-.49*dot(coord,coord)),pane);
     return color*light*exp(-.21*scattering)+scattering*vec3(1.24,1.026,.716);
   }`;

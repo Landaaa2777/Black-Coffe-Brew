@@ -3,12 +3,15 @@
 //   espresso, pourover, frenchpress, moka   the four counter methods, start to finish
 //   physics      pick up, throw, break, set down, stack, the brewing kits
 //   methods      the eleven island methods
-//   breakage     all fifteen methods while their tools keep breaking: each recipe still
-//                finishes and no broken piece disappears
+//   breakage     all fifteen methods with a tool broken: it does not come back, the step refuses,
+//                Restart mends it, the recipe finishes and no shard disappears
+//   free         the menu with its controls, and the free mode
 //   pouring      the player pours, with the right button: measured, centred, spilled, overfilled
 //   vessels      each bottle over every glass, cup and pot: it fills, and runs from its own mouth
 //   collisions   every loose thing dropped twice and thrown once: nothing sinks, all rest
 //   colour       coffee looks like coffee, and water changes colour as coffee or milk mixes in
+//   fire         the siphon's lamp in the wind and thrown lit, the torch, only wood burns, metal goes
+//                black, glass cracks, water puts it out
 //   walking      all fifteen methods on foot, with the keys alone; then what a player can do to
 //                upset a recipe: leave half-way, take a piece away, Alt+Tab, a stool at their feet
 //   cafe         the café loop: orders, shop, rig, station, save
@@ -34,9 +37,9 @@ const [w = '1600', h = '900', ...only] = process.argv.slice(2);
 const chosen = (tests) => Object.entries(tests).filter(([name]) => !only.length || only.includes(name));
 const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' };
 const timed = { espresso: 5, pourover: 8, frenchpress: 9, moka: 11, physics: 7 };
-const untimed = { methods: 11, breakage: 15, pouring: 12, vessels: 14, collisions: 330, colour: 7, walking: 38,
+const untimed = { methods: 11, breakage: 15, free: 9, pouring: 12, vessels: 14, collisions: 336, colour: 7, fire: 12, walking: 38,
   cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15, tower: 46 };
-const checks = new Set(['physics', 'methods', 'breakage', 'pouring', 'vessels', 'collisions', 'colour', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages', 'tower']);   // report { end: { ok, passed } } instead of recipe steps
+const checks = new Set(['physics', 'methods', 'breakage', 'free', 'pouring', 'vessels', 'collisions', 'colour', 'fire', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages', 'tower']);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 
 const run = (name) => new Promise((done) => {
@@ -70,7 +73,7 @@ function report(name, total, r) {
 
 for (const [name, total] of chosen(timed)) report(name, total, await run(name));
 // The longest first, so the short ones fit around them.
-const LONGEST = ['breakage', 'walking', 'vessels', 'collisions', 'methods', 'pouring', 'colour', 'cafe-island', 'cafe-methods', 'cafe', 'languages', 'tower'];
+const LONGEST = ['breakage', 'walking', 'vessels', 'collisions', 'methods', 'pouring', 'fire', 'colour', 'cafe-island', 'cafe-methods', 'cafe', 'free', 'languages', 'tower'];
 const queue = chosen(untimed).map(([name]) => name).sort((a, c) => LONGEST.indexOf(a) - LONGEST.indexOf(c)), results = {};
 await Promise.all([1, 2, 3, 4].map(async () => { while (queue.length) { const name = queue.shift(); results[name] = await run(name); } }));
 for (const [name, total] of chosen(untimed)) report(name, total, results[name]);

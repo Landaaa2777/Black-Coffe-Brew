@@ -1246,7 +1246,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
     // Codex's effect, when there is one: shards, dust, spilled coffee.
     k.fx?.shatter?.({ object: e.node, name: e.name, point, speed, material: e.matName, velocity:e.prevVel.clone(), normal, physics:fragmentWorld });
     k.fx.grind?.spill?.(e.name,e.prevVel);
-    onBreak?.(e.name, { point, speed, material: e.matName, kind: e.kind });
+    onBreak?.(e.name, { point, speed, material: e.matName, kind: e.kind, velocity: e.prevVel.clone() });
   }
   const pa = new THREE.Vector3(), pb = new THREE.Vector3(), n = new THREE.Vector3();
   // Only the hopper collider (and the cap it supports) transmits a blow
@@ -1516,6 +1516,20 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
         release(e.name);
       }
       if (e.mode !== 'follow') continue;
+      // What only stands on another piece (the siphon's lamp) comes off when that one is thrown
+      // or falls over.
+      if (EXTRA.get(e.name)?.loose) {
+        const on = entries.get(e.node.parent?.name);
+        if (on?.mode === 'dynamic') {
+          const r = on.body.rotation(), up = 1 - 2 * (r.x * r.x + r.z * r.z);
+          if (up < .84 || on.prevVel.lengthSq() > 5) {
+            const at = e.node.getWorldPosition(new THREE.Vector3()), c = on.body.worldCom(), spin = on.body.angvel();
+            const vel = new THREE.Vector3(spin.x, spin.y, spin.z).cross(at.sub(c)).add(on.prevVel);
+            release(e.name, vel, spin);
+            continue;
+          }
+        }
+      }
       setGuided(e, guided(e.node));
       if (e.guided) continue;
       e.node.updateWorldMatrix(true, false);
@@ -1589,6 +1603,20 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
     entry: (name) => entries.get(name),
     putHome: (name) => { const e = entries.get(name); if (e) putHome(e); },
     label: propLabel,
+    // For fire.js: every body, what a ray meets first (not what is in the hand), and glass or
+    // china that cracks where it stands from the heat.
+    bodies: () => [...entries.values()],
+    movers: () => fragmentWorld.movers(),
+    ray(from, dir, length, skip) {
+      const hit = world.castRayAndGetNormal(new RAPIER.Ray(from, dir), length, true, undefined, undefined, undefined, undefined, (c) => {
+        const o = byCollider.get(c.handle);
+        return o === 'static' || !!(o && !o.broken && !o.guided && o.name !== skip);
+      });
+      if (!hit) return null;
+      const o = byCollider.get(hit.collider.handle), d = hit.timeOfImpact;
+      return { point: { x: from.x + dir.x * d, y: from.y + dir.y * d, z: from.z + dir.z * d }, normal: hit.normal, distance: d, entry: o === 'static' ? null : o };
+    },
+    crack(name, point) { const e = entries.get(name); if (e?.mat.breaks) breakIt(e, point, 1.6, UP, 'the heat'); },
     stats: () => ({ props: [...entries.values()].filter((e) => e.kind === 'prop').length, tools: [...entries.values()].filter((e) => e.kind === 'tool').length, staticTris, ignored: ignore.size,
       broken: [...entries.values()].filter((e) => e.broken).map((e) => e.name), breaks: breakLog.slice(),
       awake: [...entries.values()].filter((e) => e.mode === 'dynamic' && !e.body.isSleeping()).map((e) => e.name) }),

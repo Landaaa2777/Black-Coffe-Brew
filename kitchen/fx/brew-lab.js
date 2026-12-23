@@ -4,10 +4,17 @@ import {buildKit} from './kit.js';
 import {column} from './level.js';
 import {PURE,mixture,copyMix,stirIn,kindOf,makeLook,lookOf,showLook} from './blend.js';
 
+// The inside of the siphon's lamp (kit.js), .7 mm in from the glass: [height over the fuel, radius].
+const LAMP=[[0,.0243],[.0013,.0291],[.0058,.0315],[.0135,.0311],[.0206,.0265],[.0257,.0173],[.0303,.0107]];
+function lampWall(y){
+  let i=1;while(i<LAMP.length-1&&y>LAMP[i][0])i++;
+  const [a,r]=LAMP[i-1],[b,s]=LAMP[i];return r+(s-r)*clamp((y-a)/(b-a),0,1);
+}
+
 // What a vessel of a kit holds, in millilitres. The level follows from the inside of the
 // vessel (level.js), up to its brim; tipped in the hand, the surface stays level.
 // `kept` is what the recipe has put there: it comes back if the vessel is replaced.
-export function tank(p,r,h,M,{coffee=false,profile=null,brim=h}={}){
+export function tank(p,r,h,M,{coffee=false,own=coffee?PURE.coffee:PURE.water,profile=null,brim=h}={}){
   if(!p)return;
   const width=profile||(()=>r),inside=column(width,brim),full=inside.total*1e6;
   const mat=drink();
@@ -36,7 +43,7 @@ export function tank(p,r,h,M,{coffee=false,profile=null,brim=h}={}){
     if(!tipped)shape(height);
     showLook(mat.uniforms,lookOf(t.mix,look));
   }
-  const look=makeLook(),own=coffee?PURE.coffee:PURE.water;
+  const look=makeLook();
   let swirl=0,clock=0;
   // full: to the brim. mark: to the height it was drawn for.
   // mix: what is in it (blend.js). brew: its coffee, 0 for water, 1 for filter coffee. steep: the
@@ -138,12 +145,15 @@ export function createLab(k,fx,M,cold,sound){
     const second=tank(parts.second,parts.secondRadius,parts.secondHeight,M);
     const output=tank(parts.output,parts.outRadius,parts.outHeight,M,{coffee:true,brim:rim,
       profile:parts.outProfile&&(y=>Math.max(.021,parts.outProfile(y)))});
+    // The siphon's lamp holds 42 ml of alcohol. Not a drink: nothing is poured from it or into it.
+    const fuel=tank(parts.fuel,.0312,.024,M,{profile:lampWall,brim:.028,own:PURE.alcohol});
+    if(fuel){fuel.fill=42;fuel.set(42);}
     const crema=cyl(parts.pot,foam,.027,.006,.074);crema.visible=false;
     crema.userData.liquid_kind='coffee';
     if(parts.perk)parts.perk.userData.liquid_kind='coffee';
     // Choreography written for the island faced the player from heading π: turn it with the kit.
     const turn=new T.Quaternion().setFromAxisAngle(UP,heading-Math.PI);
-    const kit={id:kid,station,root,b:parts,liquid,second,output,crema,turn,pieces:[],pours:new Map(),rim,open:false};
+    const kit={id:kid,station,root,b:parts,liquid,second,output,fuel,crema,turn,pieces:[],pours:new Map(),rim,open:false};
     for(const s of parts.bodies){
       const node=parts[s.key],name='Kit_'+title(kid)+'_'+title(s.key);
       node.name=name;node.userData.part=name;nodes[name]=node;
@@ -154,7 +164,7 @@ export function createLab(k,fx,M,cold,sound){
     }
     for(const p of kit.pieces){if(p.rest)put(p,p.rest);p.expect=p.rest||p.seat;}
     // Each liquid belongs to the nearest piece above it: emptied when that piece is replaced.
-    for(const t of [liquid,second,output]){
+    for(const t of [liquid,second,output,fuel]){
       if(!t)continue;
       k.fx.drinks?.push(t);
       for(let o=t.group;o&&o!==root;o=o.parent){const p=byName.get(o.name);if(p){(p.tanks??=[]).push(t);break;}}
@@ -277,7 +287,7 @@ export function createLab(k,fx,M,cold,sound){
     }
     for(const p of cur.pieces)p.expect=p.rest||p.seat;
     primary=cur.liquid;secondary=cur.second;out=cur.output;
-    primary.set(0);secondary?.set(0);out?.set(0);cur.crema.visible=cur.open=false;
+    primary.set(0);secondary?.set(0);out?.set(0);cur.fuel?.set(cur.fuel.fill);cur.crema.visible=cur.open=false;
     grind.basket(b.bed,b.bedRadius,b.depth);
   }
   function durationOf(name){
@@ -317,7 +327,7 @@ export function createLab(k,fx,M,cold,sound){
     settleKit(kits.get(a.kit));
   }
   function update(dt){
-    for(const kit of kits.values())for(const t of [kit.liquid,kit.second,kit.output])if(t){t.level();t.tick(dt);}
+    for(const kit of kits.values())for(const t of [kit.liquid,kit.second,kit.output,kit.fuel])if(t){t.level();t.tick(dt);}
     beads.count=0;if(!action)return;
     const a=action,{name,duration}=a,kit=cur,{turn}=kit;
     a.t=Math.min(duration,a.t+dt);
@@ -513,7 +523,7 @@ export function createLab(k,fx,M,cold,sound){
   // when they stand free (physics.js leaves anything mounted on another piece alone).
   function bodies(){
     return [...byName.values()].map(p=>({name:p.name,label:p.label,mat:p.mat,mass:p.mass,push:true,
-      lay:p.key==='spoon',kit:p.kit}));
+      lay:p.key==='spoon',loose:p.key==='lamp',kit:p.kit}));
   }
   // Where a piece of the current kit belongs now: its parent and pose there.
   function expected(name){return byName.get(name)?.expect;}
@@ -524,7 +534,7 @@ export function createLab(k,fx,M,cold,sound){
     p.node.visible=true;
     p.node.traverse(o=>{if(o.name==='Kit_Shadow')o.visible=true;});
     // Whole again, with what the recipe had already put in it; the other kits' come back empty.
-    if(empty)for(const t of p.tanks||[])t.set(p.kit===id?t.kept:0);
+    if(empty)for(const t of p.tanks||[])t.set(t.fill??(p.kit===id?t.kept:0));
   }
 
   /* ---- Pouring, by hand (kitchen/pouring.js) ------------------------------- */
@@ -532,6 +542,7 @@ export function createLab(k,fx,M,cold,sound){
   function restock(name,ml){
     if(name){const t=holder(name);if(t)t.set(Math.max(t.ml,ml??t.kept));return;}
     for(const t of [primary,secondary,out])if(t&&t.ml<t.kept)t.set(t.kept);
+    if(cur.fuel)cur.fuel.set(cur.fuel.fill);
   }
   const worldUp=V();
   const upright=o=>worldUp.set(0,1,0).transformDirection(o.matrixWorld).y>0;
@@ -634,6 +645,8 @@ export function createLab(k,fx,M,cold,sound){
     // The Kyoto flask goes in and out of its tower from the front.
     approach:name=>name==='Kit_Kyoto_Collector'?OUT:null,
     piece:name=>byName.get(name),
+    // The siphon's lamp for fire.js: lit while `flame` is visible.
+    lamp:()=>{const s=kits.get('siphon');return {flame:s.b.heat,tank:s.fuel};},
     pieces:kid=>kits.get(kid)?.pieces||[],
     animating:node=>!!action?.moving.has(node),
     get kit(){return b;},get id(){return id;},get stage(){return action?.name;},get progress(){return action?action.t/action.duration:null;},

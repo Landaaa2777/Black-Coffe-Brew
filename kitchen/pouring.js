@@ -190,12 +190,14 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
   }
   const holds = (root, mesh) => !!mesh && !!root.getObjectById(mesh.id);
   // `mesh` is what the crosshair is on. The step's own vessel comes first and is easier to hit.
-  function aim(spec, mesh) {
+  // With a fire there (`flames`), only the vessel the crosshair is really on.
+  function aim(spec, mesh, flames) {
     if (spec && spec.source === cur.name && usable(spec.into) && (holds(spec.into.body, mesh) || spec.over?.some((o) => holds(o, mesh)) || miss(spec.into) < .05)) return spec.into;
     let best = null, near = .03;
     for (const r of free()) {
       if (r === spec?.into || (r.tank && r.tank === spec?.into.tank) || !usable(r)) continue;
-      const d = holds(r.body, mesh) ? Math.min(0, miss(r)) : miss(r);
+      const on = holds(r.body, mesh), d = on ? Math.min(0, miss(r)) : miss(r);
+      if (flames && !on) continue;
       if (d < near) { near = d; best = r; }
     }
     return best ?? above(mesh);
@@ -270,12 +272,12 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
   // Called with the pose of the hand; changes it while there is something under the spout.
   // Returns false when the vessel stays in the hand.
   const pourPos = V(), pourQuat = new THREE.Quaternion(), lipNow = V();
-  function hold(dt, { name, pressed, spec, mesh, pos, quat }) {
+  function hold(dt, { name, pressed, spec, mesh, pos, quat, flames }) {
     st.pressed = pressed;
     if (!cur || cur.name !== name) return false;
     const forStep = (r) => spec && spec.source === name && r === spec.into;
     if (pressed && !st.into) {
-      const r = aim(spec, mesh);
+      const r = aim(spec, mesh, flames);
       if (r) {
         const left = forStep(r) ? Math.max(10, spec.goal - (got.get(r.name) || 0)) : 120;
         st.into = r; st.blend = st.tilt = st.share = 0; st.dry = false;
@@ -322,8 +324,9 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
   // Tipped over nothing: it runs out where the vessel is, and into whatever stands under it
   // (spill.js, receive). A few vessels of the counter run out by the rules of spill.js (tip).
   const centre = V(), along = V(), low = V(), flows = V(), drift = V(), lipAtRest = V();
-  // `x` and `y`: how far the lip is from the axis, and from the floor.
-  function run(name, s, col, x, y, dt, velocity, recipe) {
+  // `x` and `y`: how far the lip is from the axis, and from the floor. `target`: the fire the player
+  // looks at; the water is thrown there.
+  function run(name, s, col, x, y, dt, velocity, recipe, target) {
     const volume = s.volume();
     if (volume <= 2e-7) return;
     s.frame.localToWorld(centre.set(0, s.floor, 0));
@@ -344,15 +347,19 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
     if (flows.lengthSq() > 1e-6) flows.normalize().multiplyScalar(thick ? .03 : .16);
     flows.y = -.1;
     flows.add(velocity);
+    if (target && low.y - target.y > .02) {
+      const fall = Math.sqrt(2 * (low.y - target.y) / GRAVITY);
+      flows.set((target.x - low.x) / fall, 0, (target.z - low.z) / fall).clampLength(0, 2.4);
+    }
     k.fx.shatter?.stream?.(name, kind, low, flows, ml * 1e-6, dt, true, mix);
   }
   // The one in hand. The jet follows the hand smoothly: its trembling made a zigzag of it.
-  function spill(dt, velocity, recipe) {
+  function spill(dt, velocity, recipe, target) {
     const s = cur?.s;
     if (!s || s.tips || dt <= 0) return;
     drift.lerp(flows.copy(velocity).clampLength(0, 1.4).multiplyScalar(.5), 1 - Math.exp(-dt * 9));
     s.frame.updateWorldMatrix(true, true);
-    run(cur.name, s, cur.col, cur.x, cur.y, dt, drift, recipe);
+    run(cur.name, s, cur.col, cur.x, cur.y, dt, drift, recipe, target);
   }
   // One that rolls, flies or lies on its side with something in it.
   function leak(name, dt, velocity) {
@@ -409,6 +416,16 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
     keep: (name, ml) => kept.set(name, ml),
     // What the vessel in hand would pour into from here: its name.
     over: (spec, mesh) => (cur && cur.s.ml() > 1 && aim(spec, mesh)?.name) || null,
+    // The open vessel that catches what falls from this point, the nearest one under it.
+    below(point) {
+      let best = null, high = -1;
+      for (const r of free()) {
+        if (r === cone || !usable(r)) continue;
+        r.mouth(at);
+        if (at.y < point.y && at.y > high && point.y - at.y < .4 && Math.hypot(at.x - point.x, at.z - point.z) < r.radius) { high = at.y; best = r; }
+      }
+      return best;
+    },
     // The vessel under the crosshair that has its lid or its filter on.
     covered: (mesh) => (cur && cur.s.ml() > 1 && always.find((r) => r !== cone && r.open && holds(r.body, mesh) && !r.open())?.name) || null,
     // Millilitres in any vessel of the kitchen, in hand or not. Null for what holds nothing.

@@ -156,14 +156,14 @@ try {
   const fps = await D(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 < 1000 ? requestAnimationFrame(f) : res(n); }; requestAnimationFrame(f); }));
   await p.screenshot({ path: `${outDir}/phys_done.jpg`, type: 'jpeg', quality: 85 });
 
-  // 6. A new recipe puts every whole thing back. What broke stays broken, with its debris.
+  // 6. Starting again puts everything back in its place, whole. The debris of what broke stays.
   const res6 = await D(async () => {
     const d = document.querySelector('[data-kitchen]').kitchenDebug;
     const debris = () => { const s = d.kitchen().fx.shatter.stats(); return s.pieces; };
     d.grab('Kitchen_CappuccinoCup_2'); d.aimAt('Espresso'); d.throwIt(1);
     for (let i = 0; i < 40 && !d.phys().stats().broken.includes('Kitchen_CappuccinoCup_2'); i++) await new Promise((r) => setTimeout(r, 50));
     await new Promise((r) => setTimeout(r, 100));
-    const before = debris(), k=d.kitchen();
+    const before = debris(), k=d.kitchen(), had=d.phys().stats().broken;
     const position=n=>k.nodes[n].getWorldPosition(k.camera.position.clone());
     const home=position('Espresso'), mount=position('anc_espresso_group');
     d.aimAt('Espresso');d.use();
@@ -174,11 +174,11 @@ try {
     const fixed=['Kitchen_Floor','Kitchen_Island','Kitchen_Countertop','Kitchen_OpenShelf','Kitchen_Cabinetry'].every(n=>!d.phys().has(n));
     document.querySelector('[data-kitchen-again]').click();
     await new Promise((r) => setTimeout(r, 300));
-    return { broken:d.phys().stats().broken,before,after:debris(),machineHeld,allMovable,fixed,home:home.distanceTo(position('Espresso'))<.001 };
+    return { had,broken:d.phys().stats().broken,shown:had.every(n=>k.nodes[n].visible),before,after:debris(),machineHeld,allMovable,fixed,home:home.distanceTo(position('Espresso'))<.001 };
   });
   log.push(`after reset broken: ${res6.broken.join(', ') || 'none'}; debris ${res6.before} before, ${res6.after} after`);
   log.push('machine, dock and reset: '+JSON.stringify(res6));
-  const resetOk=res6.broken.includes('Kitchen_CappuccinoCup_2') && res6.before>0 && res6.after===res6.before && res6.machineHeld && res6.allMovable && res6.fixed && res6.home;
+  const resetOk=res6.had.includes('Kitchen_CappuccinoCup_2') && !res6.broken.length && res6.shown && res6.before>0 && res6.after===res6.before && res6.machineHeld && res6.allMovable && res6.fixed && res6.home;
 
   // Follow the same inventory from jar to hopper, through the burrs into the
   // basket, and finally onto the counter. The next recipe gets a full jar; the spill stays.
@@ -218,7 +218,7 @@ try {
     coffee.rest && coffee.broken.jar===0 && coffee.broken.loose>=coffee.fed.jar && coffee.broken.sleeping>0 &&
     coffee.clean.jar===coffee.count && coffee.clean.deposited>0 && coffee.clean.loose>0;
   // The bean jar held for step 1 of the recipe can be thrown too: it breaks on the
-  // floor, its beans stay there, and it comes back full so the recipe can go on.
+  // floor, its beans stay there, and it is gone until the player restarts: then it is back, full.
   const jarThrow=await D(async()=>{
     const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen(),fx=k.fx.grind;
     d.aimAt('BeanJar');d.grab('BeanJar');await new Promise(r=>setTimeout(r,600));
@@ -228,11 +228,13 @@ try {
     await new Promise(r=>setTimeout(r,1200));
     const broken=d.phys().entry('BeanJar').broken,loose=fx.stats().loose;
     await new Promise(r=>setTimeout(r,3000));
-    const e=d.phys().entry('BeanJar');
-    return {held,broken,loose,back:!e.broken&&e.node.visible,jar:fx.stats().jar,hands:d.state().holding,step:d.state().step};
+    const e=d.phys().entry('BeanJar'),stays=e.broken&&!e.node.visible;
+    document.querySelector('[data-kitchen-restart]').click();
+    await new Promise(r=>setTimeout(r,400));
+    return {held,broken,loose,stays,back:!e.broken&&e.node.visible,jar:fx.stats().jar,hands:d.state().holding,step:d.state().step};
   });
   log.push('bean jar thrown from step 1: '+JSON.stringify(jarThrow));
-  const jarOk=jarThrow.held==='BeanJar' && jarThrow.broken && jarThrow.loose>0 && jarThrow.back && jarThrow.jar>0 && jarThrow.hands===null && jarThrow.step===0;
+  const jarOk=jarThrow.held==='BeanJar' && jarThrow.broken && jarThrow.loose>0 && jarThrow.stays && jarThrow.back && jarThrow.jar>0 && jarThrow.hands===null && jarThrow.step===0;
   // A page just opened, with everything whole again.
   await p.reload({ waitUntil: 'networkidle2' });
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 90000 });
@@ -356,9 +358,9 @@ try {
   const handOk=hand.mode==='hand' && hand.cupMoved>.03 && hand.cupOnShelf && !hand.cupBroken &&
     hand.glassToAxis>.07 && hand.grinderMoved<.001 && !hand.glassBroken && hand.shakeMm<3 && !hand.gentle && hand.crushed && /crushed/.test(hand.cause||'');
   // 7. The brewing kits (turn 25): every kit stays in the kitchen and each piece is a body.
-  // Another kit's jar thrown at the wall breaks and stays broken; the selected kit's glass
-  // chamber breaks on the floor and comes back; a piece left elsewhere goes home before
-  // the next kit step; "Brew again" keeps the other kit broken; choosing its recipe mends it.
+  // Another kit's jar thrown at the wall and the selected kit's glass chamber on the floor break
+  // and stay broken; Restart brings both back whole, each to its place; a piece left elsewhere
+  // goes home before the next kit step; and so it stays with "Brew again" and in another recipe.
   const piece=name=>D(name=>{
     const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen(),e=d.phys().entry(name),n=k.nodes[name];
     const want=k.fx.lab.expected(name);
@@ -449,6 +451,8 @@ try {
   });
   await new Promise(r=>setTimeout(r,2600));
   const kitJar=await piece('Kit_Cold_Pot'),kitUpper=await piece('Kit_Siphon_Upper');
+  await D(async()=>{document.querySelector('[data-kitchen-restart]').click();await new Promise(r=>setTimeout(r,800));});
+  const kitBack=[await piece('Kit_Cold_Pot'),await piece('Kit_Siphon_Upper')];
   const kitC=await D(async()=>{
     const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen(),wait=ms=>new Promise(r=>setTimeout(r,ms));
     k.camera.position.set(-1.35,1.65,-1);d.grab('Kit_Siphon_Spoon');await wait(500);
@@ -487,12 +491,12 @@ try {
     await new Promise(r=>setTimeout(r,1500));
   });
   const kitMended=await piece('Kit_Cold_Pot');
-  const kits={rest:kitRest,...kitA,jar:kitJar,upper:kitUpper,...kitC,paddle:kitPaddle,again:kitAgain.broken,mended:kitMended};
+  const kits={rest:kitRest,...kitA,jar:kitJar,upper:kitUpper,back:kitBack,...kitC,paddle:kitPaddle,again:kitAgain.broken,mended:kitMended};
   log.push('brewing kits: '+JSON.stringify(kits));
-  const kitsOk=!kits.rest.overlaps.length && !kits.rest.floating.length && kits.rest.tanks===22 && !kits.rest.leaks.length && kits.all && kits.held==='Kit_Cold_Pot' && kits.held2==='Kit_Siphon_Upper' && kits.upperBroke &&
-    kits.jar.broken && !kits.jar.visible && !kits.upper.broken && kits.upper.visible && kits.upper.off<.002 &&
+  const kitsOk=!kits.rest.overlaps.length && !kits.rest.floating.length && kits.rest.tanks===23 && !kits.rest.leaks.length && kits.all && kits.held==='Kit_Cold_Pot' && kits.held2==='Kit_Siphon_Upper' && kits.upperBroke &&
+    kits.jar.broken && !kits.jar.visible && kits.upper.broken && !kits.upper.visible && kits.back.every(q=>!q.broken && q.visible && q.off<.002) &&
     kits.away && kits.hit==='Kettle' && kits.holding==='Kettle' && kits.paddle.same && kits.paddle.off<.002 && kits.paddle.mode==='follow' &&
-    kits.again && !kits.mended.broken && kits.mended.visible && kits.mended.off<.002;
+    !kits.again && !kits.mended.broken && kits.mended.visible && kits.mended.off<.002;
   const checks=[cupBroke,appleOk,setOk && handlingOk,carafeOk && spillOk && jarOk,resetOk && coffeeOk,handOk,kitsOk];
   const ok=checks.every(Boolean),passed=checks.filter(Boolean).length;
   console.log(JSON.stringify({ fps, log, end: { ok, passed, total: checks.length }, errors }, null, 1));

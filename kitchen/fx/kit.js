@@ -179,9 +179,18 @@ export function buildKit(root,id,M){
     cyl(pot,black,.099,.013,.007);
     cyl(pot,metal,.007,.32,.163,.09);ring(pot,metal,.0285,.0035,.2495);   // the clamp, round the neck of the globe
     box(pot,metal,.064,.007,.014,.061,.2495,0,.003);
-    cyl(pot,copper,.036,.041,.035);cyl(pot,metal,.014,.016,.061);
-    pieces.heat=cyl(pot,new T.MeshBasicMaterial({color:0xffc264}),.008,.036,.084,0,0,.001);
-    pieces.heat.visible=false;
+    // The alcohol lamp stands loose under the globe: blown glass, a copper collar, a cotton wick.
+    // fire.js draws its flame, which burns while pieces.heat is visible, from the tip of the wick.
+    const lamp=pieces.lamp=group(pot,0,.0135);
+    shell(lamp,glass,[[0,.0006],[.026,.0006],[.0315,.0025],[.0342,.008],[.0338,.0165],[.0290,.0245],[.0190,.0298],[.0132,.0322],[.0132,.0358],
+      [.0114,.0358],[.0114,.033],[.0180,.0284],[.0272,.0233],[.0318,.0162],[.0322,.0085],[.0298,.004],[.0250,.0026],[0,.0026]]);
+    ring(lamp,rim,.0312,.0013,.0030);
+    cyl(lamp,copper,.0146,.0070,.0372);ring(lamp,copper,.0146,.0008,.0341);ring(lamp,copper,.0140,.0008,.0407);
+    cyl(lamp,brass,.0056,.0090,.0452);ring(lamp,brass,.0056,.0006,.0497);
+    cyl(lamp,paper,.0041,.0044,.0515,0,0,.0037);cyl(lamp,black,.0037,.0010,.0540,0,0,.0030);
+    pipe(lamp,paper,.0021,[[0,.0400,0],[.001,.0262,0],[.008,.0125,.004],[.0205,.0048,.009]]);
+    pieces.heat=group(lamp,0,.0545);pieces.heat.visible=false;
+    pieces.fuel=group(lamp,0,.0027);
     const globe=Array.from({length:31},(_,i)=>[.074*Math.sin(i*.094),.104+.074*(1-Math.cos(i*.094))]);
     shell(pot,glass,[...globe,[.023,.257]]);
     tapered(upper,glass,.254,.163,.058);
@@ -198,7 +207,7 @@ export function buildKit(root,id,M){
     pieces.second=group(upper,0,.266);pieces.secondRadius=.055;pieces.secondHeight=.123;
     // The upper chamber lies on its side in front of the stand, paddle inside.
     rest.upper=[-.27,.0605,.19,0,0,-Math.PI/2];
-    body('pot','Siphon','glass',.9);body('upper','Siphon upper chamber','glass',.22);
+    body('pot','Siphon','glass',.76);body('lamp','Alcohol lamp','glass',.14);body('upper','Siphon upper chamber','glass',.22);
     body('spoon','Bamboo paddle','wood',.012);
   }else if(id==='kyoto'){
     for(const y of [.011,.199,.399]) {

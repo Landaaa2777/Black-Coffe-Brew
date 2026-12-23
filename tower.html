@@ -35,6 +35,17 @@
         <button class="btn btn--primary" type="button" data-tower-go hidden></button>
         <a class="btn btn--primary" href="kitchen.html" data-tower-leave hidden>Back to the kitchen</a>
         <p class="tower__status" data-tower-status role="status"></p>
+        <section class="keys" aria-labelledby="keys-title">
+          <h2 id="keys-title">Controls</h2>
+          <dl>
+          <div><dt><kbd>Mouse</kbd></dt><dd>Look around</dd></div>
+          <div><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk</dd></div>
+          <div><dt><kbd>Click</kbd></dt><dd>Throw a mug</dd></div>
+          <div><dt><kbd>Right button</kbd> <kbd>R</kbd></dt><dd>Hold: spray coffee from the tank</dd></div>
+          <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Free the mouse</dd></div>
+          </dl>
+        </section>
         <noscript><p class="tower__status">The tower needs JavaScript and WebGL.</p></noscript>
       </div>
     </div>
@@ -51,7 +62,6 @@
       <div class="tower__boss" data-tower-boss hidden><span>The CEO</span><i data-tower-boss-hp></i></div>
       <p class="tower__memo" data-tower-memo></p>
       <p class="tower__hint" data-tower-hint aria-live="polite"></p>
-      <p class="tower__keys">Mouse to look, WASD to walk. Left button: throw a mug. Hold the right button (or R): spray coffee from the tank. M turns the sound off. Esc frees the mouse.</p>
     </div>
     <div class="tower__fade" data-tower-fade aria-hidden="true"></div>
   </main>

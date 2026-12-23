@@ -18,6 +18,8 @@ const liquids={
 };
 const GLOW={milk:.17,caramel:.55,vanilla:.4};
 const gravity=9.81;
+// Told where each drop lands (point, m³, mixture, burning): fire.js puts out what gets wet.
+export const splashes={land:null};
 const V=()=>new THREE.Vector3();
 
 export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPass}){
@@ -90,12 +92,12 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     if(vol<=0)return;
     if(drops.length>=Math.floor(170*getPreset().particleBudget)){
       // Coalesce parcels of the same fluid when the spray budget is exhausted.
-      const peer=drops.find(p=>p.kind===kind);
+      const fuel=mix?.alcohol>.5,peer=drops.find(p=>p.kind===kind&&(p.mix.alcohol>.5)===fuel);
       if(peer){stirIn(peer.mix,peer.vol*1e6,mix||PURE[kind],vol*1e6);peer.vol+=vol;return;}
       const old=drops.shift(),s=support(old.pos,old.pos.y);
-      puddles.land(s<0?levels.length-1:s,old.pos,old.vol,old.mix,old.vel);
+      puddles.land(s<0?levels.length-1:s,old.pos,old.vol,old.mix,old.vel,old.lit);
     }
-    const p={kind,pos:pos.clone(),vel:vel.clone(),vol,mix:mixture(mix||PURE[kind]),splash,age:0,phase:Math.random()*3};
+    const p={kind,pos:pos.clone(),vel:vel.clone(),vol,mix:mixture(mix||PURE[kind]),splash,age:0,phase:Math.random()*3,lit:false};
     drops.push(p);return p;
   }
   // The kitchen's open vessels, whatever they are, and the ones that run out by the rules of
@@ -107,6 +109,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
   // Broken with something in it: it bursts where the liquid was.
   function burst(name,velocity){
     for(const c of others?.burst(name)||[]){
+      if(c.mix.alcohol>.5){scatter(c,velocity);c.empty();continue;}
       const count=Math.max(6,Math.ceil(72*getPreset().particleBudget*Math.sqrt(c.ml/500)));
       for(let i=0;i<count;i++){
         const a=Math.random()*2*Math.PI,v=V().set(Math.cos(a)*.24,Math.random()*.32,Math.sin(a)*.24);
@@ -114,6 +117,19 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
         drop(c.kind,c.at(V()),v,c.ml*1e-6/count,c.mix);
       }
       c.empty();
+    }
+  }
+  // The lamp's alcohol goes on the way the lamp was going and flies apart, the harder the blow the
+  // further, in drops of every size. fire.js sets fire to them if there is a flame about.
+  function scatter(c,velocity){
+    const count=Math.max(14,Math.round(58*getPreset().particleBudget)),hit=Math.min(6,velocity?.length()??1),v=V(),at=V();
+    const share=Array.from({length:count},()=>.12+Math.random()**2.4),all=share.reduce((a,b)=>a+b,0);
+    for(const s of share){
+      const a=Math.random()*2*Math.PI,kick=(.22+.24*hit)*Math.sqrt(Math.random())*(1.25-.6*s);
+      v.set(Math.cos(a)*kick,.25+(.12+.22*hit)*Math.random()*(1.3-.7*s),Math.sin(a)*kick);
+      if(velocity){v.x+=velocity.x*.3;v.z+=velocity.z*.3;}
+      c.at(at).y+=.012;
+      drop(c.kind,at,v,c.ml*1e-6*s/all,c.mix);
     }
   }
   function release({name,velocity}){
@@ -335,7 +351,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
   }
   // What reaches the edge of a counter gathers there. Wet cells side by side feed the same
   // contact line until surface tension pins a second outlet.
-  function overEdge(s,dx,dz,x,z,vol,mix){
+  function overEdge(s,dx,dz,x,z,vol,mix,lit){
     const bounds=levels[s],at=dx?z:x,side=[s,dx,dz].join('/');
     let edge=edges.find(e=>e.side===side && Math.abs(at-e.along)<e.width);
     if(!edge){
@@ -347,6 +363,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     }
     stirIn(edge.mix,edge.vol*1e6,mix,vol*1e6);
     edge.kind=kindOf(edge.mix);edge.vol+=vol;edge.feed+=vol;
+    if(lit)edge.hot=elapsed;
   }
   function drawEdges(dt){
     const max=Math.floor(32*getPreset().particleBudget);
@@ -380,8 +397,10 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
         pos.y-=jet?length+r:1.6*r*stretch;
         pos.x+=edge.dx*fluxRadius*.65;pos.z+=edge.dz*fluxRadius*.65;
         const push=.025+Math.random()*.12;
-        drop(edge.kind,pos,V().set(edge.dx*push+(Math.random()-.5)*.03,
+        const bead=drop(edge.kind,pos,V().set(edge.dx*push+(Math.random()-.5)*.03,
           jet?-Math.sqrt(2*gravity*length):-.05,edge.dz*push+(Math.random()-.5)*.03),mass,edge.mix);
+        // Off the edge of a burning puddle it drips burning.
+        if(elapsed-(edge.hot??-9)<.6&&edge.mix.alcohol>.5&&bead)bead.lit=true;
         edge.vol-=mass;edge.neck=0;edge.age=0;
         edge.threshold=(.22+Math.random()*.57)*1e-6;
       }
@@ -394,8 +413,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     if(drops.length)prepareReceivers(dt);
     const limit=Math.floor(170*getPreset().particleBudget);
     while(drops.length>limit){
-      const p=drops.pop();
-      drop(p.kind,p.pos,p.vel,p.vol,p.mix,p.splash);
+      const p=drops.pop(),q=drop(p.kind,p.pos,p.vel,p.vol,p.mix,p.splash);if(q)q.lit=p.lit;
     }
     for(let i=drops.length-1;i>=0;i--){
       const p=drops[i],old=p.pos.y;
@@ -412,6 +430,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
         const incoming=p.vel.dot(wallNormal);
         if(incoming<0){
           p.pos.copy(hit.point).addScaledVector(wallNormal,.0008);
+          splashes.land?.(p.pos,p.vol*.5,p.mix,p.lit);
           p.vel.addScaledVector(wallNormal,-incoming).multiplyScalar(.91);
           p.lane=null;                           // the jet ends where it hits; what runs on is drops
           // Surface tension carries a bead down the side of a stool or machine.
@@ -430,10 +449,12 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
             const angle=(j+Math.random())*2*Math.PI/count,kick=(.12+Math.random()*.6)*(1.35-.6*share[j]),bit=.12*p.vol*share[j]/total;
             if(bit<3e-9)continue;
             spray+=bit;
-            drop(p.kind,p.pos,V().set(kick*Math.cos(angle),-p.vel.y*(.10+Math.random()*.16),kick*Math.sin(angle)),bit,p.mix,false);
+            const bead=drop(p.kind,p.pos,V().set(kick*Math.cos(angle),-p.vel.y*(.10+Math.random()*.16),kick*Math.sin(angle)),bit,p.mix,false);
+            if(bead)bead.lit=p.lit;
           }
         }
-        puddles.land(s<0?levels.length-1:s,p.pos,p.vol-spray,p.mix,p.vel);
+        puddles.land(s<0?levels.length-1:s,p.pos,p.vol-spray,p.mix,p.vel,p.lit);
+        splashes.land?.(p.pos,p.vol,p.mix,p.lit);
       }
     }
     clock+=dt;
@@ -451,7 +472,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     drawEdges(dt);
     for(const b of Object.values(batches)){b.beads.visible=b.beads.count>0;if(b.beads.visible)b.beads.instanceMatrix.needsUpdate=true;}
   }
-  return {release,tip,stream,update,puddles:puddles.measure,setPhysics(world){physics=world;},setVessels(api){others=api;},reset(){
+  return {release,tip,stream,update,puddles:puddles.measure,alcohol:puddles.alcohol,drops,setPhysics(world){physics=world;},setVessels(api){others=api;},reset(){
     for(const lane of lanes.values()){lane.tube.mesh.visible=false;lane.last=-10;}
     drops.length=0;pending.clear();edges.length=0;puddles.reset();clock=0;elapsed=0;
     for(const b of Object.values(batches)){b.pendants.count=0;b.pendants.visible=false;b.threads.visible=false;b.threads.count=0;b.beads.visible=false;b.beads.count=0;}

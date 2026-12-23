@@ -5,9 +5,11 @@
 // The files are fetched as soon as the page loads; they are decoded and played once the
 // first click starts the audio context (browsers only allow audio after a gesture).
 // Loops are baked with a crossfade and padded on both ends, so they repeat between
-// PAD and PAD + length without a seam. `muted` silences everything.
+// PAD and PAD + length without a seam. `muted` silences everything. Burning wood is two field
+// recordings: the crackle of a campfire and the breath of the flames of a log fire. Only torch,
+// whoosh and sizzle are filtered noise (see README_INTERNO.md).
 
-const SFX_V = 2;
+const SFX_V = 3;
 // From the page's address, like the model and the textures in render.js: in the built site
 // this module lives in assets/ with a hashed name, so its own address would point one folder off.
 const BASE = new URL('kitchen/assets/sfx/', document.baseURI).href;
@@ -15,18 +17,19 @@ const PAD = 0.12;
 // Loop files and their loop length in seconds (the file is PAD longer on both ends).
 const LOOPS = {
   grinder: 6.5, pump: 8, kettle: 8, pour_water: 5, pour_coffee: 3.2,
-  hob_hum: 8, moka_flow: 4.5, moka_sputter: 12,
+  hob_hum: 8, moka_flow: 4.5, moka_sputter: 12, crackle: 30, flames: 14, torch: 4,
 };
 // One-shots; several takes of the same sound are picked at random.
 const SHOTS = {
   click: 1, beep: 1, pickup: 1, beans: 1, unscrew: 1, plunger: 1,
   place_ceramic: 2, place_glass: 4, place_metal: 2, drop: 5,
-  shatter_glass: 3, shatter_ceramic: 3, hit_wood: 2, hit_soft: 3,
+  shatter_glass: 3, shatter_ceramic: 3, hit_wood: 2, hit_soft: 3, whoosh: 1, sizzle: 1,
 };
 const FILES = [
   ...Object.keys(LOOPS),
   ...Object.entries(SHOTS).flatMap(([k, n]) => (n === 1 ? [k] : Array.from({ length: n }, (_, i) => `${k}_${i + 1}`))),
 ];
+const FIRE = ['flames', 'crackle', 'crackle_deep']; // what a fire sounds of, see fire()
 const PLUNGER_LEN = 2.83;
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -129,7 +132,7 @@ export function createSound() {
       out.gain.linearRampToValueAtTime(gain, t + fadeIn);
     };
     loops.set(name, {
-      src: () => src,
+      src: () => src, out,
       stop(fade = 0.25) {
         stopped = true;
         const t = ctx.currentTime;
@@ -265,7 +268,41 @@ export function createSound() {
       if (phase === 'sputter') loop('moka', 'moka_sputter', { gain: 0.7, fadeIn: 0.6 });
       else loop('moka', 'moka_flow', { gain: 0.45, fadeIn: 1.0 });
     },
-    stopAll() { for (const k of [...loops.keys()]) stop(k, 0.1); clearInterval(api._dripTimer); },
+    // Something burning: `level` 0..1 from how big the fire is and how close, and how much of it
+    // is wood (alcohol burns without a crackle). Called every frame. A small fire is mostly
+    // crackle; a big one breathes, and a second stretch of the crackle joins in, deeper.
+    fire(level, wood = 1) {
+      if (level < .004) { for (const n of FIRE) stop(n, 0.9); api._fire = null; return; }
+      if (!ctx) return;
+      const was = api._fire, now = ctx.currentTime;
+      if (was && now - was.at < .12) return;
+      const big = Math.max(0, level - .4) / .6;
+      const want = [.95 * level ** 1.5, 2.1 * level ** .7 * wood, 1.7 * big * wood];
+      if (was && want.every((v, i) => Math.abs(v - was.want[i]) < .015)) return;
+      api._fire = { want, at: now };
+      FIRE.forEach((name, i) => {
+        const l = loops.get(name);
+        if (!l) { if (want[i] > .02) loop(name, i ? 'crackle' : 'flames', { gain: want[i], rate: [1, 1, .84][i], fadeIn: .4 }); return; }
+        l.out.gain.cancelScheduledValues(now);
+        l.out.gain.setTargetAtTime(want[i], now, .18);
+      });
+      // A big fire is deeper than a small one.
+      loops.get('flames')?.src()?.playbackRate.setTargetAtTime(1.14 - .3 * level, now, .4);
+    },
+    // The gas torch while its flame is on, with the click of its spark.
+    torch(on) {
+      if (!on) { stop('torch', 0.09); return; }
+      play('click', { gain: 0.5, rate: rand(1.5, 1.7) });
+      loop('torch', 'torch', { gain: 0.34, rate: rand(.97, 1.03), fadeIn: 0.05 });
+    },
+    whoosh(strength = .5) { play('whoosh', { gain: .3 + .55 * strength, rate: rand(1.25, 1.45) - .4 * strength, late: .2 }); },
+    // Water on something hot.
+    sizzle(strength = .5) {
+      if (!ctx || ctx.currentTime - (api._sizzle ?? -9) < .16) return;
+      api._sizzle = ctx.currentTime;
+      play('sizzle', { gain: .12 + .5 * strength, rate: rand(.9, 1.15), late: .15 });
+    },
+    stopAll() { for (const k of [...loops.keys()]) if (!FIRE.includes(k)) stop(k, 0.1); clearInterval(api._dripTimer); },
     // For tests: how many files are decoded, and any that failed.
     async _ready() {
       ensure();

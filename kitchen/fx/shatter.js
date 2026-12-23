@@ -318,6 +318,8 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
   };
   shatter.stream=spill.stream;
   shatter.puddles=spill.puddles;
+  // Spilled alcohol and the drops in the air: fire.js burns them.
+  shatter.alcohol=spill.alcohol;shatter.drops=spill.drops;
   shatter.setVessels=spill.setVessels;
   shatter.setPhysics=world=>{physics=world;spill.setPhysics(world);};
   // Cut everything that can break, a few at a time, and hand each batch of new pieces to

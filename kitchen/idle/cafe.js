@@ -37,6 +37,7 @@ export function createCafe(root, hooks) {
   let tickets = [];           // method indices, the first is the order in hand
   let order = null;           // { i, t0, mistakes } while a paid order is being brewed
   let waiting = false;        // an order was served: Enter starts the next
+  let off = false;            // free play: no orders, no shop
   let restart = false;        // the café started over: begin its first order when the hands are free
 
   const newest = () => state.methods.reduce((last, m, i) => (m.unlocked ? i : last), 0);
@@ -252,7 +253,7 @@ export function createCafe(root, hooks) {
   // Clicking back into the kitchen takes the mouse again: the shop closes with it.
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement && !shop.hidden) { shop.hidden = true; } });
   document.addEventListener('keydown', (e) => {
-    if (hud.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (hud.hidden || off || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyB') { e.preventDefault(); openShop(shop.hidden); }
     else if (e.code === 'KeyT' && shop.hidden) { e.preventDefault(); take(tickets.findIndex((i) => i !== tickets[0])); }
     else if (e.code === 'Escape' && !shop.hidden) openShop(false);
@@ -267,7 +268,7 @@ export function createCafe(root, hooks) {
     last = now;
     // A tab asleep in the background ticks rarely: past a few seconds it counts as away.
     if (dt > AWAY_AFTER) E.away(state, dt); else E.tick(state, dt);
-    if (restart && !hud.hidden) restart = hooks.next?.(METHODS[tickets[0]].id) === false;
+    if (restart && !hud.hidden && !off) restart = hooks.next?.(METHODS[tickets[0]].id) === false;
     sinceSave += dt;
     if (sinceSave >= SAVE_EVERY) { sinceSave = 0; store(state); }
     if (!hud.hidden) draw();
@@ -282,6 +283,7 @@ export function createCafe(root, hooks) {
     // A brew of this method starts. A locked method is practice: no order, no pay.
     begin(id) {
       const i = indexOf(id);
+      off = id === 'free'; box.hidden = off;
       // Counted from the first frame drawn: the kitchen can hold the page for seconds as play starts.
       if (!awayEl.hidden && !noteTimer) noteTimer = requestAnimationFrame(() => { noteTimer = setTimeout(() => { awayEl.hidden = true; }, 12000); });
       waiting = false;

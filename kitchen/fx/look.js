@@ -91,7 +91,8 @@ const combineShader=sunlight+`
           +texture2D(bounce,vUv+vec2(-soft.x,soft.y))+texture2D(bounce,vUv+vec2(soft.x,-soft.y)));
       base.rgb=base.rgb*(1.-refl.a)+refl.rgb;
     }
-    gl_FragColor=vec4(daylight(vUv,max(vec3(0.),base.rgb),conductor),base.a);
+    // A flame holds a little less than no blue: AgX would turn its orange into peach (firesim.js).
+    gl_FragColor=vec4(daylight(vUv,max(vec3(-.12*max(0.,base.r)),base.rgb),conductor),base.a);
   }`;
 
 // Four bilinear taps keep bright thin speculars in the mip pyramid.
@@ -103,7 +104,7 @@ const reduceShader=`
     vec2 d=offset, e=vec2(d.x,-d.y);
     vec3 light=texture2D(radiance,vUv+d).rgb+texture2D(radiance,vUv-d).rgb+
                texture2D(radiance,vUv+e).rgb+texture2D(radiance,vUv-e).rgb;
-    gl_FragColor=vec4(min(light*.25,vec3(64.)),1.);
+    gl_FragColor=vec4(clamp(light*.25,vec3(0.),vec3(64.)),1.);
   }`;
 
 // Log-average metering and asymmetric adaptation stay on the GPU. Clamp

@@ -52,11 +52,15 @@ To make the version that goes on the web: `npm run build` (the result is in `dis
 
 ## Controls in the kitchen
 
+The menu lists them too. Besides the coffee methods there is **Free play**: no recipe and no orders, do what you want with everything in the kitchen.
+
 - **Mouse:** look around. **W A S D:** walk.
 - **Click:** use something or pick it up. **Shift + E:** pick up what the step needs.
 - **Q:** go to the next tool (you walk there if it is out of reach). **I:** go to the fridge. **Z:** zoom. **1 to 7:** set the grind.
 - **Pour:** pick up the kettle (or a jug, a pot, a bottle), aim at any cup, glass or brewer and hold the **right mouse button** (or **R**). It pours into the middle, faster the longer you hold; let go to stop. The line under the crosshair counts what has landed, for example `V60: 126 / 250 g`. Let go at the recipe's amount. What misses or does not fit ends on the counter. Carrying a full cup never spills it, only tipping it does.
+- **Fire:** the small red **torch** by the window lights while you hold the **right mouse button** (or **R**). Only wood burns: it chars, spreads the fire and lights the room. Metal turns blue, then black, then red-hot; glass and china crack. The alcohol lamp of the siphon can be picked up, or thrown, while it burns: if it breaks, the alcohol burns as it spills, runs and drips. The flames lean with the draught. To put a fire out, look at it with the kettle or any water in your hand and hold the right button.
 - With something in your hand: hold **E** to throw it, the **wheel** brings it closer or moves it away, **F** and the mouse turn it, **X** straightens it.
+- **Backspace** (or *Restart* on the card): starts the mode again. What breaks stays broken until then; restarting brings it back whole, and the pieces stay on the floor.
 - **Esc:** frees the mouse.
 
 It runs in Chrome, Edge and Firefox on a computer. On a phone the site works; the kitchen needs a keyboard and a mouse.
@@ -76,4 +80,5 @@ It runs in Chrome, Edge and Firefox on a computer. On a phone the site works; th
 
 - Textures, HDRI and some props: [Poly Haven](https://polyhaven.com), CC0.
 - Kitchen sounds: [BigSoundBank](https://bigsoundbank.com) (Joseph Sardin, CC0) and [Pixabay](https://pixabay.com) (Pixabay Content License). The Pixabay sounds may be used in this site, but must not be redistributed as separate files.
+- The fire: the flames are a gas simulation that runs on the graphics card, written for this project. The sound of burning wood is two field recordings from Freesound, both CC0: [Campfire 02](https://freesound.org/s/729396/) by HECKFRICKER (the crackle) and [Fire Crackle and Flames 002](https://freesound.org/s/363092/) by TheWoodlandNomad (the flames). The torch, the whoosh and the hiss are synthesised.
 - The rest of the site's images and animation frames list their source in the footer of the site.

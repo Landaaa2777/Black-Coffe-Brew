@@ -3,12 +3,13 @@ import * as T from 'three';
 // What is dissolved in a liquid, and how that looks. Every vessel of the kitchen keeps one
 // of these: how much of each thing there is per millilitre, next to the undiluted drink
 // (coffee 1 is filter coffee; an espresso is stronger). What is left over is water.
-const PARTS=['coffee','milk','caramel','vanilla'];
+// Alcohol has no colour; fire.js looks for it.
+const PARTS=['coffee','milk','caramel','vanilla','alcohol'];
 export const ESPRESSO=2.5;
-export const mixture=(o={})=>({coffee:0,milk:0,caramel:0,vanilla:0,...o});
+export const mixture=(o={})=>({coffee:0,milk:0,caramel:0,vanilla:0,alcohol:0,...o});
 export const PURE={
   water:mixture(),coffee:mixture({coffee:1}),espresso:mixture({coffee:ESPRESSO}),moka:mixture({coffee:1.7}),
-  milk:mixture({milk:1}),caramel:mixture({caramel:1}),vanilla:mixture({vanilla:1}),
+  milk:mixture({milk:1}),caramel:mixture({caramel:1}),vanilla:mixture({vanilla:1}),alcohol:mixture({alcohol:1}),
 };
 export const copyMix=(to,from)=>{for(const k of PARTS)to[k]=from[k]||0;return to;};
 // `added` ml of one into `ml` of the other, by volume. Returns how different they were.

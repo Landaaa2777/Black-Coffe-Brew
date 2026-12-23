@@ -1382,6 +1382,9 @@ export async function createKitchen(
   const sizeOcclusion = (w, h) => {
     const share = preset.aoScale < 1 ? preset.aoScale * renderer.getPixelRatio() : 1;
     gtaoPass.setSize(Math.max(1, Math.round(w * share)), Math.max(1, Math.round(h * share)));
+    // The flames read this depth before the pass draws it again. Without this it would come back
+    // at its old size, the pass could not draw into it any more and half the picture went black.
+    renderer.initRenderTarget(gtaoPass.normalRenderTarget);
   };
   setOpticsQuality(initWidth);
   contactShadows.setQuality(preset.shadows ? qualityTier : 'low');

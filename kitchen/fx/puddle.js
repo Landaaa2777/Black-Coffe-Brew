@@ -9,6 +9,7 @@ const CELL=.023, AREA=CELL*CELL, TILE=6, MARGIN=3, SPOTS=700;
 const WETTED=.00002;             // metres of liquid that count as already wet
 const DROP=1.5e-7;               // m³: more than this in one place is a puddle, not a drop
 const AROUND=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const P=5;                       // kept for each cell: all of it, coffee, milk, syrup, alcohol
 const fract=v=>v-Math.floor(v);
 const grain=(x,z)=>fract(Math.sin(x*127.1+z*311.7)*43758.5453);
 function noise(x,z){
@@ -126,7 +127,8 @@ export function createPuddles({group,levels,environment,onEdge}){
   const grids=levels.map((b,s)=>{
     const x0=Math.floor(b.min.x/CELL),z0=Math.floor(b.min.z/CELL),w=Math.ceil(b.max.x/CELL)-x0,d=Math.ceil(b.max.z/CELL)-z0,n=w*d;
     const floats=()=>new Float32Array(n);
-    const g={s,b,top:b.max.y,x0,z0,w,d,now:[floats(),floats(),floats(),floats()],move:[floats(),floats(),floats(),floats()],
+    const g={s,b,top:b.max.y,x0,z0,w,d,now:Array.from({length:P},floats),move:Array.from({length:P},floats),
+      lit:new Uint8Array(n),spirit:false,
       hold:floats(),loose:floats(),wet:[],isWet:new Uint8Array(n),mark:new Uint8Array(n),touched:[],active:0,
       tw:Math.ceil(w/TILE),td:Math.ceil(d/TILE),tiles:0,spots:0,data:new Uint16Array(n*4)};
     // How thick it stays before it creeps on. It varies from place to place: that gives the
@@ -155,7 +157,7 @@ export function createPuddles({group,levels,environment,onEdge}){
     g.dots=sheets('Drops '+s,drop,uniforms,true);
     return g;
   });
-  const parts=(mix,vol)=>[vol,(mix.coffee||0)*vol,(mix.milk||0)*vol,((mix.caramel||0)+.4*(mix.vanilla||0))*vol];
+  const parts=(mix,vol)=>[vol,(mix.coffee||0)*vol,(mix.milk||0)*vol,((mix.caramel||0)+.4*(mix.vanilla||0))*vol,(mix.alcohol||0)*vol];
   const within=(g,x,z)=>x>=g.b.min.x&&x<=g.b.max.x&&z>=g.b.min.z&&z<=g.b.max.z;
   function touch(g,i){if(!g.mark[i]){g.mark[i]=1;g.touched.push(i);}}
   function showTiles(g,i){
@@ -178,9 +180,9 @@ export function createPuddles({group,levels,environment,onEdge}){
       if(!g.touched.length)continue;
       for(const i of g.touched){
         g.mark[i]=0;
-        for(let p=0;p<4;p++){
+        for(let p=0;p<P;p++){
           g.now[p][i]=Math.max(0,g.now[p][i]+g.move[p][i]);g.move[p][i]=0;
-          g.data[i*4+p]=half(Math.min(60000,g.now[p][i]/AREA*1000));
+          if(p<4)g.data[i*4+p]=half(Math.min(60000,g.now[p][i]/AREA*1000));
         }
         if(!g.isWet[i]&&g.now[0][i]>0){g.isWet[i]=1;g.wet.push(i);showTiles(g,i);}
       }
@@ -198,12 +200,16 @@ export function createPuddles({group,levels,environment,onEdge}){
       total+=w;to.push([cz*g.w+cx,w]);
     }
     if(!to.length){to.push([THREE.MathUtils.clamp(j,0,g.d-1)*g.w+THREE.MathUtils.clamp(i,0,g.w-1),1]);total=1;}
-    for(const [at,w] of to){for(let p=0;p<4;p++)g.move[p][at]+=amounts[p]*w/total;touch(g,at);}
-    g.active=12;
+    for(const [at,w] of to){for(let p=0;p<P;p++)g.move[p][at]+=amounts[p]*w/total;touch(g,at);}
+    g.active=12;if(amounts[4]>0)g.spirit=true;
+    return to;
   }
   // `velocity`: how it arrived. A drop that comes in slanted leaves a longer mark.
-  function land(s,pos,vol,mix,velocity){
+  // `lit`: burning alcohol, which sets fire to where it falls.
+  function land(s,pos,vol,mix,velocity,lit){
     const g=grids[s];if(!g||vol<=0)return;
+    // Alcohol wets wood so well that a drop of it is a film at once.
+    if(mix.alcohol>.4){for(const [i] of wet(g,pos.x,pos.z,vol,mix))if(lit)g.lit[i]=1;return;}
     const at=THREE.MathUtils.clamp(Math.floor(pos.z/CELL)-g.z0,0,g.d-1)*g.w+THREE.MathUtils.clamp(Math.floor(pos.x/CELL)-g.x0,0,g.w-1);
     const heap=g.loose[at]+vol;
     if(heap>DROP||g.now[0][at]/AREA>.00005||g.spots>=SPOTS){
@@ -234,11 +240,13 @@ export function createPuddles({group,levels,environment,onEdge}){
     const {now,hold,w,d}=g,vol=now[0];let moved=0;
     for(let n=0,count=g.wet.length;n<count;n++){
       const i=g.wet[n],v=vol[i];if(v<1e-10)continue;
-      const h=v/AREA,syrup=Math.min(1,now[3][i]/v),keep=hold[i]*(1+1.3*syrup),rate=Math.min(.15,(.058-.049*syrup)*dt/(CELL*.21));
+      // Alcohol runs out further and thinner than water: it hardly has any surface tension.
+      const h=v/AREA,syrup=Math.min(1,now[3][i]/v),keep=hold[i]*(1+1.3*syrup)*(1-.58*Math.min(1,now[4][i]/v)),rate=Math.min(.15,(.058-.049*syrup)*dt/(CELL*.21));
       const x=i%w,z=(i-x)/w;
       const give=(to,j,amount)=>{
         const f=amount/v;
-        for(let p=0;p<4;p++){const a=now[p][i]*f;g.move[p][i]-=a;to.move[p][j]+=a;}
+        for(let p=0;p<P;p++){const a=now[p][i]*f;g.move[p][i]-=a;to.move[p][j]+=a;}
+        if(now[4][i]>0)to.spirit=true;
         touch(g,i);touch(to,j);moved+=amount;
       };
       for(let k=0;k<8;k++){
@@ -255,18 +263,60 @@ export function createPuddles({group,levels,environment,onEdge}){
           if(to.top>g.top-.002){            // the next counter, at the same height
             give(to,(Math.floor(cz/CELL)-to.z0)*to.w+Math.floor(cx/CELL)-to.x0,amount);to.active=Math.max(to.active,4);
           }else{
-            const f=amount/v,[c,m,y]=[1,2,3].map(p=>now[p][i]/v);
-            for(let p=0;p<4;p++)g.move[p][i]-=now[p][i]*f;
+            const f=amount/v,[c,m,y,s]=[1,2,3,4].map(p=>now[p][i]/v);
+            for(let p=0;p<P;p++)g.move[p][i]-=now[p][i]*f;
             touch(g,i);moved+=amount;
-            onEdge(g.s,AROUND[k][0],AROUND[k][1],cx,cz,amount,{coffee:c,milk:m,caramel:y,vanilla:0});
+            onEdge(g.s,AROUND[k][0],AROUND[k][1],cx,cz,amount,{coffee:c,milk:m,caramel:y,vanilla:0,alcohol:s},g.lit[i]>0);
           }
         }
       }
     }
     g.active=moved>2e-10?g.active-dt:0;
   }
+  /* ---- Spilled alcohol, for fire.js ------------------------------------------ */
+  // Every cell with alcohol in it: where it is, its ml, how deep it is (m), how much of the
+  // liquid there is alcohol and whether it burns.
+  function spirits(){
+    const out=[];
+    for(const g of grids){
+      if(!g.spirit)continue;
+      const n=out.length;
+      for(const i of g.wet){
+        const a=g.now[4][i];if(a<1e-12){if(g.move[4][i]<=0)g.lit[i]=0;continue;}
+        const x=i%g.w,z=(i-x)/g.w;
+        out.push({g,i,x:(g.x0+x+.5)*CELL,y:g.top,z:(g.z0+z+.5)*CELL,ml:a*1e6,deep:g.now[0][i]/AREA,share:a/g.now[0][i],lit:g.lit[i]>0});
+      }
+      if(out.length===n&&!g.touched.length)g.spirit=false;
+    }
+    return out;
+  }
+  const alcohol={
+    cells:spirits,area:AREA,
+    get any(){return grids.some(g=>g.spirit);},
+    light(c,on=true){c.g.lit[c.i]=on?1:0;c.lit=on;},
+    // It burns away or dries: the film gets thinner until nothing is left.
+    take(c,ml){
+      const v=Math.min(ml*1e-6,c.g.now[4][c.i]);
+      c.g.move[0][c.i]-=v;c.g.move[4][c.i]-=v;touch(c.g,c.i);c.g.active=Math.max(c.g.active,.5);
+    },
+    // The vapour over the film carries the flame from cell to cell.
+    creep(cells,burns){
+      const next=[];
+      for(const c of cells){
+        if(!c.lit)continue;
+        const {g,i}=c,x=i%g.w,z=(i-x)/g.w;
+        for(const [dx,dz] of AROUND){
+          const a=x+dx,b=z+dz;if(a<0||b<0||a>=g.w||b>=g.d)continue;
+          const j=b*g.w+a;if(!g.lit[j]&&g.now[4][j]>burns*g.now[0][j]&&g.now[4][j]>AREA*1e-5)next.push(g,j);
+        }
+      }
+      for(let n=0;n<next.length;n+=2)next[n].lit[next[n+1]]=1;
+      for(const c of cells)c.lit=c.g.lit[c.i]>0;
+      return next.length/2;
+    },
+  };
   return {
-    land,
+    land,alcohol,
     update(dt){
       settle();
       // Two short steps: water runs out fast and then slows down.
@@ -288,7 +338,7 @@ export function createPuddles({group,levels,environment,onEdge}){
     },
     reset(){
       for(const g of grids){
-        for(const a of [...g.now,...g.move,g.loose,g.isWet,g.mark,g.tile,g.data])a.fill(0);
+        for(const a of [...g.now,...g.move,g.loose,g.isWet,g.mark,g.tile,g.data,g.lit])a.fill(0);g.spirit=false;
         g.wet.length=g.touched.length=0;g.active=g.tiles=g.spots=0;
         g.geo.setDrawRange(0,0);g.drops.instanceCount=0;g.texture.needsUpdate=true;
         for(const o of [...g.sheets,...g.dots])o.visible=false;
