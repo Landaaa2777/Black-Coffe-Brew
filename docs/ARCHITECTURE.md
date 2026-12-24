@@ -8,6 +8,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | Archivo | Papel |
 |---|---|
 | `kitchen/idle/config.js` | Todos los números de la economía ([D-003](GDD.md#decisiones)), y el árbol de mejoras (`TECH`) |
+| `kitchen/idle/story.js` | Los textos de la [historia](../historia.md), por empresa: noticias, entrada de la torre, notas de piso y final. Lo leen `cafe.js` y `tower/game.js` |
 | `kitchen/idle/economy.js` | Las reglas como funciones puras sobre un objeto de estado: sin DOM, sin three.js, sin reloj |
 | `kitchen/idle/save.js` | El estado como texto JSON con versión; `encode`/`decode` puros, `store`/`restore` en `localStorage`, `exportText`/`importText` para llevarlo como texto |
 | `kitchen/idle/cafe.js` | La pantalla (caja, riel, tienda), el reloj de las estaciones y el enlace con la cocina |

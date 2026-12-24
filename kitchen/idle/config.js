@@ -86,6 +86,7 @@ export const RIVAL = {
   staffPerCafe: 8,       // people it employs in each café
   worthPerCafe: 4e7,     // its worth is this × cafés²: 10⁹ coins at the start
   share: 0.5,            // market share the player needs before the company can be bought
+  news: [0.1, 0.25, 0.4], // market shares at which word of the rival reaches the kitchen (story.js)
   price: 0.02,           // the takeover costs this share of the rival's worth, in coins
   floors: 10,            // floors of its tower; the last one is the CEO's
   bonus: 1.5,            // income multiplier for good once the company is bought

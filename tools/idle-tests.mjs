@@ -2,6 +2,7 @@
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
 import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS } from '../kitchen/idle/config.js';
+import { STORY, tale } from '../kitchen/idle/story.js';
 import * as E from '../kitchen/idle/economy.js';
 import { encode, decode, secondsAway, SAVE_VERSION, exportText, importText } from '../kitchen/idle/save.js';
 
@@ -374,6 +375,18 @@ test('after one company, the next: bigger, and each one bought multiplies the in
   const back = decode(encode(s)).state;
   assert.equal(back.rival.level, 1);
   assert.equal(E.newCafe(s).rival.level, 1);
+});
+
+test('every company has its story: its news, ten floors, a way in and an end', () => {
+  assert.equal(STORY.length, RIVALS.length);
+  for (const d of STORY) {
+    assert.equal(d.news.length, RIVAL.news.length);
+    assert.equal(d.memos.length, RIVAL.floors);
+    assert.ok(d.intro && d.won.includes('{x}'));
+  }
+  assert.equal(tale(RIVALS.length + 1), STORY[1], 'the stories start again with the names');
+  assert.deepEqual([...RIVAL.news].sort((x, y) => x - y), RIVAL.news);
+  assert.ok(RIVAL.news.at(-1) < RIVAL.share, 'all the news comes before the takeover');
 });
 
 test('the special of the day: once a day, many orders, and a streak', () => {

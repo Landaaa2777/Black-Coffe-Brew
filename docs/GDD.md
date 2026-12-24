@@ -1,9 +1,9 @@
 # Black Coffee Brew: Café Tycoon — Documento de diseño
 
-**Versión:** 0.8 · **Actualizado:** 2026-12-22 · [Funciones](#índice-de-funciones) · [Decisiones](#decisiones) · [Historial](#historial-de-cambios) · [Arquitectura](ARCHITECTURE.md)
+**Versión:** 0.12 · **Actualizado:** 2026-12-24 · [Funciones](#índice-de-funciones) · [Decisiones](#decisiones) · [Historial](#historial-de-cambios) · [Arquitectura](ARCHITECTURE.md)
 
 ## Resumen
-Diriges una barra de café de especialidad desde su cocina 3D en primera persona. Los pedidos llegan como tickets; los preparas a mano con las herramientas reales de la encimera y cobras, con propina si lo haces rápido y sin errores. Con las monedas compras métodos nuevos, máquinas pro que reducen un método a un solo paso y estaciones que preparan solas, incluso cuando no estás. Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas de cero con estrellas que suben todos los ingresos y llegas a los métodos siguientes. Mientras tanto contratas personal y abres sucursales, y le ganas terreno a MegaBrew Corp., la cadena rival: con la mitad del mercado la compras, y para quedártela subes los diez pisos de su torre peleando a tazazos hasta su director general.
+Diriges una barra de café de especialidad desde su cocina 3D en primera persona. Los pedidos llegan como tickets; los preparas a mano con las herramientas reales de la encimera y cobras, con propina si lo haces rápido y sin errores. Con las monedas compras métodos nuevos, máquinas pro que reducen un método a un solo paso y estaciones que preparan solas, incluso cuando no estás. Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas de cero con estrellas que suben todos los ingresos y llegas a los métodos siguientes. Mientras tanto contratas personal y abres sucursales, y le ganas terreno a MegaBrew Corp., la cadena rival, que hace trampa con su café: las noticias de lo que esconde llegan a la cocina según creces. Con la mitad del mercado sus accionistas te la venden, pero su directiva no la entrega: para quedártela subes los diez pisos de su torre peleando a tazazos hasta su director general, Hugo Brandt. Detrás hay tres empresas más y el mismo hombre en todas ([historia](../historia.md)).
 
 | | |
 |---|---|
@@ -56,6 +56,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | Hora punta | in progress | MVP | Cada 5 a 10 min de juego, un minuto en que los pedidos pagan el doble | [diseño](features/cafe-life/design.md) |
 | Logros | in progress | MVP | Doce logros; cada uno +2 % de ingresos para siempre | [diseño](features/cafe-life/design.md) |
 | Empresas sucesivas | in progress | MVP | Tras comprar una empresa se puede ir a por la siguiente: 10 000 veces mayor, con una torre más dura y otro ×1.5 | [diseño](features/cafe-life/design.md) |
+| Historia | in progress | MVP | Cuatro empresas, cada una con su trampa, y Hugo Brandt detrás de todas; tres noticias en la cocina (al 10, 25 y 40 % del mercado), la entrada de la torre, una nota por piso y el final | [historia](../historia.md) |
 | Monetización | idea | después | Por diseñar ([D-002](#decisiones)) | — |
 
 ## Etapas
@@ -88,6 +89,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | D-017 | 2026-12-23 | Entre dos pisos de la torre se elige una ventaja entre tres, y el personal y las sucursales dan salud y tanque | sin ventajas; ventajas compradas con monedas | Decisión del dueño. Responde a la pregunta abierta de qué aportan el personal y las sucursales en la torre | La torre |
 | D-018 | 2026-12-23 | Los clientes y las mejoras a la vista son solo imagen: no cambian números ni estorban | clientes con paciencia propia que se van sin pagar | La propina ya castiga la tardanza; una segunda regla encima la duplicaría | Clientes, Árbol de mejoras |
 | D-019 | 2026-12-23 | Cuando la torre va lenta, primero pierde píxeles (0.8, luego 0.65) y solo después oclusión y sombras | quitar primero efectos, como hasta ahora | Decisión del dueño: más fluida sin perder calidad. Una imagen más suave conserva su luz; una nítida sin sombras no | La torre |
+| D-020 | 2026-12-24 | Una historia por empresa y un solo villano, Hugo Brandt, que escapa de cada torre y dirige la siguiente con un disfraz peor. Los accionistas venden; la directiva no entrega. La historia empieza en la cocina, con noticias al crecer la cuota | un director general distinto por empresa; la misma historia del aditivo en las cuatro torres; contar la historia solo en la torre | Decisión del dueño: la historia se sentía floja y poco consistente. Un solo villano explica el mismo modelo en las cuatro torres y que cada una sea más dura; las noticias dan un motivo antes de la pelea y preparan el tono de caricatura (D-011). Los textos viven en `kitchen/idle/story.js` | Historia, Rival, La torre, Empresas sucesivas |
 
 ## Preguntas abiertas
 - **Supuestos por confirmar:** cada `[ASSUMPTION]` de las notas de funciones; el orden de métodos en [Progresión](features/progression/design.md); 4 sesiones de 30 min al día como jugador objetivo.
@@ -97,6 +99,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
   - *El jugador simulado es codicioso y perfecto;* los reales van más lento. Comparar los tiempos de M1 con `node tools/idle-sim.mjs 1 --log`.
   - *Comprar al rival dispara el final:* en el simulador, de 211 estrellas el día 3 a 4.7 millones el día 4. Con la torre el juego ya tiene un final; falta decidir qué queda después.
   - *El simulador no compra mejoras:* sus tiempos son ahora un máximo. Enseñarle el [árbol](features/upgrades/design.md) y volver a medir antes de tocar precios.
+  - *La historia no la ha leído nadie jugando:* doce segundos por noticia y una nota por piso pueden pasar sin leerse en plena pelea. Lo que falta está en [historia](../historia.md#lo-que-falta).
   - *La torre no la ha jugado nadie:* salud, daño y el director general salen de cálculo. Probar con una persona antes de dar M5 por hecha.
   - *Los tiempos de preparación a mano son estimados* en la parte humana (4 s para apuntar y hacer clic en cada paso, 15 s con máquina pro); lo que tardan las recetas en ejecutarse ya está medido. Medir el resto con una persona jugando.
 
@@ -124,3 +127,5 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 **0.11 (2026-12-23):** en [la torre](features/tower/design.md) el café tóxico que cae al suelo deja charcos que queman, y cada piso sube más la dificultad: más lanzadores, tazas más seguidas y charcos más anchos, largos y dañinos.
 
 **0.12 (2026-12-23):** [vida de la cafetería](features/cafe-life/design.md): clientes en cola, especial del día, hora punta, doce logros y empresas sucesivas (D-016, D-018). En [la torre](features/tower/design.md): una ventaja a elegir entre pisos, salud y tanque por personal y sucursales (D-017), jefe de seguridad en el piso 5. Las mejoras del árbol se ven en la cocina. La torre se dibuja más rápido y, si va lenta, pierde píxeles antes que efectos (D-019). Guardado versión 4.
+
+**0.12 (2026-12-24):** [historia](../historia.md) reescrita (D-020): cuatro empresas con su propia trampa y Hugo Brandt detrás de todas. Noticias del rival en la cocina al 10, 25 y 40 % del mercado (`RIVAL.news`), y la entrada, las notas de piso y el final de la torre distintos en cada empresa (`kitchen/idle/story.js`). La tienda ya no dice que los dueños venden mientras la torre dice que no entregan: venden los accionistas, se niega la directiva.

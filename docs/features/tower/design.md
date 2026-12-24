@@ -1,8 +1,8 @@
 # La torre
 
-**Status:** in progress · **Actualizado:** 2026-12-23 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
+**Status:** in progress · **Actualizado:** 2026-12-24 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
 
-Pagaste por MegaBrew Corp., pero su directiva no la entrega. Subes los diez pisos de su torre en primera persona. En cada piso descubres algo más: los corporativos eran corruptos y sabían que el aditivo de su café causa cáncer. Peleas con café del bueno: lanzas tazas y rocías chorros desde el tanque que llevas a la espalda. Arriba espera el director general: muy gordo, con los ojos rojos de tanto café y más rápido que tú.
+Los accionistas de MegaBrew Corp. te la vendieron, pero su directiva no la entrega: una auditoría encontraría lo que esconde. Subes los diez pisos de su torre en primera persona. En cada piso descubres algo más: los corporativos eran corruptos y sabían que el aditivo de su café causa cáncer. Cada empresa siguiente esconde otra cosa, y arriba está siempre el mismo hombre ([historia](../../../historia.md)). Peleas con café del bueno: lanzas tazas y rocías chorros desde el tanque que llevas a la espalda. Arriba espera el director general, Hugo Brandt: muy gordo, con los ojos rojos de tanto café y más rápido que tú.
 
 ## Reglas
 1. La torre es una página aparte (`tower.html`). Se entra desde la tienda de la cocina cuando la [compra del rival](../rival/design.md) está pagada; sin ella, las puertas están cerradas.
@@ -77,6 +77,7 @@ En `tower/config.js`; el número de pisos es `RIVAL.floors`.
 - Hay como mucho `PUDDLE.max` charcos a la vez; el siguiente ocupa el lugar del que menos tiempo le queda.
 - La taza que te da de lleno, o que cae sobre un escritorio o contra la pared, no deja charco.
 - Los charcos no afectan a los corporativos.
+- La nota de un piso se lee mientras se pelea; no pausa el juego.
 
 ## Preguntas abiertas
 - [ASSUMPTION] Toda la dificultad está sin probar con una persona: los números salen de cálculo, no de juego. Los guardias y las sillas la suben desde el piso 3, y el director general llama ahora a dos guardias de verdad.
@@ -84,7 +85,8 @@ En `tower/config.js`; el número de pisos es `RIVAL.floors`.
 - [ASSUMPTION] ¿Se ve lo suficiente en los pisos 8 y 9? Depende de la pantalla; la lámpara es `MOOD.torch`.
 - El sonido es sintetizado (sin archivos): sirve de ambiente, no está mezclado ni probado con cascos.
 - [ASSUMPTION] Las ventajas, el jefe de seguridad y las torres siguientes salen de cálculo: nadie los ha jugado. Nueve ventajas acumuladas pueden hacer fácil el piso 10.
-- El tono cambia: la cocina es café real y la torre es una pelea de caricatura ([D-011](../../GDD.md#decisiones)).
+- El tono cambia: la cocina es café real y la torre es una pelea de caricatura ([D-011](../../GDD.md#decisiones)). Las noticias del [rival](../rival/design.md) preparan el cambio ([D-020](../../GDD.md#decisiones)); falta ver si basta.
+- Brandt no habla en la torre y sus disfraces (bigote, sombrero) solo están en el texto, no en el modelo.
 - El tanque de la espalda solo se ve en la pantalla de entrada; en primera persona se ven el rociador y su manguera.
 
 ## Historial
@@ -93,3 +95,4 @@ En `tower/config.js`; el número de pisos es `RIVAL.floors`.
 - 2026-12-23: pisos más claros ([D-013](../../GDD.md#decisiones)): `MOOD` con menos niebla, más luz y menos paneles muertos; la pregunta de si se ve lo suficiente en los pisos 8 y 9 sigue abierta hasta probarlo una persona.
 - 2026-12-23: charcos tóxicos que queman (regla 17); más lanzadores y tazas más seguidas con cada piso.
 - 2026-12-23: ventajas entre pisos, salud y tanque por personal y sucursales ([D-017](../../GDD.md#decisiones)), jefe de seguridad en el piso 5, torres siguientes más duras. Dibujo más rápido y escalones de calidad nuevos ([D-019](../../GDD.md#decisiones)).
+- 2026-12-24: la entrada, la nota de cada piso y el final cambian con la empresa (`kitchen/idle/story.js`, [D-020](../../GDD.md#decisiones)).

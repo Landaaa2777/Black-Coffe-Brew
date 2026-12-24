@@ -15,6 +15,7 @@
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
 import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS } from './config.js';
+import { tale } from './story.js';
 import * as E from './economy.js';
 import { restore, store, erase, secondsAway, exportText, importText } from './save.js';
 
@@ -25,6 +26,7 @@ const RAIL = 3;             // tickets on the rail
 const SAVE_EVERY = 10;      // seconds
 const AWAY_AFTER = 5;       // a gap this long between two ticks is time away (a sleeping tab)
 const FEAT_SHOWN = 7;       // seconds an achievement stays on the screen
+const NEWS_SHOWN = 12;      // seconds a piece of news about the rival stays on the screen
 // Today as a whole number of days, in local time: the special of the day changes at midnight.
 const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
 const indexOf = (id) => METHODS.findIndex((d) => d.id === id);
@@ -110,6 +112,7 @@ export function createCafe(root, hooks) {
     <button class="cafe__open" type="button" data-cafe-open data-cafe-t="Shop · B"></button>
     <p class="cafe__away cafe__rush" data-cafe-rush role="status" hidden></p>
     <p class="cafe__away cafe__feat" data-cafe-feat role="status" hidden></p>
+    <p class="cafe__away cafe__news" data-cafe-news role="status" hidden></p>
     <p class="cafe__away" data-cafe-away hidden></p>`;
   const shop = document.createElement('section');
   shop.className = 'cafe__shop';
@@ -145,6 +148,7 @@ export function createCafe(root, hooks) {
   const specialEl = box.querySelector('[data-cafe-special]');
   const rushEl = box.querySelector('[data-cafe-rush]');
   const featEl = box.querySelector('[data-cafe-feat]');
+  const newsEl = box.querySelector('[data-cafe-news]');
   const textEl = vault.querySelector('[data-cafe-text]'), saidEl = vault.querySelector('[data-cafe-said]');
   const coinsEl = box.querySelector('[data-cafe-coins]');
   const rateEl = box.querySelector('[data-cafe-rate]');
@@ -213,6 +217,22 @@ export function createCafe(root, hooks) {
   }
 
   const share = () => Math.floor(E.marketShare(state) * 100);
+  // The story of the rival, as it reaches the kitchen (story.js): one piece of news at
+  // each market share of RIVAL.news. The latest stays in the shop; a new one shows by
+  // the coins for a while. Nothing is saved: what was passed while away is only in the shop.
+  const newsCount = () => (state.rival.paid ? RIVAL.news.length : RIVAL.news.filter((x) => E.marketShare(state) >= x).length);
+  const latestNews = () => { const n = newsCount(); return n ? t(tale(state.rival.level).news[n - 1]) : ''; };
+  let newsSeen = newsCount(), newsLevel = state.rival.level, newsTimer = 0;
+  function news() {
+    const n = newsCount();
+    if (state.rival.level !== newsLevel || n < newsSeen) { newsLevel = state.rival.level; newsSeen = n; newsEl.hidden = true; return; }
+    if (n === newsSeen) return;
+    newsSeen = n;
+    newsEl.textContent = latestNews();
+    newsEl.hidden = false;
+    clearTimeout(newsTimer);
+    newsTimer = setTimeout(() => { newsEl.hidden = true; }, NEWS_SHOWN * 1000);
+  }
   // The rival: how far its takeover is, the takeover itself, then its tower floor by floor.
   function rivalRow() {
     const r = state.rival;
@@ -222,9 +242,10 @@ export function createCafe(root, hooks) {
     if (r.paid) return `<li class="cafe__row is-cafe"><div><b>${t('The {name} tower', { name: E.rivalName(state) })}</b><span>${t('Floor {n} of {floors} cleared. Its board will not hand the company over.', { n: r.floor, floors: RIVAL.floors })}</span></div>
       <button type="button" data-cafe-tower>${t('Go up')}</button></li>`;
     const can = E.canTakeover(state), price = E.takeoverPrice(state);
-    const text = can ? t('You hold {n} % of the market: its owners will sell', { n: share() })
+    const text = can ? t('You hold {n} % of the market: its shareholders will sell. Its board will not like it.', { n: share() })
       : t('{cafes} cafés, {people} people. You hold {n} % of the market; it sells at {goal} %: {coins} coins more to earn', { cafes: E.format(Math.floor(E.rivalCafes(state))), people: E.format(E.rivalStaff(state)), n: share(), goal: RIVAL.share * 100, coins: E.format(E.coinsToTakeover(state)) });
-    return `<li class="cafe__row is-cafe"><div><b>${t('Buy {name}', { name: E.rivalName(state) })}</b><span>${text}</span></div>
+    const said = latestNews();
+    return `<li class="cafe__row is-cafe"><div><b>${t('Buy {name}', { name: E.rivalName(state) })}</b><span>${text}</span>${said ? `<span>${said}</span>` : ''}</div>
       <button type="button" data-cafe-takeover${can && state.coins >= price ? '' : ' disabled'}>${t('Buy')} · ${E.format(price)}</button></li>`;
   }
   // People and branches: both multiply every income, and a branch needs its people first.
@@ -312,6 +333,7 @@ export function createCafe(root, hooks) {
     if (state.stars) starsEl.textContent = `${starCount(state.stars)} · ${percent(state.stars)}`;
     rivalEl.textContent = state.rival.bought ? t('{name} is yours', { name: E.rivalName(state) })
       : t('Market {n} % · {name}: {cafes} cafés', { n: share(), name: E.rivalName(state), cafes: E.format(Math.floor(E.rivalCafes(state))) });
+    news();
     put(railEl, tickets.map((i, at) =>
       `<li><button type="button" class="cafe__ticket${at === 0 ? ' is-now' : ''}${at === 0 && special ? ' is-special' : ''}" data-ticket="${at}"${at === 0 ? ' aria-current="true"' : ''}><b>${t(METHODS[i].name)}</b><span>${E.format(E.orderPay(state, i) * times(at === 0 && special))}</span></button></li>`).join(''));
     // The special of the day, until it is in hand or served.

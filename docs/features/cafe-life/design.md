@@ -32,7 +32,7 @@ Cinco cosas que dan motivos para volver y para seguir después del final: client
 15. Con una empresa comprada, la tienda ofrece enfrentarse a la siguiente. Empieza de cero (su reloj, su compra, su torre) y vale `RIVAL.nextWorth` veces más que la anterior.
 16. Cada empresa comprada multiplica los ingresos por `RIVAL.bonus`, y lo ya ganado se conserva al pasar a la siguiente.
 17. Su torre es más dura: por cada empresa ya comprada, todos tienen más salud y pegan más ([La torre](../tower/design.md)).
-18. Los nombres salen de `RIVALS`, en orden; al acabarse la lista vuelve a empezar con un número.
+18. Los nombres salen de `RIVALS`, en orden; al acabarse la lista vuelve a empezar con un número. Cada empresa tiene su propia [historia](../../../historia.md) (`STORY`, en el mismo orden), que se repite con los nombres.
 
 ## Números
 En `kitchen/idle/config.js`.

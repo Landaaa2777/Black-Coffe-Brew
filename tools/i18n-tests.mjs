@@ -77,7 +77,8 @@ literals(between(site, 'const states = [', ';')).forEach((s) => add(s, 'main.js'
 // The tower: its own t(…) calls, the story of each floor and the texts of its panel.
 const tower = read('tower/game.js');
 for (const text of calls(tower, 't')) if (text) add(text, 'tower/game.js');
-literals(between(tower, 'const MEMOS', '];')).forEach((s) => add(s, 'tower/game.js'));
+// The story of each company: what reaches the kitchen, and the panels and the floors of its tower.
+literals(between(read('kitchen/idle/story.js'), 'export const STORY', '\n];')).forEach((s) => add(s, 'story.js'));
 literals(between(tower, 'const texts = {', '}[mode]')).forEach((s) => add(s, 'tower/game.js'));
 for (const [, text] of cafe.matchAll(/data-cafe-t="([^"]+)"/g)) add(text, 'cafe.js');
 literals(between(game, 'againText = paid', ';')).forEach((s) => add(s, 'game.js'));

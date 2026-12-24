@@ -29,25 +29,12 @@ import { LensPass } from '../kitchen/fx/look.js';
 import { RIVAL } from '../kitchen/idle/config.js';
 import * as E from '../kitchen/idle/economy.js';
 import { restore, store, secondsAway } from '../kitchen/idle/save.js';
+import { tale } from '../kitchen/idle/story.js';
 import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD, PUDDLE, CHIEF, RANK, CREW, PERK, PERKS } from './config.js';
 import { createSound } from './sound.js';
 
 const { t } = window.I18N;    // languages (i18n/i18n.js)
 const DEV = Boolean(import.meta.env?.DEV);
-
-// What the player finds on each floor: the story, one line at a time.
-const MEMOS = [
-  'Floor 1, reception. A memo on the desk: visitors who ask about the additive are to be shown out.',
-  'Floor 2, sales. The targets on the wall: sell more cups, whatever is in them.',
-  'Floor 3, marketing. A slogan in review: it only tastes like more.',
-  'Floor 4, accounts. The bribes are booked as tasting events.',
-  'Floor 5, legal. A folder of complaints from sick customers, every one settled in silence.',
-  'Floor 6, purchasing. The beans are the cheapest on the market; the additive hides it.',
-  'Floor 7, the lab. The report is clear: the additive causes cancer. It is stamped: do not share.',
-  'Floor 8, compliance. The inspectors were paid. The receipts are still here.',
-  'Floor 9, the board. They all signed: keep selling.',
-  'Floor 10, the CEO. He has not slept in years, and he has had far too much coffee.',
-];
 
 const root = document.querySelector('[data-tower]');
 const $ = (name) => root.querySelector(`[data-tower-${name}]`);
@@ -77,6 +64,8 @@ if (practice) {
 // How much harder this tower is: the companies bought before it (config.js › RANK).
 const rank = Math.min(RANK.max, state.rival.level);
 const tough = 1 + RANK.hp * rank, harsh = 1 + RANK.damage * rank;
+// What this company did, and what the player finds of it on each floor (story.js).
+const story = tale(state.rival.level);
 // What the player fights with: the plain numbers, what the café brings (people and
 // branches) and what was picked between the floors of this tower.
 const gear = { hp: 0, tank: 0, cup: 1, jet: 1, quick: 1, heal: 0, boots: 1 };
@@ -1068,7 +1057,7 @@ function loadFloor(n) {
   }
 
   Object.assign(player, { x: 0, z: HD - 2, yaw: 0, pitch: 0, hp: gear.hp, tank: gear.tank, cool: 0, spraying: false, kx: 0, kz: 0, hurt: 0, moving: false });
-  memoEl.textContent = t(MEMOS[n - 1]);
+  memoEl.textContent = t(story.memos[n - 1]);
   hintEl.textContent = '';
   if (n >= GUARD.from && n < RIVAL.floors) {
     hintEl.textContent = n === CHIEF.floor ? t('The head of security is on this floor.') : t('Security is on this floor.');
@@ -1606,8 +1595,8 @@ function showPanel() {
   const texts = {
     loading: ['The {name} tower', 'Loading the tower…'],
     locked: ['The {name} tower', 'The doors are shut. The tower opens once you buy {name} in the shop of the kitchen.'],
-    intro: ['The {name} tower', 'You paid for the company, but its board will not hand it over. Ten floors of corporates, and the CEO at the top. Your coffee is the good one: throw it.'],
-    won: ['{name} is yours', 'The additive is gone and its cafés pour honest coffee. Your income is ×{x} for good.'],
+    intro: ['The {name} tower', story.intro],
+    won: ['{name} is yours', story.won],
   }[mode];
   panel.hidden = !texts;
   hud.hidden = Boolean(texts);
@@ -1621,7 +1610,7 @@ function showPanel() {
 }
 window.I18N.onChange(() => {
   showPanel();
-  if (!hud.hidden) { memoEl.textContent = t(MEMOS[floor - 1]); drawHud(); }
+  if (!hud.hidden) { memoEl.textContent = t(story.memos[floor - 1]); drawHud(); }
   if (!perksEl.hidden) drawPerks();
 });
 

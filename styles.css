@@ -344,6 +344,7 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 .cafe__ticket.is-special { box-shadow: inset 0 0 0 2px var(--brass-light); }
 .cafe__rush { background: var(--brass-light); color: var(--espresso); font-weight: 600; }
 .cafe__feat { background: var(--espresso); color: var(--brass-light); font-weight: 600; }
+.cafe__news { max-width: 22rem; background: var(--cream); color: var(--espresso); text-align: left; }
 .cafe__hall .cafe__row i { flex: none; width: 1.5rem; font: 600 var(--text-lg)/1 var(--font-body); color: var(--brass-deep); text-align: center; }
 /* The upgrade tree (cafe.js › techNode): nested lists, wired with thin lines. */
 .cafe__lab { width: min(46rem, calc(100% - 2 * var(--space-md))); --wire: color-mix(in oklab, var(--espresso) 40%, transparent); }
