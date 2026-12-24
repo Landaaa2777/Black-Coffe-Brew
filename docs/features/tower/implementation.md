@@ -30,9 +30,14 @@ npx sculta-3d eval --scene --out models/tower/ceo.glb --render models/src/tower/
 
 ## Imagen y luz
 - **Texturas:** moqueta, paredes, techo, ciudad y carteles se pintan en un lienzo al cargar (`paint`); no hay archivos de imagen.
+- **Relieve (`relief`):** un campo de alturas pintado en un lienzo se convierte en mapa de normales y, si se pide, de rugosidad: el pelo de la moqueta y sus juntas, el panelado de madera, los poros del techo. Su fuerza es `MOOD.relief`.
+- **Modelos (`finish`):** al cargar, lo redondo se sombrea redondo (aristas de menos de 40°), cada cara recibe coordenadas de textura de caja (1 = 1 m) y cada material el relieve de lo que es, por su nombre (`FINISHES`): tela, madera, plástico, acero cepillado, hojas.
+- **Luz de rebote (`bake`):** al montar un piso se calcula, para suelo, techo y las cuatro paredes, un mapa de luz pequeño (un téxel cada 25 cm): lo que devuelve la moqueta bajo cada fila encendida, lo que baja del techo, la noche de las ventanas y la sombra de las esquinas. Es un cálculo con la sala vacía, no un horneado con trazado de rayos; una fila que parpadea cuenta la mitad. Fuerza: `MOOD.bounce`.
+- **Lente:** `LensPass` de `kitchen/fx/look.js`, la misma dispersión, medición de exposición y curva que la cocina, sin su luz de día ni sus reflejos. `MOOD.shadows` es lo oscuro que deja lo más oscuro (0.56 en la cocina, 0.8 aquí).
 - **Luces de un piso (`dress`):** cinco filas de tres paneles; cada fila tiene un foco con sombra cuya fuerza es el número de paneles vivos. `ambience` hace parpadear las filas, dispara los rayos y gira la alarma. La lámpara del jugador es un foco colgado de la cámara, sin sombra.
-- **Calidad (`setTier`):** 0 todo · 1 sin oclusión · 2 sin sombras y menos píxeles · 3 sin multimuestreo. Si la media de 120 fotogramas baja de `MOOD.slowFrame`, baja un escalón y lo guarda en `localStorage` (`black-coffee-brew.tower-quality`). `tower.html?quality=0` vuelve a pedirlo todo.
-- Medido en una gráfica integrada (Intel UHD, 1600 × 900): 40 fotogramas por segundo en el escalón 0 y de 49 a 57 en el 1, con la pelea en marcha.
+- **Calidad (`setTier`, tabla `TIERS`):** 0 todo · 1 todo, con 0.8 de los píxeles por lado · 2 con 0.65 · 3 sin oclusión · 4 sin sombras · 5 con 0.5, sin multimuestreo ni lente ([D-019](../../GDD.md#decisiones)). Si la media de 120 fotogramas baja de `MOOD.slowFrame`, baja un escalón y lo guarda en `localStorage` (`black-coffee-brew.tower-quality-2`). `tower.html?quality=0` vuelve a pedirlo todo.
+- **Lo que se ahorra sin cambiar la imagen:** el lienzo no tiene antialias propio (solo recibe un triángulo; la escena se suaviza en el destino del compositor); la lente escribe en pantalla ella misma, con el mapa de tonos, y `OutputPass` solo corre sin ella; las filas de luces muertas no existen para los sombreadores; las sombras se redibujan cada fotograma en la fila sobre el jugador y por turnos en las demás; el HUD solo toca la página cuando cambia.
+- Medido en una gráfica integrada (Intel UHD, 1920 × 1080, Chrome sin cabeza y sin límite de fotogramas, escalón 0): antes de esos cambios 12, 17 y 16 fotogramas por segundo en los pisos 1, 5 y 9; después 17–18 en el piso 1 y 19–20 en el 9. El piso 5 bajó solo al escalón 1 durante la medida y dio 23–27. Sigue por debajo de `MOOD.slowFrame` en esa gráfica: allí la torre acaba en un escalón con menos píxeles.
 
 ## Lo que se cae
 `props` guarda sillas, plantas, dispensadores, monitores y pilas de papeles. No usan un motor de física: cada uno tiene velocidad, gravedad, rebote y un ángulo de vuelco sobre un eje horizontal (`knock`, `moveProps`). `trample` los empuja cuando alguien camina contra ellos. Las hojas sueltas (`sheets`) y las manchas (`stains`) son grupos fijos que se reutilizan.
@@ -53,3 +58,4 @@ El escritorio ya no lleva el monitor ni los papeles en su modelo: `furnish` los 
 ## Historial
 - 2026-12-22: implementada.
 - 2026-12-22: imagen como la de la cocina, luces por piso, lo que se cae, guardias, sillas, sonido.
+- 2026-12-23: relieve, acabado de los modelos, luz de rebote, lente de la cocina; corporativo, guardia, director general, escritorio, monitor, silla, dispensador, planta, ascensor, taza y rociador rehechos con más detalle.

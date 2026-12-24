@@ -42,15 +42,20 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | Pedidos | in progress | MVP | Riel de tickets; un pedido hecho a mano paga 20 ciclos o 30 s de ingresos, + hasta 50 % de propina | [diseño](features/orders/design.md) |
 | Progresión | in progress | MVP | Los métodos se desbloquean en orden fijo; la máquina pro reduce un método a un paso y habilita estaciones | [diseño](features/progression/design.md) |
 | Estaciones | in progress | MVP | Cafeteras automáticas en la encimera y en dos repisas; precio ×1.12 cada una, velocidad ×2 en hitos, sin conexión 50 % hasta 8 h | [diseño](features/stations/design.md) |
-| Caja registradora | idea | MVP | Clic en la caja de la cocina para abrir la tienda (métodos, máquinas pro, estaciones). Por ahora la tienda se abre con B ([Progresión](features/progression/implementation.md)) | — |
-| HUD de la cafetería | idea | MVP | Monedas, ingresos por segundo, riel de tickets, resumen "mientras no estabas" | — |
-| Guardado | idea | MVP | Guardado con versión en localStorage cada 10 s y al salir (hecho, ver [Arquitectura](ARCHITECTURE.md)); falta exportar e importar como texto | — |
+| Caja registradora | in progress | MVP | Una caja registradora al fondo de la isla: un clic en ella abre la tienda (también con B); su cajón se abre al cobrar | [diseño](features/till/design.md) |
+| HUD de la cafetería | in progress | MVP | Monedas, ingresos por segundo, riel de tickets, resumen "mientras no estabas"; en código (`kitchen/idle/cafe.js`), sin documento propio | [arquitectura](ARCHITECTURE.md) |
+| Guardado | implemented | MVP | Guardado con versión en localStorage cada 10 s y al salir; se exporta y se importa como una línea de texto desde la tienda | [arquitectura](ARCHITECTURE.md#guardado) |
 | Nueva cafetería | in progress | MVP | Prestigio: reinicio a cambio de estrellas, cada una +10 % de ingresos | [diseño](features/new-cafe/design.md) |
 | Personal y sucursales | in progress | MVP | Contratar personas (+1 % de ingresos cada una) y abrir sucursales (×1.5 cada una, 5 personas por sucursal) | [diseño](features/chain/design.md) |
 | Rival | in progress | MVP | MegaBrew Corp. abre cafeterías a ritmo fijo; con el 50 % del mercado se compra, y comprarla da ×1.5 de ingresos para siempre | [diseño](features/rival/design.md) |
-| La torre | in progress | MVP | Diez pisos oscuros en primera persona contra los corporativos y, desde el piso 5, seguridad; tazas y chorro de café; el director general en el piso 10 | [diseño](features/tower/design.md) |
-| Sensación de juego | idea | MVP | Sonido de caja, monedas que saltan, números flotantes, vapor de las estaciones | — |
-| Especial del día | idea | después | Un pedido extra al día y una racha | — |
+| La torre | in progress | MVP | Diez pisos en primera persona, más oscuros al subir, contra los corporativos y, desde el piso 5, seguridad; tazas y chorro de café; el director general en el piso 10 | [diseño](features/tower/design.md) |
+| Árbol de mejoras | in progress | MVP | Nueve mejoras que se compran con monedas, una vez y en orden: un molino y cuatro ramas de dos (máquinas, mostrador, personas, noche); una cafetería nueva lo reinicia | [diseño](features/upgrades/design.md) |
+| Sensación de juego | in progress | MVP | Campana de la caja, monedas que saltan de su cajón, números que suben junto a las monedas, vapor de las estaciones | [diseño](features/till/design.md) |
+| Especial del día | in progress | MVP | Un pedido extra al día, de un método que cambia, que paga 10 pedidos; servirlo días seguidos sube la racha | [diseño](features/cafe-life/design.md) |
+| Clientes | in progress | MVP | Tres clientes hacen cola junto a la puerta; al primero se le nota la espera, y se va al cobrar | [diseño](features/cafe-life/design.md) |
+| Hora punta | in progress | MVP | Cada 5 a 10 min de juego, un minuto en que los pedidos pagan el doble | [diseño](features/cafe-life/design.md) |
+| Logros | in progress | MVP | Doce logros; cada uno +2 % de ingresos para siempre | [diseño](features/cafe-life/design.md) |
+| Empresas sucesivas | in progress | MVP | Tras comprar una empresa se puede ir a por la siguiente: 10 000 veces mayor, con una torre más dura y otro ×1.5 | [diseño](features/cafe-life/design.md) |
 | Monetización | idea | después | Por diseñar ([D-002](#decisiones)) | — |
 
 ## Etapas
@@ -76,6 +81,13 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | D-010 | 2026-12-22 | El rival crece en línea recta (una cafetería cada 620 s, valor = 4×10⁷ × cafeterías²) y la cuota se mide con las monedas de toda la vida | rival exponencial; rival simulado con la misma economía | Un rival exponencial con ritmo parecido al del jugador no se alcanza nunca si juegas un poco más lento; el lineal siempre se alcanza, y un jugador más rápido lo alcanza antes. La cuota no baja al abrir cafetería nueva | Rival |
 | D-011 | 2026-12-22 | Comprar al rival se resuelve en una torre de 10 pisos: una pelea en primera persona, en página aparte, con tazas y chorro de café, y un director general como jefe final | comprar con un clic; una pelea dentro de la cocina | Decisión del dueño. En página aparte no toca la cocina ni su física, y comparte solo el guardado. El tono de caricatura es una excepción al principio 2 | La torre, Rival |
 | D-012 | 2026-12-22 | Los modelos 3D nuevos se hacen con sculta-3d, desde un `.sculta` en `models/src/` | Blender, como los de la cocina | Decisión del dueño. Son texto: se pueden revisar, cambiar y regenerar con un comando | La torre |
+| D-013 | 2026-12-23 | La torre se ve clara: menos niebla, más luz, relieve en las superficies, la lente de la cocina y la luz de rebote de cada piso calculada al montarlo; los pisos siguen oscureciéndose al subir, pero menos | hornear mapas de luz fuera del juego, como los de la cocina; dejar los pisos tan oscuros como estaban | Decisión del dueño: la torre no se veía con el detalle ni la claridad de la cocina. Los pisos cambian con la semilla y con los paneles muertos, así que la luz se calcula en el navegador en vez de hornearse | La torre |
+| D-014 | 2026-12-23 | La caja registradora va al fondo de la isla, detrás de los kits | en el extremo derecho de la isla, delante | Delante tapaba el puesto de preparación: los 11 métodos de la isla se quedaban sin poder apuntarle. Solo abre la tienda si es lo primero bajo la mira | Caja registradora |
+| D-015 | 2026-12-23 | Un árbol de nueve mejoras que se compran con monedas y se reinician con cada cafetería nueva | mejoras que se quedan para siempre; mejoras que se compran con estrellas | Decisión del dueño: un árbol comprado con monedas. Se reinicia como el personal y las sucursales, para que lo permanente siga siendo solo las estrellas y el rival | Árbol de mejoras, Nueva cafetería |
+| D-016 | 2026-12-23 | El final se alarga con empresas sucesivas: cada una se compra como la primera, en una torre más dura | un segundo rival fijo; una torre repetible sin empresa detrás | Decisión del dueño (opciones 1 a 8 de la lista). Reutiliza todo el camino del rival y da un uso sin fin a las monedas del final | Empresas sucesivas, La torre, Rival |
+| D-017 | 2026-12-23 | Entre dos pisos de la torre se elige una ventaja entre tres, y el personal y las sucursales dan salud y tanque | sin ventajas; ventajas compradas con monedas | Decisión del dueño. Responde a la pregunta abierta de qué aportan el personal y las sucursales en la torre | La torre |
+| D-018 | 2026-12-23 | Los clientes y las mejoras a la vista son solo imagen: no cambian números ni estorban | clientes con paciencia propia que se van sin pagar | La propina ya castiga la tardanza; una segunda regla encima la duplicaría | Clientes, Árbol de mejoras |
+| D-019 | 2026-12-23 | Cuando la torre va lenta, primero pierde píxeles (0.8, luego 0.65) y solo después oclusión y sombras | quitar primero efectos, como hasta ahora | Decisión del dueño: más fluida sin perder calidad. Una imagen más suave conserva su luz; una nítida sin sombras no | La torre |
 
 ## Preguntas abiertas
 - **Supuestos por confirmar:** cada `[ASSUMPTION]` de las notas de funciones; el orden de métodos en [Progresión](features/progression/design.md); 4 sesiones de 30 min al día como jugador objetivo.
@@ -84,6 +96,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
   - *El final se dispara:* tras unas 20 cafeterías, en el simulador las estrellas se duplican con cada una (día 7+). El final de juego no está diseñado; revisar después de M3.
   - *El jugador simulado es codicioso y perfecto;* los reales van más lento. Comparar los tiempos de M1 con `node tools/idle-sim.mjs 1 --log`.
   - *Comprar al rival dispara el final:* en el simulador, de 211 estrellas el día 3 a 4.7 millones el día 4. Con la torre el juego ya tiene un final; falta decidir qué queda después.
+  - *El simulador no compra mejoras:* sus tiempos son ahora un máximo. Enseñarle el [árbol](features/upgrades/design.md) y volver a medir antes de tocar precios.
   - *La torre no la ha jugado nadie:* salud, daño y el director general salen de cálculo. Probar con una persona antes de dar M5 por hecha.
   - *Los tiempos de preparación a mano son estimados* en la parte humana (4 s para apuntar y hacer clic en cada paso, 15 s con máquina pro); lo que tardan las recetas en ejecutarse ya está medido. Medir el resto con una persona jugando.
 
@@ -103,3 +116,11 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 **0.7 (2026-12-22):** [personal y sucursales](features/chain/design.md), el [rival](features/rival/design.md) MegaBrew Corp. y [la torre](features/tower/design.md) con su director general, en código (M5); D-009 a D-012 registradas. Guardado versión 2. Modelos de la torre hechos con sculta-3d. En el simulador: primera persona a los 2 min, primera sucursal a los 27 min, primera cafetería nueva tras 1 h, mitad del mercado el día 3.
 
 **0.8 (2026-12-22):** [la torre](features/tower/design.md) se dibuja como la cocina (tono AgX, sombras, oclusión) y sus pisos se oscurecen al subir. Los corporativos tiran lo que encuentran a su paso, algunos lanzan sillas desde el piso 3 y seguridad sube desde el piso 5. Sonido sintetizado. Cinco modelos más con sculta-3d.
+
+**0.9 (2026-12-23):** [la torre](features/tower/design.md) se ve clara (D-013): relieve, lente de la cocina, luz de rebote por piso y diez modelos rehechos con más detalle. [Caja registradora](features/till/design.md) en la isla (D-014), sensación de juego (campana, monedas, números, vapor) y guardado como texto para exportar e importar.
+
+**0.10 (2026-12-23):** [árbol de mejoras](features/upgrades/design.md) en código (D-015): nueve mejoras compradas con monedas, en su propia tarjeta de la tienda. Guardado versión 3.
+
+**0.11 (2026-12-23):** en [la torre](features/tower/design.md) el café tóxico que cae al suelo deja charcos que queman, y cada piso sube más la dificultad: más lanzadores, tazas más seguidas y charcos más anchos, largos y dañinos.
+
+**0.12 (2026-12-23):** [vida de la cafetería](features/cafe-life/design.md): clientes en cola, especial del día, hora punta, doce logros y empresas sucesivas (D-016, D-018). En [la torre](features/tower/design.md): una ventaja a elegir entre pisos, salud y tanque por personal y sucursales (D-017), jefe de seguridad en el piso 5. Las mejoras del árbol se ven en la cocina. La torre se dibuja más rápido y, si va lenta, pierde píxeles antes que efectos (D-019). Guardado versión 4.

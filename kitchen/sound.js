@@ -169,6 +169,26 @@ export function createSound() {
 
     // One-shots
     click() { play('click', { gain: 0.55, rate: rand(0.97, 1.03) }); },
+    // The till has no recording: its bell and its coins are a few sine tones that ring out.
+    ring(notes, gain) {
+      if (!ensure()) return;
+      const t0 = ctx.currentTime;
+      for (const [hz, at, len] of notes) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = hz;
+        g.gain.setValueAtTime(0, t0 + at);
+        g.gain.linearRampToValueAtTime(gain, t0 + at + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
+        o.connect(g).connect(master);
+        o.start(t0 + at); o.stop(t0 + at + len + 0.02);
+      }
+    },
+    till() {
+      play('click', { gain: 0.5, rate: rand(0.7, 0.78) });      // the drawer
+      api.ring([[2093, 0.05, 0.9], [3136, 0.05, 0.6], [4186, 0.06, 0.35], [2637, 0.17, 1.0], [5274, 0.17, 0.3]], 0.12);
+    },
+    coin() { api.ring([[rand(2500, 2900), 0, 0.18], [rand(5200, 5800), 0, 0.09]], 0.06); },
     beep() { play('beep', { gain: 0.32 }); },
     pickup(material, object, radius = .08) {
       const [clip, gain, pitch, duration] = GRIP[material] ?? GRIP.cloth;

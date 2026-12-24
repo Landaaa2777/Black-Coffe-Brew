@@ -6,15 +6,20 @@
    never delete a migration, or saves of that version are stranded.
    ========================================================================== */
 import { newState, methods } from './economy.js';
-import { RIVAL } from './config.js';
+import { RIVAL, TECH, FEATS } from './config.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 4;
 const KEY = 'black-coffee-brew.cafe';
 
 // MIGRATIONS[v] turns a save of version v into version v + 1.
 const MIGRATIONS = {
   // 2: people, branches and the rival chain. An older café starts with none, the rival at its start.
   1: (d) => ({ ...d, v: 2, staff: 0, branches: 0, rival: { age: 0, paid: false, floor: 0, bought: false } }),
+  // 3: the upgrade tree. An older café has bought none.
+  2: (d) => ({ ...d, v: 3, tech: [] }),
+  // 4: orders served, achievements, the special of the day, and the rivals after the first
+  // (`level`) with what was picked in their tower (`perks`).
+  3: (d) => ({ ...d, v: 4, served: 0, feats: [], daily: { day: 0, streak: 0 }, rival: { ...(d.rival ?? {}), level: 0, perks: [] } }),
 };
 
 const num = (x) => (Number.isFinite(x) && x >= 0 ? x : 0);
@@ -26,7 +31,13 @@ export function encode(state, now = Date.now()) {
     v: SAVE_VERSION, savedAt: now,
     coins: num(state.coins), earned: num(state.earned), lifetime: num(state.lifetime), stars: num(state.stars),
     staff: num(state.staff), branches: num(state.branches),
-    rival: { age: num(state.rival.age), paid: Boolean(state.rival.paid), floor: num(state.rival.floor), bought: Boolean(state.rival.bought) },
+    tech: TECH.filter((d) => state.tech.includes(d.id)).map((d) => d.id),
+    served: num(state.served), feats: FEATS.filter((d) => state.feats.includes(d.id)).map((d) => d.id),
+    daily: { day: num(state.daily.day), streak: num(state.daily.streak) },
+    rival: {
+      age: num(state.rival.age), paid: Boolean(state.rival.paid), floor: num(state.rival.floor), bought: Boolean(state.rival.bought),
+      level: num(state.rival.level), perks: [...state.rival.perks],
+    },
     methods: byId,
   });
 }
@@ -48,11 +59,21 @@ export function decode(text) {
   state.lifetime = Math.max(num(data.lifetime), state.earned);
   state.staff = Math.floor(num(data.staff));
   state.branches = Math.floor(num(data.branches));
+  // An upgrade needs the one before it: TECH lists each after what it needs, so one pass does it.
+  const bought = Array.isArray(data.tech) ? data.tech : [];
+  for (const d of TECH) if (bought.includes(d.id) && (!d.needs || state.tech.includes(d.needs))) state.tech.push(d.id);
   // The tower needs the takeover paid, and the company is bought only from its last floor.
   const r = data.rival ?? {};
   const paid = Boolean(r.paid);
   const floor = paid ? Math.min(RIVAL.floors, Math.floor(num(r.floor))) : 0;
-  state.rival = { age: num(r.age), paid, floor, bought: floor === RIVAL.floors };
+  // One perk at most for each floor cleared but the last, and each a plain word.
+  const perks = (Array.isArray(r.perks) ? r.perks : []).filter((x) => typeof x === 'string' && /^\w{1,16}$/.test(x)).slice(0, Math.min(floor, RIVAL.floors - 1));
+  state.rival = { age: num(r.age), paid, floor, bought: floor === RIVAL.floors, level: Math.floor(num(r.level)), perks };
+  state.served = Math.floor(num(data.served));
+  const feats = Array.isArray(data.feats) ? data.feats : [];
+  state.feats = FEATS.filter((d) => feats.includes(d.id)).map((d) => d.id);
+  const streak = Math.floor(num(data.daily?.streak));
+  state.daily = { day: streak ? Math.floor(num(data.daily?.day)) : 0, streak: Math.floor(num(data.daily?.day)) ? streak : 0 };
   methods().forEach((d, i) => {
     const m = data.methods?.[d.id];
     if (!m) return;
@@ -62,6 +83,17 @@ export function decode(text) {
     state.methods[i] = { unlocked, rig, n: rig ? Math.floor(num(m.n)) : 0 };
   });
   return { state, savedAt: num(data.savedAt) };
+}
+
+// The save as one line of text, to keep somewhere or to take to another browser.
+// "BCB1." and the save in base64; `importText` also takes the bare JSON of a save.
+const TEXT_MARK = 'BCB1.';
+export const exportText = (state, now = Date.now()) => TEXT_MARK + btoa(encode(state, now));
+export function importText(text) {
+  const clean = String(text ?? '').trim();
+  if (!clean) return null;
+  if (!clean.startsWith(TEXT_MARK)) return decode(clean);
+  try { return decode(atob(clean.slice(TEXT_MARK.length).replace(/\s+/g, ''))); } catch { return null; }
 }
 
 // Seconds the player was away. A save time in the future counts as now (pays nothing).

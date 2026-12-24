@@ -104,9 +104,9 @@ const jet = await tower((d) => {
   d.spray(true);
   d.step(0.5);
   d.spray(false);
-  return { before: e.hp, after: d.enemies()[0]?.hp ?? 0, tank: d.player().tank };
+  return { before: e.hp, after: d.enemies()[0]?.hp ?? 0, tank: d.player().tank, full: d.gear().tank };
 });
-check('the jet hurts and uses the tank', jet.after < jet.before && jet.tank < 100 && jet.tank > 70, JSON.stringify(jet));
+check('the jet hurts and uses the tank', jet.after < jet.before && jet.tank < jet.full && jet.tank > jet.full - 30, JSON.stringify(jet));
 check('the tank fills again', await tower((d) => { d.move(0, 11); d.step(1); return d.player().tank; }) > jet.tank);
 // Left alone, the corporates reach the player and bring them down; the floor starts again.
 const down = await tower((d) => { d.step(60); return { mode: d.mode(), hp: d.player().hp }; });
@@ -114,8 +114,11 @@ check('left alone, the corporates bring the player down', down.mode === 'dead' &
 const mess = await tower((d) => d.stats());
 check('on their way the corporates knock things over', mess.knocked > 0, JSON.stringify(mess));
 check('the hint says how to try again', /try the floor again/.test(await text('[data-tower-hint]')));
-const again = await tower((d) => { d.retry(); return { mode: d.mode(), hp: d.player().hp, enemies: d.enemies().length, props: d.props(), knocked: d.stats().knocked }; });
-check('trying again resets the floor', again.mode === 'play' && again.hp === 100 && again.enemies === 3);
+const again = await tower((d) => { d.retry(); return { mode: d.mode(), hp: d.player().hp, gear: d.gear(), staff: d.state().staff, branches: d.state().branches, enemies: d.enemies().length, props: d.props(), knocked: d.stats().knocked }; });
+check('trying again resets the floor', again.mode === 'play' && again.hp === again.gear.hp && again.enemies === 3);
+// The café comes along: each person hired is a point of health, each branch ten of tank.
+check('people add health and branches add tank', again.staff > 0 && again.gear.hp === 100 + again.staff && again.gear.tank === 100 + 10 * again.branches, JSON.stringify(again));
+check('a branch more is a bigger tank', await tower((d) => { d.state().branches += 1; d.equip(); const tank = d.gear().tank; d.state().branches -= 1; d.equip(); return tank; }) === again.gear.tank + 10);
 check('and stands its furniture up again: chairs, monitors, plants, a dispenser',
   again.knocked === 0 && ['chair', 'monitor', 'plant', 'cooler'].every((k) => again.props.some((q) => q.kind === k && !q.down)), JSON.stringify(again.props.map((q) => q.kind + (q.down ? '↓' : ''))));
 // Cleared: the lift opens and takes the player up; the floor is saved.
@@ -123,13 +126,33 @@ check('the lift stays shut while they stand', await tower((d) => { d.move(0, -12
 await tower((d) => { d.move(0, 11); d.killAll(); d.step(1.5); });
 check('the floor cleared, the hint points to the lift', /Take the lift/.test(await text('[data-tower-hint]')));
 await tower((d) => { d.move(0, -12.4); d.step(0.2); });
+// The lift waits: one of three for the way up, and nothing saved until it is picked.
+const offered = await tower((d) => ({ mode: d.mode(), offer: d.offer(), floor: d.floor() }));
+check('in the lift, three different things to pick from', offered.mode === 'perk' && offered.floor === 1 && new Set(offered.offer).size === 3
+  && await p.evaluate(() => document.querySelectorAll('.tower__perks [data-perk]').length === 3 && !document.querySelector('.tower__perks').hidden), JSON.stringify(offered));
+check('nothing is saved while the lift waits', (await saved()).rival.floor === 0);
+await p.screenshot({ path: `${outDir}/tower-perks.png` });
+const before = await tower((d) => d.gear());
+await p.keyboard.press('Digit2');
 await wait(900);
+const picked = await tower((d) => ({ gear: d.gear(), perks: d.state().rival.perks }));
+check('a key picks one: it is kept and it changes the gear', picked.perks.length === 1 && picked.perks[0] === offered.offer[1] && JSON.stringify(picked.gear) !== JSON.stringify(before)
+  && (await saved()).rival.perks.join() === picked.perks.join(), JSON.stringify({ before, picked }));
 const second = await tower((d) => ({ mode: d.mode(), floor: d.floor(), enemies: d.enemies() }));
 check('the lift goes up to floor 2: four corporates, two of them throwers',
   second.mode === 'play' && second.floor === 2 && second.enemies.length === 4 && second.enemies.filter((e) => e.ranged).length === 2, JSON.stringify(second.enemies.map((e) => e.ranged)));
 check('floor 1 is in the save', (await saved()).rival.floor === 1);
 const lobbed = await tower((d) => { d.move(0, 11); d.step(4); return d.player().hp; });
 check('the throwers hit from far', lobbed < 100, String(lobbed));
+// A mug that misses leaves toxic coffee on the carpet: the player keeps moving, so they miss.
+const missed = await tower((d) => {
+  for (let k = 0; k < 16 && !d.puddles().length; k++) { d.heal(); d.move(k % 2 ? 6 : -6, 11); d.step(0.5); }
+  return d.puddles();
+});
+check('a toxic mug that misses leaves a puddle where it lands', missed.length > 0 && missed.every((q) => Math.abs(q.x) <= 9 && Math.abs(q.z) <= 13), JSON.stringify(missed));
+const low = await tower((d) => { d.spill(-8, 12); return d.puddles().find((q) => q.x === -8 && q.z === 12); });
+await tower((d) => { d.heal(); d.move(-8, 12); d.step(0.55); });
+check('the first burn of a floor says to step out', /step out of it/.test(await text('[data-tower-hint]')), await text('[data-tower-hint]'));
 
 /* ---- Floor 5: security, chairs in the air, a darker floor ------------------- */
 await openTower(save(4));
@@ -138,8 +161,11 @@ const fifth = await tower((d) => ({ floor: d.floor(), enemies: d.enemies(), ligh
 check('floor 5 brings one guard among seven, stronger than the corporates',
   fifth.floor === 5 && fifth.enemies.length === 7 && fifth.enemies.filter((e) => e.kind === 'guard').length === 1
   && fifth.enemies.find((e) => e.kind === 'guard').hp > 2 * fifth.enemies.find((e) => e.kind === 'suit').hp, JSON.stringify(fifth.enemies.map((e) => e.kind + e.hp)));
+const chief = fifth.enemies.find((e) => e.chief);
+check('its guard is the head of security, with a health bar of his own', Boolean(chief) && chief.hp === 700 && fifth.enemies.filter((e) => e.kind === 'guard').length === 1
+  && await p.evaluate(() => !document.querySelector('[data-tower-boss]').hidden && /Head of security/.test(document.querySelector('[data-tower-boss]').textContent)), JSON.stringify(chief));
 check('and corporates who throw chairs', fifth.enemies.some((e) => e.chairs && !e.ranged));
-check('the hint warns of security', /Security is on this floor/.test(await text('[data-tower-hint]')));
+check('the hint warns of security', /head of security is on this floor/.test(await text('[data-tower-hint]')));
 check('part of its ceiling is dead', fifth.lights.reduce((n, r) => n + r.lit, 0) < 15 && fifth.lights.some((r) => r.lit > 0), JSON.stringify(fifth.lights));
 await wait(300);
 await p.screenshot({ path: `${outDir}/tower-floor5.png` });
@@ -174,6 +200,24 @@ check('floor 9: three guards among eleven, and a ceiling darker than floor 5',
   ninth.guards === 3 && ninth.all === 11 && ninth.lit < fifth.lights.reduce((n, r) => n + r.lit, 0), JSON.stringify(ninth));
 await wait(300);
 await p.screenshot({ path: `${outDir}/tower-floor9.png` });
+// Toxic coffee on the carpet, with nobody left to get in the way.
+const pool = await tower((d) => {
+  d.killAll(); d.step(0.1); d.heal(); d.move(0, 11);
+  d.spill(0, 11);
+  const made = d.puddles().find((q) => q.x === 0 && q.z === 11);
+  d.step(1.05);
+  const inside = d.player().hp;
+  d.move(4, 11); d.step(1.05);
+  const outside = d.player().hp;
+  d.step(made.life);
+  return { made, inside, outside, left: d.puddles().length, full: d.gear().hp };
+});
+check('standing in toxic coffee burns, twice a second', Math.abs(pool.inside - (pool.full - 2 * pool.made.dps * 0.5)) < 1e-6, JSON.stringify(pool));
+check('stepping out of it stops the burn, and it dries by itself', pool.outside === pool.inside && pool.left === 0, JSON.stringify(pool));
+check('on floor 9 it is wider, lasts longer and burns more than on floor 2', pool.made.r > low.r && pool.made.life > low.life && pool.made.dps > low.dps, JSON.stringify({ low, high: pool.made }));
+await tower((d) => { d.heal(); d.spill(1.5, 8); d.spill(-1, 7); d.step(0.4); d.look(0.5, 7, 0); });
+await wait(300);
+await p.screenshot({ path: `${outDir}/tower-puddles.png` });
 
 /* ---- Floor 10: the CEO ------------------------------------------------------ */
 await openTower(save(9));
@@ -202,6 +246,18 @@ check('the panel says so and leads back to the kitchen',
   /MegaBrew Corp\. is yours/.test(await text('[data-tower-title]')) && /×1\.5/.test(await text('[data-tower-story]')) && await p.evaluate(() => !document.querySelector('[data-tower-leave]').hidden));
 await openTower();
 check('coming back, the tower stays won', await tower((d) => d.mode()) === 'won');
+
+/* ---- Floor 5 untouched, and the next company -------------------------------------- */
+await openTower(save(4));
+await tower((d) => d.start());
+await tower((d) => { d.killAll(); d.step(1.5); d.move(0, -12.4); d.step(0.2); d.pick(0); });
+await wait(900);
+check('floor 5 cleared without a scratch is an achievement', (await saved()).feats.includes('untouched') && (await saved()).rival.floor === 5, JSON.stringify((await saved()).feats));
+await openTower({ ...save(9), v: 4, tech: [], served: 0, feats: [], daily: { day: 0, streak: 0 }, rival: { age: 0, paid: true, floor: 9, bought: false, level: 1, perks: [] } });
+check('the next company has its own name', /Kolossal Kaffee AG/.test(await text('[data-tower-title]')), await text('[data-tower-title]'));
+await tower((d) => d.start());
+const harder = await tower((d) => { const hp = d.enemies()[0].hp; d.heal(); const full = d.player().hp; d.hurt(10); return { hp, lost: full - d.player().hp, rank: d.rank() }; });
+check('and a harder tower: its CEO has more health and everything hits harder', harder.rank === 1 && harder.hp === 1500 * 1.35 && Math.abs(harder.lost - 12.5) < 1e-9, JSON.stringify(harder));
 } catch (err) {
   check('the test ran to its end', false, String(err.stack ?? err).slice(0, 600));
 }

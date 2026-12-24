@@ -1,7 +1,27 @@
 # An office desk: cover on the floors of the tower. Z up, on z = 0, 1.6 × 0.8 m, the
-# sitter at -Y. What stands on it (monitor.sculta, the papers) is put there by tower/game.js,
-# so that it can fall.
-desk = box(1.6, 0.8, 0.05, z0=0.72) | mat("desk_top", color=(0.42, 0.27, 0.15), roughness=0.6)
-  | add(box(0.05, 0.74, 0.72, at=(-0.75, 0, 0), z0=0) | mat("desk_side", color=(0.2, 0.2, 0.22), roughness=0.7))
-  | add(box(0.05, 0.74, 0.72, at=(0.75, 0, 0), z0=0) | mat("desk_side", color=(0.2, 0.2, 0.22), roughness=0.7))
-  | add(box(1.46, 0.04, 0.5, at=(0, 0.33, 0), z0=0.2) | mat("desk_side", color=(0.2, 0.2, 0.22), roughness=0.7))
+# sitter at -Y. Its top is at z = 0.77. The monitor (monitor.sculta) and the papers are
+# put on it by tower/game.js, so that they can fall; the keyboard and the mouse stay.
+side = (0.2, 0.2, 0.22)
+steel = (0.6, 0.6, 0.62)
+dark = (0.05, 0.05, 0.06)
+def drawer(z, h) = box(0.36, 0.02, h, at=(0.52, -0.345, 0), z0=z) | bevel(vertical, 0.006) | mat("desk_side", color=side, roughness=0.7)
+  | add(box(0.14, 0.022, 0.016, at=(0.52, -0.362, 0), z0=z + h - 0.045) | mat("desk_steel", color=steel, metallic=0.9, roughness=0.3))
+desk = box(1.6, 0.8, 0.045, z0=0.725) | bevel(vertical, 0.03, segs=2) | mat("desk_top", color=(0.42, 0.27, 0.15), roughness=0.6)
+  | add(box(1.56, 0.76, 0.02, z0=0.705) | mat("desk_side", color=side, roughness=0.7))
+  # the two sides, their feet, the panel at the back and the rail under the top
+  | add(box(0.05, 0.72, 0.69, at=(-0.75, 0, 0), z0=0.02) | bevel(vertical, 0.012) | mat("desk_side", color=side, roughness=0.7))
+  | add(box(0.05, 0.72, 0.69, at=(0.75, 0, 0), z0=0.02) | bevel(vertical, 0.012) | mat("desk_side", color=side, roughness=0.7))
+  | add(box(0.08, 0.76, 0.025, at=(-0.75, 0, 0), z0=0) | bevel(vertical, 0.02) | mat("desk_steel", color=steel, metallic=0.9, roughness=0.3))
+  | add(box(0.08, 0.76, 0.025, at=(0.75, 0, 0), z0=0) | bevel(vertical, 0.02) | mat("desk_steel", color=steel, metallic=0.9, roughness=0.3))
+  | add(box(1.46, 0.03, 0.46, at=(0, 0.33, 0), z0=0.22) | mat("desk_side", color=side, roughness=0.7))
+  | add(box(1.46, 0.03, 0.05, at=(0, -0.3, 0), z0=0.655) | mat("desk_steel", color=steel, metallic=0.9, roughness=0.3))
+  # three drawers on the right
+  | add(box(0.4, 0.66, 0.6, at=(0.52, -0.01, 0), z0=0.105) | mat("desk_side", color=side, roughness=0.7))
+  | add(drawer(0.12, 0.25))
+  | add(drawer(0.385, 0.15))
+  | add(drawer(0.55, 0.14))
+  # where the cables go down, the keyboard and the mouse
+  | add(cyl(0.035, 0.006, segs=16, at=(-0.5, 0.3, 0), z0=0.77) | mat("desk_dark", color=dark, roughness=0.5))
+  | add(box(0.42, 0.14, 0.014, at=(0.2, -0.22, 0), z0=0.77) | bevel(vertical, 0.012) | mat("desk_dark", color=dark, roughness=0.5))
+  | add([box(0.36, 0.022, 0.006, at=(0.2, -0.265 + i * 0.03, 0), z0=0.784) for i in range(4)] | mat("desk_keys", color=(0.16, 0.16, 0.18), roughness=0.6))
+  | add(sphere(0.032, segs=12) | scale(0.9, 1.5, 0.55) | move(0.5, -0.22, 0.778) | mat("desk_dark", color=dark, roughness=0.5))

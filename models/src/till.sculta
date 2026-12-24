@@ -1,0 +1,28 @@
+# The till of the café: a click on it opens the shop (kitchen/idle/till.js), and its
+# drawer slides out when an order is paid. Z up, on z = 0, its keys face -Y.
+# Two nodes: "drawer" (it moves along -Y) and "till".
+enamel = (0.07, 0.05, 0.04)
+brass = (0.78, 0.6, 0.27)
+cream = (0.93, 0.89, 0.8)
+def rect(w, d, y) = [(-w / 2, y - d / 2), (w / 2, y - d / 2), (w / 2, y + d / 2), (-w / 2, y + d / 2)]
+def key(x, row, c) = cyl(0.013, 0.018, segs=14, at=(x, -0.125 + row * 0.04, 0), z0=0.144 + row * 0.0274) | mat("till_key", color=c, roughness=0.45)
+drawer = box(0.3, 0.3, 0.07, at=(0, 0, 0), z0=0.012) | bevel(vertical, 0.008) | mat("till_body", color=enamel, roughness=0.35)
+  | add(box(0.31, 0.014, 0.078, at=(0, -0.156, 0), z0=0.008) | bevel(vertical, 0.004) | mat("till_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(cyl(0.012, 0.03, segs=14, axis=y) | move(0, -0.172, 0.047) | mat("till_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(sphere(0.017, segs=14) | move(0, -0.19, 0.047) | mat("till_brass", color=brass, metallic=0.9, roughness=0.3))
+# the case over the drawer, the sloped bank of keys, the tower with the price window
+till = box(0.34, 0.34, 0.012, z0=0) | bevel(vertical, 0.02) | mat("till_brass", color=brass, metallic=0.9, roughness=0.3)
+  | add(box(0.34, 0.33, 0.016, at=(0, 0.004, 0), z0=0.084) | bevel(vertical, 0.02) | mat("till_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(box(0.015, 0.32, 0.075, at=(-0.16, 0.008, 0), z0=0.01) | mat("till_body", color=enamel, roughness=0.35))
+  | add(box(0.015, 0.32, 0.075, at=(0.16, 0.008, 0), z0=0.01) | mat("till_body", color=enamel, roughness=0.35))
+  | add(box(0.33, 0.015, 0.075, at=(0, 0.16, 0), z0=0.01) | mat("till_body", color=enamel, roughness=0.35))
+  | add(loft([(0.1, rect(0.32, 0.31, 0.005)), (0.13, rect(0.32, 0.31, 0.005)), (0.25, rect(0.3, 0.13, 0.09)), (0.33, rect(0.28, 0.11, 0.095))]) | mat("till_body", color=enamel, roughness=0.35))
+  | add(box(0.3, 0.12, 0.012, at=(0, 0.095, 0), z0=0.33) | bevel(vertical, 0.02) | mat("till_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(box(0.2, 0.012, 0.055, at=(0, 0.036, 0), z0=0.262) | mat("till_display", color=cream, emissive=(0.35, 0.3, 0.2), roughness=0.5))
+  | add(box(0.225, 0.008, 0.075, at=(0, 0.04, 0), z0=0.252) | mat("till_brass", color=brass, metallic=0.9, roughness=0.3))
+  # four rows of keys, the last column in brass; the crank on the right side
+  | add([key(-0.105 + (i % 5) * 0.042, i // 5, cream) for i in range(20)])
+  | add([key(0.105, r, brass) for r in range(4)])
+  | add(cyl(0.012, 0.05, segs=12, axis=x) | move(0.185, 0.06, 0.2) | mat("till_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(box(0.012, 0.016, 0.1, at=(0.212, 0.06, 0), z0=0.19) | mat("till_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(sphere(0.02, segs=14) | move(0.224, 0.06, 0.29) | mat("till_knob", color=(0.25, 0.13, 0.07), roughness=0.5))

@@ -7,12 +7,16 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 ## Módulos
 | Archivo | Papel |
 |---|---|
-| `kitchen/idle/config.js` | Todos los números de la economía ([D-003](GDD.md#decisiones)) |
+| `kitchen/idle/config.js` | Todos los números de la economía ([D-003](GDD.md#decisiones)), y el árbol de mejoras (`TECH`) |
 | `kitchen/idle/economy.js` | Las reglas como funciones puras sobre un objeto de estado: sin DOM, sin three.js, sin reloj |
-| `kitchen/idle/save.js` | El estado como texto JSON con versión; `encode`/`decode` puros, `store`/`restore` en `localStorage` |
+| `kitchen/idle/save.js` | El estado como texto JSON con versión; `encode`/`decode` puros, `store`/`restore` en `localStorage`, `exportText`/`importText` para llevarlo como texto |
 | `kitchen/idle/cafe.js` | La pantalla (caja, riel, tienda), el reloj de las estaciones y el enlace con la cocina |
-| `kitchen/idle/stations.js` | Las estaciones en 3D: copias de las herramientas en la encimera y en las repisas, solo decorado |
-| `kitchen/game.js` | La cocina; llama a `cafe.begin`, `cafe.mistake`, `cafe.served`, `cafe.next`, `cafe.hasRig`, `cafe.stations` |
+| `kitchen/idle/stations.js` | Las estaciones en 3D: copias de las herramientas en la encimera y en las repisas, y su vapor; solo decorado |
+| `kitchen/idle/till.js` | La caja registradora de la isla: abre la tienda con un clic; su cajón y sus monedas al cobrar. Modelo: `models/src/till.sculta` → `models/till.glb` |
+| `kitchen/fx/look.js` | La imagen de la cocina (`KitchenLookPass`) y su lente sola (`LensPass`), que usa la torre |
+| `kitchen/game.js` | La cocina; llama a `cafe.begin`, `cafe.mistake`, `cafe.served`, `cafe.next`, `cafe.hasRig`, `cafe.stations`, `cafe.shop`; recibe `paid` y `spent` para la caja y el sonido |
+| `kitchen/idle/customers.js` | Los clientes en cola junto a la puerta: imagen de la espera del pedido en mano. Modelo: `models/src/customer.sculta` → `models/customer.glb` |
+| `kitchen/idle/upgrades.js` | Las mejoras compradas, a la vista en la cocina. Modelo: `models/src/upgrades.sculta` → `models/upgrades.glb`, un nodo por mejora |
 | `tower.html`, `tower/game.js` | La torre: una página y una escena propias; comparte con la cocina solo el guardado y `economy.js` |
 | `tower/config.js` | Los números de la pelea de la torre |
 | `tower/sound.js` | El sonido de la torre, sintetizado con Web Audio |
@@ -24,18 +28,22 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `tools/kitchen-tests/cafe.mjs` | Prueba del ciclo en Chrome sin ventana (servidor en el puerto 5180) |
 | `tools/kitchen-tests/cafe-methods.mjs` | Lo mismo para los cuatro métodos, las estaciones en 3D y el tiempo fuera |
 | `tools/kitchen-tests/cafe-island.mjs` | Los 11 métodos de la isla con máquina pro, las repisas y la nueva cafetería |
+| `tools/kitchen-tests/till.mjs` | La caja, los números junto a las monedas, el vapor y el guardado como texto |
+| `tools/kitchen-tests/upgrades.mjs` | El árbol de mejoras en la tienda |
+| `tools/kitchen-tests/extras.mjs` | Clientes, especial del día, hora punta, logros, mejoras a la vista y la siguiente empresa |
 | `tools/kitchen-tests/tower.mjs` | Personal, sucursal y compra del rival en la tienda; la torre hasta el director general |
 | `tools/i18n-tests.mjs` | Comprueba en Node que no falte ni sobre ninguna traducción y que conserven los números |
 | `tools/kitchen-tests/languages.mjs` | El cambio de idioma en Chrome: web, selector, 15 recetas y tienda, y que nada se desborde |
 
 ## Estado
-`{ coins, earned, lifetime, stars, staff, branches, rival: { age, paid, floor, bought }, methods: [{ unlocked, rig, n }] }`, un elemento de `methods` por método, en el orden de `METHOD_ORDER`. Solo `economy.js` lo modifica.
+`{ coins, earned, lifetime, stars, staff, branches, tech: [id], served, feats: [id], daily: { day, streak }, rival: { age, paid, floor, bought, level, perks: [id] }, methods: [{ unlocked, rig, n }] }`, un elemento de `methods` por método, en el orden de `METHOD_ORDER`. Solo `economy.js` lo modifica.
 
 ## Guardado
-- Clave de `localStorage`: `black-coffee-brew.cafe`. Versión actual: `SAVE_VERSION = 2` (la 1 no tenía personal, sucursales ni rival; `MIGRATIONS[1]` los añade en cero).
+- Clave de `localStorage`: `black-coffee-brew.cafe`. Versión actual: `SAVE_VERSION = 4` (la 1 no tenía personal, sucursales ni rival; `MIGRATIONS[1]` los añade en cero. La 2 no tenía mejoras; `MIGRATIONS[2]` añade el árbol vacío. La 3 no tenía pedidos servidos, logros, especial del día ni empresas sucesivas; `MIGRATIONS[3]` los añade en cero).
 - Formato: `{ v, savedAt, coins, earned, lifetime, stars, staff, branches, rival, methods: { <id>: { unlocked, rig, n } } }`. Los métodos van por id, no por posición, para que cambiar el orden no rompa partidas.
 - Se guarda cada 10 s, al ocultar la pestaña, al salir y tras cada compra o pedido servido. La torre guarda al despejar cada piso y al ocultar la pestaña, y antes paga el tiempo pasado como tiempo fuera.
 - Al cargar, cada número se comprueba (NaN o negativo → 0) y no se aceptan estados imposibles (método desbloqueado tras uno bloqueado, estaciones sin máquina pro, pisos de la torre sin la compra pagada).
+- Como texto: `exportText` da `BCB1.` + el guardado en base64, en una línea; `importText` lo lee (también el JSON tal cual) y devuelve `null` si no es un guardado. En la tienda: «Exportar o importar». Al cargar uno se paga el tiempo pasado desde que se escribió, como en cualquier vuelta.
 - Cambiar el formato: subir `SAVE_VERSION` y añadir `MIGRATIONS[versión anterior]`. Nunca borrar una migración.
 
 ## Reloj

@@ -45,11 +45,24 @@ export const SUIT = {
   reach: 1.35,           // m: a hit lands within this
   hit: 8, hitPerFloor: 1, hitEvery: 1.1,
   rangedFrom: 2,         // first floor with throwers
-  rangedShare: 0.4,      // share of the floor that throws
+  rangedShare: 0.4,      // share of the floor that throws, on the first floor with throwers
+  rangedSharePerFloor: 0.02,   // ...and how much it grows each floor after it
   keep: [6, 10],         // m: a thrower stays this far
-  throwEvery: 2.4,       // s
+  throwEvery: 2.4,       // s between two mugs, on the first floor with throwers
+  throwFaster: 0.12,     // s less each floor after it
+  throwFastest: 1.4,     // s: never less than this
   throwDamage: 7, throwPerFloor: 1,
   throwTime: 0.9,        // s a toxic mug takes to land where the player stood
+};
+
+// Toxic coffee on the carpet, where a mug of the corporates lands: standing in it hurts.
+// Each floor up it is wider, lasts longer and burns more.
+export const PUDDLE = {
+  radius: 0.8, radiusPerFloor: 0.05,   // m
+  life: 4, lifePerFloor: 0.6,          // s
+  dps: 6, dpsPerFloor: 1.2,            // damage a second to a player standing in it
+  every: 0.5,                          // s between two bites
+  max: 24,                             // at once: the oldest goes first
 };
 
 // Floor 10. He runs faster than the player: the way out of a charge is sideways.
@@ -87,6 +100,42 @@ export const GUARD = {
   chargeSpeed: 10, chargeTime: 0.7, chargeDamage: 22, chargeKnock: 10,
 };
 
+// The head of security, on floor 5: one guard, bigger, in the place of that floor's guard.
+export const CHIEF = {
+  floor: 5,
+  hp: 700,
+  scale: 1.3,            // of the guard's model
+  radius: 0.65,
+  chargeEvery: 3,        // s of walking between two charges
+  chargeDamage: 30,
+};
+
+// Each company after the first has a harder tower: for each company already bought,
+// everybody there has this much more health and hits this much harder.
+export const RANK = {
+  hp: 0.35,
+  damage: 0.25,
+  max: 8,                // companies that count
+};
+
+// What the café brings to the fight.
+export const CREW = {
+  hpPerPerson: 1, hpMax: 40,        // health for each person hired, and the most they add
+  tankPerBranch: 10, tankMax: 40,   // tank for each branch open
+};
+
+// Between two floors the player picks one of three of these. The same one can come again.
+export const PERK = { offer: 3 };
+export const PERKS = [
+  { id: 'hp', name: 'A double shot', text: '+25 health', hp: 25 },
+  { id: 'tank', name: 'A bigger tank', text: '+30 tank', tank: 30 },
+  { id: 'cup', name: 'Heavier mugs', text: 'Mugs hit 25 % harder', cup: 0.25 },
+  { id: 'jet', name: 'A finer nozzle', text: 'The jet hits 25 % harder', jet: 0.25 },
+  { id: 'quick', name: 'Quick hands', text: 'Throw mugs 15 % more often', quick: 0.85 },
+  { id: 'heal', name: 'Stronger espresso', text: 'An espresso heals 15 more', heal: 15 },
+  { id: 'boots', name: 'Rubber boots', text: 'Toxic coffee burns 40 % less', boots: 0.6 },
+];
+
 // Some corporates who hit by hand pick up the nearest chair and throw it.
 export const CHAIR = {
   from: 3,               // first floor with them
@@ -114,14 +163,17 @@ export const PROP = {
 // How the floors look. Where there are two numbers they are floor 1 and floor 9.
 export const MOOD = {
   exposure: 1.0,         // tone mapping, as in the kitchen (AgX)
-  pixelRatio: 1.5,
-  ambient: [0.9, 0.3],   // the light with no source
-  reflections: [0.3, 0.12],
-  fog: [0.022, 0.05],
-  lamp: 30,              // cd of one ceiling panel still alive
-  deadPanels: [0.1, 0.7],     // share of the ceiling panels that are dead
+  pixelRatio: 2,
+  ambient: [0.75, 0.4],  // the light with no source
+  reflections: [0.6, 0.35],
+  fog: [0.008, 0.022],
+  lamp: 60,              // cd of one ceiling panel still alive
+  bounce: 1.2,           // how much of the lamps' light comes back off the floor (game.js › bake)
+  relief: 1,             // depth of the weave, the grooves and the grain (game.js › relief)
+  shadows: 0.8,          // how dark the lens leaves the darkest parts: the kitchen's is 0.56
+  deadPanels: [0.05, 0.5],    // share of the ceiling panels that are dead
   flicker: [0.15, 0.55],      // share of the rows of panels that flicker
-  torch: 15,             // cd of the lamp on the player's head
+  torch: 20,             // cd of the lamp on the player's head
   lightning: [7, 18],    // s between two flashes, shortest and longest
   lightningPower: 5,
   eyesFrom: 6,           // first floor where the glasses of the corporates glow

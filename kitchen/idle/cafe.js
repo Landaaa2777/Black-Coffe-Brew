@@ -6,20 +6,27 @@
 
    game.js calls: begin(id) when a brew starts, mistake(), served() when it ends,
    next(id) for the method of the next order, hasRig(id), stations() for the 3D copies.
+   The till on the island calls shop() (till.js, through game.js › use).
+   The upgrade tree (config.js › TECH) has its own card, opened from a row of the shop.
    This file calls: hooks.next(id) (start an order; false if busy), hooks.lock() (take the
-   mouse back), hooks.click() (a button sound).
+   mouse back), hooks.click() (a button sound), hooks.paid(coins, share) (an order was paid:
+   share is how good the pay was, 0 to 1), hooks.spent() (something was bought),
+   hooks.rush(on) (a rush hour starts or ends), hooks.feat() (an achievement was reached).
+   customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
-import { METHODS, PRESTIGE, STAFF, BRANCH, RIVAL } from './config.js';
+import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS } from './config.js';
 import * as E from './economy.js';
-import { restore, store, erase, secondsAway } from './save.js';
+import { restore, store, erase, secondsAway, exportText, importText } from './save.js';
 
 const { t } = window.I18N;    // languages (i18n/i18n.js)
 
-const RIVAL_NAME = 'MegaBrew Corp.';   // the rival chain: the same name in every language
 const TOWER_PAGE = 'tower.html';
 const RAIL = 3;             // tickets on the rail
 const SAVE_EVERY = 10;      // seconds
 const AWAY_AFTER = 5;       // a gap this long between two ticks is time away (a sleeping tab)
+const FEAT_SHOWN = 7;       // seconds an achievement stays on the screen
+// Today as a whole number of days, in local time: the special of the day changes at midnight.
+const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
 const indexOf = (id) => METHODS.findIndex((d) => d.id === id);
 // Small rates keep a decimal (0.3 a second); large ones read short (1.2K).
 const perSecond = (x) => (x < 100 ? x.toFixed(1) : E.format(x));
@@ -39,6 +46,12 @@ export function createCafe(root, hooks) {
   let waiting = false;        // an order was served: Enter starts the next
   let off = false;            // free play: no orders, no shop
   let restart = false;        // the café started over: begin its first order when the hands are free
+  let special = false;        // the ticket in hand is the special of the day
+  let rush = 0;               // seconds of rush hour left
+  const rushGap = () => RUSH.every[0] + Math.random() * (RUSH.every[1] - RUSH.every[0]);
+  let rushIn = rushGap();     // seconds of play until the next one
+  // What an order pays more just now: the rush hour, and the special if it is the one in hand.
+  const times = (isSpecial) => (rush > 0 ? RUSH.pay : 1) * (isSpecial ? E.dailyPay(state, today()) : 1);
 
   const newest = () => state.methods.reduce((last, m, i) => (m.unlocked ? i : last), 0);
   function anyUnlocked() {
@@ -48,21 +61,34 @@ export function createCafe(root, hooks) {
   // Keep the rail full, with at least one ticket for the newest method.
   function fillRail() {
     tickets = tickets.filter((i) => state.methods[i].unlocked);
+    if (tickets.length > RAIL + (special ? 1 : 0)) tickets.length = RAIL + (special ? 1 : 0);
     while (tickets.length < RAIL) tickets.push(tickets.includes(newest()) ? anyUnlocked() : newest());
     if (!tickets.includes(newest())) tickets[RAIL - 1] = newest();       // just unlocked: the rail was full
   }
   // Take the ticket at `at`: the one in hand goes back to the rail, unpaid.
   function take(at) {
     if (at < 0 || at >= tickets.length || (at === 0 && order)) return;
-    const before = tickets;
+    const before = tickets, was = special;
+    // The special in hand goes back to its own button: it is not one of the rail.
+    if (special) { tickets = tickets.slice(1); at -= 1; special = false; }
     tickets = [tickets[at], ...tickets.filter((_, n) => n !== at)];
-    if (hooks.next?.(METHODS[tickets[0]].id) === false) tickets = before;
+    if (hooks.next?.(METHODS[tickets[0]].id) === false) { tickets = before; special = was; }
+    draw();
+  }
+  // Take the special of the day: an extra ticket, in front of the rail.
+  function takeSpecial() {
+    const day = today();
+    if (special || off || !E.dailyOpen(state, day)) return;
+    const before = tickets;
+    tickets = [E.dailyMethod(state, day), ...tickets];
+    special = true;
+    if (hooks.next?.(METHODS[tickets[0]].id) === false) { tickets = before; special = false; }
     draw();
   }
   // A fresh café (a new one, or the save erased): new rail, and the brew in hand is dropped.
   function startOver(fresh) {
     state = fresh;
-    tickets = []; order = null; waiting = false;
+    tickets = []; order = null; waiting = false; special = false;
     fillRail();
     restart = hooks.next?.(METHODS[tickets[0]].id) === false;
     draw();
@@ -80,13 +106,46 @@ export function createCafe(root, hooks) {
       <p class="cafe__stars" data-cafe-rival></p>
     </div>
     <ol class="cafe__rail" data-cafe-rail></ol>
+    <button class="cafe__special" type="button" data-cafe-special hidden></button>
     <button class="cafe__open" type="button" data-cafe-open data-cafe-t="Shop · B"></button>
+    <p class="cafe__away cafe__rush" data-cafe-rush role="status" hidden></p>
+    <p class="cafe__away cafe__feat" data-cafe-feat role="status" hidden></p>
     <p class="cafe__away" data-cafe-away hidden></p>`;
   const shop = document.createElement('section');
   shop.className = 'cafe__shop';
   shop.hidden = true;
   shop.setAttribute('role', 'dialog');
-  hud.append(box, shop);
+  // The save as text, to copy out or to paste in: its own card, so that the shop
+  // redrawing itself four times a second does not wipe what is being typed.
+  const vault = document.createElement('section');
+  vault.className = 'cafe__shop cafe__vault';
+  vault.hidden = true;
+  vault.setAttribute('role', 'dialog');
+  vault.innerHTML = `
+    <h2 class="cafe__title" data-cafe-t="Your save"></h2>
+    <p class="cafe__note" data-cafe-t="Your café as a text. Keep it somewhere safe, or paste it into another browser."></p>
+    <textarea class="cafe__text" data-cafe-text rows="5" spellcheck="false" autocomplete="off"></textarea>
+    <p class="cafe__note" data-cafe-said role="status"></p>
+    <div class="cafe__foot">
+      <button class="kitchen__text-btn" type="button" data-cafe-back data-cafe-t="Back to the shop"></button>
+      <button class="kitchen__text-btn" type="button" data-cafe-copy data-cafe-t="Copy"></button>
+      <button class="kitchen__text-btn" type="button" data-cafe-load data-cafe-t="Load this text"></button>
+    </div>`;
+  // The upgrade tree: a card of its own, wider than the shop.
+  const lab = document.createElement('section');
+  lab.className = 'cafe__shop cafe__lab';
+  lab.hidden = true;
+  lab.setAttribute('role', 'dialog');
+  // The achievements: a card like the tree's.
+  const hall = document.createElement('section');
+  hall.className = 'cafe__shop cafe__hall';
+  hall.hidden = true;
+  hall.setAttribute('role', 'dialog');
+  hud.append(box, shop, vault, lab, hall);
+  const specialEl = box.querySelector('[data-cafe-special]');
+  const rushEl = box.querySelector('[data-cafe-rush]');
+  const featEl = box.querySelector('[data-cafe-feat]');
+  const textEl = vault.querySelector('[data-cafe-text]'), saidEl = vault.querySelector('[data-cafe-said]');
   const coinsEl = box.querySelector('[data-cafe-coins]');
   const rateEl = box.querySelector('[data-cafe-rate]');
   const starsEl = box.querySelector('[data-cafe-stars]');
@@ -97,9 +156,13 @@ export function createCafe(root, hooks) {
   awayEl.hidden = earnedAway < 1;
   // The texts that draw() does not write: once here, and again in a new language.
   function relabel() {
-    box.querySelectorAll('[data-cafe-t]').forEach((el) => { el.textContent = t(el.dataset.cafeT); });
+    for (const part of [box, vault]) part.querySelectorAll('[data-cafe-t]').forEach((el) => { el.textContent = t(el.dataset.cafeT); });
+    vault.setAttribute('aria-label', t('Your save'));
+    textEl.setAttribute('aria-label', t('Your save'));
     railEl.setAttribute('aria-label', t('Orders'));
     shop.setAttribute('aria-label', t('Shop'));
+    lab.setAttribute('aria-label', t('Upgrades'));
+    hall.setAttribute('aria-label', t('Achievements'));
     awayEl.textContent = t('While you were away the stations made {coins} coins.', { coins: E.format(earnedAway) });
     draw();
   }
@@ -112,6 +175,27 @@ export function createCafe(root, hooks) {
     if (drawn.get(el) === html) return;
     drawn.set(el, html);
     el.innerHTML = html;
+  }
+
+  // What the till says as coins come and go: a number that rises from it and fades.
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const till = box.querySelector('.cafe__till');
+  function float(text, kind = 'gain') {
+    if (hud.hidden || off) return;
+    const el = document.createElement('span');
+    el.className = `cafe__float is-${kind}`;
+    el.textContent = text;
+    el.style.setProperty('--slide', `${Math.round((Math.random() - 0.5) * 40)}px`);
+    till.append(el);
+    el.addEventListener('animationend', () => el.remove());
+    setTimeout(() => el.remove(), 2200);
+    if (kind === 'gain' && !calm) { coinsEl.classList.remove('is-bump'); void coinsEl.offsetWidth; coinsEl.classList.add('is-bump'); }
+  }
+  // Something was bought: the price leaves the till.
+  function bought(before) {
+    const spent = before - state.coins;
+    if (spent > 0) float('−' + E.format(spent), 'spend');
+    hooks.spent?.();
   }
 
   const percent = (stars) => t('+{n} % income', { n: E.format(Math.round(stars * PRESTIGE.bonusPerStar * 100)) });
@@ -132,27 +216,71 @@ export function createCafe(root, hooks) {
   // The rival: how far its takeover is, the takeover itself, then its tower floor by floor.
   function rivalRow() {
     const r = state.rival;
-    if (r.bought) return `<li class="cafe__row is-cafe"><div><b>${RIVAL_NAME}</b><span>${t('The company is yours: income ×{x} for good', { x: RIVAL.bonus })}</span></div></li>`;
-    if (r.paid) return `<li class="cafe__row is-cafe"><div><b>${t('The {name} tower', { name: RIVAL_NAME })}</b><span>${t('Floor {n} of {floors} cleared. Its board will not hand the company over.', { n: r.floor, floors: RIVAL.floors })}</span></div>
+    // Bought: the next company waits, bigger, for whoever wants more.
+    if (r.bought) return `<li class="cafe__row is-cafe"><div><b>${E.rivalName(state)}</b><span>${t('The company is yours: income ×{x} for good', { x: RIVAL.bonus })} · ${t('Next: {name}, a bigger company with a harder tower', { name: E.rivalName(state, r.level + 1) })}</span></div>
+      <button type="button" data-cafe-next>${t('Take it on')}</button></li>`;
+    if (r.paid) return `<li class="cafe__row is-cafe"><div><b>${t('The {name} tower', { name: E.rivalName(state) })}</b><span>${t('Floor {n} of {floors} cleared. Its board will not hand the company over.', { n: r.floor, floors: RIVAL.floors })}</span></div>
       <button type="button" data-cafe-tower>${t('Go up')}</button></li>`;
     const can = E.canTakeover(state), price = E.takeoverPrice(state);
     const text = can ? t('You hold {n} % of the market: its owners will sell', { n: share() })
       : t('{cafes} cafés, {people} people. You hold {n} % of the market; it sells at {goal} %: {coins} coins more to earn', { cafes: E.format(Math.floor(E.rivalCafes(state))), people: E.format(E.rivalStaff(state)), n: share(), goal: RIVAL.share * 100, coins: E.format(E.coinsToTakeover(state)) });
-    return `<li class="cafe__row is-cafe"><div><b>${t('Buy {name}', { name: RIVAL_NAME })}</b><span>${text}</span></div>
+    return `<li class="cafe__row is-cafe"><div><b>${t('Buy {name}', { name: E.rivalName(state) })}</b><span>${text}</span></div>
       <button type="button" data-cafe-takeover${can && state.coins >= price ? '' : ' disabled'}>${t('Buy')} · ${E.format(price)}</button></li>`;
   }
   // People and branches: both multiply every income, and a branch needs its people first.
   function chainRows() {
     const can = (price) => (state.coins >= price ? '' : ' disabled');
     const need = E.branchStaff(state), short = state.staff < need;
-    return `<li class="cafe__row"><div><b>${t('Hire a person')}</b><span>${t('{n} hired · +{p} % income each', { n: state.staff, p: STAFF.bonus * 100 })}</span></div>
+    return `<li class="cafe__row"><div><b>${t('Hire a person')}</b><span>${t('{n} hired · +{p} % income each', { n: state.staff, p: Math.round(E.staffBonus(state) * 100) })}</span></div>
       <button type="button" data-cafe-hire${can(E.staffCost(state))}>${t('Hire')} · ${E.format(E.staffCost(state))}</button></li>
     <li class="cafe__row"><div><b>${t('Open a branch')}</b><span>${t('{n} open · income ×{x} each', { n: state.branches, x: BRANCH.mult })}${short ? ` · ${t('needs {n} people', { n: need })}` : ''}</span></div>
       <button type="button" data-cafe-branch${short ? ' disabled' : can(E.branchCost(state))}>${t('Open')} · ${E.format(E.branchCost(state))}</button></li>`;
   }
 
+  /* ---- The upgrade tree --------------------------------------------------- */
+  // What an upgrade does, in words.
+  const gives = ([kind, x]) => ({
+    stations: () => t('Stations earn ×{x}', { x }),
+    orders: () => t('Orders pay ×{x}', { x }),
+    tips: () => t('Tips ×{x}', { x }),
+    staff: () => t('Each person adds ×{x}', { x }),
+    prices: () => t('Stations cost {n} % less', { n: Math.round((1 - x) * 100) }),
+    away: () => t('Income while away ×{x}', { x }),
+    hours: () => t('Hours away that count ×{x}', { x }),
+  })[kind]();
+  // One upgrade and, under it, the ones that need it.
+  function techNode(d) {
+    const own = E.hasTech(state, d.id), open = E.canTech(state, d.id);
+    const kids = TECH.filter((x) => x.needs === d.id);
+    return `<li><button type="button" class="cafe__node${own ? ' is-owned' : open ? '' : ' is-locked'}" data-tech="${d.id}"${open && state.coins >= d.price ? '' : ' disabled'}>
+      <b>${t(d.name)}</b><span>${gives(d.gives)}</span><i>${own ? t('Bought') : E.format(d.price)}</i></button>${kids.length ? `<ul>${kids.map(techNode).join('')}</ul>` : ''}</li>`;
+  }
+  const techRow = () => `<li class="cafe__row"><div><b>${t('Upgrades')}</b><span>${t('{n} of {all} bought', { n: state.tech.length, all: TECH.length })}</span></div>
+      <button type="button" data-cafe-lab>${t('Open')}</button></li>`;
+
+  /* ---- Achievements --------------------------------------------------------- */
+  const featBonus = (n) => t('+{n} % income', { n: Math.round(n * FEAT.bonus * 100) });
+  const featRow = () => `<li class="cafe__row"><div><b>${t('Achievements')}</b><span>${t('{n} of {all} reached', { n: state.feats.length, all: FEATS.length })} · ${featBonus(state.feats.length)}</span></div>
+      <button type="button" data-cafe-hall>${t('Open')}</button></li>`;
+  let featTimer = 0;
+  // One was reached: it shows by the coins for a while.
+  function cheer(id) {
+    const d = FEATS.find((x) => x.id === id);
+    featEl.textContent = `${t('Achievement')}: ${t(d.name)} · ${featBonus(1)}`;
+    featEl.hidden = false;
+    clearTimeout(featTimer);
+    featTimer = setTimeout(() => { featEl.hidden = true; }, FEAT_SHOWN * 1000);
+    hooks.feat?.();
+  }
+  // Grants what the state has reached since the last look.
+  function feats() {
+    const got = E.checkFeats(state);
+    got.forEach(cheer);
+    if (got.length) store(state);
+  }
+
   function shopRows() {
-    const rows = [newCafeRow(), rivalRow(), chainRows()];
+    const rows = [newCafeRow(), rivalRow(), chainRows(), techRow(), featRow()];
     for (let i = 0; i < METHODS.length; i++) {
       const d = METHODS[i], m = state.methods[i];
       const can = (price) => (state.coins >= price ? '' : ' disabled');
@@ -182,25 +310,93 @@ export function createCafe(root, hooks) {
     rateEl.textContent = perSecond(E.income(state));
     starsEl.hidden = !state.stars;
     if (state.stars) starsEl.textContent = `${starCount(state.stars)} · ${percent(state.stars)}`;
-    rivalEl.textContent = state.rival.bought ? t('{name} is yours', { name: RIVAL_NAME })
-      : t('Market {n} % · {name}: {cafes} cafés', { n: share(), name: RIVAL_NAME, cafes: E.format(Math.floor(E.rivalCafes(state))) });
+    rivalEl.textContent = state.rival.bought ? t('{name} is yours', { name: E.rivalName(state) })
+      : t('Market {n} % · {name}: {cafes} cafés', { n: share(), name: E.rivalName(state), cafes: E.format(Math.floor(E.rivalCafes(state))) });
     put(railEl, tickets.map((i, at) =>
-      `<li><button type="button" class="cafe__ticket${at === 0 ? ' is-now' : ''}" data-ticket="${at}"${at === 0 ? ' aria-current="true"' : ''}><b>${t(METHODS[i].name)}</b><span>${E.format(E.orderPay(state, i))}</span></button></li>`).join(''));
+      `<li><button type="button" class="cafe__ticket${at === 0 ? ' is-now' : ''}${at === 0 && special ? ' is-special' : ''}" data-ticket="${at}"${at === 0 ? ' aria-current="true"' : ''}><b>${t(METHODS[i].name)}</b><span>${E.format(E.orderPay(state, i) * times(at === 0 && special))}</span></button></li>`).join(''));
+    // The special of the day, until it is in hand or served.
+    const day = today(), open = E.dailyOpen(state, day) && !special;
+    specialEl.hidden = !open;
+    if (open) specialEl.textContent = `${t('Special of the day · G')}: ${t(METHODS[E.dailyMethod(state, day)].name)} ×${E.format(E.dailyPay(state, day))}${E.dailyStreak(state, day) ? ` · ${t('{n} days in a row', { n: E.dailyStreak(state, day) })}` : ''}`;
+    rushEl.hidden = rush <= 0;
+    if (rush > 0) rushEl.textContent = t('Rush hour: orders pay ×{x} · {s} s', { x: RUSH.pay, s: Math.ceil(rush) });
+    if (!hall.hidden) put(hall, `
+      <h2 class="cafe__title">${t('Achievements')}</h2>
+      <p class="cafe__note">${t('Each one adds {n} % to every income, for good.', { n: FEAT.bonus * 100 })}</p>
+      <ul class="cafe__rows">${FEATS.map((d) => `<li class="cafe__row${state.feats.includes(d.id) ? ' is-done' : ' is-locked'}"><div><b>${t(d.name)}</b><span>${t(d.text)}</span></div><i>${state.feats.includes(d.id) ? '✓' : ''}</i></li>`).join('')}</ul>
+      <div class="cafe__foot">
+        <button class="kitchen__text-btn" type="button" data-cafe-back>${t('Back to the shop')}</button>
+      </div>`);
     if (!shop.hidden) put(shop, `
       <h2 class="cafe__title">${t('Shop')}</h2>
       <ul class="cafe__rows">${shopRows()}</ul>
       <div class="cafe__foot">
         <button class="kitchen__text-btn" type="button" data-cafe-close>${t('Close · B')}</button>
+        <button class="kitchen__text-btn" type="button" data-cafe-vault>${t('Export or import')}</button>
         <button class="kitchen__text-btn" type="button" data-cafe-erase>${t('Start over')}</button>
+      </div>`);
+    if (!lab.hidden) put(lab, `
+      <h2 class="cafe__title">${t('Upgrades')}</h2>
+      <p class="cafe__note">${t('Each one is bought once, after the one above it. A new café starts the tree again.')}</p>
+      <ul class="cafe__tree">${TECH.filter((d) => !d.needs).map(techNode).join('')}</ul>
+      <div class="cafe__foot">
+        <button class="kitchen__text-btn" type="button" data-cafe-back>${t('Back to the shop')}</button>
       </div>`);
   }
 
   /* ---- The shop ---------------------------------------------------------- */
   function openShop(open) {
+    vault.hidden = true;
+    lab.hidden = true;
+    hall.hidden = true;
     if (shop.hidden === !open) return;
     shop.hidden = !open;
     if (open) { document.exitPointerLock?.(); draw(); } else hooks.lock?.();
   }
+  function openVault() {
+    shop.hidden = true;
+    vault.hidden = false;
+    textEl.value = exportText(state);
+    saidEl.textContent = '';
+    textEl.focus();
+    textEl.select();
+  }
+  vault.addEventListener('click', (e) => {
+    if (e.target.closest('[data-cafe-back]')) { vault.hidden = true; shop.hidden = false; draw(); return; }
+    if (e.target.closest('[data-cafe-copy]')) {
+      textEl.value = exportText(state);
+      textEl.select();
+      const done = () => { saidEl.textContent = t('Copied.'); };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(textEl.value).then(done, () => { saidEl.textContent = t('Select the text and copy it.'); });
+      else saidEl.textContent = t('Select the text and copy it.');
+      return;
+    }
+    if (e.target.closest('[data-cafe-load]')) {
+      const loaded = importText(textEl.value);
+      if (!loaded) { saidEl.textContent = t('This text is not a save.'); return; }
+      if (!confirm(t('Load this save? The café you have now is replaced.'))) return;
+      hooks.click?.();
+      // What its stations made since it was written is paid, as on any return.
+      E.away(loaded.state, secondsAway(loaded.savedAt));
+      startOver(loaded.state);
+      store(state);
+      vault.hidden = true;
+      openShop(true);
+    }
+  });
+  lab.addEventListener('click', (e) => {
+    if (e.target.closest('[data-cafe-back]')) { lab.hidden = true; shop.hidden = false; draw(); return; }
+    const b = e.target.closest('[data-tech]');
+    if (!b || b.disabled) return;
+    const had = state.coins;
+    if (!E.buyTech(state, b.dataset.tech)) return;
+    hooks.click?.();
+    bought(had);
+    store(state);
+    draw();
+  });
+  hall.addEventListener('click', (e) => { if (e.target.closest('[data-cafe-back]')) { hall.hidden = true; shop.hidden = false; draw(); } });
+  specialEl.addEventListener('click', () => { takeSpecial(); hooks.lock?.(); });
   railEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ticket]');
     if (b) { take(Number(b.dataset.ticket)); hooks.lock?.(); }
@@ -208,6 +404,16 @@ export function createCafe(root, hooks) {
   box.querySelector('[data-cafe-open]').addEventListener('click', () => openShop(shop.hidden));
   shop.addEventListener('click', (e) => {
     if (e.target.closest('[data-cafe-close]')) { openShop(false); return; }
+    if (e.target.closest('[data-cafe-vault]')) { openVault(); return; }
+    if (e.target.closest('[data-cafe-lab]')) { shop.hidden = true; lab.hidden = false; draw(); return; }
+    if (e.target.closest('[data-cafe-hall]')) { shop.hidden = true; hall.hidden = false; draw(); return; }
+    if (e.target.closest('[data-cafe-next]')) {
+      if (!E.nextRival(state)) return;
+      hooks.click?.();
+      store(state);
+      draw();
+      return;
+    }
     if (e.target.closest('[data-cafe-erase]')) {
       if (!confirm(t('Start the café over? Coins, rigs, stations and stars are lost.'))) return;
       erase();
@@ -233,27 +439,35 @@ export function createCafe(root, hooks) {
     const chain = e.target.closest('[data-cafe-hire], [data-cafe-branch], [data-cafe-takeover]');
     if (chain) {
       if (chain.disabled) return;
+      const had = state.coins;
       const ok = chain.matches('[data-cafe-hire]') ? E.hire(state) : chain.matches('[data-cafe-branch]') ? E.openBranch(state) : E.takeover(state);
       if (!ok) return;
       hooks.click?.();
+      bought(had);
       store(state);
       draw();
       return;
     }
     const b = e.target.closest('[data-buy]');
     if (!b || b.disabled) return;
-    const i = Number(b.dataset.i);
+    const i = Number(b.dataset.i), had = state.coins;
     const done = b.dataset.buy === 'unlock' ? E.unlock(state, i) : b.dataset.buy === 'rig' ? E.buyRig(state, i) : E.buyStation(state, i);
     if (!done) return;
     hooks.click?.();
+    bought(had);
     fillRail();
     store(state);
     draw();
   });
   // Clicking back into the kitchen takes the mouse again: the shop closes with it.
-  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement && !shop.hidden) { shop.hidden = true; } });
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; } });
   document.addEventListener('keydown', (e) => {
     if (hud.hidden || off || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    // While the save is being typed or pasted, the keys are letters.
+    if (!vault.hidden) { if (e.code === 'Escape') openShop(false); return; }
+    // The tree closes with the keys that close the shop.
+    if (!lab.hidden || !hall.hidden) { if (e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); lab.hidden = true; hall.hidden = true; hooks.lock?.(); } return; }
+    if (e.code === 'KeyG' && shop.hidden) { e.preventDefault(); takeSpecial(); return; }
     if (e.code === 'KeyB') { e.preventDefault(); openShop(shop.hidden); }
     else if (e.code === 'KeyT' && shop.hidden) { e.preventDefault(); take(tickets.findIndex((i) => i !== tickets[0])); }
     else if (e.code === 'Escape' && !shop.hidden) openShop(false);
@@ -268,6 +482,12 @@ export function createCafe(root, hooks) {
     last = now;
     // A tab asleep in the background ticks rarely: past a few seconds it counts as away.
     if (dt > AWAY_AFTER) E.away(state, dt); else E.tick(state, dt);
+    // The rush hour comes and goes with the time played, not with the time away.
+    if (dt <= AWAY_AFTER && !hud.hidden && !off) {
+      if (rush > 0) { rush -= dt; if (rush <= 0) { rush = 0; rushIn = rushGap(); hooks.rush?.(false); } }
+      else if ((rushIn -= dt) <= 0) { rush = RUSH.lasts; hooks.rush?.(true); }
+    }
+    feats();
     if (restart && !hud.hidden && !off) restart = hooks.next?.(METHODS[tickets[0]].id) === false;
     sinceSave += dt;
     if (sinceSave >= SAVE_EVERY) { sinceSave = 0; store(state); }
@@ -288,9 +508,10 @@ export function createCafe(root, hooks) {
       if (!awayEl.hidden && !noteTimer) noteTimer = requestAnimationFrame(() => { noteTimer = setTimeout(() => { awayEl.hidden = true; }, 12000); });
       waiting = false;
       order = null;
-      if (i < 0 || !state.methods[i].unlocked) { draw(); return; }
-      if (tickets[0] !== i) tickets[0] = i;
-      order = { i, t0: performance.now(), mistakes: 0 };
+      if (i < 0 || !state.methods[i].unlocked) { special = false; draw(); return; }
+      // Another method than the ticket in hand: it is no longer the special.
+      if (tickets[0] !== i) { tickets[0] = i; special = false; }
+      order = { i, t0: performance.now(), mistakes: 0, special };
       draw();
     },
     mistake() { if (order) order.mistakes += 1; },
@@ -301,8 +522,17 @@ export function createCafe(root, hooks) {
     served() {
       if (!order) return null;
       const seconds = (performance.now() - order.t0) / 1000;
-      const { pay, tip } = E.serve(state, order.i, seconds, order.mistakes);
+      const day = today(), wasRush = rush > 0;
+      const { pay, tip, full } = E.serve(state, order.i, seconds, order.mistakes, times(order.special));
+      if (order.special) E.serveDaily(state, day);
+      if (order.i === 0 && full && !order.mistakes && E.grant(state, 'perfect')) cheer('perfect');
+      if (wasRush && E.grant(state, 'rush')) cheer('rush');
+      special = false;
+      feats();
       const name = METHODS[order.i].name;
+      float('+' + E.format(pay + tip));
+      if (tip >= 1) setTimeout(() => float(t('tip +{tip}', { tip: E.format(tip) }), 'tip'), 350);
+      hooks.paid?.(pay + tip, pay > 0 ? tip / pay / E.maxTip(state) : 0);
       order = null;
       waiting = true;
       tickets.shift();
@@ -313,6 +543,18 @@ export function createCafe(root, hooks) {
       return () => `${t('{name} served: +{coins} coins', { name: t(name), coins: E.format(pay + tip) })}${tip >= 1 ? t(', tip +{tip}', { tip: E.format(tip) }) : ''}. ${t(keys)}`;
     },
     // The method to brew next: the first ticket, or the same again when practising.
+    // The till on the island was clicked. False in free play, where there is no shop.
+    shop() {
+      if (hud.hidden || off) return false;
+      openShop(true);
+      return true;
+    },
+    // How long the order in hand has waited, as a share of its par: 0 with none, 1 at par, 2 when the tip is gone.
+    mood: () => (order ? (performance.now() - order.t0) / 1000 / E.par(state, order.i) : 0),
+    rail: () => tickets.length,
+    // There is a café to show: the game is on and it is not free play.
+    open: () => !hud.hidden && !off,
+    tech: () => state.tech,
     next(id) {
       const i = indexOf(id);
       return i >= 0 && !state.methods[i].unlocked ? id : METHODS[tickets[0]].id;
@@ -324,6 +566,12 @@ export function createCafe(root, hooks) {
       give(coins) { state.coins += coins; draw(); },
       edit(fn) { fn(state, E); draw(); },          // change the state by hand (people, the rival)
       rate: () => E.income(state), save: () => store(state), erase,
+      tech(id) { const ok = E.buyTech(state, id); draw(); return ok; },
+      rush(seconds = RUSH.lasts) { rush = seconds; if (seconds > 0) hooks.rush?.(true); draw(); return rush; },
+      rushing: () => rush, special: () => special, takeSpecial, today, feats,
+      serve: () => cafe.served()?.() ?? null,                    // the order in hand is served now
+      waited(seconds) { if (order) order.t0 -= seconds * 1000; },   // ...or has waited this much longer
+      mood: () => cafe.mood(),
       refill() { fillRail(); draw(); },            // refresh the rail after a purchase made here
       buy(kind, id) { const i = indexOf(id); const ok = kind === 'rig' ? E.buyRig(state, i) : kind === 'unlock' ? E.unlock(state, i) : E.buyStation(state, i); draw(); return ok; },
     };

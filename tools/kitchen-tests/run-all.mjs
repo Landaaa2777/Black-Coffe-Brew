@@ -18,6 +18,10 @@
 //   cafe-methods the first four methods as orders, stations on the counter, time away
 //   cafe-island  the eleven island methods with their rigs, the shelves, a new café
 //   languages    the language switch
+//   till         the cash register opens the shop, prices and pay by the coins, its drawer and coins,
+//                the steam of a station, the save as a text out and in
+//   extras       customers, the special of the day, rush hour, achievements, upgrades in the kitchen, the next company
+//   upgrades     the upgrade tree: bought in order, what it gives, saved, on a narrow screen
 //   tower        people, a branch and the takeover in the shop; the rival's tower: furniture, chairs, security, its CEO
 // The first five are timed, so they run one after the other with nothing else going on. The
 // rest run on a hand-driven clock, report no frame rate, and run side by side, four at a
@@ -38,8 +42,8 @@ const chosen = (tests) => Object.entries(tests).filter(([name]) => !only.length 
 const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' };
 const timed = { espresso: 5, pourover: 8, frenchpress: 9, moka: 11, physics: 7 };
 const untimed = { methods: 11, breakage: 15, free: 9, pouring: 12, vessels: 14, collisions: 336, colour: 7, fire: 12, walking: 38,
-  cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15, tower: 46 };
-const checks = new Set(['physics', 'methods', 'breakage', 'free', 'pouring', 'vessels', 'collisions', 'colour', 'fire', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages', 'tower']);   // report { end: { ok, passed } } instead of recipe steps
+  cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15, tower: 60, till: 15, upgrades: 15, extras: 21 };
+const checks = new Set(['physics', 'methods', 'breakage', 'free', 'pouring', 'vessels', 'collisions', 'colour', 'fire', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages', 'tower', 'till', 'upgrades', 'extras']);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 
 const run = (name) => new Promise((done) => {

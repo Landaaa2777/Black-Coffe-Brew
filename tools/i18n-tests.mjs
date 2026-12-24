@@ -83,7 +83,10 @@ for (const [, text] of cafe.matchAll(/data-cafe-t="([^"]+)"/g)) add(text, 'cafe.
 literals(between(game, 'againText = paid', ';')).forEach((s) => add(s, 'game.js'));
 literals(between(cafe, 'const keys =', ';')).forEach((s) => add(s, 'cafe.js'));
 literals(between(read('kitchen/quality.js'), 'const CHOICES', ';')).forEach((s) => add(s, 'quality.js'));
-for (const [, text] of read('kitchen/idle/config.js').matchAll(/^  \['\w+', '([^']+)', \d+\]/gm)) add(text, 'config.js');
+for (const [, text] of read('kitchen/idle/config.js').matchAll(/^  \['\w+', '([^']+)', \d+(?:, \d+)?\]/gm)) add(text, 'config.js');
+// The upgrades and the achievements of the café, and what is picked between two floors of the tower.
+for (const file of ['kitchen/idle/config.js', 'tower/config.js'])
+  for (const [, name, text] of read(file).matchAll(/\{ id: '\w+', name: '([^']+)'(?:, text: '([^']+)')?/g)) { add(name, file); if (text) add(text, file); }
 for (const [, text] of cooler.matchAll(/done\('([^']+)'\)/g)) add(text, 'cooler.js');
 for (const [, text] of cooler.matchAll(/\['\w+',-?[\d.]+,'([^']+)'\]/g)) add(text, 'cooler.js');
 // physics.js names the loose things from their node: run its own function on its own list.

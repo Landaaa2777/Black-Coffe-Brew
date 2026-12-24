@@ -90,7 +90,9 @@ try {
   check('the till shows the stars', /12 stars · \+120 % income/.test(await text('[data-cafe-stars]')), await text('[data-cafe-stars]'));
   await byClicks();
   const coins = await cafe((c) => c.state().coins);
-  check('an order in the new café pays with the stars', coins >= 44 && coins <= 66 + 1, `${coins.toFixed(1)} coins for 20 × 2.2 plus tip`);
+  // Each achievement reached on the way here adds 2 % on top.
+  const feats = 1 + 0.02 * await cafe((c) => c.state().feats.length);
+  check('an order in the new café pays with the stars', coins >= 44 * feats - 0.01 && coins <= 66 * feats + 1, `${coins.toFixed(1)} coins for 20 × 2.2 × ${feats.toFixed(2)} plus tip`);
   await shot('new_cafe');
 
   // Opening one while an action runs: that order is dropped, the new one starts after it.

@@ -1,7 +1,23 @@
 # The lift at the end of each floor. Z up, on z = 0, its doors face -Y.
 # door_l and door_r slide apart and the lamp turns green when the floor is cleared.
-frame = box(2.4, 0.5, 2.7, z0=0) | cut(box(1.7, 0.7, 2.2, z0=-0.01)) | mat("lift_steel", color=(0.55, 0.56, 0.6), metallic=0.9, roughness=0.35)
+steel = (0.55, 0.56, 0.6)
+brass = (0.75, 0.6, 0.3)
+def door(x) = box(0.85, 0.06, 2.2, at=(x, -0.18, 0), z0=0) | mat("lift_door", color=brass, metallic=0.85, roughness=0.3)
+  | add(box(0.61, 0.014, 0.82, at=(x, -0.214, 0), z0=1.2) | bevel(vertical, 0.01) | mat("lift_door", color=brass, metallic=0.85, roughness=0.3))
+  | add(box(0.61, 0.014, 0.82, at=(x, -0.214, 0), z0=0.22) | bevel(vertical, 0.01) | mat("lift_door", color=brass, metallic=0.85, roughness=0.3))
+  | add(box(0.85, 0.016, 0.1, at=(x, -0.214, 0), z0=0) | mat("lift_steel", color=steel, metallic=0.9, roughness=0.35))
+frame = box(2.4, 0.5, 2.7, z0=0) | cut(box(1.7, 0.7, 2.2, z0=-0.01)) | mat("lift_steel", color=steel, metallic=0.9, roughness=0.35)
   | add(box(1.7, 0.04, 2.2, at=(0, 0.23, 0), z0=0) | mat("lift_back", color=(0.2, 0.16, 0.12), roughness=0.7))
-door_l = box(0.85, 0.06, 2.2, at=(-0.425, -0.18, 0), z0=0) | mat("lift_door", color=(0.75, 0.6, 0.3), metallic=0.85, roughness=0.3)
-door_r = box(0.85, 0.06, 2.2, at=(0.425, -0.18, 0), z0=0) | mat("lift_door", color=(0.75, 0.6, 0.3), metallic=0.85, roughness=0.3)
+  # the moulding around the opening and the cornice over it
+  | add(box(0.09, 0.03, 2.29, at=(-0.895, -0.265, 0), z0=0) | bevel(vertical, 0.01) | mat("lift_door", color=brass, metallic=0.85, roughness=0.3))
+  | add(box(0.09, 0.03, 2.29, at=(0.895, -0.265, 0), z0=0) | bevel(vertical, 0.01) | mat("lift_door", color=brass, metallic=0.85, roughness=0.3))
+  | add(box(1.88, 0.03, 0.09, at=(0, -0.265, 0), z0=2.2) | mat("lift_door", color=brass, metallic=0.85, roughness=0.3))
+  | add(box(2.5, 0.56, 0.07, at=(0, 0, 0), z0=2.66) | bevel(vertical, 0.02) | mat("lift_steel", color=steel, metallic=0.9, roughness=0.35))
+  | add(box(2.44, 0.52, 0.08, at=(0, 0, 0), z0=0) | mat("lift_dark", color=(0.06, 0.06, 0.07), roughness=0.5))
+  # the plate with the two call buttons
+  | add(box(0.14, 0.02, 0.3, at=(1.05, -0.26, 0), z0=1.05) | bevel(vertical, 0.01) | mat("lift_dark", color=(0.06, 0.06, 0.07), roughness=0.5))
+  | add(cyl(0.028, 0.014, segs=14, axis=y) | move(1.05, -0.275, 1.26) | mat("lift_button", color=(0.9, 0.8, 0.5), emissive=(0.5, 0.4, 0.15), roughness=0.4))
+  | add(cyl(0.028, 0.014, segs=14, axis=y) | move(1.05, -0.275, 1.14) | mat("lift_button", color=(0.9, 0.8, 0.5), emissive=(0.5, 0.4, 0.15), roughness=0.4))
+door_l = door(-0.425)
+door_r = door(0.425)
 lamp = box(0.4, 0.06, 0.16, at=(0, -0.26, 0), z0=2.36) | mat("lift_lamp", color=(0.9, 0.1, 0.05), emissive=(0.9, 0.1, 0.05), roughness=0.4)

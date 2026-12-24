@@ -89,7 +89,69 @@ export const RIVAL = {
   price: 0.02,           // the takeover costs this share of the rival's worth, in coins
   floors: 10,            // floors of its tower; the last one is the CEO's
   bonus: 1.5,            // income multiplier for good once the company is bought
+  nextWorth: 1e4,        // each company after the first is worth this many times the one before
 };
+
+// The companies to buy, in order. After the last the list starts again with a number.
+// The same names in every language.
+export const RIVALS = ['MegaBrew Corp.', 'Kolossal Kaffee AG', 'Grupo Tueste Negro', 'Bean Empire Ltd.'];
+
+// The special of the day: one extra order a day, of one method, that pays many orders.
+// Serving it on days in a row builds a streak.
+export const DAILY = {
+  pay: 10,               // it pays this many orders of its method
+  streak: 0.1,           // ...and this share more for each day of the streak before today
+  maxStreak: 7,          // days of streak that count
+};
+
+// Rush hour: now and then, for a short while, every order pays more.
+export const RUSH = {
+  every: [300, 600],     // s of play between two, shortest and longest
+  lasts: 60,             // s
+  pay: 2,                // orders pay this many times more
+};
+
+// Achievements. Each one adds to every income, for good: a new café keeps them.
+export const FEAT = {
+  bonus: 0.02,           // share of income each one adds
+  regular: 50,           // orders served
+  line: 100,             // stations owned at once
+  team: 10,              // people hired at once
+  week: 7,               // days of streak
+};
+export const FEATS = [
+  { id: 'perfect', name: 'Perfect espresso', text: 'Serve an espresso with the full tip and no mistakes' },
+  { id: 'regular', name: 'Regulars', text: 'Serve 50 orders' },
+  { id: 'rush', name: 'Rush hour', text: 'Serve an order during a rush hour' },
+  { id: 'line', name: 'Production line', text: 'Own 100 stations at once' },
+  { id: 'team', name: 'A team', text: 'Have 10 people hired at once' },
+  { id: 'chain', name: 'A chain', text: 'Open a branch' },
+  { id: 'menu', name: 'The whole menu', text: 'Unlock all fifteen methods' },
+  { id: 'tree', name: 'Fully equipped', text: 'Buy every upgrade' },
+  { id: 'week', name: 'A week of specials', text: 'Serve the special of the day seven days in a row' },
+  { id: 'star', name: 'A new café', text: 'Open a new café' },
+  { id: 'untouched', name: 'Untouched', text: 'Clear floor 5 of a tower without being hit' },
+  { id: 'owner', name: 'Takeover', text: 'Buy a rival company' },
+];
+
+// The upgrade tree. Each upgrade is bought once, with coins, after the one it `needs`
+// (the first needs none). `gives` is what it multiplies and by how much:
+//   stations  what every station earns       orders  what a hand-brewed order pays
+//   tips      the full tip                   staff   what each person hired adds
+//   prices    what a station costs           away    the share of income earned while away
+//   hours     how many hours away count
+// A new café (prestige) starts the tree again.
+export const TECH = [
+  { id: 'grinder', name: 'Burr grinder', needs: null, price: 400, gives: ['stations', 1.25] },
+  { id: 'boilers', name: 'Twin boilers', needs: 'grinder', price: 3e4, gives: ['stations', 1.5] },
+  { id: 'roaster', name: 'House roaster', needs: 'boilers', price: 5e6, gives: ['stations', 2] },
+  { id: 'menu', name: 'Printed menu', needs: 'grinder', price: 2e4, gives: ['orders', 1.5] },
+  { id: 'loyalty', name: 'Loyalty card', needs: 'menu', price: 2e6, gives: ['tips', 2] },
+  { id: 'school', name: 'Barista school', needs: 'grinder', price: 5e4, gives: ['staff', 2] },
+  { id: 'supplier', name: 'Wholesale supplier', needs: 'school', price: 8e6, gives: ['prices', 0.85] },
+  { id: 'night', name: 'Night shift', needs: 'grinder', price: 4e4, gives: ['away', 1.5] },
+  { id: 'safe', name: 'Bigger safe', needs: 'night', price: 4e6, gives: ['hours', 2] },
+];
 
 // One row per method, derived from TIER (a function so the simulator can try other values).
 export function methodsFrom(t) {

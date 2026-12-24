@@ -1,8 +1,24 @@
 # The coffee sprayer in the player's hand: its hose runs to the tank on their back.
 # Z up, the nozzle points to -Y, the grip is at the origin.
-sprayer = box(0.055, 0.2, 0.075, at=(0, -0.06, 0.07)) | bevel(vertical, 0.012) | mat("sprayer", color=(0.16, 0.16, 0.18), metallic=0.6, roughness=0.4)
-  | add(box(0.04, 0.055, 0.13, at=(0, 0.01, -0.02), rot=(-15, 0, 0)) | mat("grip", color=(0.25, 0.14, 0.08), roughness=0.8))
-  | add(cyl(0.017, 0.24, segs=14, axis=y, at=(0, -0.26, 0.075)) | mat("brass", color=(0.8, 0.6, 0.25), metallic=0.9, roughness=0.3))
-  | add(cone(0.028, 0.014, 0.05, segs=14, at=(0, -0.385, 0.075), rot=(90, 0, 0)) | mat("brass", color=(0.8, 0.6, 0.25), metallic=0.9, roughness=0.3))
-  | add(cyl(0.04, 0.13, segs=16, axis=y, at=(0, -0.05, 0.15)) | mat("glass_tank", color=(0.3, 0.17, 0.08), roughness=0.15, metallic=0.2))
+steel = (0.16, 0.16, 0.18)
+brass = (0.8, 0.6, 0.25)
+wood = (0.25, 0.14, 0.08)
+sprayer = box(0.055, 0.2, 0.075, at=(0, -0.06, 0.07)) | bevel(vertical, 0.014, segs=2) | mat("sprayer", color=steel, metallic=0.6, roughness=0.4)
+  # the grip with its three grooves, the trigger and its guard
+  | add(box(0.04, 0.055, 0.13, at=(0, 0.01, -0.02), rot=(-15, 0, 0)) | bevel(vertical, 0.014, segs=2) | mat("grip", color=wood, roughness=0.8))
+  | add([box(0.044, 0.058, 0.008, at=(0, 0.012 + i * 0.008, -0.045 + i * 0.03), rot=(-15, 0, 0)) for i in range(3)] | mat("sprayer", color=steel, metallic=0.6, roughness=0.4))
+  | add(box(0.012, 0.014, 0.05, at=(0, -0.04, 0.005), rot=(20, 0, 0)) | mat("brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(tube([(0, -0.02, 0.03), (0, -0.075, 0.01), (0, -0.09, -0.03), (0, -0.03, -0.055)], r=0.004) | mat("sprayer", color=steel, metallic=0.6, roughness=0.4))
+  # the barrel: two collars, the nozzle and its tip
+  | add(cyl(0.017, 0.24, segs=24, axis=y, at=(0, -0.26, 0.075)) | mat("brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(cyl(0.022, 0.02, segs=24, axis=y, at=(0, -0.165, 0.075)) | mat("brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(cyl(0.022, 0.014, segs=24, axis=y, at=(0, -0.3, 0.075)) | mat("sprayer", color=steel, metallic=0.6, roughness=0.4))
+  | add(cone(0.03, 0.014, 0.05, segs=24, at=(0, -0.385, 0.075), rot=(90, 0, 0)) | mat("brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(cyl(0.009, 0.02, segs=16, axis=y, at=(0, -0.415, 0.075)) | mat("sprayer", color=steel, metallic=0.6, roughness=0.4))
+  # the small tank on top, its two caps and the gauge
+  | add(cyl(0.04, 0.13, segs=28, axis=y, at=(0, -0.05, 0.15)) | mat("glass_tank", color=(0.3, 0.17, 0.08), roughness=0.15, metallic=0.2))
+  | add(cyl(0.043, 0.016, segs=28, axis=y, at=(0, -0.118, 0.15)) | mat("brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(cyl(0.043, 0.016, segs=28, axis=y, at=(0, 0.018, 0.15)) | mat("brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(cyl(0.02, 0.012, segs=20, at=(0, 0.0, 0), z0=0.188) | mat("brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(cyl(0.016, 0.004, segs=20, at=(0, 0.0, 0), z0=0.199) | mat("gauge", color=(0.92, 0.9, 0.82), roughness=0.4))
   | add(tube([(0, 0.04, 0.07), (0.04, 0.14, 0.02), (0.12, 0.26, -0.12), (0.2, 0.36, -0.4)], r=0.013) | mat("hose", color=(0.06, 0.06, 0.06), roughness=0.9))
