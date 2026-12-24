@@ -1,0 +1,7 @@
+# An office desk: cover on the floors of the tower. Z up, on z = 0, 1.6 × 0.8 m, the
+# sitter at -Y. What stands on it (monitor.sculta, the papers) is put there by tower/game.js,
+# so that it can fall.
+desk = box(1.6, 0.8, 0.05, z0=0.72) | mat("desk_top", color=(0.42, 0.27, 0.15), roughness=0.6)
+  | add(box(0.05, 0.74, 0.72, at=(-0.75, 0, 0), z0=0) | mat("desk_side", color=(0.2, 0.2, 0.22), roughness=0.7))
+  | add(box(0.05, 0.74, 0.72, at=(0.75, 0, 0), z0=0) | mat("desk_side", color=(0.2, 0.2, 0.22), roughness=0.7))
+  | add(box(1.46, 0.04, 0.5, at=(0, 0.33, 0), z0=0.2) | mat("desk_side", color=(0.2, 0.2, 0.22), roughness=0.7))

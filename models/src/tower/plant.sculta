@@ -1,0 +1,8 @@
+# An office plant nobody has watered: a pot and what is left of its leaves. Z up, on z = 0.
+dry = (0.2, 0.19, 0.07)
+plant = cone(0.15, 0.2, 0.34, segs=16, z0=0) | mat("pot", color=(0.2, 0.2, 0.22), roughness=0.5)
+  | add(cyl(0.18, 0.03, segs=16, z0=0.32) | mat("soil", color=(0.08, 0.05, 0.03), roughness=1.0))
+  | add(cyl(0.022, 0.55, segs=8, z0=0.33) | mat("stem", color=(0.16, 0.11, 0.06), roughness=0.9))
+  | add(sphere(0.2, segs=10) | scale(1.0, 0.9, 1.25) | move(0.02, 0, 0.95) | mat("leaves", color=dry, roughness=0.9))
+  | add(sphere(0.15, segs=10) | scale(1.2, 0.9, 0.9) | move(-0.14, 0.05, 0.74) | mat("leaves", color=dry, roughness=0.9))
+  | add(sphere(0.13, segs=10) | scale(1.1, 1.0, 0.8) | move(0.15, -0.06, 0.68) | mat("leaves", color=(0.12, 0.2, 0.08), roughness=0.9))

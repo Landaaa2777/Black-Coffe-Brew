@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The tower | Black Coffee Brew</title>
+  <meta name="description" content="Ten floors of the rival company and its CEO at the top: fight your way up with mugs and a jet of good coffee.">
+
+  <script>document.documentElement.classList.add('js');</script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,900,100,1&family=Inter:wght@400;600&display=swap">
+
+  <link rel="icon" href="data:,">
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+  <script type="module" crossorigin src="./assets/tower-EDmONoCd.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/save-CRiOYtGM.js">
+  <link rel="stylesheet" crossorigin href="./assets/tower-Ctb7VVo5.css">
+  <link rel="stylesheet" crossorigin href="./assets/styles-Ysxo6alt.css">
+</head>
+<body class="tower-page">
+  <!-- THE TOWER: the fight for the rival company, in first person, on its own page.
+       It opens from the kitchen shop once the takeover is paid (kitchen/idle/cafe.js).
+       The models (models/tower/) are made with sculta-3d; tower/game.js is the game. -->
+  <main class="tower" id="main" data-tower>
+    <canvas class="tower__canvas" data-tower-canvas aria-label="The tower, in first person"></canvas>
+
+    <div class="tower__panel" data-tower-panel>
+      <div class="kitchen__top">
+        <a class="wordmark" href="index.html" aria-label="Black Coffee Brew, back to the site">Black Coffee Brew</a>
+        <select class="lang" data-lang aria-label="Language"></select>
+        <a class="kitchen__back" href="kitchen.html">Back to the kitchen</a>
+      </div>
+      <div class="tower__card">
+        <h1 class="tower__title" data-tower-title></h1>
+        <p class="tower__story" data-tower-story></p>
+        <button class="btn btn--primary" type="button" data-tower-go hidden></button>
+        <a class="btn btn--primary" href="kitchen.html" data-tower-leave hidden>Back to the kitchen</a>
+        <p class="tower__status" data-tower-status role="status"></p>
+        <section class="keys" aria-labelledby="keys-title">
+          <h2 id="keys-title">Controls</h2>
+          <dl>
+          <div><dt><kbd>Mouse</kbd></dt><dd>Look around</dd></div>
+          <div><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk</dd></div>
+          <div><dt><kbd>Click</kbd></dt><dd>Throw a mug</dd></div>
+          <div><dt><kbd>Right button</kbd> <kbd>R</kbd></dt><dd>Hold: spray coffee from the tank</dd></div>
+          <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Free the mouse</dd></div>
+          </dl>
+        </section>
+        <noscript><p class="tower__status">The tower needs JavaScript and WebGL.</p></noscript>
+      </div>
+    </div>
+
+    <div class="tower__hud" data-tower-hud hidden>
+      <span class="kitchen__cross" aria-hidden="true"></span>
+      <div class="tower__hurt" data-tower-hurt aria-hidden="true"></div>
+      <div class="tower__stats">
+        <p class="tower__floor" data-tower-floor></p>
+        <p class="tower__left" data-tower-left></p>
+        <div class="tower__bar"><span>Health</span><i data-tower-hp></i></div>
+        <div class="tower__bar is-tank"><span>Tank</span><i data-tower-tank></i></div>
+      </div>
+      <div class="tower__boss" data-tower-boss hidden><span>The CEO</span><i data-tower-boss-hp></i></div>
+      <p class="tower__memo" data-tower-memo></p>
+      <p class="tower__hint" data-tower-hint aria-live="polite"></p>
+    </div>
+    <div class="tower__fade" data-tower-fade aria-hidden="true"></div>
+  </main>
+
+  <!-- Languages: the texts above are the English source (i18n/i18n.js). -->
+  <script src="i18n/es.js"></script>
+  <script src="i18n/pt.js"></script>
+  <script src="i18n/i18n.js"></script>
+
+  <!-- Three.js from jsDelivr, loaded as a module. -->
+
+</body>
+</html>
