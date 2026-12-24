@@ -19,6 +19,16 @@ const { t } = window.I18N;      // languages (i18n/i18n.js)
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), GRAVITY = 9.81;
 const KETTLE = 1000;             // ml in a full kettle
 const ENOUGH = .92;              // of the goal: the step is done when the player lets go
+// How fast it runs (turn 42: the player found filling slow and dull). In ml, ml/s and seconds:
+//   secs(ml)  how long an amount takes at full rate, whether a recipe asks for it or a vessel holds it: with
+//             the start and the end, a shot glass or a glass is full in some 2 s, a jug in 4
+//   opens     it gains `gains` ml/s every second, the same over any vessel, so that a short touch is a
+//             small amount also over a jug; never in less than `opens`. It shuts in `shuts`
+//   eases     once what is missing would run in this long, it slows down, to `last` of the full rate:
+//             it can be stopped on the amount, or short of the rim
+// Syrup keeps its own pace.
+const PACE = { secs: (ml) => 1.6 + ml / 680, least: 20, most: 420, trickle: 8, opens: .4, gains: 280, shuts: .14, eases: .3, last: .2 };
+const SYRUP = { rate: 10, opens: 1.1, shuts: .24 };
 const { clamp, smoothstep } = THREE.MathUtils;
 
 // Where each one pours from: an anchor of the model, or a point on its rim across from the handle.
@@ -95,7 +105,7 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
   function receiver(name) {
     if (receivers.has(name)) return receivers.get(name);
     const [id, , full] = name === 'MokaPot' ? MOKA_BASE : vessels[name], [top, radius] = MOUTHS[name];
-    const r = { name, body: N[name], radius, gap: .052, depth: top * .8, jet: { to: id }, ml: () => L.getFill(id) * full * 1e6,
+    const r = { name, body: N[name], radius, gap: .052, depth: top * .8, full: full * 1e6, jet: { to: id }, ml: () => L.getFill(id) * full * 1e6,
       mouth: (out) => N[name].localToWorld(out.set(0, top, 0)),
       // It blends with what is there, and the colour changes with it. In the press the grounds
       // turn the water to coffee by themselves (fx/liquid.js).
@@ -110,7 +120,7 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
   const CONE = { ml: 0, kind: 'water', mix: copyMix({}, PURE.water), drips: false, foot: V() };
   const coneFloor = new THREE.Object3D();
   coneFloor.position.y = .03; N.V60_Dripper?.add(coneFloor);
-  const cone = { name: 'V60_Dripper', body: N.V60_Dripper, radius: .056, gap: .05, depth: .08, full: 330, jet: { at: coneFloor }, ml: () => CONE.ml + receiver('V60_Server').ml(),
+  const cone = { name: 'V60_Dripper', body: N.V60_Dripper, radius: .056, gap: .05, depth: .08, full: 330, room: () => 330 - CONE.ml, jet: { at: coneFloor }, ml: () => CONE.ml + receiver('V60_Server').ml(),
     mouth: (out) => N.V60_Dripper.localToWorld(out.set(0, .088, 0)), open: () => mounted('V60_Dripper', 'V60_Server') && !v60Busy(),
     add(ml, kind, mix = PURE[kind]) {
       const taken = Math.min(ml, Math.max(0, 330 - CONE.ml));
@@ -131,8 +141,8 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
   }
 
   // Every vessel of the kitchen that stands open, whatever the recipe.
-  const always = [...Object.keys(MOUTHS).filter((n) => N[n]).map(receiver), ...(N.V60_Dripper ? [cone] : []), ...lab.cups(), ...lab.vessels(), ...glassware.vessels()];
-  const free = () => (cold.docked ? always : [...always, lab.iceGlass()]);
+  const always = [...Object.keys(MOUTHS).filter((n) => N[n]).map(receiver), ...(N.V60_Dripper ? [cone] : []), ...lab.cups(), ...lab.vessels(), lab.iceGlass(), ...glassware.vessels()];
+  const free = () => always;
 
   /* ---- In hand ----------------------------------------------------------- */
   let cur = null;                 // the vessel in hand, measured when it is picked up
@@ -168,7 +178,7 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
   }
 
   /* ---- What the player is pouring into ------------------------------------ */
-  const st = { into: null, blend: 0, share: 0, tilt: 0, heading: 0, flowing: false, pressed: false, max: 40, secs: 5 };
+  const st = { into: null, blend: 0, share: 0, tilt: 0, heading: 0, flowing: false, pressed: false, max: 40, opens: 1, thick: false, ease: 1, step: null, amount: 0 };
   const eye = V(), dir = V(), at = V(), to = V(), over = V(), forward = V();
   function usable(r) {
     if (r.name === cur?.name || (r.open && !r.open())) return false;
@@ -229,21 +239,30 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
   /* ---- The jet ------------------------------------------------------------ */
   const queue = [];               // what is in the air: { t, ml, into, kind, mix, recipe: the step it is for }
   let clock = 0;
+  const airborne = (r) => queue.reduce((sum, q) => sum + (q.into === r ? q.ml : 0), 0);
+  // What a vessel holds to its brim, and what still fits in it: ice takes up room too.
+  const holdsUp = (r) => r.full ?? r.tank?.full ?? (r.name === 'IceGlass' ? tumbler.total * 1e6 : undefined);
+  const room = (r) => r.room?.() ?? (r.name === 'IceGlass' ? (tumbler.total - source(r.name).volume()) * 1e6 : (holdsUp(r) ?? Infinity) - r.ml());
+  // Full rate into `r`, in ml/s, and the share of it that suits what is still missing.
+  function pace(r, step) {
+    st.ease = 1;
+    if (st.thick = THICK.has(cur.s.kind())) { st.max = SYRUP.rate; st.opens = SYRUP.opens; return; }
+    // The amount of a step is what it lacked when it began: a second pour runs like the first.
+    if (step && step !== st.step) { st.step = step; st.amount = Math.max(10, step.goal - (got.get(r.name) || 0)); }
+    const ml = step ? st.amount : holdsUp(r) ?? 200;
+    st.max = clamp(ml / (step?.secs ?? PACE.secs(ml)), PACE.least, PACE.most);
+    st.opens = Math.max(PACE.opens, st.max / PACE.gains);
+    const missing = Math.min(room(r), step ? step.goal - (got.get(r.name) || 0) : Infinity) - airborne(r);
+    st.ease = clamp(missing / (PACE.eases * st.max), PACE.last, 1);
+  }
   function stopJet() {
     if (!st.flowing) return;
     st.flowing = false;
     k.fx.pour.stop(); sound.pour(false);
   }
-  const rim = V(), push = V();
-  function overflow(r, ml, kind, dt, mix) {
-    if (ml <= 0) return;
-    // Over the rim on the player's side.
-    r.mouth(rim); k.camera.getWorldPosition(eye);
-    push.subVectors(eye, rim).setY(0).normalize();
-    rim.addScaledVector(push, r.radius + .007); rim.y += .001;
-    push.multiplyScalar(.11); push.y = -.05;
-    k.fx.shatter?.stream?.(r.name + ' rim', kind, rim, push, ml * 1e-6, dt, false, mix);
-  }
+  const push = V();
+  // What does not fit runs over the rim and down the wall (fx/film.js).
+  const overflow = (r, ml, mix) => { if (ml > 0) k.fx.shatter?.films?.pour(r, ml, mix); };
   // Every frame: what was in the air lands, and the step is checked against what the vessel got.
   // `spec` is null while the game is busy with something else.
   function land(dt, spec) {
@@ -256,7 +275,7 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
         if (MOUTHS[into.name]) kept.set(into.name, got.get(into.name));
         recipe.landed?.(got.get(into.name), taken);
       }
-      overflow(into, ml - taken, kind, dt, mix);
+      overflow(into, ml - taken, mix);
     }
     if (i) queue.splice(0, i);
     if (!spec || queue.length || st.flowing) return;
@@ -281,8 +300,6 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
       if (r) {
         const left = forStep(r) ? Math.max(10, spec.goal - (got.get(r.name) || 0)) : 120;
         st.into = r; st.blend = st.tilt = st.share = 0; st.dry = false;
-        // A small glass is filled with care.
-        st.max = forStep(r) ? clamp(left / (spec.secs ?? 5), 12, 100) : THICK.has(cur.s.kind()) ? 10 : clamp((r.full ?? 200) / 5, 9, 40);
         st.heading = heading(r, left);
       }
     }
@@ -290,11 +307,12 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
     if (!r) return false;
     const on = pressed && usable(r) && (holds(r.body, mesh) || miss(r) < .17);
     const ml = cur.s.ml(), lipAt = Math.min(1.95, cur.col.angle(cur.s.volume(), cur.x, cur.y));
+    pace(r, forStep(r) ? spec : null);
     // Over it first, tipping on the way, then further until it runs.
     st.blend = clamp(st.blend + dt / (on ? .5 : st.share > 0 ? Infinity : -.42), 0, 1);
-    const goal = !on ? (st.blend > 0 ? lipAt - .2 : 0) : st.blend < .75 ? lipAt - .16 : lipAt + .035 + .11 * st.share;
+    const goal = !on ? (st.blend > 0 ? lipAt - .2 : 0) : st.blend < .75 ? lipAt - .16 : lipAt + .035 + .11 * Math.min(st.share, st.ease);
     st.tilt += clamp(goal - st.tilt, -dt * 5.5, dt * 4);
-    st.share = on && ml > .05 && st.blend >= 1 && st.tilt > lipAt ? Math.min(1, st.share + dt / 1.1) : Math.max(0, st.share - dt / .24);
+    st.share = on && ml > .05 && st.blend >= 1 && st.tilt > lipAt ? Math.min(1, st.share + dt / st.opens) : Math.max(0, st.share - dt / (st.thick ? SYRUP : PACE).shuts);
     r.mouth(over); over.y += r.gap;
     // A hand's breadth short of the middle, so the arc of the jet can be seen.
     over.x -= .012 * Math.sin(st.heading); over.z -= .012 * Math.cos(st.heading);
@@ -304,8 +322,9 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
     pos.set(pos.x + (pourPos.x - pos.x) * across, pos.y + (pourPos.y - pos.y) * up, pos.z + (pourPos.z - pos.z) * across);
     quat.slerp(pourQuat, across);
     if (st.share > 0 && ml > 0) {
-      const rate = st.max * (.1 + .9 * st.share), out = Math.min(ml, rate * dt), kind = cur.s.kind();
-      const flow = (spec?.visual ?? 1) * (.3 + rate / 72);
+      const rate = st.thick ? st.max * (.1 + .9 * st.share) : Math.max(PACE.trickle, st.max * Math.min(st.share, st.ease)), out = Math.min(ml, rate * dt), kind = cur.s.kind();
+      // fx.pour takes .1 to 2: a trickle is .4, a glass 1.1, the fastest jug 2.
+      const flow = (spec?.visual ?? 1) * (.3 + 1.7 * (rate / PACE.most) ** .7);
       if (!st.flowing) {
         st.flowing = true;
         k.fx.pour.start({ from: cur.s.lip, ...r.jet, kind, mix: cur.s.mix(), flow, cold: cur.s.cold || r.jet.cold });
@@ -364,7 +383,7 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
   // One that rolls, flies or lies on its side with something in it.
   function leak(name, dt, velocity) {
     if (name === cur?.name || dt <= 0) return;
-    const s = glassware.source(name) ?? (lab.piece(name) ? lab.source(name) : BOTTLES.has(name) ? source(name) : null);
+    const s = glassware.source(name) ?? (lab.piece(name) ? lab.source(name) : BOTTLES.has(name) || name === 'IceGlass' ? source(name) : null);
     if (!s || s.ml() < .3) return;
     s.frame.updateWorldMatrix(true, false);
     if (s.frame.matrixWorld.elements[5] > .985) return;
@@ -373,10 +392,11 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
     run(name, s, s.col(y), Math.hypot(lipAtRest.x, lipAtRest.z), y, dt, velocity, false);
   }
   // What a piece held when it broke, for its drops: { ml, kind, mix, at(out), empty() }.
-  const burst = (name) => (glassware.tanks(name) ?? lab.tanks(name) ?? []).filter((t) => t.ml > .5).map((t) => {
+  const tumblerNow = () => ({ ml: cold.unit.stats().ml, mix: cold.unit.mix, inside: tumbler, group: cold.unit.lid.parent, floor: .008, take: (ml) => cold.unit.drain(ml) });
+  const burst = (name) => (name === 'IceGlass' ? [tumblerNow()] : glassware.tanks(name) ?? lab.tanks(name) ?? []).filter((t) => t.ml > .5).map((t) => {
     const high = t.inside.height(t.ml * 1e-6);
     return { ml: t.ml, kind: kindOf(t.mix), mix: copyMix({}, t.mix), empty: () => t.take(t.ml),
-      at(out) { const a = Math.random() * 6.283, r = .03 * Math.sqrt(Math.random()); return t.group.localToWorld(out.set(r * Math.cos(a), high * Math.random(), r * Math.sin(a))); } };
+      at(out) { const a = Math.random() * 6.283, r = .03 * Math.sqrt(Math.random()); return t.group.localToWorld(out.set(r * Math.cos(a), (t.floor ?? 0) + high * Math.random(), r * Math.sin(a))); } };
   });
   // A closed lid keeps out what falls on it.
   k.fx.shatter?.setVessels?.({ list: free, leak, burst, shut: (name) => glassware.opened(name) < .5 });
@@ -393,7 +413,7 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
     L.setFill(id, Math.max(L.getFill(id), ml * 1e-6 / full));
   }
   function reset() {
-    end(); queue.length = 0; got.clear(); kept.clear(); kettle = KETTLE; st.dry = false; glassware.reset();
+    end(); st.step = null; queue.length = 0; got.clear(); kept.clear(); kettle = KETTLE; st.dry = false; glassware.reset();
     CONE.ml = 0; seep(0);
   }
   const bar = (share) => { const n = clamp(Math.round(share * 10), 0, 10); return '▮'.repeat(n) + '▯'.repeat(10 - n); };
@@ -405,7 +425,8 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
       if (st.into || total >= 1) return `${t(spec.label)}: ${Math.round(total)} / ${spec.goal} ${spec.unit}  ${bar(total / spec.goal)}${verdict && '  ' + t(verdict)}`;
       return '';
     }
-    return st.into ? `${label(st.into.name)}: ${Math.round(st.into.ml())} ml` : '';
+    // With what is in the air for it: that can no longer be stopped.
+    return st.into ? `${label(st.into.name)}: ${Math.round(st.into.ml() + clamp(airborne(st.into), 0, Math.max(0, room(st.into))))} ml` : '';
   }
   return {
     begin, end, hold, land, spill, restock, reset, readout, receiver, source,
@@ -431,8 +452,9 @@ export function createPouring({ k, lab, glassware, cold, sound, physics, label, 
     // Millilitres in any vessel of the kitchen, in hand or not. Null for what holds nothing.
     ml: (name) => free().find((r) => r.name === name)?.ml() ?? source(name)?.ml() ?? null,
     // All the liquid in the vessels and in the air, in ml.
-    total: () => free().reduce((sum, r) => sum + (r === cone ? CONE.ml : r.ml()), 0) + queue.reduce((sum, q) => sum + q.ml, 0)
+    total: () => free().reduce((sum, r) => sum + (r === cone ? CONE.ml : r.ml()), 0) + queue.reduce((sum, q) => sum + q.ml, 0) + (k.fx.shatter?.films?.total() ?? 0)
       + ['Kettle', 'MilkBottle', 'SyrupCaramel', 'SyrupVanilla', 'Kitchen_OatMilkCarton'].reduce((sum, n) => sum + (source(n)?.ml() ?? 0), 0),
+    vessels: free, overflow,
     get engaged() { return !!st.into; },
     get flowing() { return st.flowing || queue.length > 0; },
     state: () => ({ into: st.into?.name ?? null, flowing: st.flowing, tilt: st.tilt, blend: st.blend, left: cur ? cur.s.ml() : null, heading: st.heading }),

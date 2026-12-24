@@ -1,6 +1,7 @@
-import { jetSkin } from './jet.js';
+import { jetSkin, jetFoot, layDrop, mouthOf, beat, leave, ripen, drift } from './jet.js';
 import * as THREE from 'three';
 import { createPuddles } from './puddle.js';
+import { createFilms } from './film.js';
 import { PURE, mixture, stirIn, kindOf, makeLook, lookOf } from './blend.js';
 
 // Liquid, kind and m³ when full. Since turn 27 the volumes are the real ones of the meshes,
@@ -20,15 +21,20 @@ const GLOW={milk:.17,caramel:.55,vanilla:.4};
 const gravity=9.81;
 // Told where each drop lands (point, m³, mixture, burning): fire.js puts out what gets wet.
 export const splashes={land:null};
-const V=()=>new THREE.Vector3();
+const V=()=>new THREE.Vector3(), BEADS=720;
 
 export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPass}){
   const levels=['Kitchen_Floor','Kitchen_IslandTop','Kitchen_Countertop','Kitchen_OpenShelf','Kitchen_BrewBar_L_Top','Kitchen_BrewBar_R_Top']
     .filter(n=>nodes[n]).map(n=>new THREE.Box3().setFromObject(nodes[n])).sort((a,b)=>b.max.y-a.max.y);
   const floor=levels.at(-1);
+  // The drip tray under the dispenser of the refrigerator (cooler.js): water lies between its bars and
+  // runs off where it stands out. It goes in before the floor, whatever its height.
+  const tray=new THREE.Box3(new THREE.Vector3(1.7725,.925,-.505),new THREE.Vector3(1.954,.9516,-.239));
+  tray.walled=(dx,dz,x)=>dx>0||dz!==0&&x>1.862;
+  if(floor)levels.splice(-1,0,tray);
   const jetTime={value:0};
   const batches={}, drops=[], dummy=new THREE.Object3D(), tmp=V(), pending=new Map();
-  const travel=V(), previous=V(), wallNormal=V();
+  const travel=V(), previous=V(), wallNormal=V(), flat=V().set(0,1,0), still=V();
   let physics;
   let clock=0, elapsed=0;
   const edges=[], puddles=createPuddles({group,levels,environment,onEdge:overEdge});
@@ -36,24 +42,16 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     return levels.findIndex(b=>b.max.y<=ceiling+.002 && b.min.x<=p.x && b.max.x>=p.x && b.min.z<=p.z && b.max.z>=p.z);
   }
   for(const [kind,[color,opacity]] of Object.entries(liquids)){
-    const mat=new THREE.MeshPhysicalMaterial({color,roughness:kind==='milk'?.26:.105,clearcoat:.8,ior:1.333,
+    // Drops of water bend what is behind them, as the jet does.
+    const mat=kind==='water'?waterPass.bead:new THREE.MeshPhysicalMaterial({color,roughness:kind==='milk'?.26:.105,clearcoat:.8,ior:1.333,
       transparent:opacity<1,opacity,envMap:environment,envMapIntensity:{water:.9,milk:1.25,caramel:.8,vanilla:.9}[kind]??.41,depthWrite:opacity===1});
     // Light goes through a thin jet of milk or syrup and comes back with its colour.
     if(GLOW[kind]){mat.emissive.set(color);mat.emissiveIntensity=GLOW[kind];}
-    if(kind==='water') {
-      mat.onBeforeCompile=shader=>{
-        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-          float rim = pow(1. - abs(dot(normal,normalize(vViewPosition))), 2.);
-          diffuseColor.a = .22 + .42 * rim;
-          outgoingLight += reflectedLight.indirectSpecular * 1.3;
-          #include <opaque_fragment>`);
-      };
-    }
-    const beads=new THREE.InstancedMesh(new THREE.SphereGeometry(1,9,6),mat,180);
+    const beads=new THREE.InstancedMesh(new THREE.SphereGeometry(1,9,6),mat,BEADS);
     beads.name=kind+' airborne';beads.frustumCulled=false;beads.count=0;beads.visible=false;
-    const running=mat.clone();
+    const running=(kind==='water'?waterPass.material:mat).clone();
     running.onBeforeCompile=shader=>{
-      mat.onBeforeCompile(shader);
+      (kind==='water'?waterPass.material:mat).onBeforeCompile(shader);
       shader.uniforms.jetTime=jetTime;
       shader.vertexShader='uniform float jetTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
@@ -62,6 +60,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
         transformed.xz*=1.+.29*fall*fall*ripple;
         transformed.x+=.85*sqrt(fall);`);
     };
+    running.customProgramCacheKey=()=>'edge stream '+(kind==='water');
     const threads=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,12,24,true),running,32);
     threads.name=kind+' edge streams';threads.frustumCulled=false;threads.visible=false;threads.count=0;
     const pendantGeo=new THREE.SphereGeometry(1,12,12);
@@ -86,7 +85,9 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     const ready=new THREE.Mesh(pendantGeo,mat);
     ready.name=kind+' jet stand-in';ready.visible=false;ready.raycast=()=>{};group.add(ready);
     batches[kind]={beads,threads,pendants};
+    if(kind==='water'){for(const o of [beads,threads,pendants])o.userData.refracts=true;waterPass.sources.push(beads,threads,pendants);}
   }
+  const REST=2.2;                                                       // s a bead looks for the edge
   // `mix`: what it is made of (fx/blend.js). That gives the puddle its colour.
   function drop(kind,pos,vel,vol,mix,splash=true){
     if(vol<=0)return;
@@ -100,6 +101,9 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     const p={kind,pos:pos.clone(),vel:vel.clone(),vol,mix:mixture(mix||PURE[kind]),splash,age:0,phase:Math.random()*3,lit:false};
     drops.push(p);return p;
   }
+  const films=createFilms({group,levels,environment,glass:waterPass.glass,liquidFx,
+    land(s,pos,vol,mix,vel){puddles.land(s,pos,vol,mix,vel);splashes.land?.(pos,vol,mix,false);},
+    drop(kind,pos,vel,vol,mix,source){const p=drop(kind,pos,vel,vol,mix);if(p)p.source=source;}});
   // The kitchen's open vessels, whatever they are, and the ones that run out by the rules of
   // kitchen/pouring.js, which hands them over once the game is ready:
   // { list(), leak(name,dt,velocity), burst(name), shut(name) }.
@@ -108,6 +112,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
   const tipsHere=new Set(['Cup','Mug','V60_Server','FrenchPress','MokaPot']);
   // Broken with something in it: it bursts where the liquid was.
   function burst(name,velocity){
+    films.burst(name);
     for(const c of others?.burst(name)||[]){
       if(c.mix.alcohol>.5){scatter(c,velocity);c.empty();continue;}
       const count=Math.max(6,Math.ceil(72*getPreset().particleBudget*Math.sqrt(c.ml/500)));
@@ -134,6 +139,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
   }
   function release({name,velocity}){
     const spec=vessels[name];if(!spec)return burst(name,velocity);
+    films.burst(name);
     const [id,base,capacity]=spec,m=nodes[id],fill=liquidFx.getFill(id),kind=liquidFx.content(id)||base,mix={...liquidFx.mixture(id)};
     if(!m || fill<=0)return;
     m.updateWorldMatrix(true,false);
@@ -182,6 +188,8 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     drain(spec,dt,velocity);
   }
   const clearJet=waterPass.material;
+  const STATE=['age','r','flux','phase','swell','turn','oval'];
+  const end=()=>({pos:V(),normal:V().set(0,1,0),age:0,r:0,flux:0,phase:0,swell:0,turn:0,oval:0,at:-10,fall:0,speed:0,was:{}});
   const lanes=new Map(),side=V(),down=V(),orientation=new THREE.Quaternion();
   // One entry for each vessel of others.list(): its mouth and its surface in the world, this frame.
   const entries=new Map(),mouths=[];
@@ -226,10 +234,11 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
   }
   // What runs out of a spout with nothing under it, or over the rim of a full vessel: m³ in
   // this step, from a point and with a velocity in the world. The cups below can catch it.
-  function stream(id,kind,point,velocity,amount,dt,catchable=true,mix){
+  // `last`: nothing more will come, so what is waiting goes with it.
+  function stream(id,kind,point,velocity,amount,dt,catchable=true,mix,last=false){
     if(amount<=0||dt<=0)return;
     const flux=amount/dt;
-    if(gathered(id,amount,flux))emit(id,kind,point,velocity,flux,catchable,mix);
+    if(gathered(id,amount,flux,last))emit(id,kind,point,velocity,flux,catchable,mix);
   }
   // The skin of a jet, with the colour of what it carries. One of each per lane: they share
   // their shader with the drops, so nothing is compiled.
@@ -247,19 +256,36 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
   function emit(id,kind,lip,jet,flux,catchable=true,mix){
     const parcel=drop(kind,lip,jet,parcelVolume,mix);
     if(parcel)parcel.source=catchable?owner[id]||id:null;
-    if(flux<.000007)return;
+    if(flux<1.2e-6)return;
     let lane=lanes.get(id);
     if(!lane){
-      lane={tube:jetSkin(group,'Free pour '+id,batches[kind].beads.material),
-        lip:{pos:V(),r:0,phase:0},samples:[],last:-10,skins:{}};
-      lanes.set(id,lane);waterPass.sources.push(lane.tube.mesh);
+      const water=kind==='water'?clearJet:batches[kind].beads.material;
+      lane={kind,tube:jetSkin(group,'Free pour '+id,water,()=>{const m=batches[lane.kind].beads;return m.count<BEADS?m:null;}),
+        ring:jetFoot(group,'Spill foot '+id,water),lip:end(),foot:end(),samples:[],last:-10,skins:{},
+        mouth:mouthOf(id),seed:60*Math.random(),phase:0,landed:0,surge:0,running:false,kept:0,drips:0};
+      lanes.set(id,lane);waterPass.sources.push(lane.tube.mesh,lane.ring.mesh);
     }
-    lane.tube.mesh.material=skin(lane,kind,mix);
-    lane.last=elapsed;lane.lip.pos.copy(lip);
-    lane.lip.r=Math.sqrt(flux/(Math.PI*Math.max(.16,jet.length())));
-    lane.lip.phase=elapsed*85;
+    const since=elapsed-lane.last,clock=lane.seed+elapsed,oval=lane.mouth<.007||id==='ColdNozzle'?.14:.5;
+    lane.kind=kind;lane.tube.mesh.material=lane.ring.mesh.material=skin(lane,kind,mix);
+    if(since>.3)lane.tube.across.set(-jet.z,0,jet.x+1e-6).normalize();
+    lane.phase+=beat(flux,clock)*Math.min(.05,since);
+    lane.last=elapsed;lane.flux=flux;lane.speed=jet.length();lane.oval=oval;lane.lip.pos.copy(lip);
+    // How long the jet stays open after a parcel: until the next one is due.
+    lane.gap=1.7*Math.max(parcelVolume/flux,1/60);
     // With the air full of drops the parcel joins another one; the jet still starts at the mouth.
-    if(parcel){parcel.lane=lane;parcel.flux=flux;parcel.phase=lane.lip.phase;}
+    if(!parcel)return;
+    if(id==='ColdNozzle'&&lane.kept<LEFT){const some=Math.min(LEFT-lane.kept,parcel.vol*.2);parcel.vol-=some;lane.kept+=some;lane.mix=parcel.mix;lane.source=parcel.source;}
+    parcel.lane=lane;leave(parcel,flux,lane.phase,clock,oval);
+    // It wanders a little, more the further it falls.
+    parcel.vel.x+=.012*drift(clock*.6+11);parcel.vel.z+=.012*drift(clock*.6+23);
+  }
+  // Where a parcel of a jet went in: the jet reaches as far as there.
+  // `deep`: how far it had gone through the surface when the frame caught it.
+  function lands(p,normal,deep){
+    const lane=p.lane;if(!lane)return;
+    const f=lane.foot;
+    f.pos.copy(p.pos);f.normal.copy(normal);f.at=elapsed;f.speed=p.vel.length();f.fall=p.age-deep/Math.max(.2,-p.vel.dot(normal));
+    for(const key of STATE)f[key]=f.was[key]=p[key];
   }
   function prepareReceivers(dt){
     mouths.length=0;
@@ -303,13 +329,13 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
       const distance=tmp.subVectors(p.pos,entry.plane).dot(entry.up);
       if(distance>.0005)return false;
       p.pos.addScaledVector(entry.up,-distance);
+      lands(p,entry.up,-distance);
       if(p.splash&&p.vol>3e-7&&entry.cooldown<=0&&drops.length+3<Math.floor(170*getPreset().particleBudget)){
         // Redirect part of the incoming volume upwards. These droplets must
         // return through the same free surface before they count as filled.
-        const portion=p.vol*.012;
-        for(let j=0;j<2;j++){
-          const a=(Math.random()+j)*Math.PI;
-          const v=V().set(.09*Math.cos(a),Math.min(.54,-p.vel.y*.23),.09*Math.sin(a));
+        for(let j=0,way=6.283*Math.random();j<2;j++){
+          const portion=p.vol*(.003+.018*Math.random()**2),a=way+(Math.random()-.2+j)*2.4,out=.03+.11*Math.random();
+          const v=V().set(out*Math.cos(a),Math.min(.6,-p.vel.y*(.1+.24*Math.random())),out*Math.sin(a));
           const rebound=drop(p.kind,p.pos,v,portion,p.mix,false);
           rebound.source=p.source;rebound.inside=entry;
           p.vol-=portion;
@@ -317,37 +343,78 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
       }
       const taken=entry.r.add(p.vol*1e6,p.kind,p.mix)*1e-6;
       if(taken>0 && entry.cooldown<=0){
-        entry.cooldown=.066;
-        if(entry.id)liquidFx.splash(entry.id,Math.min(1.1,.37*p.vel.length()),p.pos);
+        entry.cooldown=.035+.07*Math.random();
+        if(entry.id)liquidFx.splash(entry.id,Math.min(1.2,(.2+.36*Math.random())*p.vel.length()),p.pos);
       }
       p.vol-=taken;
-      if(p.vol>1e-12){
-        // Overflow leaves over the edge and returns to normal spill physics.
-        if(side.lengthSq()<1e-8)side.set(Math.random()-.5,0,Math.random()-.5);
-        p.pos.copy(entry.rim).addScaledVector(side.normalize(),entry.radius+.01);p.pos.y+=.004;
-        p.vel.multiplyScalar(.14);p.inside=p.source=p.lane=null;
-        return false;
-      }
+      if(p.vol>1e-12)films.pour(entry.r,p.vol*1e6,p.mix);      // it runs over the rim
       return true;
     }
     return false;
   }
-  function drawLanes(){
+  function drawLanes(dt){
     for(const lane of lanes.values()){
-      const path=lane.samples;path.length=0;
-      const open=elapsed-lane.last<.047;
-      if(open)path.push(lane.lip);
+      const {tube,ring,lip,foot,samples:path}=lane;
+      const open=elapsed-lane.last<Math.max(lane.gap,1.7*dt),wet=elapsed-foot.at<.08;
+      let starts=open;
+      tube.begin();path.length=0;
+      if(!open&&lane.running)close(lane);
+      lane.running=open;if(!open&&lane.kept>0)dribble(lane,dt);
+      if(open){
+        const clock=lane.seed+elapsed;
+        leave(lip,lane.flux,lane.phase+beat(lane.flux,clock)*(elapsed-lane.last),clock,lane.oval);
+        ripen(lip,0,lane.speed,lane.mouth,lane.kind);path.push(lip);
+      }
       for(let i=drops.length-1;i>=0;i--){
         const p=drops[i];
         if(p.lane!==lane)continue;
-        p.linked=false;
-        if(path.length && p.pos.distanceToSquared(path.at(-1).pos)>.125**2){p.lane=null;continue;}
-        p.r=Math.sqrt(p.flux/(Math.PI*Math.max(.16,p.vel.length())));
+        const near=path.at(-1);p.linked=false;
+        if(near&&(near===lip?p.pos.distanceToSquared(lip.pos)>.15**2:p.age-near.age>.08)){run(lane,starts,false);starts=false;}
         path.push(p);
       }
-      lane.tube.draw(path,open,true);
-      for(const p of path)p.linked=path.length>1;
+      let whole=false;
+      if(path.length&&wet){
+        // The water going in now left the mouth between the last parcel in the air and the one that
+        // landed before it.
+        const p=path.at(-1),old=foot.was.age+elapsed-foot.at,f=Math.max(.02,(foot.fall-p.age)/(old-p.age||1));
+        if(old>p.age&&f<=1){for(const key of STATE)foot[key]=p[key]+((key==='age'?old:foot.was[key])-p[key])*f;path.push(foot);}
+        whole=foot.swell<1;
+      }
+      run(lane,starts,wet);tube.finish();
+      // The splash at the foot: steady while the jet is whole, then drop by drop.
+      const crest=Math.floor(foot.phase/6.2832+.5);
+      lane.surge*=Math.exp(-dt*17);
+      if(wet){if(whole)lane.surge+=(1-lane.surge)*Math.min(1,dt*30);else if(crest!==lane.landed)lane.surge=1.15;}
+      lane.landed=crest;
+      ring.mesh.visible=lane.surge>.05;
+      if(ring.mesh.visible)ring.draw(foot.pos,foot.normal,Math.min(.009,foot.r*(whole?1:1.4))*(1+.6*Math.max(0,1-lane.surge)),lane.surge*Math.min(1.3,.3+.32*foot.speed),lane.seed+elapsed,lane.surge);
     }
+  }
+  // The supply stops: the last of the jet comes out thin, and parts into drops. This is only how it
+  // is drawn; the parcels keep what they hold.
+  function close(lane){
+    let first=null;
+    for(let i=drops.length-1;i>=0;i--){
+      const p=drops[i];if(p.lane!==lane)continue;
+      first??=p.age;
+      const w=(p.age-first)/.07;if(w>=1)break;
+      p.flux*=.16+.84*w*w;p.swell=Math.max(p.swell,.7*(1-w));
+    }
+    lane.drips=0;lane.wait=.02+.03*Math.random();
+  }
+  // A tap keeps back a little of what runs through it, and lets go of it at the end, each drop later
+  // than the one before.
+  const LEFT=.24e-6,SHARES=[.6,1];
+  function dribble(lane,dt){
+    if((lane.wait-=dt)>0)return;
+    const vol=lane.kept*SHARES[lane.drips++],p=drop(lane.kind,lane.lip.pos,still.set(0,-.05,0),vol,lane.mix);
+    lane.kept=lane.drips<SHARES.length?lane.kept-vol:0;lane.wait=.07+.04*Math.random();
+    if(p)p.source=lane.source;
+  }
+  function run({tube,samples},starts,lands){
+    tube.add(samples,starts,lands);
+    for(const p of samples)p.linked=samples.length>1;
+    samples.length=0;
   }
   // What reaches the edge of a counter gathers there. Wet cells side by side feed the same
   // contact line until surface tension pins a second outlet.
@@ -420,11 +487,12 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
       p.age+=dt;previous.copy(p.pos);
       travel.copy(p.vel).multiplyScalar(dt);travel.y-=.5*gravity*dt*dt;
       p.pos.add(travel);p.vel.y-=gravity*dt;
+      if(p.lane)ripen(p,dt,p.vel.length(),p.lane.mouth,p.kind);
       if(receive(p)){drops.splice(i,1);continue;}
       p.pos.x=THREE.MathUtils.clamp(p.pos.x,floor.min.x+.005,floor.max.x-.005);
       p.pos.z=THREE.MathUtils.clamp(p.pos.z,floor.min.z+.005,floor.max.z-.005);
       const s=support(p.pos,old+.008),ground=levels[s]?.max.y??floor.max.y;
-      const hit=physics?.deflect(previous,travel,p.source==='FrenchPress'?'FrenchPress':null);
+      const hit=p.rests>REST?null:physics?.deflect(previous,travel,p.source==='FrenchPress'?'FrenchPress':null);
       if(hit && (Math.abs(hit.normal.y)<.7 || hit.point.y>ground+.006)){
         wallNormal.copy(hit.normal);
         const incoming=p.vel.dot(wallNormal);
@@ -432,14 +500,20 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
           p.pos.copy(hit.point).addScaledVector(wallNormal,.0008);
           splashes.land?.(p.pos,p.vol*.5,p.mix,p.lit);
           p.vel.addScaledVector(wallNormal,-incoming).multiplyScalar(.91);
-          p.lane=null;                           // the jet ends where it hits; what runs on is drops
-          // Surface tension carries a bead down the side of a stool or machine.
-          if(wallNormal.y>.7 && p.vel.lengthSq()<.025)p.vel.x+=.16;
+          lands(p,wallNormal,0);p.lane=null;     // the jet ends where it hits; what runs on is drops
+          // On top of a stool or a machine it runs on, turning where something stands in its way,
+          // until it finds the edge. Shut in by a rail, it goes down through the slots.
+          if(wallNormal.y>.7){
+            p.rests=(p.rests||0)+dt;
+            p.way??=p.vel.x**2+p.vel.z**2>.0004?Math.atan2(p.vel.z,p.vel.x):Math.random()*2*Math.PI;
+            if(p.vel.x**2+p.vel.z**2<.025){p.vel.x=.16*Math.cos(p.way);p.vel.z=.16*Math.sin(p.way);}
+          }else if(p.rests)p.way=Math.atan2(wallNormal.z,wallNormal.x)+(Math.random()-.5)*2.6;
           continue;
         }
       }
       if(p.pos.y<=ground+.001 && p.vel.y<0){
         drops.splice(i,1);
+        if(p.lane){const deep=Math.max(0,ground-p.pos.y);p.pos.y=ground+.0005;lands(p,flat,deep);}
         let spray=0;
         if(p.splash && -p.vel.y>1 && p.vol>4e-8){
           p.pos.y=ground+.005;
@@ -457,24 +531,36 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
         splashes.land?.(p.pos,p.vol,p.mix,p.lit);
       }
     }
+    films.update(dt);
     clock+=dt;
     if(clock>=1/(getPreset().particleBudget>.8?25:16)){
       puddles.update(clock);
       clock=0;
     }
-    if(lanes.size)drawLanes();
+    if(lanes.size)drawLanes(dt);
     for(const p of drops){
       if(p.lane&&p.linked)continue;
-      const mesh=batches[p.kind].beads,r=Math.cbrt(.2387*p.vol),stretch=1+.42*Math.exp(-p.age*9)*Math.cos(p.age*42+p.phase)+Math.min(.18,Math.abs(p.vel.y)*.025);
-      dummy.position.copy(p.pos);dummy.scale.set(r/Math.sqrt(stretch),r*stretch,r/Math.sqrt(stretch));dummy.updateMatrix();
-      mesh.setMatrixAt(mesh.count++,dummy.matrix);
+      // Water falls apart into drops of a few millimetres: a parcel is drawn as several, of unequal
+      // size, that draw away from each other as they fall, each ringing between long and flat.
+      const mesh=batches[p.kind].beads,n=Math.min(7,Math.ceil(p.vol/7e-8)),apart=Math.min(1.5,.35+p.age*3),speed=p.vel.length(),long=Math.min(.2,speed*.03);
+      let rest=p.vol;
+      for(let j=0;j<n&&mesh.count<BEADS;j++){
+        const h=Math.sin(p.phase*91.7+j*37.1)*43758.5,a=h-Math.floor(h),b=Math.sin(h)*.5+.5,part=j===n-1?rest:Math.min(rest,p.vol/n*(.2+1.7*a*a+.2*b));rest-=part;
+        const r=Math.cbrt(.2387*part);if(r<1e-4)continue;
+        const e=1+long+.4*Math.exp(-p.age*7)*Math.cos(p.age*.024/Math.sqrt(r**3)+p.phase+j*2.1);
+        const t=j?(j-(n-1)/2+(b-.5)*1.5)*.009*apart/Math.max(.35,speed):0,q=j?.012*apart*(.4+.9*b):0;
+        layDrop(mesh,p.pos.x+p.vel.x*t+(a-.5)*q,p.pos.y+p.vel.y*t,p.pos.z+p.vel.z*t+(b-.5)*q,p.vel.x,p.vel.y,p.vel.z,r/Math.sqrt(e),r*e);
+      }
     }
     drawEdges(dt);
     for(const b of Object.values(batches)){b.beads.visible=b.beads.count>0;if(b.beads.visible)b.beads.instanceMatrix.needsUpdate=true;}
   }
-  return {release,tip,stream,update,puddles:puddles.measure,alcohol:puddles.alcohol,drops,setPhysics(world){physics=world;},setVessels(api){others=api;},reset(){
-    for(const lane of lanes.values()){lane.tube.mesh.visible=false;lane.last=-10;}
-    drops.length=0;pending.clear();edges.length=0;puddles.reset();clock=0;elapsed=0;
+  return {release,tip,stream,films,update,puddles:puddles.measure,
+    // What is on its way, ml: in the air, hanging from an edge, or waiting at a lip.
+    aloft:()=>1e6*(drops.reduce((a,p)=>a+p.vol,0)+edges.reduce((a,e)=>a+e.vol,0)+[...pending.values()].reduce((a,v)=>a+v,0)+[...lanes.values()].reduce((a,l)=>a+l.kept,0)),
+    alcohol:puddles.alcohol,drops,setPhysics(world){physics=world;},setVessels(api){others=api;},reset(){
+    for(const lane of lanes.values()){lane.tube.mesh.visible=lane.ring.mesh.visible=false;lane.last=lane.foot.at=-10;lane.surge=lane.kept=0;lane.running=false;}
+    drops.length=0;pending.clear();films.reset();edges.length=0;puddles.reset();clock=0;elapsed=0;
     for(const b of Object.values(batches)){b.pendants.count=0;b.pendants.visible=false;b.threads.visible=false;b.threads.count=0;b.beads.visible=false;b.beads.count=0;}
   }};
 }

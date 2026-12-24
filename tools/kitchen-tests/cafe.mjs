@@ -55,9 +55,11 @@ await p.keyboard.press('KeyB');
 await wait(300);
 check('B opens the shop', await p.evaluate(() => !document.querySelector('.cafe__shop').hidden));
 await p.screenshot({ path: `${outDir}/cafe_shop.jpg`, type: 'jpeg', quality: 88 });
-await p.click('.cafe__shop [data-buy=rig]');
+// The shop is drawn again when a price comes within reach: a button may go just as it is clicked.
+const buy = async (what) => { for (let i = 0; ; i++) { try { return await p.click(`.cafe__shop [data-buy=${what}]`); } catch (e) { if (i > 3 || !/detached/.test(e.message)) throw e; await wait(100); } } };
+await buy('rig');
 await wait(300);
-await p.click('.cafe__shop [data-buy=station]');
+await buy('station');
 await wait(300);
 const bought = await cafe((c) => c.state().methods[0]);
 check('the rig and a first station are bought in the shop', bought.rig && bought.n === 1, JSON.stringify(bought));

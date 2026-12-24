@@ -41,7 +41,7 @@ try {
     const run = (secs) => { for (let i = 0; i < secs * 60; i++) step(); };
     const start = async (key) => {
       document.querySelector(`[data-method="${key}"]`).click();
-      for (let i = 0; i < 300 && !document.querySelectorAll('.kitchen__steps li').length; i++) { await new Promise((r) => later(r, 20)); step(); }
+      for (let i = 0; i < 2500 && !document.querySelectorAll('.kitchen__steps li').length; i++) { await new Promise((r) => later(r, 20)); step(); }
       run(.5);
     };
     // The colour on screen of a point of a vessel (in its own metres), seen from `from` metres

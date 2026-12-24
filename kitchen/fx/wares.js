@@ -75,7 +75,7 @@ export function drink(){
         float band=smoothstep(.935,1.,abs(d.x))*.15;
         float density=clamp(.98-.8*local.y,.1,1.);
         // The cylinder is one metre high before it is scaled: worldY keeps the streaks their size.
-        vec4 c=inkDrink(.092*density*(1.-.8*pow(edge,16.)),inkStreaks(vec3(local.x,worldY,local.z)),vec3(.27,.47,.54),.18+.16*fresnel,vec3(.60,.55,.48),vec3(.90,.83,.75),vec3(1.25));
+        vec4 c=inkDrink(.092*density*(1.-.8*pow(clamp(edge,.001,1.),16.)),inkStreaks(vec3(local.x,worldY,local.z)),vec3(.27,.47,.54),.18+.16*fresnel,vec3(.60,.55,.48),vec3(.90,.83,.75),vec3(1.25));
         // Seen from above, the window lies on the still surface.
         float sheen=gl_FrontFacing&&abs(local.y)<.499?0.:.045*pow(max(0.,dot(d,normalize(vec3(-.3,.80,.52)))),5.);
         gl_FragColor=vec4(c.rgb+mix(vec3(.85,.92,1.),vec3(.8,.7,.6),c.a)*(.18*fresnel+sparkle*.68+band*(1.-.6*c.a))+vec3(1.,.95,.88)*sheen,min(c.a,.997));

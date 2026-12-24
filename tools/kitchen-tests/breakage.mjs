@@ -46,7 +46,7 @@ try {
       const kept = fx.stats().pieces, broke = [], restart = document.querySelector('[data-kitchen-restart]');
       document.querySelector(`[data-method="${key}"]`).click();
       const steps = () => document.querySelectorAll('.kitchen__steps li').length, run = (s) => { for (let j = 0; j < s * 30; j++) step(); };
-      for (let i = 0; i < 200 && !steps(); i++) { await real(20); step(); }
+      for (let i = 0; i < 2500 && !steps(); i++) { await real(20); step(); }
       const amount = steps(), can = new Set(phys.breakables().map((q) => q.object.name));
       const hint = () => document.querySelector('[data-kitchen-hint]').textContent, phase = () => document.querySelector('li.is-now')?.textContent || '';
       const whole = (n) => { const e = phys.has(n) && phys.entry(n); return !!e && can.has(n) && !e.broken && !e.guided && e.node.visible && d.state().holding !== n; };

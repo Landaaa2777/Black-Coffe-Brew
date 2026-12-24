@@ -1,12 +1,12 @@
-// Checks the fire (turn 32). Only wood burns: metal goes black, glass and china crack, the rest
-// is only blackened by the smoke.
+// Checks the fire (turn 32) and the marks it leaves (turn 39). A flame blackens whatever it touches.
+// Then wood catches fire, glass breaks, and paper is alight at once; metal, china and stone stay black.
 //   1 the siphon's lamp has a flame, and the wind leans it; without wind it stands up again
 //   2 the siphon can be picked up while its lamp is lit, and thrown: the lamp breaks, the alcohol
 //     burns on the floor and chars it. It burns while it spills: the drops are alight in the air and
 //     the flame runs over the puddle as it spreads
 //   3 the torch: a flame only while the button is held; it sets wood alight
-//   4 the torch on metal: it goes black and does not burn. On stone: nothing burns
-//   5 glass and china crack in the flame
+//   4 the torch on metal: it goes black, stays black and does not burn. On stone: nothing burns
+//   5 glass goes black and then breaks, and its pieces keep the soot; china only goes black
 //   6 fire spreads over the wood, more with the wind than against it, burns out and leaves charcoal
 //   7 water puts it out, and the wet wood does not catch again at once
 //   8 what is burnt stays burnt when the recipe changes
@@ -16,12 +16,15 @@
 //  11 the window changes size with a flame in view (Esc leaves full screen): nothing goes black
 //  12 the torch lights every wooden surface from where a player stands, within three seconds, and the
 //     fire goes on growing by itself
+//  13 the torch marks what the crosshair points at, whatever it is made of, once it has been held
+//     there for a second; going by, or a short touch, leaves nothing
+//  14 paper is alight at once and burns away; it is back when the mode restarts
 // The clock is driven by hand, so no frame rate is reported.
 // Usage: node fire.mjs <outDir> [w h] [part ...]. Prints { end: { ok, passed, total }, errors, log }.
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
 
-const [out = '.', w = '1600', h = '900', ...parts] = process.argv.slice(2), TOTAL = 12;
+const [out = '.', w = '1600', h = '900', ...parts] = process.argv.slice(2), TOTAL = 14;
 const launch = () => puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', protocolTimeout: 300000,
   args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [], log = [], checks = [];
@@ -55,9 +58,12 @@ async function kitchen() {
     const until = (test, secs) => { for (let i = 0; i < secs * 60; i++) { if (test()) return +(i / 60).toFixed(1); step(); } return null; };
     const start = async (key) => {
       document.querySelector(`[data-method="${key}"]`).click();
-      for (let i = 0; i < 300 && !document.querySelectorAll('.kitchen__steps li').length; i++) { await new Promise((r) => later(r, 20)); step(); }
+      // The kitchen may still be loading, slowly if other tests are running: without a game nothing burns.
+      for (let i = 0; i < 2500 && !document.querySelectorAll('.kitchen__steps li').length; i++) { await new Promise((r) => later(r, 20)); step(); }
+      if (!document.querySelectorAll('.kitchen__steps li').length) throw new Error('the game did not start');
       run(.5);
     };
+    const free = async () => { document.querySelector('[data-free]').click(); for (let i = 0; i < 2500 && !document.querySelector('[data-kitchen]').classList.contains('is-playing'); i++) { await new Promise((r) => later(r, 20)); step(); } if (!document.querySelector('[data-kitchen]').classList.contains('is-playing')) throw new Error('the game did not start'); run(1); };
     const leave = () => { document.querySelector('[data-kitchen-leave]').click(); step(); document.querySelector('.kitchen__steps').replaceChildren(); };
     const at = (n) => k.nodes[n].getWorldPosition(new V());
     const eye = (x, y, z, tx, ty, tz) => { k.camera.position.set(x, y, z); d.aimAtPoint(tx, ty, tz); };
@@ -67,7 +73,7 @@ async function kitchen() {
       for (const r of [.7, .55, .9, 1.05]) for (const high of [1.6, 1.4, 1.8]) for (let a = 0; a < 6.28; a += .39) {
         const from = new V(c.x + r * Math.cos(a), high, c.z + r * Math.sin(a)), way = c.clone().sub(from);
         if (Math.abs(from.x) > 2.3 || Math.abs(from.z) > 1.8 || !d.free(from.x, from.z)) continue;
-        const hit = d.phys().ray(from, way.clone().normalize(), 2, 'Torch');
+        const hit = F.sight(from, way.clone().normalize(), 2);
         if (hit?.entry?.name === name) { eye(from.x, from.y, from.z, c.x, c.y, c.z); return true; }
       }
       return false;
@@ -79,7 +85,7 @@ async function kitchen() {
     const water = (ml) => { let used = 0; const t = until(() => {
       const all = F.burn.grids.flatMap((g) => g.hot.filter((s) => g.state[s] === 1).map((s) => [g, s])); if (!all.length) return true;
       const [g, s] = all[Math.floor(Math.random() * all.length)]; F.wet(F.burn.world(g, s, new V()), ml * 1e-6); used += ml; return false; }, 40); return [t, used]; };
-    Object.assign(window, { water, drops, d, k, F, V, ROOM: F.burn.grids.find((g) => !g.node), step, run, until, start, leave, at, eye, view, torch, draw });
+    Object.assign(window, { water, drops, d, k, F, V, ROOM: F.burn.grids.find((g) => !g.node), step, run, until, start, free, leave, at, eye, view, torch, draw });
     F.wind.fix(0, 0, 0);
   });
   const D = (f, ...a) => p.evaluate(f, ...a);
@@ -125,8 +131,8 @@ async function siphon() {
       torch();
       for (const n of names) {
         if (!F.burn.grid(n) || !view(n)) { seen[n] = null; continue; }
-        run(.5); d.tilt(true); run(14); const s = F.state(n), hit = F.jet().entry; d.tilt(false); run(.4);
-        seen[n] = { hit, wood: s.wood, burning: s.burning, peak: Math.round(s.peak), hottest: Math.round(s.hottest) };
+        run(.5); d.tilt(true); run(2.2); const soon = F.state(n).black; run(12); const s = F.state(n), hit = F.jet().entry; d.tilt(false); run(.4);
+        seen[n] = { hit, soon, black: s.black, broken: d.phys().entry(n).broken, wood: s.wood, burning: s.burning, peak: Math.round(s.peak), hottest: Math.round(s.hottest) };
         if (hit === n && !window.black) window.black = n;
       }
       water(6);
@@ -135,17 +141,23 @@ async function siphon() {
       return { seen, fires, black: window.black, stone: ROOM.burning - wood };
     });
     await D(() => { if (window.black) { view(window.black); run(6); } }); await shot('4-metal');
-    const m = Object.values(r.seen).filter((s) => s && s.hit);
-    check('4 metal goes black and does not burn', m.length && m.every((s) => s.wood || !s.burning) && m.some((s) => s.peak > 520) && r.stone <= 0, r);
+    const m = Object.values(r.seen);
+    check('4 metal goes black and does not burn', m.every((s) => s?.hit && (s.wood || !s.burning) && s.soon > 0 && s.black >= s.soon && !s.broken) && r.stone <= 0, r);
   }
   if (on(5)) {
     const r = await D(() => {
       torch(); const seen = {};
-      for (const n of ['Mug', 'V60_Server', 'WaterCarafe']) { if (!view(n)) { seen[n] = null; continue; } run(.4); d.tilt(true); seen[n] = [until(() => d.phys().entry(n)?.broken, 25), F.jet().entry]; d.tilt(false); run(.4); }
-      return { seen, cracked: F.stats().cracked, burning: F.stats().burning };
+      for (const n of ['Mug', 'V60_Server', 'WaterCarafe']) {
+        if (!view(n)) { seen[n] = null; continue; }
+        run(.4); d.tilt(true); const black = until(() => F.state(n).black > 0, 5), broke = until(() => d.phys().entry(n)?.broken, n === 'Mug' ? 8 : 15); d.tilt(false); run(1);
+        seen[n] = { black, broke: broke && +(black + broke).toFixed(1), cells: F.state(n).black };
+      }
+      let sooty = 0, pieces = 0; k.scene.traverse((o) => { const a = o.geometry?.attributes?.burnt; if (!a || !o.visible) return; pieces++; for (let i = 0; i < a.count; i++) if (a.getX(i) > .5) { sooty++; break; } });
+      return { seen, pieces, sooty, cracked: F.stats().cracked, burning: F.stats().burning };
     });
-    const m = Object.values(r.seen).filter(Boolean);
-    check('5 glass and china crack in the flame', m.length > 1 && m.every(([t]) => t > .5), r);
+    await shot('5-glass');
+    const { Mug, ...glass } = r.seen;
+    check('5 glass goes black and breaks, china only goes black', Mug?.black > 1 && Mug.black < 2.5 && !Mug.broke && Mug.cells > 20 && Object.values(glass).every((s) => s?.black > 1 && s.black < 2.5 && s.broke > s.black && s.broke < 8) && r.sooty > 0 && r.sooty <= r.pieces, r);
   }
   if (on(2)) {
     const r = await D(() => {
@@ -174,9 +186,9 @@ async function wood() {
     const r = await D(() => {
       // The top of the island, with the wind along it.
       F.wind.fix(.6, 0, 0); const y = .915, from = new V(.1, y, .35), g = ROOM;
-      const n = F.light(from, .05), spread = () => { let a = 0, c = 0; for (let s = 0; s < g.n; s++) if (g.state[s] && Math.abs(g.pos[s * 3 + 1] - y) < .04) { a = Math.max(a, g.pos[s * 3] - from.x); c = Math.max(c, from.x - g.pos[s * 3]); } return [a, c].map((q) => +q.toFixed(2)); };
+      const lit = F.light(from, .05), n = g.state.filter((q) => q === 1).length, spread = () => { let a = 0, c = 0; for (let s = 0; s < g.n; s++) if (g.state[s] && Math.abs(g.pos[s * 3 + 1] - y) < .04) { a = Math.max(a, g.pos[s * 3] - from.x); c = Math.max(c, from.x - g.pos[s * 3]); } return [a, c].map((q) => +q.toFixed(2)); };
       eye(.1, 1.7, -.9, .3, 1, .35); run(12); const early = [g.burning, spread()]; run(16);
-      return { n, early, late: [g.burning, spread()], kw: F.stats().kw, char: +g.char.reduce((a, q) => Math.max(a, q), 0).toFixed(2),
+      return { lit, n, early, late: [g.burning, spread()], kw: F.stats().kw, char: +g.char.reduce((a, q) => Math.max(a, q), 0).toFixed(2),
         // How far the foot of each flame is from the nearest burning wood.
         off: +Math.max(...F.list().map((f) => { let m = 9; for (const s of g.hot) if (g.state[s] === 1) m = Math.min(m, Math.hypot(g.pos[s * 3] - f.x, g.pos[s * 3 + 1] - f.y, g.pos[s * 3 + 2] - f.z)); return m; })).toFixed(3) };
     });
@@ -276,11 +288,49 @@ async function cupboards() {
   }
   } finally { await end(); }
 }
+async function marks() {
+  const { D, shot, end } = await kitchen();
+  try {
+  await D(async () => { await free(); torch(); F.wind.fix(0, 0, 0); });
+  if (on(13)) {
+    const r = await D(() => {
+      const seen = {}, black = (g) => { let n = 0; for (let s = 0; s < g.n; s++) if (g.soot[s] > .6) n++; return n; };
+      const mark = (g, name) => { run(.6); const had = black(g); d.tilt(true); const secs = until(() => black(g) > had, 4), hit = F.jet().entry; d.tilt(false); run(.4); return { secs, hit: name ? hit === name : !hit }; };
+      for (const [name, s] of Object.entries({ wall: [.9, 1.6, -.9, .9, 1.95, -2.05], worktop: [-.45, 1.6, -1, -.5, .92, -1.36], window: [-1.4, 1.6, -.2, -2.5, 1.5, -.35], tiles: [-.45, 1.6, -.9, -.45, 1.25, -2] })) { eye(...s); seen[name] = mark(ROOM); }
+      // A flame that goes along the wall, or touches it for a moment, leaves nothing.
+      const sum = () => ROOM.soot.reduce((a, q) => a + q, 0), clean = sum();
+      eye(.1, 1.6, -.9, .1, 1.75, -2.05); run(.5); d.tilt(true); for (let i = 0; i < 120; i++) { d.aimAtPoint(.1 + i / 240, 1.75, -2.05); step(); } d.tilt(false); run(.6);
+      for (let i = 0; i < 3; i++) { d.tilt(true); run(.7); d.tilt(false); run(1); } window.passing = sum() - clean;
+      // The lamp stands between the foot and the globe of the siphon, one block for the physics.
+      for (const n of ['Kit_Siphon_Lamp', 'Kettle', 'Espresso', 'Cup', 'Kitchen_CeramicVase', 'Kitchen_LatteGlass_1', 'Kitchen_AeroPress', 'Kitchen_Apple_1', 'Kitchen_PottedPlant', 'Kitchen_MicrofiberCloth']) seen[n] = view(n) ? mark(F.burn.grid(n), n) : null;
+      return seen;
+    });
+    await shot('13-marks');
+    const passing = await D(() => window.passing);
+    check('13 the torch leaves a black mark on every surface it is held on for a second', passing < .01 && Object.values(r).every((s) => s && s.hit && s.secs >= 1 && s.secs <= 2.5), { passing, ...r });
+  }
+  if (on(14)) {
+    const r = await D(() => {
+      const seen = {}; water(6);
+      for (const n of ['Kitchen_FilterBox', 'Kitchen_CoffeeBag', 'Kitchen_OatMilkCarton', 'Filter_Paper']) {
+        if (!view(n)) { seen[n] = null; continue; }
+        run(.6); d.tilt(true); const lit = until(() => F.state(n).burning > 0, 4); run(.2); d.tilt(false);
+        const gone = until(() => d.phys().entry(n).broken, 20); seen[n] = { lit, gone, shown: k.nodes[n].visible };
+      }
+      const said = document.querySelector('[data-kitchen-hint]').textContent;
+      water(6); document.querySelector('[data-kitchen-restart]').click(); run(1);
+      return { seen, said, back: ['Kitchen_FilterBox', 'Filter_Paper'].map((n) => [!d.phys().entry(n).broken, k.nodes[n].visible, F.state(n).black]) };
+    });
+    await shot('14-paper');
+    check('14 paper is alight at once and burns away until the restart', Object.values(r.seen).every((s) => s && s.lit !== null && s.lit <= 1 && s.gone !== null && !s.shown) && /burnt away/.test(r.said) && r.back.every(([ok, shown, black]) => ok && shown && !black), r);
+  }
+  } finally { await end(); }
+}
 try {
   const go = [];
   if ([1, 2, 3, 4, 5, 11, 12].some(on)) go.push((async () => { if ([1, 2, 3, 4, 5].some(on)) await siphon(); if ([11, 12].some(on)) await cupboards(); })());
   // The spill waits for the slow fires: no more than two kitchens are open at once. So do the cupboards for the siphon.
-  if ([6, 7, 8, 9, 10].some(on)) go.push((async () => { if ([6, 7, 8].some(on)) await wood(); if ([9, 10].some(on)) await spill(); })());
+  if ([6, 7, 8, 9, 10, 13, 14].some(on)) go.push((async () => { if ([6, 7, 8].some(on)) await wood(); if ([9, 10].some(on)) await spill(); if ([13, 14].some(on)) await marks(); })());
   for (const r of await Promise.allSettled(go)) if (r.reason) errors.push(String(r.reason.message).slice(0, 500));
 } catch (e) { errors.push(e.message.slice(0, 500)); }
 log.sort((x, y) => parseInt(x.slice(7)) - parseInt(y.slice(7)));

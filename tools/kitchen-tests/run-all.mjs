@@ -10,8 +10,9 @@
 //   vessels      each bottle over every glass, cup and pot: it fills, and runs from its own mouth
 //   collisions   every loose thing dropped twice and thrown once: nothing sinks, all rest
 //   colour       coffee looks like coffee, and water changes colour as coffee or milk mixes in
-//   fire         the siphon's lamp in the wind and thrown lit, the torch, only wood burns, metal goes
-//                black, glass cracks, water puts it out
+//   fire         the siphon's lamp in the wind and thrown lit, the torch: a black mark on everything,
+//                then wood burns, glass breaks and paper burns away; water puts it out
+//   ice          the glass of the dispenser, its ice, and what runs over the rim of every vessel
 //   walking      all fifteen methods on foot, with the keys alone; then what a player can do to
 //                upset a recipe: leave half-way, take a piece away, Alt+Tab, a stool at their feet
 //   cafe         the café loop: orders, shop, rig, station, save
@@ -21,7 +22,7 @@
 //   tower        people, a branch and the takeover in the shop; the rival's tower: furniture, chairs, security, its CEO
 // The first five are timed, so they run one after the other with nothing else going on. The
 // rest run on a hand-driven clock, report no frame rate, and run side by side, four at a
-// time: all seven at once are nine kitchens, and on a busy graphics card some never finish loading.
+// time: all of them at once are a dozen kitchens, and on a busy graphics card some never finish loading.
 // Needs the dev server on port 5180 (npm run dev -- --port 5180, or the "verde-roast-5180"
 // launch config) and Chrome. Usage, from the project folder:
 //   node tools/kitchen-tests/run-all.mjs [width height [test ...]]   (all of them by default)
@@ -37,9 +38,9 @@ const [w = '1600', h = '900', ...only] = process.argv.slice(2);
 const chosen = (tests) => Object.entries(tests).filter(([name]) => !only.length || only.includes(name));
 const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' };
 const timed = { espresso: 5, pourover: 8, frenchpress: 9, moka: 11, physics: 7 };
-const untimed = { methods: 11, breakage: 15, free: 9, pouring: 12, vessels: 14, collisions: 336, colour: 7, fire: 12, walking: 38,
+const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, collisions: 339, colour: 7, fire: 14, ice: 15, walking: 38,
   cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15, tower: 46 };
-const checks = new Set(['physics', 'methods', 'breakage', 'free', 'pouring', 'vessels', 'collisions', 'colour', 'fire', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages', 'tower']);   // report { end: { ok, passed } } instead of recipe steps
+const checks = new Set(['physics', 'methods', 'breakage', 'free', 'pouring', 'vessels', 'collisions', 'colour', 'fire', 'ice', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages', 'tower']);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 
 const run = (name) => new Promise((done) => {
@@ -73,7 +74,7 @@ function report(name, total, r) {
 
 for (const [name, total] of chosen(timed)) report(name, total, await run(name));
 // The longest first, so the short ones fit around them.
-const LONGEST = ['breakage', 'walking', 'vessels', 'collisions', 'methods', 'pouring', 'fire', 'colour', 'cafe-island', 'cafe-methods', 'cafe', 'free', 'languages', 'tower'];
+const LONGEST = ['breakage', 'walking', 'vessels', 'collisions', 'methods', 'pouring', 'fire', 'ice', 'colour', 'cafe-island', 'cafe-methods', 'cafe', 'free', 'languages', 'tower'];
 const queue = chosen(untimed).map(([name]) => name).sort((a, c) => LONGEST.indexOf(a) - LONGEST.indexOf(c)), results = {};
 await Promise.all([1, 2, 3, 4].map(async () => { while (queue.length) { const name = queue.shift(); results[name] = await run(name); } }));
 for (const [name, total] of chosen(untimed)) report(name, total, results[name]);

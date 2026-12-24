@@ -1,6 +1,25 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {V,group,box,cyl,ring,shade,finish,label,smooth,curve} from './wares.js';
-import {iceGlass} from './ice.js';
+import {createIce,iceGlass} from './ice.js';
+import {PURE} from './blend.js';
+
+// Water and ice show a bent picture of the room (WaterRefraction in jet.js), and that picture is taken
+// before anything that can move is drawn: the drops in front of the refrigerator showed the wall behind
+// it. This is a rough copy of its boxes, in plain colours, for that picture alone: the real ones, a
+// centimetre larger all round, cover it also at their rounded edges.
+function backdrop(node,tones){
+  const parts=node.children.filter(o=>o.isMesh&&o.geometry.parameters?.width&&tones.has(o.material)).map(o=>{
+    o.geometry.computeBoundingBox();o.updateMatrix();
+    const size=o.geometry.boundingBox.getSize(V()),at=o.geometry.boundingBox.getCenter(V()),less=v=>Math.max(v*.4,v-.02);
+    const g=new T.BoxGeometry(less(size.x),less(size.y),less(size.z)).translate(at.x,at.y,at.z).applyMatrix4(o.matrix);
+    const tone=tones.get(o.material);g.deleteAttribute('uv');g.deleteAttribute('normal');
+    g.setAttribute('color',new T.Float32BufferAttribute(Array.from({length:g.attributes.position.count},()=>tone).flat(),3));
+    return g;
+  });
+  const o=new T.Mesh(mergeGeometries(parts),new T.MeshBasicMaterial({vertexColors:true}));
+  o.name='Refrigerator backdrop';o.layers.set(0);o.raycast=()=>{};o.userData.backdrop=true;node.add(o);
+}
 
 export function createCooler(k,fx,M,sound){
   const {nodes}=k;
@@ -51,7 +70,9 @@ export function createCooler(k,fx,M,sound){
     titles.push([label(key,title,.106,.073,0,0,.0121,'#ebfaff','#20282d'),title]);
     box(key,lamp,.062,.002,.001,0,-.029,.013);
   }
-  const unit=iceGlass(fx,M,k.fx.waterPass,sound,k.fx.budget);
+  const tones=new Map([[front,[.05,.038,.031]],[black,[.004,.0035,.003]],[inner,[.006,.006,.006]],[trim,[.2,.185,.165]],[metal,[.2,.17,.145]]]);
+  backdrop(fridge,tones);backdrop(door,tones);
+  const ice=createIce(fx,k.fx.waterPass,sound,k.fx.budget,k.camera),unit=iceGlass(fx,M,ice,sound,k.fx.budget);
   const {cup}=unit;
   nodes.IceGlass=cup;
   // Turn 25: the glass goes to the counter beside the refrigerator, where the cold
@@ -67,65 +88,68 @@ export function createCooler(k,fx,M,sound){
     return [h1.set(approach.x,y,a.z),h2.set(approach.x,y,b.z)];
   }
   function path(out,a,b,t,rise){const [p,q]=around(a,b,rise);return curve(out,a,p,q,b,t);}
-  let pending=null,docked=true;
+  let pending=null;
+  // The nozzle is only a tap (turn 41): what comes out of it falls. Whatever stands open under it
+  // catches it, and runs over when it is full; with nothing there it wets the tray.
+  // RATE, ml/s: a press fills a glass in .7 s (turn 42: the player found filling slow).
+  const RATE=307,CUBES=5,tap={left:0,rest:0,done:null},chute={left:0,next:0,rest:0,done:null};
+  const mouth=V(),from=V(),still=V(0,-.05,0);
+  // A wider tap runs faster too: the jet does not swell in step with it.
+  const down=V(0,-.42-.0028*RATE,0);
   function reset(){
-    unit.reset();docked=true;if(cup.parent!==fx)fx.add(cup);cup.position.copy(home);cup.quaternion.identity();
-    door.rotation.y=0;pending=null;
+    unit.reset();if(cup.parent!==fx)fx.add(cup);cup.position.copy(home);cup.quaternion.identity();
+    door.rotation.y=0;pending=null;shut();chute.left=chute.rest=0;tap.done=chute.done=null;
   }
-  function carry(p,from=home,to=spot){path(cup.position,from,to,p);}
+  function shut(){if(tap.left>0)sound.pour(false);tap.left=tap.rest=0;}
+  // The player presses a key. `done` is for the recipe, which waits for the last drop or cube;
+  // without it a second press on WATER closes the tap.
   function run(id,done,amount=215){
-    if(pending)return;
-    if(id==='IceGlass'){
-      // From wherever the glass stands (the spot, or beside a kit after straining).
-      const from=cup.position.clone(),to=docked?spot.clone():home.clone();
-      pending={id,duration:1.62,from,to,finish(){docked=!docked;done();}};
-    }else if(!docked){
-      done('Return the glass to the fridge first.');return;
-    }else if(id==='CubedIce'){
-      if(unit.stats().ice>=10||unit.stats().level>.111){done('The glass is full.');return;}
-      pending={id,duration:1.86,remaining:5,next:.12,finish:done};
-    }else{
-      if(unit.stats().level>.115){done('The glass is full.');return;}
-      pending={id,duration:2.6,volume:amount,finish:done};
-      k.fx.pour.start({from:'ColdNozzle',at:unit.lid,flow:1.72,cold:true});
-      k.fx.pour.onLanding(()=>{if(pending)pending.wet=true;});
-      sound.pour(true,'water');
+    sound.click();
+    if(id==='CubedIce'){
+      chute.left+=CUBES;if(!chute.rest)chute.next=.12;chute.rest=.7;chute.done=done??chute.done;
+      return;
     }
-    pending.time=0;sound.click();
+    if(tap.left>0&&!done){shut();return;}
+    if(!(tap.left>0))sound.pour(true,'water');
+    tap.left=amount;tap.rest=.6;tap.done=done;
   }
   function update(dt){
     const a=pending;
     if(a){
       a.time+=dt;
-      if(a.id==='CubedIce'){
-        if(a.remaining&&a.time>=a.next){unit.drop();a.next+=.292;a.remaining--;}
-      }else if(a.id==='ColdWater'){
-        if(a.wet){
-          const dose=Math.min(a.volume,dt*147);
-          unit.add(dose);a.volume-=dose;
-          if(a.volume<=0){a.wet=false;k.fx.pour.stop();sound.pour(false);}
-        }
-      }else{
-        const u=smooth(a.time/a.duration);
-        carry(u,a.from,a.to);
-        if(a.turn)cup.quaternion.copy(a.turn).slerp(level,Math.min(1,u*2));
-      }
-      if(a.time>=a.duration){
-        if(a.id==='ColdWater'){k.fx.pour.stop();sound.pour(false);}
-        pending=null;a.finish();
-      }
+      const u=smooth(a.time/a.duration);
+      path(cup.position,a.from,home,u);
+      cup.quaternion.copy(a.turn).slerp(level,Math.min(1,u*2));
+      if(a.time>=a.duration){pending=null;sound.place('glass');a.done?.();}
     }
+    nodes.ColdNozzle.getWorldPosition(mouth);
+    if(tap.left>0){
+      const ml=Math.min(tap.left,dt*RATE);tap.left-=ml;
+      k.fx.shatter.stream('ColdNozzle','water',mouth,down,ml*1e-6,dt,true,PURE.water,tap.left<=0);
+      if(tap.left<=0)sound.pour(false);
+    }else if(tap.done&&(tap.rest-=dt)<=0){const done=tap.done;tap.done=null;done();}
+    if(chute.left>0){
+      if((chute.next-=dt)<=0){chute.left--;chute.next+=.292;ice.fall(from.copy(mouth).setY(mouth.y-.012));}
+    }else if(chute.rest>0&&(chute.rest-=dt)<=0){chute.rest=0;const done=chute.done;chute.done=null;done?.();}
+    ice.update(dt);
     unit.update(dt);
   }
   reset();
   const relabel=t=>titles.forEach(([o,title])=>o.userData.write(t(title)));
-  // In the player's hand, and back to the bay of the dispenser (turn 27).
-  function take(){docked=false;sound.click();}
+  // Back to the bay of the dispenser, from wherever it stands.
   function putBack(done){
     fx.attach(cup);
-    pending={id:'IceGlass',time:0,duration:.95,from:cup.position.clone(),to:home.clone(),turn:cup.quaternion.clone(),
-      finish(){docked=true;sound.place('glass');done?.();}};
+    pending={time:0,duration:.95,from:cup.position.clone(),turn:cup.quaternion.clone(),done};
   }
-  return {relabel,door,unit,home,spot,destination,approach,around,path,update,reset,run,carry,take,putBack,
-    get docked(){return docked;},set docked(v){docked=v;},stats:unit.stats};
+  // What the kitchen offers, once it is ready: { phys, vessels(), below(point), overflow(vessel, ml, mix), glass: the
+  // tumbler as a vessel that can be poured into }.
+  function connect(api){
+    ice.connect({...api,surface:(name,out)=>k.fx.liquid.getSurfaceWorldPosition(name,out),
+      rain:(p,ml)=>k.fx.shatter.stream('Ice','water',p,still,ml*1e-6,1,false,PURE.water,true)});
+    unit.onSpill((ml,mix)=>api.overflow(api.glass,ml,mix));
+  }
+  return {relabel,door,unit,ice,home,spot,destination,approach,around,path,update,reset,run,putBack,connect,
+    // The game moves the glass itself.
+    animating:node=>!!pending&&node===cup,
+    get running(){return tap.left>0||chute.left>0;},stats:unit.stats};
 }

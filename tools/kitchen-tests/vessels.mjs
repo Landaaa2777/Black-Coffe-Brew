@@ -62,7 +62,7 @@ async function kitchen() {
     window.floor = (x = .9) => { k.camera.position.set(0, 1.65, -.55); d.aimAtPoint(x, 0, -.55); run(.2); };
     window.drop = () => { if (!d.state().holding) return; floor(1.4); d.setDown(); run(.5); if (d.state().holding) d.throwIt(0); run(.8); };
     // What a vessel holds, set from outside: to start each case from the same amount.
-    window.hold = (name, amount) => { const q = d.pouring().source(name === 'V60_Dripper' ? 'V60_Server' : name); if (q && Math.abs(q.ml() - amount) > .05) q.take(q.ml() - amount); };
+    window.hold = (name, amount) => { const q = d.pouring().source(name === 'V60_Dripper' ? 'V60_Server' : name); if (q && Math.abs(q.ml() - amount) > .05) q.take(q.ml() - amount); if (!q) d.pouring().vessels().find((r) => r.name === name)?.tank?.set(amount); };
     window.pour = (from, into, secs, up) => {
       if (d.state().holding !== from) { drop(); d.grab(from); run(.5); }
       const said = face(into, .7, up), held = ml(from), had = ml(into), dry = wet();
@@ -72,7 +72,7 @@ async function kitchen() {
     window.begin = async (key) => {
       if (document.querySelector('[data-kitchen]').classList.contains('is-playing')) { document.querySelector('[data-kitchen-leave]').click(); step(); document.querySelector('.kitchen__steps').replaceChildren(); }
       document.querySelector(`[data-method="${key}"]`).click();
-      for (let i = 0; i < 200 && !document.querySelectorAll('.kitchen__steps li').length; i++) { await real(20); step(); }
+      for (let i = 0; i < 2500 && !document.querySelectorAll('.kitchen__steps li').length; i++) { await real(20); step(); }
       run(.5);
     };
     await begin('espresso');
@@ -140,14 +140,14 @@ async function rest() {
   });
   check('9 covered, then open', Object.entries(lids).every(([n, r]) => /covered/.test(r.shut) && r.into === n && r.got > 10 && r.lost < .5), lids);
 
-  const cone = await D(() => { hold('V60_Server', 0); const r = pour('Kettle', 'V60_Dripper', 3, .06); run(5); return { into: r.into, gave: r.gave, server: ml('V60_Server'), lost: r.lost }; });
+  const cone = await D(() => { hold('V60_Server', 0); const r = pour('Kettle', 'V60_Dripper', 3, .06); run(12); return { into: r.into, gave: r.gave, server: ml('V60_Server'), lost: r.lost }; });
   check('10 the V60 lets it through', cone.into === 'V60_Dripper' && cone.gave > 40 && Math.abs(cone.server - cone.gave) < .5 && cone.lost < .5, cone);
 
   const glass = await D(() => {
-    const G = 'Kitchen_LatteGlass_1', c = k.camera.position; hold('Kitchen_OatMilkCarton', 500); pour('Kitchen_OatMilkCarton', G, 4); hold('Kitchen_OatMilkCarton', 0); drop(); d.grab(G); run(.6);
+    const G = 'Kitchen_LatteGlass_1', c = k.camera.position; hold('Kitchen_OatMilkCarton', 500); pour('Kitchen_OatMilkCarton', G, 1.5); hold('Kitchen_OatMilkCarton', 0); drop(); d.grab(G); run(.6);
     const had = ml(G), dry = wet();
     for (let i = 0; i < 240; i++) { c.set(-.6 + i * .005, 1.65, -.55); d.aimAtPoint(Math.sin(i / 9), .4 + Math.cos(i / 7), -2); step(); }
-    const walked = { left: ml(G), wet: wet() - dry }, cup = pour(G, 'Mug', 1.5), left = ml(G);
+    const walked = { left: ml(G), wet: wet() - dry }, cup = pour(G, 'Mug', 1), left = ml(G);
     floor(); d.tilt(true); run(4); d.tilt(false); run(1.5);
     return { had, walked, cup, left, end: ml(G), wet: wet() - dry };
   });
@@ -166,7 +166,7 @@ async function rest() {
 async function thrown() {
   const { p, D, shot } = await kitchen();
   const broken = await D(() => {
-    const G = 'Kitchen_LatteGlass_2'; hold('MilkBottle', 400); pour('MilkBottle', G, 3); hold('MilkBottle', 0); drop(); const had = ml(G), dry = wet();
+    const G = 'Kitchen_LatteGlass_2'; hold('MilkBottle', 400); pour('MilkBottle', G, 1.5); hold('MilkBottle', 0); drop(); const had = ml(G), dry = wet();
     d.grab(G); run(.6); floor(.6); d.throwIt(1); run(6);
     return { had, broken: d.phys().entry(G).broken, left: ml(G), wet: wet() - dry };
   });

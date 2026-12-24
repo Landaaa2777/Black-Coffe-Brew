@@ -1302,7 +1302,7 @@ export async function createKitchen(
   const gtaoDraw = gtaoPass.renderOverride.bind(gtaoPass);
   gtaoPass.renderOverride = (renderer, material, target, ...rest) => {
     gtaoDraw(renderer, material, target, ...rest);
-    if (target === gtaoPass.normalRenderTarget) liquidFx.drawNormals(renderer, camera);
+    if (target === gtaoPass.normalRenderTarget) { liquidFx.drawNormals(renderer, camera); shatterFx.shatter.films.drawNormals(renderer, camera); }
   };
 
   const effectContext = { THREE, nodes, fxGroup, DYNAMIC_LAYER, getPreset: () => preset };
@@ -1525,7 +1525,7 @@ export async function createKitchen(
   // Aim passes through decorative FX to the cup or appliance underneath.
   const ignorePointer = () => {};
   fxGroup.traverse((o) => {
-    o.layers.set(DYNAMIC_LAYER);
+    o.layers.set(o.userData.layer ?? DYNAMIC_LAYER);
     o.raycast = ignorePointer;
   });
 
@@ -1714,7 +1714,8 @@ export async function createKitchen(
     const patience = performance.now() + 30000;
     while (renderer.info.programs.some((p) => !p.isReady()) && performance.now() < patience) await new Promise((done) => setTimeout(done, 15));
     scene.traverse((o) => {
-      if (!o.visible) { hidden.push(o); o.visible = true; }
+      // Not the spare lights: with them on, every material of the room is compiled again, for nothing.
+      if (!o.visible && !o.isLight) { hidden.push(o); o.visible = true; }
       if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
     });
     renderer.shadowMap.needsUpdate = true;

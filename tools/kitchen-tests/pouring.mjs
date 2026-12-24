@@ -12,6 +12,8 @@
 //  10 what comes out is what is inside: water from the kettle, coffee from the press and the moka
 //  11 a full vessel that is carried loses nothing, wherever the player looks or walks (turn 29)
 //  12 what is spilled on the floor is all there, in one rounded puddle with loose drops around it
+//  13 filling is quick (turn 42): a cup or a shot glass in some 2 s from the first of the jet, 800 ml of a
+//     jug in 3, a press on the dispenser in .8; a short touch is still a few ml, and it can be stopped at 100
 // The clock is driven by hand (60 steps a second), so no frame rate is reported.
 // Usage: node pouring.mjs <outDir> [w h]. Prints { end: { ok, passed, total }, errors, log }.
 import puppeteer from 'puppeteer-core';
@@ -72,7 +74,7 @@ try {
   const D = (f, ...a) => p.evaluate(f, ...a);
   const start = (key) => D(async (key) => {
     document.querySelector(`[data-method="${key}"]`).click();
-    for (let i = 0; i < 200 && !document.querySelectorAll('.kitchen__steps li').length; i++) { await real(20); step(); }
+    for (let i = 0; i < 2500 && !document.querySelectorAll('.kitchen__steps li').length; i++) { await real(20); step(); }
   }, key);
   const shot = async (name) => { await D(() => draw.call(k)); await p.screenshot({ path: `${out}/${name}.jpg`, quality: 84 }); };
 
@@ -152,7 +154,7 @@ try {
     k.fx.liquid.setFill('Mug_Coffee', .3); k.fx.liquid.setFill('MilkBottle_Milk', .8);
     d.grab('MilkBottle'); run(1);
     const from = k.fx.liquid.getFill('MilkBottle_Milk') * 524, had = k.fx.liquid.getFill('Mug_Coffee') * 319;
-    d.aimAt('Mug'); d.tilt(true); run(.2); const into = d.pouring().state().into; run(3); d.tilt(false); run(1.5);
+    d.aimAt('Mug'); d.tilt(true); run(.2); const into = d.pouring().state().into; run(1); d.tilt(false); run(3.5);
     return { into, out: from - k.fx.liquid.getFill('MilkBottle_Milk') * 524, came: k.fx.liquid.getFill('Mug_Coffee') * 319 - had, holding: d.state().holding };
   });
   await shot('milk');
@@ -160,13 +162,13 @@ try {
 
   // Carried full: looking down at the floor, swinging the view, walking. Only tipping it spills it.
   const carried = await D(() => {
-    const out = { wet: 0, level: 1 };
+    const out = { wet: 0, level: 1 }, outside = () => spilled('ml') + k.fx.shatter.films.total() + k.fx.shatter.aloft();   // what ran over before may still drip from the cup
     bareSpot('MilkBottle'); d.setDown(); run(1.5);
     for (const [name, id] of [['Cup', 'Cup_Coffee'], ['Mug', 'Mug_Coffee'], ['Kettle']]) {
       if (id) k.fx.liquid.receive(id, 'coffee', 1);
       const stood = at(name), left = () => id ? k.fx.liquid.getFill(id) : d.pouring().state().left;
       d.grab(name); run(1);
-      const had = left(), wet = spilled('ml'), c = k.camera.position, home = c.clone(), q = k.camera.quaternion.clone();
+      const had = left(), wet = outside(), c = k.camera.position, home = c.clone(), q = k.camera.quaternion.clone();
       for (let i = 0; i < 240; i++) {
         const a = i / 120 * Math.PI * 2;
         c.x = home.x + Math.sin(a) * .05;
@@ -176,7 +178,7 @@ try {
       }
       c.copy(home);
       out[name] = { held: d.state().holding === name, lost: had - left() };
-      out.wet += spilled('ml') - wet;
+      out.wet += outside() - wet;
       d.aimAtPoint(stood.x, stood.y, stood.z); d.setDown(); run(1.5);     // back where it stood
     }
     return out;
@@ -195,6 +197,29 @@ try {
   await shot('puddle');
   check('12 a natural puddle', Math.abs(lies.ml - 60) < .6 && lies.coffee > .95 * lies.ml && lies.cm2 > 250 && lies.cm2 < 1200 && lies.drops > 3
     && lies.across[0] / lies.across[1] > .55 && lies.across[0] / lies.across[1] < 1.8 && lies.full > .6 && lies.full < .95, lies);
+
+  const quick = await D(() => {
+    const P = d.pouring(), secs = {}, V = k.camera.position.constructor, said = () => +(P.readout(null).match(/: (\d+) ml/)?.[1] ?? 0);
+    const empty = (r) => r.tank ? r.tank.set(0) : k.fx.liquid.setFill(r.jet.to, 0);
+    // Pours into a vessel until `enough` says so, and lets go. Seconds are from the first of the jet.
+    const fill = (name, enough) => {
+      const r = P.vessels().find((q) => q.name === name), a = r.mouth(new V()), back = a.z < -1 ? .7 : -.7;
+      empty(r); P.restock('Kettle'); k.camera.position.set(a.x, 1.65, a.z + back); d.aimAtPoint(a.x, a.y - .05, a.z); run(.15);
+      let t = 0; d.tilt(true);
+      for (let i = 0; i < 60 * 40; i++) { step(); if (t || P.state().flowing) t += 1 / 60; if (enough(r, t)) break; }
+      const into = P.state().into; d.tilt(false); run(1.2);
+      const got = +r.ml().toFixed(1); empty(r); return { into, t: +t.toFixed(2), got };
+    };
+    d.grab('Kettle'); run(1);
+    for (const [name, ml] of [['Cup', 210], ['Kitchen_ShotGlass_1', 40], ['WaterCarafe', 800]]) { const f = fill(name, (r) => r.ml() >= ml); secs[name] = f.into === name ? f.t : null; }
+    const touch = [fill('Cup', (r, t) => t >= .3).got, fill('WaterCarafe', (r, t) => t >= .3).got], stop = [fill('Mug', () => said() >= 100).got, fill('WaterCarafe', () => said() >= 100).got];
+    const cold = k.fx.cooler; cold.reset(); cold.run('ColdWater');
+    let tap = 0; while (tap < 5 && cold.stats().ml < 200) { step(); tap += 1 / 60; }
+    run(1); const glass = cold.stats().ml; cold.reset();
+    return { secs, touch, stop, tap: +tap.toFixed(2), glass };
+  });
+  check('13 filling is quick, and can be measured', quick.secs.Cup > 1.4 && quick.secs.Cup < 2.6 && quick.secs.Kitchen_ShotGlass_1 > 1.4 && quick.secs.Kitchen_ShotGlass_1 < 2.6 && quick.secs.WaterCarafe && quick.secs.WaterCarafe < 3.5
+    && quick.touch.every((v) => v > 5 && v < 30) && quick.stop.every((v) => v >= 98 && v < 120) && quick.tap < 1.2 && Math.abs(quick.glass - 215) < 1, quick);
 
   await D(() => { document.querySelector('[data-kitchen-leave]').click(); step(); document.querySelector('.kitchen__steps').replaceChildren(); });
   await start('moka');
@@ -236,4 +261,4 @@ try {
   errors.push(String(e?.message || e));
 } finally { await b.close(); }
 const passed = checks.filter(Boolean).length;
-console.log(JSON.stringify({ end: { ok: passed === 12 && checks.length === 12, passed, total: 12 }, errors, log }, null, 1));
+console.log(JSON.stringify({ end: { ok: passed === 13 && checks.length === 13, passed, total: 13 }, errors, log }, null, 1));

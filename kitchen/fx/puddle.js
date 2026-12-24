@@ -17,6 +17,17 @@ function noise(x,z){
   return (grain(i,j)*(1-u)+grain(i+1,j)*u)*(1-v)+(grain(i,j+1)*(1-u)+grain(i+1,j+1)*u)*v;
 }
 
+// Shared with film.js: the light a film loses to the coffee, milk and syrup in it. f: millimetres of
+// liquid, and of each of those.
+export const LIQUID_GLSL=`
+  const vec3 coffeeLoss=vec3(1.15,2.25,3.7),syrupLoss=vec3(.16,.62,2.);
+  // What the milk in it hides, and the colour it gives back (see blend.js).
+  vec4 milkiness(vec4 f){
+    vec3 a=(vec3(50.,96.,160.)*f.g+vec3(11.,40.,96.)*f.a)/max(f.r,.001);
+    vec3 k=a*vec3(.0028,.0048,.0075)/(f.b/max(f.r,.001)+.015);
+    return vec4(vec3(.92,.87,.77)*(1.+k-sqrt(k*k+2.*k)),1.-exp(-7.*f.b));
+  }
+`;
 // Shared by the two passes: how much coffee, milk and syrup there is under a pixel (in mm of
 // each) and where the film ends.
 const FILM=`
@@ -66,14 +77,7 @@ const FILM=`
     const float e=.0016;float h=bulge(w);
     return normalize(vec3(h-bulge(w+vec2(e,0.)),e,h-bulge(w+vec2(0.,e))));
   }
-  const vec3 coffeeLoss=vec3(1.15,2.25,3.7),syrupLoss=vec3(.16,.62,2.);
-  // What the milk in it hides, and the colour it gives back (see blend.js).
-  vec4 milkiness(vec4 f){
-    vec3 a=(vec3(50.,96.,160.)*f.g+vec3(11.,40.,96.)*f.a)/max(f.r,.001);
-    vec3 k=a*vec3(.0028,.0048,.0075)/(f.b/max(f.r,.001)+.015);
-    return vec4(vec3(.92,.87,.77)*(1.+k-sqrt(k*k+2.*k)),1.-exp(-7.*f.b));
-  }
-`;
+`+LIQUID_GLSL;
 const PLACE='varying vec3 vWet;\n#ifdef SPOT\n attribute vec4 spot; attribute vec3 turn; attribute vec4 mixture; varying vec4 vSpot; varying vec3 vTurn; varying vec3 vMix;\n#endif\n';
 const PLACED=`vWet=position;
   #ifdef SPOT
@@ -256,6 +260,7 @@ export function createPuddles({group,levels,environment,onEdge}){
           if(diff>.000004)give(g,j,diff*AREA*rate*share);
         }else if(k<4&&h>keep){
           const cx=(g.x0+nx+.5)*CELL,cz=(g.z0+nz+.5)*CELL,amount=(h-keep)*AREA*rate;
+          if(g.b.walled?.(AROUND[k][0],AROUND[k][1],cx,cz))continue;     // the tray of the dispenser stands in a recess
           const to=grids.find(o=>o!==g&&o.top<=g.top+.002&&within(o,cx,cz));
           if(!to)continue;
           const room=grids.at(-1).b;

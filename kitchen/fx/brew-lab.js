@@ -64,6 +64,11 @@ export function tank(p,r,h,M,{coffee=false,own=coffee?PURE.coffee:PURE.water,pro
       else swirl=Math.min(1,swirl+Math.min(1,stirIn(t.mix,t.ml,from,taken))*taken/(t.ml+taken)*5);
       t.ml=t.kept=t.ml+taken;draw();return taken;
     },
+    // As much again passes through it when it is full: what is in it blends with that, and that runs over.
+    rinse(ml,from){
+      if(t.ml<=0)return null;
+      swirl=Math.min(1,swirl+Math.min(1,stirIn(t.mix,t.ml,from,ml))*ml/t.ml*5);draw();return t.mix;
+    },
     tick(dt){
       if(t.ml<=.3)return;
       if(t.steep>t.mix.coffee){
@@ -74,6 +79,9 @@ export function tank(p,r,h,M,{coffee=false,own=coffee?PURE.coffee:PURE.water,pro
       swirl*=Math.exp(-dt*.62);clock+=dt;
       mat.uniforms.fxSwirl.value=swirl;mat.uniforms.fxClock.value=clock;
     },
+    // With ice in it (ice.js) a clear drink is drawn over the ice, or its depth would erase what is
+    // under the surface; a dark or milky one hides that.
+    iced(on){const clear=on&&t.mix.coffee+look.cloud<.3;body.renderOrder=clear?9:2;mat.depthWrite=!clear;},
     take(ml,recipe=false){t.ml=Math.max(0,t.ml-ml);if(recipe)t.kept=t.ml;draw();},
     level(){
       if(t.ml<=.3)return;
@@ -502,9 +510,9 @@ export function createLab(k,fx,M,cold,sound){
       // Before straining: the glass of ice comes round from the fridge to stand beside the kit,
       // the jar loses its lid and the strainer goes over the glass, the Kyoto flask slides out.
       const cup=cold.unit.cup,xyz=b.main.localToWorld(V(.207,0,0));
-      if(!a.glass)a.glass={from:cup.position.clone(),via:around(cup.position,xyz)};
+      if(!a.glass){fx.attach(cup);a.moving.add(cup);a.glass={from:cup.position.clone(),turn:cup.quaternion.clone(),via:around(cup.position,xyz)};}
       curve(cup.position,a.glass.from,a.glass.via[0],a.glass.via[1],xyz,smooth(u,0,.72));
-      cold.docked=false;
+      cup.quaternion.copy(a.glass.turn).slerp(still,smooth(u,0,.4));
       if(id==='cold'){
         const lid=piece('cap'),sieve=piece('strainer');
         if(lid.expect!==lid.rest)phase(a,'lid',smooth(u,.1,.56),fr=>glide(a,lid,lid.rest,fr,.08));
@@ -609,9 +617,10 @@ export function createLab(k,fx,M,cold,sound){
   });
   const glass=(gap,temp)=>({name:'IceGlass',body:cold.unit.cup,radius:.037,gap,depth:.11,jet:{at:cold.unit.lid,cold:true},
     ml:()=>cold.unit.stats().ml,mouth:out=>cold.unit.cup.localToWorld(out.set(0,.126,0)),
-    add:(ml,kind,mix)=>cold.unit.add(ml,kind,temp,mix)});
+    add:(ml,kind,mix)=>cold.unit.add(ml,kind,kind==='water'?4:temp,mix),rinse:cold.unit.rinse});
   const anyGlass=glass(.06,8);
   // A step the player does by pouring: from what, into what, how much. Null for the others.
+  // `secs`: only for what is poured with more care than the pace of pouring.js.
   function pour(name){
     if(!cur)return null;
     const kit=cur,done=kit.pours.get(name);if(done)return done;
@@ -624,9 +633,9 @@ export function createLab(k,fx,M,cold,sound){
         // The grounds are waiting there: the water turns to coffee under the jet.
         add(ml){if(grounds)t.steep=.97;return t.add(ml,PURE.water);}};
       s={source:name==='chilled'?'IceGlass':'Kettle',target:'BrewStation',into:kit.waterIn,label,
-        goal:name==='bloom'?Math.round(W*.04)*5:W,visual:id==='nel'?.6:1,secs:id==='nel'&&name==='thread'?6.5:5};
+        goal:name==='bloom'?Math.round(W*.04)*5:W,visual:id==='nel'?.6:1,secs:id==='nel'&&name==='thread'?2.9:undefined};
     }else if(name==='serve')s={source:kit.pieces.find(p=>p.key==='pot').name,target:kit.cupIn.name,into:kit.cupIn,
-      label:id==='turkish'?'Demitasse':'Enamel mug',goal:SERVE[id],secs:id==='cowboy'?6:5};
+      label:id==='turkish'?'Demitasse':'Enamel mug',goal:SERVE[id],secs:id==='cowboy'?2.6:undefined};
     else if(name==='strain')s={source:kit.pieces.find(p=>p.key===(id==='kyoto'?'collector':'pot')).name,target:'IceGlass',
       into:glass(id==='cold'?.112:.08,id==='cold'?4:16),over:id==='cold'?[b.strainer]:[],label:'Glass of ice',goal:SERVE[id]};
     if(!s)return null;

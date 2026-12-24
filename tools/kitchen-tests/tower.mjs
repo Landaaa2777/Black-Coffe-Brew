@@ -159,14 +159,22 @@ check('the guard walks, leans back and charges', ['walk', 'windup', 'charge'].ev
 check('the floor ends in a mess: things down, coffee and paper on the carpet', fight.stats.knocked > 3 && fight.stats.sheets > 0, JSON.stringify(fight.stats));
 await wait(300);
 await p.screenshot({ path: `${outDir}/tower-floor5-after.png` });
-check('a guard down always leaves an espresso', await tower((d) => {
-  const at = d.enemies().findIndex((e) => e.kind === 'guard');
-  const g = d.enemies()[at];
+// The corporates go first, with the cups they may leave and what they had in the air: next to the
+// guard, two of their punches would take away what his espresso gives.
+const cup = await tower((d) => {
+  const guard = () => d.enemies().findIndex((e) => e.kind === 'guard');
+  const left = d.enemies().filter((e) => e.kind !== 'guard');
+  for (let k; (k = d.enemies().findIndex((e) => e.kind !== 'guard')) >= 0;) d.hit(k, 1e9);
+  for (const e of left) for (let n = 0; n < 6; n++) { d.heal(); d.hurt(1); d.move(e.x, e.z); d.step(1 / 60); }
+  for (let k = 0; k < 300 && d.shots(); k++) { d.heal(); d.step(1 / 60); }
+  const g = d.enemies()[guard()];
   d.heal(); d.hurt(30);
-  d.hit(at, 1e9);
+  const before = d.player().hp;
+  d.hit(guard(), 1e9);
   d.move(g.x, g.z); d.step(0.1);
-  return d.player().hp;
-}) > 70);
+  return { alone: d.enemies().length === 0 && !d.shots(), before, after: d.player().hp };
+});
+check('a guard down always leaves an espresso', cup.alone && cup.before === 70 && cup.after === 95, JSON.stringify(cup));
 await openTower(save(8));
 await tower((d) => d.start());
 const ninth = await tower((d) => ({ guards: d.enemies().filter((e) => e.kind === 'guard').length, all: d.enemies().length, lit: d.lights().reduce((n, r) => n + r.lit, 0) }));

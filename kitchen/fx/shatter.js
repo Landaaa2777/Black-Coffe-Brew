@@ -202,7 +202,9 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
   function shatter(hit) {
     const {object,name,point,speed,material}=hit;
     if(!object || !point)return;
-    const shell={...hit,point:point.clone(),physics:hit.physics??physics};
+    // Paper that has burnt away: only what was in it is left.
+    if(material==='paper'){spill.release(hit);return;}
+    const shell={...hit,point:point.clone(),physics:hit.physics??physics,stain:shatter.stain?.(object)};
     if(clipped||pending.length)pending.push(shell);
     else { fracture.breakShell(shell);clipped=true; }
     spill.release(hit);powder.shatter(hit);
@@ -317,7 +319,8 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
     else spill.tip(name,dt,velocity);
   };
   shatter.stream=spill.stream;
-  shatter.puddles=spill.puddles;
+  shatter.films=spill.films;           // what runs over the rim of a full vessel (film.js)
+  shatter.puddles=spill.puddles;shatter.aloft=spill.aloft;
   // Spilled alcohol and the drops in the air: fire.js burns them.
   shatter.alcohol=spill.alcohol;shatter.drops=spill.drops;
   shatter.setVessels=spill.setVessels;
