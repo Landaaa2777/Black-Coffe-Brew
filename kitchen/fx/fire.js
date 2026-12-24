@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import {createBurn,WOOD,METAL,GLASS} from './burn.js';
+import {createBurn,WOOD,METAL,GLASS,PAPER} from './burn.js';
 import {createFlames} from './flames.js';
 import {SIMS} from './firesim.js';
 import {createWind} from './wind.js';
 import {buildTorch,AIM} from './torch.js';
+import {createSight} from './sight.js';
 import {splashes} from './spill.js';
 import {PURE} from './blend.js';
 
@@ -39,16 +40,18 @@ export function createFire(k,{lab,M,sound,onLit}){
     phys=physics;
     const bodies=new Map((phys?.bodies()??[]).map(e=>[e.node,e]));
     burn.prepare(o=>{
-      let inFx=false,scenery=false;
+      let inFx=false;
       for(let n=o;n;n=n.parent){
         if(bodies.has(n))return bodies.get(n);
-        if(n===k.nodes.Chiller||n.name==='Cafe_Stations')return scenery?undefined:null;
-        if(/^Station_/.test(n.name))scenery=true;
+        // The stations of the café are scenery, but a flame marks them too (not the coffee that fills them).
+        if(/^Station_/.test(n.name))return o.userData.full?undefined:{name:n.name,node:n};
+        if(n===k.nodes.Chiller||n.name==='Cafe_Stations')return null;
         if(n===effects)inFx=true;
       }
       return inFx?undefined:null;
     });
-    burn.locate();
+    burn.locate();sight.prepare();
+    if(k.fx.shatter)k.fx.shatter.stain=burn.stain;
   }
 
   /* ---- The size of a flame ------------------------------------------------------ */
@@ -75,7 +78,7 @@ export function createFire(k,{lab,M,sound,onLit}){
         if(g.state[s]!==1)continue;
         const i=s*3,x=g.pos[i],y=g.pos[i+1],z=g.pos[i+2],fuel=g.fuel[s],vigour=Math.min(1,.25+(1-fuel)*7)*Math.min(1,fuel*3.2);
         const key=g.id*1e7+((Math.floor(x/size)+64)*216+(Math.floor(y/size)+20))*216+Math.floor(z/size)+64;
-        cells.grid.push(g);cells.s.push(s);cells.fire[cells.s.length-1]=take(g,key,x,y,z,g.normal[i],g.normal[i+1],g.normal[i+2],RELEASE*g.area*vigour,g.area,0);
+        cells.grid.push(g);cells.s.push(s);cells.fire[cells.s.length-1]=take(g,key,x,y,z,g.normal[i],g.normal[i+1],g.normal[i+2],RELEASE*g.area*vigour*(g.kind[s]===PAPER?.3:1),g.area,0);
       }
     }
     const area=k.fx.shatter?.alcohol?.area??0;
@@ -355,7 +358,8 @@ export function createFire(k,{lab,M,sound,onLit}){
   }
 
   /* ---- The torch ------------------------------------------------------------------- */
-  const jet={on:false,power:0,at:V(),dir:V(1,0,0),hit:null,normal:V(0,1,0),far:9,entry:null,ready:0};
+  const sight=createSight(burn);
+  const jet={want:null,on:false,power:0,at:V(),dir:V(1,0,0),hit:null,normal:V(0,1,0),far:9,entry:null,ready:0};
   function stepTorch(dt,tick){
     const e=phys?.entry('Torch');
     jet.power+=((jet.on?1:0)-jet.power)*(1-Math.exp(-dt*(jet.on?14:24)));
@@ -365,7 +369,9 @@ export function createFire(k,{lab,M,sound,onLit}){
     jet.dir.set(1,0,0).transformDirection(torch.muzzle.matrixWorld);
     // The pressure keeps the jet straight for a hand's breadth; a strong gust still bends it a little.
     wind.at(jet.at,air);jet.dir.addScaledVector(air,.02).normalize();
-    const hit=phys?.ray(jet.at,jet.dir,.4,'Torch');
+    // Something beside the torch may keep the hand from getting there: the flame still goes to what is aimed at.
+    if(jet.want){tmp.subVectors(jet.want,jet.at);const d=tmp.length();if(d>.02&&d<.3&&tmp.divideScalar(d).dot(jet.dir)>.8)jet.dir.copy(tmp);}
+    const hit=sight.ray(jet.at,jet.dir,.4,'Torch');
     jet.hit=hit?V().copy(hit.point):null;jet.far=hit?hit.distance:9;jet.entry=hit?.entry??null;if(hit)jet.normal.copy(hit.normal);
     const flick=.94+.1*noise(clock*31,2);
     flames.showJet(true,jet.at,jet.dir,jet.power*flick,jet.far<.19?jet.hit:null,jet.normal);
@@ -375,10 +381,10 @@ export function createFire(k,{lab,M,sound,onLit}){
     const near=(x,y,z,r)=>{p.set(x,y,z).sub(jet.at);const s=clamp(p.dot(jet.dir),0,Math.min(jet.far+.02,TORCH.reach));return p.addScaledVector(jet.dir,-s).length()<r;};
     if(w&&w.tank.ml>.1&&!phys?.entry(LAMP)?.broken&&!w.flame.visible){w.flame.getWorldPosition(q);if(near(q.x,q.y,q.z,.022))w.flame.visible=true;}
     for(const c of pools)if(!c.lit&&c.share>BURNS&&near(c.x,c.y,c.z,.03))alcohol().light(c);
-    if(jet.far<TORCH.reach+.04)blast(jet.hit,jet.far);
+    if(jet.far<TORCH.reach+.07)blast(jet.hit,jet.far);
   }
   function blast(at,far){
-    const strong=TORCH.peak*jet.power*(1-step(far,.115,TORCH.reach+.03)),wide=.055;
+    const strong=TORCH.peak*jet.power*(1-step(far,.14,TORCH.reach+.08)),wide=.055;
     burn.near(at,wide+.02,g=>{
       if(g.name==='Torch')return;
       burn.local(g,at,q);const x=q.x,y=q.y,z=q.z,core=Math.max(.0195,g.cell*.85),reach=Math.max(wide,g.cell*1.6);
@@ -386,22 +392,44 @@ export function createFire(k,{lab,M,sound,onLit}){
       burn.within(g,x-reach,y-reach,z-reach,x+reach,y+reach,z+reach,s=>{
         const i=s*3,d2=(g.pos[i]-x)**2+(g.pos[i+1]-y)**2+(g.pos[i+2]-z)**2;if(d2>reach*reach)return;
         if(d2<close){close=d2;first=s;}
-        // So hot a flame warms only the outer half millimetre of wood before it burns.
-        const wood=g.kind[s]===WOOD?1.9:1;
+        // Wood is black before it burns, and once it is black it takes the heat faster.
+        const wood=g.kind[s]!==WOOD?1:g.soot[s]>.8?2.1:.42;
         burn.heat(g,s,wood*(strong*Math.exp(-d2/(core*core))+2.2e4*strong/TORCH.peak),3.8e5*wood);
       });
+      stain(g,x,y,z,Math.sqrt(strong/TORCH.peak));
       if(first<0)return;
       if(g.kind[first]===WOOD&&g.T[first]>300&&Math.random()<.75){const n=1+Math.floor(Math.random()*3);for(let i=0;i<n;i++)spark(at,.7+Math.random(),1.3,jet.normal);}
     });
   }
 
+  // The black mark the flame leaves, whatever it touches: only where it has been held for a second
+  // (`HOLD`), then darker little by little, wider, and up the wall, the way the hot gas goes. A flame
+  // that just goes by leaves nothing. It does not reach the far side of a glass.
+  const upward=V(),along=V(),HOLD=1,PACE=.42;
+  function stain(g,x,y,z,strong){
+    upward.set(0,1,0);along.copy(jet.dir);if(g.node){upward.transformDirection(g.from.value);along.transformDirection(g.from.value);}
+    const r=Math.max(.15,g.cell*2),deep=Math.max(.028,g.cell*1.5);
+    // How long each cell has been under the flame, and when it last was: away from it, it forgets.
+    const held=g.held??=new Float32Array(g.n),last=g.heldAt??=new Float32Array(g.n);
+    burn.within(g,x-r,y-r,z-r,x+r,y+r,z+r,s=>{
+      const i=s*3,dx=g.pos[i]-x,dy=g.pos[i+1]-y,dz=g.pos[i+2]-z;
+      const h=dx*upward.x+dy*upward.y+dz*upward.z,through=Math.max(0,dx*along.x+dy*along.y+dz*along.z-Math.hypot(dx,dy,dz)*.8);
+      // Where the cells are big, the one that is hit gets as much as a small one would.
+      const d2=Math.max(0,Math.sqrt(Math.max(0,dx*dx+dy*dy+dz*dz-(h>0?h*h*.62:0)))-g.cell*.42)**2;
+      const q=(1.9*Math.exp(-d2/(.034*.034))+.42*Math.exp(-d2/(.066*.066)))*Math.exp(-through/deep*2);
+      if(q<=.02)return;
+      held[s]=Math.max(0,held[s]-Math.max(0,clock-last[s]-TICK*1.5))+TICK*Math.min(1,q/.8);last[s]=clock;
+      if(held[s]>HOLD)burn.soil(g,s,TICK*strong*q*PACE);
+    });
+  }
+
   /* ---- Glass that cracks ------------------------------------------------------------- */
   // A pane heated in one spot swells there while the rest is cold, until it splits. What is full
-  // of water stays cool for much longer. China stands more.
+  // of water stays cool for longer. Only glass does it: china is just blackened.
   function crack(){
     for(const g of burn.grids){
-      const e=g.owner;if(!e||e.broken||!e.mat.breaks||g.worst<0)continue;
-      const limit=(g.limit??=(g.kind[g.worst]===GLASS?205+70*Math.random():330+110*Math.random()));
+      const e=g.owner;if(!e||e.broken||g.worst<0||(e.matName!=='glass'&&!(e.name==='Grinder'&&k.nodes.Kitchen_Grinder_HopperGlass?.visible)))continue;
+      const limit=(g.limit??=205+70*Math.random());
       if(g.peak<limit)continue;
       burn.world(g,g.worst,p);
       log.cracked.push(e.name);
@@ -411,8 +439,8 @@ export function createFire(k,{lab,M,sound,onLit}){
   }
   function cooling(){
     for(const g of burn.grids){
-      if(!g.hot.length||!g.owner||!g.owner.mat.breaks)continue;
-      g.cools=(ml?.(g.name)??0)>18?1500:0;
+      if(!g.hot.length||!g.owner?.mat?.breaks)continue;
+      g.cools=(ml?.(g.name)??0)>18?550:0;
     }
   }
   let ml=null;
@@ -527,7 +555,12 @@ export function createFire(k,{lab,M,sound,onLit}){
   }
 
   /* ---- Every frame ------------------------------------------------------------------------------ */
-  const events={lit(){log.lit++;burnt=true;if(clock-(events.last??-9)>.5){events.last=clock;sound?.whoosh?.();if(clock-(events.told??-99)>25){events.told=clock;onLit?.();}}}};
+  // Paper that has burnt away leaves a black mark where it lay.
+  const events={gone(g){
+    p.copy(g.at);
+    burn.near(p,.12,o=>{if(o===g)return;burn.local(o,p,q);const {x,y,z}=q;burn.within(o,x-.11,y-.11,z-.11,x+.11,y+.11,z+.11,s=>{const i=s*3,d=Math.hypot(o.pos[i]-x,o.pos[i+1]-y,o.pos[i+2]-z);if(d<.11)burn.soil(o,s,.5*(1-d/.11));});});
+    phys.burnUp(g.name);
+  },lit(){log.lit++;burnt=true;if(clock-(events.last??-9)>.5){events.last=clock;sound?.whoosh?.();if(clock-(events.told??-99)>25){events.told=clock;onLit?.();}}}};
   const lean=(g,out)=>{
     burn.world(g,g.hot[0],p);wind.at(p,air);out.set(air.x*.55,1,air.z*.55).normalize();
     if(g.node)out.applyQuaternion(g.node.getWorldQuaternion(inv).invert());
@@ -591,7 +624,7 @@ export function createFire(k,{lab,M,sound,onLit}){
   // The same fire goes on when the recipe changes; only the torch lets go.
   const reset=()=>{jet.on=false;};
   // A new piece in the place of a broken one: clean and cold.
-  const renew=name=>{const g=burn.grid(name);if(g)burn.renew(g);};
+  const renew=name=>{const g=burn.grid(name==='Grinder_Hopper'?'Grinder':name);if(g)burn.renew(g,name==='Grinder_Hopper'?GLASS:0);};
   // The foot of the flame that someone looks at, within reach: where the water is thrown.
   function aimed(eye,view){
     let best=null,near=.17;
@@ -606,17 +639,19 @@ export function createFire(k,{lab,M,sound,onLit}){
     get lit(){return lamp.lit;},
     fire(on){if(on&&!jet.on)sound?.torch?.(true);if(!on&&jet.on)sound?.torch?.(false);jet.on=!!on;},
     get firing(){return jet.on;},
+    sight:(from,dir,length)=>sight.ray(from,dir,length,'Torch'),
+    aim(p){jet.want=p?(jet.want??V()).copy(p):null;},
     jet:()=>({on:jet.on,power:jet.power,at:jet.at.clone(),dir:jet.dir.clone(),hit:jet.hit?.clone()??null,far:jet.far,entry:jet.entry?.name??null}),
     wet,
     // Sets a thing alight at a point of the world: for the tests.
-    light(at,r=.04){burnt=true;let n=0;burn.locate();burn.near(at,r,g=>{burn.local(g,at,q);const x=q.x,y=q.y,z=q.z;burn.within(g,x-r,y-r,z-r,x+r,y+r,z+r,s=>{if(g.kind[s]!==WOOD||g.fuel[s]<.1)return;g.T[s]=480;g.state[s]=1;n++;burn.wake(g,s);});});return n;},
+    light(at,r=.04){burnt=true;let n=0;burn.locate();burn.near(at,r,g=>{burn.local(g,at,q);const x=q.x,y=q.y,z=q.z;burn.within(g,x-r,y-r,z-r,x+r,y+r,z+r,s=>{if((g.kind[s]!==WOOD&&g.kind[s]!==PAPER)||g.fuel[s]<.1)return;g.T[s]=480;g.state[s]=1;n++;burn.wake(g,s);});});return n;},
     list:()=>drawn.map(f=>({x:f.x,y:f.y,z:f.z,tall:f.tall,wide:f.wide,power:f.power,clean:f.clean,seed:f.seed})),sim,
     stats:()=>({...burn.stats(),flames:fires.size,drawn:drawn.length,pools:pools.length,poolLit:pools.filter(c=>c.lit).length,alcohol:pools.reduce((t,c)=>t+c.ml,0),beads:beads.length,flash:flashes.length,
       sparks:sparks.length,smoke:puffs.length,kw:api.power,...log,lamp:{lit:lamp.lit,lean:lamp.lean.toArray(),tall:lamp.tall,at:lamp.at.toArray()},
       lights:burn.lights.at.value.map(l=>+l.w.toFixed(3))}),
     // How a body is: the share of its wood that is charred, and how black its metal is.
-    state(name){const g=burn.grid(name??'');if(!g)return null;const r={wood:0,charred:0,burning:g.burning,metal:0,soot:0,peak:0,hottest:0};
-      for(let s=0;s<g.n;s++){r.soot+=g.soot[s];r.hottest=Math.max(r.hottest,g.T[s]);if(g.kind[s]===WOOD){r.wood++;if(g.char[s]>.55)r.charred++;}else if(g.kind[s]===METAL){r.metal++;r.peak=Math.max(r.peak,g.char[s]*1200);}}
+    state(name){const g=burn.grid(name??'');if(!g)return null;const r={wood:0,charred:0,burning:g.burning,metal:0,soot:0,black:0,peak:0,hottest:0};
+      for(let s=0;s<g.n;s++){r.soot+=g.soot[s];if(g.soot[s]>.6)r.black++;r.hottest=Math.max(r.hottest,g.T[s]);if(g.kind[s]===WOOD){r.wood++;if(g.char[s]>.55)r.charred++;}else if(g.kind[s]===METAL){r.metal++;r.peak=Math.max(r.peak,g.char[s]*1200);}}
       r.soot/=g.n||1;return r;}};
   return api;
 }

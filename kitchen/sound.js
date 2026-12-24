@@ -224,6 +224,12 @@ export function createSound() {
     shatter(material = 'ceramic') {
       play(material === 'glass' ? 'shatter_glass' : 'shatter_ceramic', { gain: 0.85, rate: rand(0.94, 1.06), late: 0.2 });
     },
+    // An ice cube that knocks against something, or breaks: the ring of glass, higher and shorter.
+    ice(strength = .5, broken = false) {
+      const s = Math.max(0, Math.min(1, strength));
+      if (broken) play('shatter_glass', { gain: .2 + .3 * s, rate: rand(1.5, 1.85), duration: .42, fadeOut: .2, late: .12 });
+      play('place_glass', { gain: .06 + .34 * s, rate: rand(1.45, 1.8), duration: .16, fadeOut: .08, late: .1 });
+    },
     drop() { play('drop', { gain: rand(0.22, 0.34), rate: rand(0.85, 1.2), late: 0.15 }); },
     // Beans tipped into the hopper or the cup: a stretch of a real pour of beans.
     beans(secs = 1.2) {

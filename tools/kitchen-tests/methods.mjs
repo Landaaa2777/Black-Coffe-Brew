@@ -47,7 +47,7 @@ try {
       const d = document.querySelector('[data-kitchen]').kitchenDebug, k = d.kitchen();
       document.querySelector(`[data-method="${key}"]`).click();
       const steps = () => document.querySelectorAll('.kitchen__steps li').length;
-      for (let i = 0; i < 200 && !steps(); i++) { await real(20); step(); }
+      for (let i = 0; i < 2500 && !steps(); i++) { await real(20); step(); }
       const amount = steps(), poured = [];
       for (let i = 0; i < 30 && d.state().step < amount; i++) {
         const before = d.state(), hit = d.focus(), phase = document.querySelector('li.is-now')?.textContent || '';

@@ -102,6 +102,7 @@ const SHELLS = {
   WaterCarafe:[0,7,56,145,56,188,44,216,47], MilkBottle:[0,6,39,118,39,165,22,200,22],
   SyrupVanilla:[0,6,36,135,36,175,15,205,16], SyrupCaramel:[0,6,36,135,36,175,15,205,16],
   Kitchen_CinnamonJar:[0,5,38,124,38], Kitchen_BrownSugarJar:[0,5,40,112,40],
+  IceGlass:[0,8,39,126,41],
 };
 const UP = new THREE.Vector3(0,1,0), DOWN = new THREE.Vector3(0,-1,0);
 const IDENTITY = new THREE.Quaternion();
@@ -123,8 +124,9 @@ export const PROP_NAMES = Object.keys(PROP_MATERIAL);
 const isShadowMesh = (o) => /shadow/i.test(o.name) || o.name.startsWith('FX_');
 
 // extra: more tools built in JavaScript (the brewing kits of brew-lab.js), each
-// { name, mat, mass, push, lay } with mat a key of MATERIALS and mass in kg. lay: it is
-// set down flat (a spoon), not in the pose it has in the kit.
+// { name, mat, mass, push, lay, load } with mat a key of MATERIALS and mass in kg. lay: it is
+// set down flat (a spoon), not in the pose it has in the kit. load(): kg of what it holds,
+// with its middle `rise` metres above the base.
 export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, extra = [] } = {}) {
   const EXTRA = new Map(extra.filter((s) => MATERIALS[s.mat]).map((s) => [s.name, s]));
   const { default: RAPIER } = await import('@dimforge/rapier3d-compat');
@@ -177,7 +179,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
   }
   k.scene.traverse((o) => {
     if (!o.isMesh || !o.geometry?.attributes?.position || isShadowMesh(o)) return;
-    if (!o.layers.isEnabled(0) || underDynamic(o)) return;      // render.js keeps moving parts off layer 0
+    if (!o.layers.isEnabled(0) || underDynamic(o) || o.userData.backdrop) return;      // render.js keeps moving parts off layer 0
     if (o.name === 'Kitchen_WindowLightPlane') return;
     const g = o.geometry, pos = g.attributes.position;
     const verts = new Float32Array(pos.count * 3);
@@ -216,10 +218,25 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
   }
 
   if(k.nodes.Chiller){
-    const p=k.nodes.Chiller.getWorldPosition(new THREE.Vector3());
-    const fridge=world.createCollider(RAPIER.ColliderDesc.cuboid(.312,.995,.385)
-      .setTranslation(p.x,.995,p.z).setFriction(.47).setRestitution(.09),fixedBody);
-    byCollider.set(fridge.handle,'static');
+    // Its bay is open: a glass stands on the tray, under the nozzle (fx/cooler.js). In the frame of
+    // the refrigerator, in mm: the middle of each block and its size.
+    const node=k.nodes.Chiller,turn=node.getWorldQuaternion(new THREE.Quaternion()),p=new THREE.Vector3();
+    for(const [x,y,z,w,h,d] of [
+      [0,995,-37.5,770,1990,527],            // what stands behind
+      [0,307.5,250,766,615,154],             // the drawer
+      [-192,779,255,377,305,122],[-192,1744,255,377,493,122],      // under the bay, and over it
+      [-350,1215,255,62,590,122],[-35,1215,255,62,590,122],        // its two sides
+      [-192,1395,285,271,192,132],           // the head, with the keys
+      [-192,939.5,310,266,29,195],           // the tray
+      [189,1305,270,377,1360,112],[31,1326,350,27,765,44],         // the door and its handle
+    ]){
+      p.set(x/1000,y/1000,z/1000);node.localToWorld(p);
+      const c=world.createCollider(RAPIER.ColliderDesc.cuboid(w/2000,h/2000,d/2000).setTranslation(p.x,p.y,p.z).setRotation(turn)
+        .setFriction(.47).setRestitution(.09),fixedBody);
+      byCollider.set(c.handle,'static');
+    }
+    const lo=node.localToWorld(new THREE.Vector3(-.325,.954,.2125)),hi=node.localToWorld(new THREE.Vector3(-.059,.954,.4075));
+    tops.push({x0:Math.min(lo.x,hi.x),x1:Math.max(lo.x,hi.x),z0:Math.min(lo.z,hi.z),z1:Math.max(lo.z,hi.z),y:lo.y});
   }
   world.step();                       // builds the query structures for the rays below
 
@@ -464,13 +481,13 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
   function updateMass(e){
     const fill=FILL_MASS[e.name], level=fill?k.fx.liquid.getFill(fill[0]):0;
     const liquid=fill?level*fill[1]:0;
-    const coffee=e.name in coffeeBins?k.fx.grind.coffeeKg(e.name):0;
+    const coffee=e.name in coffeeBins?k.fx.grind.coffeeKg(e.name):EXTRA.get(e.name)?.load?.()??0;
     const kg=liquid+coffee;
     if(Math.abs(e.load-kg)<.00001)return;
     e.load=kg;
     e.mass=e.dry+kg;
     const h=fill?level*fill[3]:.05;
-    const y=kg>0?((fill?liquid*(fill[2]+h*.5):0)+coffee*(coffeeBins[e.name]||0))/kg:0;
+    const y=kg>0?((fill?liquid*(fill[2]+h*.5):0)+coffee*(coffeeBins[e.name]||EXTRA.get(e.name)?.rise||0))/kg:0;
     const radius=fill?Math.sqrt(fill[1]/(1000*Math.PI*fill[3])):.04;
     const side=kg*(3*radius*radius+h*h)/12;
     e.body.setAdditionalMassProperties(kg,{x:0,y,z:0},{x:side+e.stout.x,y:kg*radius*radius*.5+e.stout.y,z:side+e.stout.z},IDENTITY,false);
@@ -567,9 +584,14 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
     if(!ignore.size)return;
     for(const o of entries.values())ignore.delete(pairKey(e.collider.handle,o.collider.handle));
   }
+  const spared=new Map();             // collider of an ice cube -> the vessel it has just come out of
   const hooks = {
     filterContactPair(c1, c2) {
       const a=byCollider.get(c1), b=byCollider.get(c2);
+      if(spared.size){
+        const s=spared.get(c1)??spared.get(c2);
+        if(s&&(s.from===a||s.from===b))return s.until>tick?null:RAPIER.SolverFlags.COMPUTE_IMPULSE;
+      }
       return ignored(a,b) || attached(a,b)
         ? null : RAPIER.SolverFlags.COMPUTE_IMPULSE;
     },
@@ -958,6 +980,16 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
     e.heldTick = tick + 1;
     return true;
   }
+  // While it is lit the torch goes where it is aimed and pushes nothing: the solids of the vessels
+  // are coarser than what is seen, and it got stuck in the air in front of them.
+  function ghost(name,on){
+    const e=entries.get(name);if(!e||!!e.ghost===on)return;
+    if(!on&&e.mode==='hand'){
+      e.node.getWorldPosition(cp);e.node.getWorldQuaternion(cq);
+      if(!clearAt(e,cp,cq,obstacles(e)))return;        // still among them: solid again when it is out
+    }
+    e.ghost=on;for(const p of e.parts)p.collider.setCollisionGroups(on?0:0xffffffff);
+  }
   function leaveHand(e) {
     e.mode = 'follow'; e.hand = null;
     e.body.setGravityScale(1, false);
@@ -1224,6 +1256,82 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
       },dispose(){frags.delete(rec);pinned.delete(rec);world.removeRigidBody(body);}};
     },
   };
+  /* ---- Loose ice (fx/ice.js) ------------------------------------------------------ */
+  // A cube, or a piece of a broken one: a small slippery body that runs into the kitchen and what
+  // stands in it. `points`: the corners of a piece one metre wide; without them it is a cube with
+  // round edges. `from`: the vessel it falls out of, which it does not touch at first.
+  // Never put one to sleep by hand: body.sleep() only flags it, and while a neighbour still moves the
+  // engine goes on pulling it down and no longer holds it up. In a heap the quiet cubes sank through
+  // the floor, level() pulled them out by up to 3 cm, and so on for ever: it trembled. The engine puts
+  // a heap to sleep as one, when all of it has stopped.
+  const LAG = .0006;                  // metres a cube melts before its body follows
+  function ice({ position, quaternion, side, velocity, spin, points = null, from = null }) {
+    const sized = (w) => points ? new Float32Array(points.map((x) => x * w)) : null;
+    const shaped = (w) => points ? RAPIER.ColliderDesc.convexHull(sized(w)) ?? RAPIER.ColliderDesc.ball(w * .2) : RAPIER.ColliderDesc.roundCuboid(w * .39, w * .39, w * .39, w * .1);
+    const corners = (w) => { if (points) return sized(w); const h = w * .47, out = []; for (const x of [-h, h]) for (const y of [-h, h]) for (const z of [-h, h]) out.push(x, y, z); return new Float32Array(out); };
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(position.x, position.y, position.z).setRotation(quaternion)
+      .setLinvel(velocity.x, velocity.y, velocity.z).setAngvel(spin).setLinearDamping(.3).setAngularDamping(.9).setCcdEnabled(true).setAdditionalSolverIterations(points ? 0 : 4));
+    let collider = null, width = side, built = 0;
+    const rec = { body, t: new THREE.Vector3(), r: new THREE.Quaternion(), ok: false, skin: null, radius: 0, comY: position.y, pinned: false,
+      ice: true, before: new THREE.Vector3(), blow: 0 };
+    function build(w) {
+      if (collider) { spared.delete(collider.handle); world.removeCollider(collider, true); }
+      width = built = w; rec.skin = corners(w); rec.radius = w * .87;
+      collider = world.createCollider(shaped(w).setDensity(points ? 917 : 860).setFriction(.13).setRestitution(.2).setCollisionGroups(points ? 0x00080001 : 0x00040005)
+        .setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS), body);
+    }
+    // It is drawn lower than its body by what has melted since that was made: it lies on what it lay on.
+    function sunk(q) {
+      if (built === width) return 0;
+      let low = 0;
+      for (let i = 0; i < rec.skin.length; i += 3) low = Math.min(low, v.fromArray(rec.skin, i).applyQuaternion(q).y);
+      return -low * (1 - width / built);
+    }
+    // It is `w` wide now. A new body wakes the whole heap and nudges it, so it is made only now and
+    // then, and those the first one wakes take their turn with it; a piece, which holds up no other
+    // ice, waits until something wakes it.
+    function melt(w) {
+      width = w;
+      const quiet = body.isSleeping();
+      if (points ? quiet || built - w < built * .07 : built - w < (quiet ? LAG : LAG / 3)) return;
+      const t = body.translation(), down = sunk(nowR.copy(body.rotation()));
+      body.setTranslation({ x: t.x, y: t.y - down, z: t.z }, true); rec.t.y -= down; rec.comY -= down;
+      build(w);
+    }
+    build(side);
+    if (from && entries.has(from)) spared.set(collider.handle, { from: entries.get(from), until: tick + 14 });
+    frags.add(rec);
+    return { body,
+      get still() { const v = body.linvel(); return v.x * v.x + v.y * v.y + v.z * v.z < 1e-4; },
+      melt,
+      // Where it is now, between the last two steps. Returns the speed of the hardest blow since it was asked, in m/s.
+      read(pos, quat) {
+        const t = body.translation(), r = body.rotation();
+        pos.set(t.x, t.y, t.z); quat.set(r.x, r.y, r.z, r.w);
+        if (body.isSleeping()) rec.ok = false;
+        if (rec.ok) { pos.lerpVectors(rec.t, pos, alpha); quat.slerpQuaternions(rec.r, nowR.copy(quat), alpha); }
+        pos.y -= sunk(quat);
+        if (t.y < room.min.y - .03 || t.x < room.min.x || t.x > room.max.x || t.z < room.min.z || t.z > room.max.z) {
+          body.setTranslation({ x: THREE.MathUtils.clamp(t.x, room.min.x + .05, room.max.x - .05), y: Math.max(t.y, room.min.y + .03), z: THREE.MathUtils.clamp(t.z, room.min.z + .05, room.max.z - .05) }, true);
+          body.setLinvel(STOP, true); rec.comY = room.min.y + .03;
+        }
+        const blow = rec.blow; rec.blow = 0; return blow;
+      },
+      velocity: (out) => out.copy(body.linvel()), spin: (out) => out.copy(body.angvel()),
+      dispose() { spared.delete(collider.handle); frags.delete(rec); world.removeRigidBody(body); } };
+  }
+  // The inside of a vessel of the counter: its floor and its radius at each height, metres.
+  function hollow(name) {
+    const profile = SHELLS[familyOf(name)];
+    if (!profile || !entries.has(name)) return null;
+    const [bottom, floor, r, ...levels] = profile, rows = [[bottom + floor, r]];
+    for (let i = 0; i < levels.length; i += 2) rows.push([levels[i], levels[i + 1]]);
+    return { base: (bottom + floor) / 1000, radius(y) {
+      let i = 1; while (i < rows.length - 1 && rows[i][0] < y * 1000) i++;
+      const [y0, r0] = rows[i - 1], [y1, r1] = rows[i];
+      return (r0 + (r1 - r0) * THREE.MathUtils.clamp((y * 1000 - y0) / (y1 - y0), 0, 1) - 3.6) / 1000;
+    } };
+  }
   k.fx.shatter?.setPhysics?.(fragmentWorld);
   k.fx.grind?.setPhysics?.(fragmentWorld);
   const breakLog = [];
@@ -1249,6 +1357,28 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
     onBreak?.(e.name, { point, speed, material: e.matName, kind: e.kind, velocity: e.prevVel.clone() });
   }
   const pa = new THREE.Vector3(), pb = new THREE.Vector3(), n = new THREE.Vector3();
+  // Burnt away: nothing is left of it but what it held.
+  function burnUp(e) {
+    if (e.broken) return;
+    breakLog.push(`${e.name}: burnt`); if (breakLog.length > 24) breakLog.shift();
+    for (const child of entries.values()) if (child.node.parent === e.node && !child.broken) release(child.name, e.prevVel);
+    const point = e.node.getWorldPosition(new THREE.Vector3());
+    e.broken = true; e.mode = 'off';
+    e.body.setEnabled(false); e.node.visible = false;
+    for (const o of entries.values()) if (o.mode === 'dynamic') o.body.wakeUp();
+    k.fx?.shatter?.({ object: e.node, name: e.name, point, speed: 0, material: 'paper', velocity: e.prevVel.clone() });
+    onBreak?.(e.name, { point, speed: 0, material: 'paper', kind: e.kind, burnt: true, velocity: e.prevVel.clone() });
+  }
+  function breakHopper(me,at,axis,speed){
+    const glass=k.nodes.Kitchen_Grinder_HopperGlass;
+    if(!glass?.visible)return;
+    k.fx.grind.spill('Grinder_Hopper',me.prevVel);
+    k.fx.shatter({object:glass,name:'Grinder_Hopper',point:at,normal:axis,speed,
+      material:'glass',velocity:me.prevVel.clone(),physics:fragmentWorld});
+    glass.visible=false;
+    sound?.shatter('glass');
+    onBreak?.('Grinder_Hopper',{point:at,speed,material:'glass',kind:'component'});
+  }
   // Only the hopper collider (and the cap it supports) transmits a blow
   // to the glass. The metal motor and the rest of the grinder survive it.
   function hardImpact(me,other,collider,point,normal,speed){
@@ -1267,17 +1397,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
     const axis=normal?.clone()||inward.clone().normalize();
     if(axis.dot(inward)<0)axis.negate();
     axis.applyQuaternion(inv).applyQuaternion(me.node.getWorldQuaternion(new THREE.Quaternion()));
-    if(hopper){
-      const glass=k.nodes.Kitchen_Grinder_HopperGlass;
-      if(!glass?.visible)return;
-      glass.visible=false;
-      k.fx.grind.spill('Grinder_Hopper',me.prevVel);
-      k.fx.shatter({object:glass,name:'Grinder_Hopper',point:at,normal:axis,speed,
-        material:'glass',velocity:me.prevVel.clone(),physics:fragmentWorld});
-      sound?.shatter('glass');
-      onBreak?.('Grinder_Hopper',{point:at,speed,material:'glass',kind:'component'});
-      return;
-    }
+    if(hopper){breakHopper(me,at,axis,speed);return;}
     if(tick-(me.lastDent??-100)<9)return;
     if(k.fx.shatter?.dent?.({object:me.node,point:at,normal:axis,energy}))me.lastDent=tick;
   }
@@ -1489,7 +1609,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
     e.body.setTranslation(centre,true);
     breakIt(e,new THREE.Vector3().copy(first.witness1),-normal.dot(velocity),normal);
   }
-  const variableLoads=hulls.filter(e=>FILL_MASS[e.name]||e.name in coffeeBins);
+  const variableLoads=hulls.filter(e=>FILL_MASS[e.name]||e.name in coffeeBins||EXTRA.get(e.name)?.load);
   const lids=hulls.flatMap(e=>e.parts.filter(p=>p.lid).map(p=>({e,p})));
   let loadTimer=0, acc = 0;
   function step(dt) {
@@ -1553,6 +1673,7 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
         if (f.body.isSleeping()) continue;
         const t = f.body.translation(), r = f.body.rotation();
         f.t.set(t.x, t.y, t.z); f.r.set(r.x, r.y, r.z, r.w); f.ok = true;
+        if (f.ice) f.before.copy(f.body.linvel());
       }
       let loose = [...frags].some((f) => !f.pinned && !f.body.isSleeping());
       for (const e of entries.values()) if (e.mode === 'dynamic') { loose = true; sweepBreak(e); }
@@ -1565,7 +1686,11 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
         events.drainCollisionEvents((h1, h2, started) => { if (started) impact(h1, h2); });
       }
       for (const e of entries.values()) if (e.mode === 'dynamic') { level(e); calm(e); }
-      for (const f of frags) if (!f.pinned && !f.body.isSleeping()) level(f);
+      for (const f of frags) if (!f.pinned && !f.body.isSleeping()) {
+        // Ice: how much a blow changed its speed in this step, less what it bounced back with.
+        if (f.ice) { const now = f.body.linvel(); f.blow = Math.max(f.blow, Math.hypot(now.x - f.before.x, now.y - f.before.y - GRAVITY * STEP, now.z - f.before.z) / 1.2); }
+        level(f);
+      }
       acc -= STEP; n++;
     }
     alpha = Math.min(1, acc / STEP);
@@ -1597,14 +1722,14 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
 
   // Public interface used by game.js and the kitchen test harness.
   return {
-    step, follow, hold, place, placement, limitGrip, fits, releasePoint, release, revive, reset, breakIt: (name) => { const e = entries.get(name); if (e) breakIt(e, e.node.getWorldPosition(new THREE.Vector3()), 9); },
+    step, follow, hold, place, placement, limitGrip, fits, ghost, releasePoint, release, revive, reset, breakIt: (name) => { const e = entries.get(name); if (e) breakIt(e, e.node.getWorldPosition(new THREE.Vector3()), 9); },
     isProp: (name) => entries.get(name)?.kind === 'prop',
     has: (name) => entries.has(name),
     entry: (name) => entries.get(name),
     putHome: (name) => { const e = entries.get(name); if (e) putHome(e); },
     label: propLabel,
-    // For fire.js: every body, what a ray meets first (not what is in the hand), and glass or
-    // china that cracks where it stands from the heat.
+    // For fire.js: every body, what a ray meets first (not what is in the hand), glass that cracks
+    // where it stands from the heat, and paper that has burnt away.
     bodies: () => [...entries.values()],
     movers: () => fragmentWorld.movers(),
     ray(from, dir, length, skip) {
@@ -1616,13 +1741,15 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
       const o = byCollider.get(hit.collider.handle), d = hit.timeOfImpact;
       return { point: { x: from.x + dir.x * d, y: from.y + dir.y * d, z: from.z + dir.z * d }, normal: hit.normal, distance: d, entry: o === 'static' ? null : o };
     },
-    crack(name, point) { const e = entries.get(name); if (e?.mat.breaks) breakIt(e, point, 1.6, UP, 'the heat'); },
+    burnUp: (name) => { const e = entries.get(name); if (e) burnUp(e); },
+    crack(name, point) { const e = entries.get(name); if (name === 'Grinder') breakHopper(e, point, UP, 1.6); else if (e?.mat.breaks) breakIt(e, point, 1.6, UP, 'the heat'); },
     stats: () => ({ props: [...entries.values()].filter((e) => e.kind === 'prop').length, tools: [...entries.values()].filter((e) => e.kind === 'tool').length, staticTris, ignored: ignore.size,
       broken: [...entries.values()].filter((e) => e.broken).map((e) => e.name), breaks: breakLog.slice(),
       awake: [...entries.values()].filter((e) => e.mode === 'dynamic' && !e.body.isSleeping()).map((e) => e.name) }),
     // What a blow can break, and the pieces that come off whole when it does.
     breakables: () => fragmentWorld.breakables(),
     apart: () => new Set([...entries.values()].map((e) => e.node)),
+    ice, hollow,
     world,
   };
 }

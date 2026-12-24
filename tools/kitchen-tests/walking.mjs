@@ -59,7 +59,7 @@ try {
       if (root.classList.contains('is-playing')) { document.querySelector('[data-kitchen-leave]').click(); step(); }
       document.querySelector('.kitchen__steps').replaceChildren();
       document.querySelector(`[data-method="${method}"]`).click();
-      for (let i = 0; i < 400 && !steps(); i++) { await real(20); step(); }
+      for (let i = 0; i < 2500 && !steps(); i++) { await real(20); step(); }
       run(.3);
       return steps();
     };

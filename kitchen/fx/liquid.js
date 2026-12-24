@@ -411,6 +411,13 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
     applyFillVisibility(st);
     return taken;
   }
+  // As much again passes through a full vessel: what is in it blends with that. Returns the blend.
+  function rinse(name,ml,mix){
+    const st=states.get(name);if(!st||st.targetFill<=0)return null;
+    const full=st.targetFill*CAPACITY[name],apart=stirIn(st.mix,full,mix,ml);
+    st.swirl=Math.min(1,st.swirl+Math.min(1,apart)*ml/full*5);
+    return st.mix;
+  }
   // Grounds under the water give their coffee to it, and the water changes colour.
   let grounds=null;
   const PRESS='FrenchPress_Coffee';
@@ -642,7 +649,7 @@ export function createLiquidController({ nodes, fxGroup, DYNAMIC_LAYER, THREE, g
   }
 
   return {
-    planes,receive,swallow,drawNormals,
+    planes,receive,rinse,swallow,drawNormals,
     meshes:[...states.values()].map(st=>st.mesh),groundsIn(fn){grounds=fn;},
     // The nearest plain kind of what is in it (nothing when it is empty), and the exact mixture.
     content(name){const st=states.get(name);return st?.targetFill?kindOf(st.mix):null;},

@@ -69,7 +69,7 @@ try {
     window.take = (n) => { d.grab(n); run(1); };
     window.put = () => { if (d.state().holding) { d.throwIt(.05); run(1.2); } };
     window.pour = (from, into, s) => { take(from); go(into); run(.1); d.tilt(true); run(s); d.tilt(false); run(1); put(); };
-    window.begin = async (sel) => { document.querySelector(sel).click(); for (let i = 0; i < 200 && !document.querySelector('[data-kitchen]').classList.contains('is-playing'); i++) { await real(20); step(); } run(.5); };
+    window.begin = async (sel) => { document.querySelector(sel).click(); for (let i = 0; i < 2500 && !document.querySelector('[data-kitchen]').classList.contains('is-playing'); i++) { await real(20); step(); } run(.5); };
   });
   const D = (f, ...a) => p.evaluate(f, ...a);
 

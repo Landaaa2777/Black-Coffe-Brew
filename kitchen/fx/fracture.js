@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shardMaterial } from './burn.js';
 
 const V = () => new THREE.Vector3();
 const cutMaterial = new THREE.MeshPhysicalMaterial({color:0x96b7ae, roughness:.12, metalness:.16, transparent:true,opacity:.68,side:THREE.DoubleSide,forceSinglePass:true});
@@ -110,6 +111,7 @@ function piece(c,materials,edge,thickness) {
   geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setAttribute('burnt',new THREE.BufferAttribute(new Uint8Array(positions.length/3),1,true));
   geo.computeBoundingBox();
   return new THREE.Mesh(geo,used);
 }
@@ -130,11 +132,12 @@ function* weld(meshes) {
   let credit=0;
   for(const [material,list] of runs){
     const count=list.reduce((n,[,g])=>n+g.count,0);
-    const pos=new Float32Array(count*3),nor=new Float32Array(count*3),uv=new Float32Array(count*2);
+    const pos=new Float32Array(count*3),nor=new Float32Array(count*3),uv=new Float32Array(count*2),burnt=new Uint8Array(count);
     let i=0;
     for(const [mesh,g] of list){
-      const {position,normal,uv:map}=mesh.geometry.attributes,P=position.array,N=normal.array,e=mesh.matrix.elements;
+      const {position,normal,uv:map,burnt:black}=mesh.geometry.attributes,P=position.array,N=normal.array,e=mesh.matrix.elements;
       uv.set(map.array.subarray(g.start*2,(g.start+g.count)*2),i*2);
+      burnt.set(black.array.subarray(g.start,g.start+g.count),i);
       for(let j=g.start*3,end=j+g.count*3,k=i*3;j<end;j+=3,k+=3){
         const x=P[j],y=P[j+1],z=P[j+2],a=N[j],b=N[j+1],c=N[j+2];
         pos[k]=e[0]*x+e[4]*y+e[8]*z+e[12];pos[k+1]=e[1]*x+e[5]*y+e[9]*z+e[13];pos[k+2]=e[2]*x+e[6]*y+e[10]*z+e[14];
@@ -147,6 +150,7 @@ function* weld(meshes) {
     geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
     geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));
     geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    geo.setAttribute('burnt',new THREE.BufferAttribute(burnt,1,true));
     geo.computeBoundingSphere();
     const still=new THREE.Mesh(geo,material);
     still.name='Broken pieces at rest';still.layers.set(1);still.raycast=()=>{};
@@ -175,7 +179,8 @@ export function createFracture({group,getPreset,environment}) {
     heap.quiet=0;
     for(const s of heap.shards)s.mesh.visible=!whole;
   }
-  function surface(src){
+  const surface=src=>shardMaterial(plain(src));
+  function plain(src){
     if(src.name!=='Borosilicate_2mm'&&!src.lightMap&&!(src.transmission>.5))return src;
     if(!optical.has(src)){
       const m=src.clone();m.lightMap=null;
@@ -196,7 +201,7 @@ export function createFracture({group,getPreset,environment}) {
     return optical.get(src);
   }
   function warmMaterials(nodes){
-    const materials=new Set([cutMaterial,clayCut]);
+    const materials=new Set([shardMaterial(cutMaterial,true),shardMaterial(clayCut)]);
     for(const name of ['Kitchen_LatteGlass_1','WaterCarafe','BeanJar','Cup','Mug','Kitchen_CappuccinoCup_1','Kitchen_PottedPlant']){
       nodes[name]?.traverse(o=>{
         if(!o.isMesh||Array.isArray(o.material)||/shadow|reflection|liquid|water|milk|beans|coffee/i.test(o.name))return;
@@ -269,12 +274,23 @@ export function createFracture({group,getPreset,environment}) {
     // A cell shared by both strengths needs only one set of GPU buffers.
     const build=c=>c.shard??={
       centre:c.centre,size:c.size,fitting:c.fitting,
-      mesh:piece(c,materials,glass?cutMaterial:clayCut,glass?.0012:.0024)
+      mesh:piece(c,materials,glass?shardMaterial(cutMaterial,true):shardMaterial(clayCut),glass?.0012:.0024)
     };
     if(light)for(let i=0;i<light.length;i++)light[i]=build(light[i]);
     return cells.map(build);
   }
-  function breakShell({object,point,material,speed,velocity,physics,normal},burst=false) {
+  // The soot it had when it broke goes with every piece, vertex by vertex.
+  function blacken(mesh,stain){
+    const from=mesh.geometry,geo=new THREE.BufferGeometry(),pos=from.attributes.position,burnt=new Uint8Array(pos.count),p=V();
+    mesh.updateMatrix();
+    for(let i=0;i<pos.count;i++)burnt[i]=255*stain(p.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrix));
+    for(const [name,a] of Object.entries(from.attributes))geo.setAttribute(name,a);
+    geo.setAttribute('burnt',new THREE.BufferAttribute(burnt,1,true));
+    for(const g of from.groups)geo.addGroup(g.start,g.count,g.materialIndex);
+    geo.boundingBox=from.boundingBox;geo.boundingSphere=from.boundingSphere;
+    mesh.geometry=geo;
+  }
+  function breakShell({object,point,material,speed,velocity,physics,normal,stain},burst=false) {
     if(!object)return;
     const glass=material==='glass',budget=getPreset().particleBudget;
     const face=normal?.clone().normalize() ?? upright.clone();
@@ -301,6 +317,7 @@ export function createFracture({group,getPreset,environment}) {
       const mesh=c.mesh;
       mesh.name='Fractured '+object.name;mesh.layers.set(1);mesh.raycast=()=>{};
       mesh.position.copy(point).add(c.centre);if(turn)mesh.quaternion.copy(turn);group.add(mesh);
+      if(stain)blacken(mesh,stain);
       const radius=Math.max(.006,c.size.length()*.5);
       const scatter=THREE.MathUtils.clamp(.032/radius,.38,1.45)*(c.fitting?.42:glass?1:.75);
       const outward=c.centre.clone().addScaledVector(face,-c.centre.dot(face));
