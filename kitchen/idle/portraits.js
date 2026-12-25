@@ -88,9 +88,34 @@ function brandt(guise) {
     <rect width="200" height="240" fill="url(#talk-side-brandt)"/>`);
 }
 
-const PEOPLE = { anselmo, brandt };
+// Beto, logistics: broad, a cap pulled low, a thick moustache, a delivery jacket. The one
+// face here that is easy to look at.
+function beto() {
+  const skin = '#a9754f';
+  return frame('beto', `
+    <rect width="200" height="240" fill="#26201a"/>
+    <path d="M8 240 C12 192 48 178 100 178 C152 178 188 192 192 240 Z" fill="#6b4420"/>
+    <path d="M8 222 L192 222 L192 232 L8 232 Z" fill="#d8cba8" opacity="0.85"/>
+    <path d="M98 184 L102 184 L102 240 L98 240 Z" fill="#b9b4aa"/>
+    <path d="M82 150 L82 186 C92 196 108 196 118 186 L118 150 Z" fill="#8f6040"/>
+    <path d="M52 96 C48 50 152 50 148 96 C150 138 130 172 100 172 C70 172 50 138 52 96 Z" fill="${skin}"/>
+    <path d="M50 98 C40 98 40 124 54 124 Z M150 98 C160 98 160 124 146 124 Z" fill="#8f6040"/>
+    <path d="M46 82 C44 30 156 30 154 82 C130 70 70 70 46 82 Z" fill="#8a5a22"/>
+    <path d="M40 84 C70 66 130 66 176 90 C140 84 80 82 40 92 Z" fill="#6b4420"/>
+    ${eye(80, 104, { skin, r: 9 })}${eye(120, 104, { skin, r: 9 })}
+    <path d="M100 106 C95 122 93 130 100 134 C107 130 105 122 100 106 Z" fill="#8f6040"/>
+    <path d="M68 142 C80 130 94 136 100 140 C106 136 120 130 132 142 C120 152 106 147 100 146 C94 147 80 152 68 142 Z" fill="#1b130e"/>
+    ${faces({
+      calm: line('M68 92 C76 88 86 88 93 92', 5) + line('M107 92 C114 88 124 88 132 92', 5) + line('M88 156 C96 160 104 160 112 156'),
+      worried: line('M68 94 C76 86 86 86 93 88', 5) + line('M107 88 C114 86 124 86 132 94', 5) + line('M88 158 C96 155 104 155 112 158'),
+      angry: line('M68 88 C76 90 86 92 93 95', 5) + line('M107 95 C114 92 124 90 132 88', 5) + line('M88 157 L112 156'),
+    })}
+    <rect width="200" height="240" fill="url(#talk-side-beto)"/>`);
+}
+
+const PEOPLE = { anselmo, brandt, beto };
 // The names are the same in every language.
-export const NAMES = { anselmo: 'Don Anselmo', brandt: 'Hugo Brandt' };
+export const NAMES = { anselmo: 'Don Anselmo', brandt: 'Hugo Brandt', beto: 'Beto' };
 
 // The picture of `who` as SVG text, or nothing for somebody with no picture.
 export const portrait = (who, guise) => PEOPLE[who]?.(guise) ?? '';

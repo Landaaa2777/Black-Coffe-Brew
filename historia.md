@@ -42,14 +42,14 @@ Llevó la barra treinta años. Abre el juego: te la vende barata porque prefiere
 
 Vuelve como cliente habitual. Es quien explica las cosas nuevas (la primera máquina, la primera sucursal) con una frase, no con un tutorial.
 
-### Beto, logística **[diseñado]**
+### Beto, logística **[en código]** en la torre, **[diseñado]** en la cocina
 Repartía para MegaBrew hasta que los camiones empezaron a conducirse solos. Conoce las rutas, los muelles de carga y los montacargas de todas las torres, porque llevó cajas a todas. Se quedó con la barra cuando Anselmo vendió.
 
 En la cocina es **los ojos que todo lo ven**: sabe qué mueve el rival antes de que llegue, avisa de los sabotajes y trae el producto. Es también quien te cuenta la historia entre pedido y pedido.
 
-En la torre es el giro: aparece en el piso 8 ([más abajo](#beto-en-el-piso-8-diseñado)).
+En la torre es el giro: aparece en el piso 8 ([más abajo](#beto-en-el-piso-8-en-código)).
 
-### Hugo Brandt, el villano **[en código]**, con voz **[diseñado]**
+### Hugo Brandt, el villano **[en código]**
 Fundó Bean Empire Ltd. y, a través de ella, es dueño de las otras tres empresas. Es muy gordo, tiene los ojos rojos de tanto café, lleva años sin dormir y la cafeína lo hace más rápido que tú. Nunca hace él mismo el trabajo sucio: firma.
 
 Su taza es el único café de verdad de cada edificio. Sabe perfectamente lo que vende.
@@ -58,14 +58,14 @@ Cada vez que pierde una empresa se escapa y aparece dirigiendo la siguiente con 
 
 Nuevo: Brandt habla. Te llama por teléfono a la barra y habla por la megafonía de la torre.
 
-### Los robots **[diseñado]**
+### Los robots **[en código]**
 Brandt los llama «empleados modelo». Llevan traje y corbata porque nadie rediseñó el uniforme cuando se fue la gente. Hacen lo que dice el procedimiento: preparar café malo, echarte del edificio, lanzarte lo que venden.
 
 Tu café los para porque es líquido caliente sobre circuitos, no porque sea mágico. El café tóxico que te lanzan es su propio producto.
 
 En la pelea sustituyen a los corporativos y a seguridad de la versión anterior. Los modelos de traje se rehacen como androides con traje; los guardias, como unidades de seguridad.
 
-### Los gerentes generales **[diseñado]**
+### Los gerentes generales **[en código]**
 Un humano por torre, en el piso 5. Es el mini jefe: dirige a los robots del piso desde un mando, así que al derribarlo los robots que quedan se apagan. Sustituye al jefe de seguridad. Es directiva, de modo que la burla le alcanza.
 
 ### Los habituales **[por confirmar]**
@@ -82,7 +82,7 @@ Cada uno tiene tres o cuatro conversaciones cortas a lo largo de la partida, ata
 
 Los **accionistas** de cada empresa quieren vender cuando tienes la mitad del mercado: tú pagas y ellos salen antes de que estalle el escándalo. La **directiva**, con Brandt al frente, no entrega el edificio, porque una auditoría del nuevo dueño encontraría lo que esconden. Compraste la empresa; ahora hay que entrar en ella.
 
-Con Cero Manos **[diseñado]**: el edificio lo defienden los robots, porque a la gente ya la echaron.
+Con Cero Manos **[en código]**: el edificio lo defienden los robots, porque a la gente ya la echaron.
 
 ## Las cuatro empresas **[en código]**
 
@@ -134,8 +134,8 @@ Dónde hay diálogos:
 | Primera compra de cada tipo **[diseñado]** | Don Anselmo, como cliente | Explicar en una frase |
 | Antes de un sabotaje **[diseñado]** | Beto | Avisar: qué viene y cuánto falta |
 | Hitos de cuota **[diseñado]** | Un habitual | Dar cara a la trampa de esa empresa |
-| Piso 8 de la torre **[diseñado]** | Beto | El giro |
-| Piso 10 de la torre **[diseñado]** | Brandt | Una frase antes de embestir |
+| Piso 8 de la torre **[en código]** | Beto | El giro |
+| Piso 10 de la torre **[en código]** | Brandt | Una frase antes de embestir |
 
 ### Escena de apertura **[en código]**
 
@@ -283,12 +283,16 @@ El infiltrado es el punto donde la cocina se parece a la torre: empiezas a desco
 
 ## La torre
 
-### Un edificio donde ya no trabaja nadie **[diseñado]**
+### Un edificio donde ya no trabaja nadie **[en código]** en parte
+
+En código (2026-12-25): los robots esperan apagados y despiertan, la megafonía con Brandt en cada piso y la voz grabada una vez por piso. Siguen **[diseñado]**: los rastros de la gente, los robots sentados en los escritorios y los que no se encienden nunca, la luz de emergencia desde el piso 4, los sonidos de fondo y el escaparate de los pisos 1 a 3.
+
+En la torre las frases no detienen la pelea: salen abajo, con un retrato pequeño, mientras se juega.
 
 La torre deja de ser una oficina con gente hostil y pasa a ser un sitio abandonado que sigue encendido.
 
 - **Los rastros de la gente.** Tazas con moho, chaquetas en las sillas, fotos familiares, cartas de despido sin abrir, plantas muertas. Cuanto más arriba, más tiempo hace que se fueron.
-- **Los robots esperan quietos.** Sentados en los escritorios, a oscuras, con las manos sobre el teclado. Se encienden cuando pasas: primero los ojos, luego se levantan. Algunos no se encienden nunca, y no se sabe cuáles.
+- **Los robots esperan quietos.** Sentados en los escritorios, a oscuras, con las manos sobre el teclado. Se encienden cuando pasas: primero los ojos, luego se levantan. Algunos no se encienden nunca, y no se sabe cuáles. *Hoy:* esperan de pie, con el visor apagado; despiertan uno tras otro en los primeros segundos, o al instante si te acercas o les cae café.
 - **Luz de emergencia.** A partir del piso 4 el edificio funciona con el generador. La lámpara de tu cabeza es casi lo único que ilumina.
 - **El sonido.** Zumbido de servidores, una impresora que sigue imprimiendo, pasos metálicos en el piso de arriba, el ascensor que se mueve solo.
 - **La megafonía.** Una voz grabada lee avisos de empresa («Recuerde: sonreír es obligatorio en horario de atención»). Entre aviso y aviso habla Brandt, cada piso más nervioso.
@@ -296,7 +300,7 @@ La torre deja de ser una oficina con gente hostil y pasa a ser un sitio abandona
 
 Lo que ya hay (paneles muertos, niebla, lluvia, alarma roja desde el piso 5) sirve tal cual; cambia quién está dentro y lo que se oye.
 
-### Los enemigos **[diseñado]**
+### Los enemigos **[en código]**
 
 | Antes | Ahora | Qué cambia |
 |---|---|---|
@@ -307,13 +311,17 @@ Lo que ya hay (paneles muertos, niebla, lluvia, alarma roja desde el piso 5) sir
 | Jefe de seguridad, piso 5 | **Gerente general, humano** | Controla a los robots del piso con un mando; al caer, se apagan |
 | Director general, piso 10 | **Hugo Brandt, humano** | Sin cambios de regla; ahora habla |
 
-Las reglas y los números de la pelea no cambian con esto: cambian los modelos, los sonidos y los textos.
+Las reglas y los números de la pelea no cambian con esto: cambian los modelos, los sonidos y los textos. Dos excepciones, por el gerente general: tiene 350 de salud (el jefe de seguridad tenía 700) porque no pelea, se aleja y cada 8 segundos pulsa el mando, con lo que los robots corren 2.5 segundos; y el guardia del piso 5 vuelve a ser uno normal.
 
-### Beto en el piso 8 **[diseñado]**
+Los robots de barra y los de mantenimiento usan todavía el mismo modelo que los de oficina (los de barra, con traje gris).
+
+### Beto en el piso 8 **[en código]**
 
 El piso 8 (cumplimiento) es donde todo se tuerce. Al entrar, Brandt corta la luz por megafonía. Los robots se encienden todos a la vez, con los ojos en rojo, y son más de los que el piso puede tener. No se puede ganar: la salud baja hasta quedar casi a cero.
 
-Entonces se abre el montacargas del fondo. Es Beto, con el carro de reparto.
+Tampoco se puede perder: Beto llega cuando te queda un cuarto de la salud, o a los 22 segundos. Los robots que sobraban se apagan, los demás quedan tumbados unos segundos, vuelve parte de la luz y recuperas salud.
+
+Entonces se abre el montacargas del lado. Es Beto, con el carro de reparto.
 
 > **Beto:** Veinte años subiendo cajas a este edificio. El montacargas llega hasta el ocho.
 >
@@ -321,7 +329,7 @@ Entonces se abre el montacargas del fondo. Es Beto, con el carro de reparto.
 
 Desde ahí sube contigo los pisos 8, 9 y 10:
 
-1. Su carro rellena el tanque y cura cuando estás cerca.
+1. Su carro rellena el tanque y cura cuando estás cerca. Beto se queda con el carro y solo te alcanza cuando te alejas: hay que volver a él.
 2. Cada cierto tiempo lanza un saco de café que tumba a los robots que alcanza.
 3. Avisa de las embestidas con una voz («¡a tu izquierda!»).
 4. No tiene salud y no puede caer: no es una misión de escolta.
@@ -329,7 +337,9 @@ Desde ahí sube contigo los pisos 8, 9 y 10:
 
 Esto da sentido a dos finales que ya estaban escritos: en la primera torre Brandt escapa por el montacargas que Beto dejó abierto; en la cuarta no puede, porque Beto dejó la furgoneta cruzada en la salida.
 
-Un detalle para el final: el carro de Beto lleva desde el principio una caja con la etiqueta «piso 10». Es el café de Brandt, el único de verdad del edificio. Beto se lo estuvo entregando veinte años.
+Un detalle para el final: el carro de Beto lleva desde el principio una caja con la etiqueta «piso 10». Es el café de Brandt, el único de verdad del edificio. Beto se lo estuvo entregando veinte años. Lo dice él mismo al llegar al piso 10.
+
+La emboscada pasa una sola vez por partida: queda guardada. En las torres siguientes Beto sube solo a los pocos segundos de empezar el piso 8, con una frase; lo que Brandt intenta para impedirlo sigue **[diseñado]**.
 
 ## Ideas para elegir **[por confirmar]**
 
@@ -360,20 +370,18 @@ La cocina es seria con el café; la historia es una sátira que da un poco de mi
 
 Cuando se programe esta versión, estos textos y documentos se quedan viejos:
 
-- `story.js`: las cuatro entradas de torre hablan de «corporates»; pasan a ser robots. Las notas de piso sirven casi todas: son documentos que dejó la gente.
-- `story.js`: falta la nota del piso 5 sobre el gerente general, y los textos de megafonía, llamadas, sabotajes y diálogos.
-- [La torre](docs/features/tower/design.md): reglas 6, 9, 10 y 20 (quiénes son los enemigos) y una regla nueva para Beto.
+- `story.js`: faltan la nota del piso 5 sobre el gerente general y los textos de sabotajes y de los diálogos que quedan. Las entradas de torre, la megafonía y Beto ya están (2026-12-25).
 - [Nueva cafetería](docs/features/new-cafe/design.md) y [Personal y sucursales](docs/features/chain/design.md): el personal ya no se pierde; aparece la renta.
 - [Vida de la cafetería](docs/features/cafe-life/design.md): los clientes dejan de ser solo imagen.
 - [GDD](docs/GDD.md): decisiones nuevas para Cero Manos, los diálogos, las cafeteras, la logística, los sabotajes y la renta; D-015 y D-018 quedan reemplazadas en parte.
-- Modelos: `suit`, `guard` y `ceo` en `models/src/tower/`; retratos 2D nuevos.
+- Modelos: `ceo` no cambia (Brandt es humano). Faltan modelos propios para los robots de barra y de mantenimiento, y los disfraces de Brandt en 3D. Los retratos 2D siguen siendo provisionales.
 
 ## Orden propuesto
 
 Cada paso se puede jugar solo y deja el juego mejor que antes.
 
-1. **Diálogos y apertura.** **Hecho (2026-12-25).** El sistema de retratos, la escena de Don Anselmo y las llamadas de Brandt. Faltan los retratos de Beto y de los habituales, que llegan con sus escenas.
-2. **Robots y Beto en la torre.** Textos, megafonía, modelos, gerente general en el piso 5 y el giro del piso 8.
+1. **Diálogos y apertura.** **Hecho (2026-12-25).** El sistema de retratos, la escena de Don Anselmo y las llamadas de Brandt. Faltan los retratos de los habituales, que llegan con sus escenas.
+2. **Robots y Beto en la torre.** **Hecho (2026-12-25).** Textos, megafonía, modelos, gerente general en el piso 5 y el giro del piso 8. Queda del diseño lo que se lista en [La torre](#la-torre).
 3. **Sabotajes y logística.** Con el expediente, si se confirma.
 4. **Reputación y las cinco cafeteras.**
 5. **Las cafeterías que dejas siguen abiertas.** El cambio más delicado para la economía: va con simulador.
@@ -419,7 +427,7 @@ Resumen de lo que pidió el dueño y dónde quedó en este documento:
 - Cinco cafeteras que se desbloquean con experiencia → [Las cinco cafeteras](#las-cinco-cafeteras-diseñado) y [Reputación](#reputación-diseñado).
 - El de logística, con mejoras, como los ojos que todo lo ven → [Beto](#beto-logística-diseñado) y [Logística](#logística-lo-que-hace-beto-diseñado).
 - Diálogos 2D, empezando por el dueño anterior que vende → [Los diálogos](#los-diálogos-en-código).
-- El de logística aparece en el piso 8 y sube contigo → [Beto en el piso 8](#beto-en-el-piso-8-diseñado).
+- El de logística aparece en el piso 8 y sube contigo → [Beto en el piso 8](#beto-en-el-piso-8-en-código).
 - Sabotajes del rival → [Sabotajes](#sabotajes-diseñado).
 - Una torre abandonada, de ultratumba → [Un edificio donde ya no trabaja nadie](#un-edificio-donde-ya-no-trabaja-nadie-diseñado).
 - El rival funciona con robots y los humanos son los mini jefes → [Los robots](#los-robots-diseñado) y [Los enemigos](#los-enemigos-diseñado).

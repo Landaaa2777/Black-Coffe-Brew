@@ -8,7 +8,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | Archivo | Papel |
 |---|---|
 | `kitchen/idle/config.js` | Todos los números de la economía ([D-003](GDD.md#decisiones)), y el árbol de mejoras (`TECH`) |
-| `kitchen/idle/story.js` | Los textos de la [historia](../historia.md), por empresa: noticias, entrada de la torre, notas de piso y final; y las escenas (`SCENES`): la apertura y las llamadas de Brandt. Lo leen `cafe.js` y `tower/game.js` |
+| `kitchen/idle/story.js` | Los textos de la [historia](../historia.md), por empresa: noticias, entrada de la torre, notas de piso y final; y las escenas (`SCENES`): la apertura y las llamadas de Brandt; y lo que se oye en la torre (`TOWER`): megafonía, voz grabada y Beto. Lo leen `cafe.js` y `tower/game.js` |
 | `kitchen/idle/economy.js` | Las reglas como funciones puras sobre un objeto de estado: sin DOM, sin three.js, sin reloj |
 | `kitchen/idle/dialogue.js` | Las escenas en 2D sobre la cocina: retrato, nombre y una línea escrita letra a letra, con respuestas a elegir. `play(escena)` devuelve qué se respondió. La inicia `cafe.js` (`tell`) |
 | `kitchen/idle/portraits.js` | Los retratos de las escenas como SVG, con tres caras cada uno y lo que Brandt se pone para pasar por otro |
@@ -20,7 +20,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `kitchen/game.js` | La cocina; llama a `cafe.begin`, `cafe.mistake`, `cafe.served`, `cafe.next`, `cafe.hasRig`, `cafe.stations`, `cafe.shop`; recibe `paid` y `spent` para la caja y el sonido |
 | `kitchen/idle/customers.js` | Los clientes en cola junto a la puerta: imagen de la espera del pedido en mano. Modelo: `models/src/customer.sculta` → `models/customer.glb` |
 | `kitchen/idle/upgrades.js` | Las mejoras compradas, a la vista en la cocina. Modelo: `models/src/upgrades.sculta` → `models/upgrades.glb`, un nodo por mejora |
-| `tower.html`, `tower/game.js` | La torre: una página y una escena propias; comparte con la cocina solo el guardado y `economy.js` |
+| `tower.html`, `tower/game.js` | La torre: una página y una escena propias; comparte con la cocina el guardado, `economy.js`, los textos de `story.js` y los retratos de `portraits.js` |
 | `tower/config.js` | Los números de la pelea de la torre |
 | `tower/sound.js` | El sonido de la torre, sintetizado con Web Audio |
 | `models/src/tower/*.sculta` → `models/tower/*.glb` | Los modelos de la torre, generados con sculta-3d |
@@ -35,6 +35,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `tools/kitchen-tests/upgrades.mjs` | El árbol de mejoras en la tienda |
 | `tools/kitchen-tests/extras.mjs` | Clientes, especial del día, hora punta, logros, mejoras a la vista y la siguiente empresa |
 | `tools/kitchen-tests/tower.mjs` | Personal, sucursal y compra del rival en la tienda; la torre hasta el director general |
+| `tools/kitchen-tests/tower-story.mjs` | La historia en la torre: robots apagados, megafonía, gerente general, emboscada del piso 8 y Beto |
 | `tools/i18n-tests.mjs` | Comprueba en Node que no falte ni sobre ninguna traducción y que conserven los números |
 | `tools/kitchen-tests/languages.mjs` | El cambio de idioma en Chrome: web, selector, 15 recetas y tienda, y que nada se desborde |
 

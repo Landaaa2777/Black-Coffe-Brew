@@ -82,6 +82,8 @@ literals(between(read('kitchen/idle/story.js'), 'export const STORY', '\n];')).f
 literals(between(tower, 'const texts = {', '}[mode]')).forEach((s) => add(s, 'tower/game.js'));
 // The scenes: their titles, their lines and their replies; what the dialogue writes itself.
 literals(between(read('kitchen/idle/story.js'), 'export const SCENES', '\n};')).forEach((s) => add(s, 'story.js'));
+// What is heard in a tower: the speakers, the recorded voice, Beto.
+literals(between(read('kitchen/idle/story.js'), 'export const TOWER', '\n};')).forEach((s) => add(s, 'story.js'));
 for (const text of calls(read('kitchen/idle/dialogue.js'), 't')) if (text) add(text, 'dialogue.js');
 literals(between(cafe, 'const SCENES_SAID', ';')).forEach((s) => add(s, 'cafe.js'));
 for (const [, text] of cafe.matchAll(/data-cafe-t="([^"]+)"/g)) add(text, 'cafe.js');

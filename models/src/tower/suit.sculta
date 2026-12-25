@@ -1,8 +1,10 @@
-# A corporate of the tower: suit, tie and dark glasses. Z up, feet on z = 0, facing -Y.
+# An office robot of the tower: the suit and the tie of whoever sat there before, on a body of
+# brushed steel. No hair, no ears, no mouth: a visor, a grille and an aerial. Z up, feet on z = 0, facing -Y.
 # Each named part is a node of the .glb: tower/game.js swings the arms and legs.
-# The materials "suit" and "glasses" are recoloured by the game: keep their names.
+# The game recolours "suit" (the throwers wear grey) and lights "glasses", the visor: off while
+# the robot sleeps, on when it wakes. Keep their names.
 suitc = (0.11, 0.13, 0.2)
-skin = (0.86, 0.66, 0.52)
+skin = (0.56, 0.58, 0.6)
 shirtc = (0.92, 0.92, 0.9)
 shoec = (0.05, 0.04, 0.04)
 hairc = (0.13, 0.09, 0.06)
@@ -14,8 +16,8 @@ def leg(x) = box(0.17, 0.19, 0.8, at=(x, 0, 0), z0=0.06) | bevel(vertical, 0.045
 def arm(x) = box(0.12, 0.14, 0.52, at=(x, 0, 0), z0=0.94) | bevel(vertical, 0.04, segs=2) | mat("suit", color=suitc, roughness=0.8)
   | add(sphere(0.085, segs=14) | scale(1.0, 1.05, 0.9) | move(x, 0, 1.43) | mat("suit", color=suitc, roughness=0.8))
   | add(box(0.105, 0.125, 0.035, at=(x, 0, 0), z0=0.915) | bevel(vertical, 0.035) | mat("shirt", color=shirtc, roughness=0.7))
-  | add(sphere(0.058, segs=12) | scale(0.9, 1.05, 1.25) | move(x, 0, 0.86) | mat("skin", color=skin, roughness=0.7))
-  | add(box(0.03, 0.05, 0.07, at=(x, -0.05, 0), z0=0.83) | bevel(vertical, 0.012) | mat("skin", color=skin, roughness=0.7))
+  | add(sphere(0.058, segs=12) | scale(0.9, 1.05, 1.25) | move(x, 0, 0.86) | mat("robot_steel", color=skin, metallic=0.85, roughness=0.38))
+  | add(box(0.03, 0.05, 0.07, at=(x, -0.05, 0), z0=0.83) | bevel(vertical, 0.012) | mat("robot_steel", color=skin, metallic=0.85, roughness=0.38))
 leg_l = leg(-0.115)
 leg_r = leg(0.115)
 body = loft([(0.84, rect(0.4, 0.23)), (1.04, rect(0.41, 0.24)), (1.3, rect(0.49, 0.27)), (1.45, rect(0.5, 0.26)), (1.5, rect(0.32, 0.2))]) | mat("suit", color=suitc, roughness=0.8)
@@ -32,23 +34,18 @@ body = loft([(0.84, rect(0.4, 0.23)), (1.04, rect(0.41, 0.24)), (1.3, rect(0.49,
   | add(cyl(0.014, 0.012, segs=10, axis=y) | move(0.04, -0.13, 1.0) | mat("shoe", color=shoec, roughness=0.4))
   | add(cyl(0.014, 0.012, segs=10, axis=y) | move(0.04, -0.128, 0.93) | mat("shoe", color=shoec, roughness=0.4))
   | add(box(0.075, 0.012, 0.03, at=(0.165, -0.14, 0), z0=1.3) | mat("shirt", color=shirtc, roughness=0.7))
-  | add(cyl(0.06, 0.08, segs=14, at=(0, 0, 0), z0=1.47) | mat("skin", color=skin, roughness=0.7))
-head = sphere(0.135, segs=20) | scale(0.95, 1.02, 1.1) | move(0, 0, 1.665) | mat("skin", color=skin, roughness=0.7)
-  # the jaw, the ears, the nose and the mouth
-  | add(box(0.19, 0.2, 0.1, at=(0, -0.012, 0), z0=1.53) | bevel(vertical, 0.07, segs=2) | mat("skin", color=skin, roughness=0.7))
-  | add(sphere(0.032, segs=10) | scale(0.5, 0.8, 1.2) | move(-0.128, 0.01, 1.655) | mat("skin", color=skin, roughness=0.7))
-  | add(sphere(0.032, segs=10) | scale(0.5, 0.8, 1.2) | move(0.128, 0.01, 1.655) | mat("skin", color=skin, roughness=0.7))
-  | add(box(0.034, 0.05, 0.06, at=(0, -0.14, 0), z0=1.615) | bevel(vertical, 0.012) | mat("skin", color=skin, roughness=0.7))
-  | add(box(0.075, 0.012, 0.012, at=(0, -0.122, 0), z0=1.578) | mat("tie", color=(0.7, 0.08, 0.08), roughness=0.5))
-  # dark glasses: two lenses, the bridge and the arms
-  | add(box(0.1, 0.022, 0.058, at=(-0.06, -0.13, 0), z0=1.652) | bevel(vertical, 0.008) | mat("glasses", color=(0.02, 0.02, 0.02), roughness=0.15, metallic=0.6))
-  | add(box(0.1, 0.022, 0.058, at=(0.06, -0.13, 0), z0=1.652) | bevel(vertical, 0.008) | mat("glasses", color=(0.02, 0.02, 0.02), roughness=0.15, metallic=0.6))
-  | add(box(0.05, 0.015, 0.014, at=(0, -0.13, 0), z0=1.69) | mat("glasses", color=(0.02, 0.02, 0.02), roughness=0.15, metallic=0.6))
-  | add(box(0.008, 0.15, 0.012, at=(-0.126, -0.06, 0), z0=1.692) | mat("glasses", color=(0.02, 0.02, 0.02), roughness=0.15, metallic=0.6))
-  | add(box(0.008, 0.15, 0.012, at=(0.126, -0.06, 0), z0=1.692) | mat("glasses", color=(0.02, 0.02, 0.02), roughness=0.15, metallic=0.6))
-  # hair combed to one side
-  | add(sphere(0.14, segs=16) | scale(0.98, 1.04, 0.75) | move(0, 0.02, 1.745) | mat("hair", color=hairc, roughness=0.9))
-  | add(box(0.255, 0.12, 0.13, at=(0, 0.085, 0), z0=1.62) | bevel(vertical, 0.05, segs=2) | mat("hair", color=hairc, roughness=0.9))
-  | add(box(0.2, 0.07, 0.035, at=(0.02, -0.1, 1.81), rot=(0, 8, 0)) | bevel(vertical, 0.02) | mat("hair", color=hairc, roughness=0.9))
+  | add(cyl(0.06, 0.08, segs=14, at=(0, 0, 0), z0=1.47) | mat("robot_steel", color=skin, metallic=0.85, roughness=0.38))
+head = box(0.25, 0.24, 0.27, at=(0, 0, 0), z0=1.535) | bevel(vertical, 0.05, segs=2) | mat("robot_steel", color=skin, metallic=0.85, roughness=0.38)
+  # a seam round the skull, the plate of the jaw and the grille where a mouth would be
+  | add(box(0.256, 0.246, 0.012, at=(0, 0, 0), z0=1.725) | bevel(vertical, 0.05) | mat("robot_dark", color=(0.07, 0.07, 0.08), roughness=0.5))
+  | add(box(0.2, 0.2, 0.05, at=(0, -0.01, 0), z0=1.5) | bevel(vertical, 0.05) | mat("robot_dark", color=(0.07, 0.07, 0.08), roughness=0.5))
+  | add([box(0.11, 0.012, 0.01, at=(0, -0.122, 0), z0=1.565 + i * 0.02) for i in range(3)] | mat("robot_dark", color=(0.07, 0.07, 0.08), roughness=0.5))
+  # the visor: one dark band, lit by the game
+  | add(box(0.215, 0.03, 0.06, at=(0, -0.118, 0), z0=1.655) | bevel(vertical, 0.01) | mat("glasses", color=(0.02, 0.02, 0.02), roughness=0.15, metallic=0.6))
+  # bolts at the temples and a short aerial
+  | add(cyl(0.022, 0.02, segs=10, axis=x) | move(-0.13, 0.0, 1.66) | mat("robot_dark", color=(0.07, 0.07, 0.08), roughness=0.5))
+  | add(cyl(0.022, 0.02, segs=10, axis=x) | move(0.13, 0.0, 1.66) | mat("robot_dark", color=(0.07, 0.07, 0.08), roughness=0.5))
+  | add(cyl(0.007, 0.13, segs=8, at=(0.08, 0.06, 0), z0=1.8) | mat("robot_dark", color=(0.07, 0.07, 0.08), roughness=0.5))
+  | add(sphere(0.016, segs=8, at=(0.08, 0.06, 1.94)) | mat("tie", color=(0.7, 0.08, 0.08), roughness=0.5))
 arm_l = arm(-0.305)
 arm_r = arm(0.305)

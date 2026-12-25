@@ -3,6 +3,7 @@
      news   what reaches the kitchen as the market share grows (config.js › RIVAL.news),
      intro  the panel before the first floor of its tower,
      memos  what is found on each of the ten floors,
+     boss   what Hugo Brandt says as the last floor starts,
      won    the panel after the last floor.
    Past the last company the list starts again, like the names (economy.js › rivalName).
    Every string here is a text to translate (tools/i18n-tests.mjs reads them all), so
@@ -15,7 +16,7 @@ export const STORY = [
       'Hugo Brandt, CEO of MegaBrew, on the radio: nobody has ever got sick from our coffee. Nobody who can prove it.',
       'The shareholders of MegaBrew want out before the audit. Brandt and his board have locked themselves in the tower.',
     ],
-    intro: 'The shareholders sold, but Hugo Brandt and his board will not let an audit in: it would find the additive. Ten floors of corporates, and Brandt at the top. Your coffee is the good one: throw it.',
+    intro: 'The shareholders sold, but Hugo Brandt and his board will not let an audit in: it would find the additive. Nobody works in the tower any more: ten floors of robots in suits, and Brandt at the top. Your coffee is the good one, and it is hot: throw it.',
     memos: [
       'Floor 1, reception. A memo on the desk: visitors who ask about the additive are to be shown out.',
       'Floor 2, sales. The targets on the wall: sell more cups, whatever is in them.',
@@ -28,7 +29,8 @@ export const STORY = [
       'Floor 9, the board. They all signed: keep selling.',
       'Floor 10, the CEO. Hugo Brandt has not slept in years, and he has had far too much coffee.',
     ],
-    won: 'The additive is off the shelves and the cafés of MegaBrew pour honest coffee. Brandt got away down the service lift. Your income is ×{x} for good.',
+    boss: 'You threw coffee at my staff. Do you know what a robot costs? Less than a barista. That is the whole idea.',
+    won: 'The additive is off the shelves and the cafés of MegaBrew pour honest coffee. Brandt got away down the goods lift that Beto came up in. Your income is ×{x} for good.',
   },
   // Kolossal Kaffee AG: coffee with no coffee in it.
   {
@@ -37,7 +39,7 @@ export const STORY = [
       'Kolossal Kaffee has a new CEO. He looks a lot like Hugo Brandt with a moustache.',
       'A lab tested a bag of Kolossal Kaffee: no coffee found. The shareholders are selling; the board has gone up the tower.',
     ],
-    intro: 'Kolossal Kaffee sells husks, barley and brown dye as pure arabica, and its new CEO is Hugo Brandt with a moustache. Ten floors again, and he has had more coffee since the last time.',
+    intro: 'Kolossal Kaffee sells husks, barley and brown dye as pure arabica, and its new CEO is Hugo Brandt with a moustache. Ten floors of robots again, and he has had more coffee since the last time.',
     memos: [
       'Floor 1, reception. The sign says pure arabica. The small print under it says: in spirit.',
       'Floor 2, sales. The script for complaints: tell them that is how real coffee tastes.',
@@ -50,6 +52,7 @@ export const STORY = [
       'Floor 9, the board. The minutes: nobody here drinks it.',
       'Floor 10, the CEO. Hugo Brandt, with a moustache now. His cup is the only real coffee in the building.',
     ],
+    boss: 'We have not met. I am new here. Stop looking at the moustache.',
     won: 'The cafés of Kolossal Kaffee serve coffee made of coffee. The moustache stayed on the floor; Brandt did not. Your income is ×{x} for good.',
   },
   // Grupo Tueste Negro: the growers.
@@ -59,7 +62,7 @@ export const STORY = [
       'Grupo Tueste Negro presents its founder, Don Hugo. He wears a hat. It is Brandt.',
       'Growers are marching on Grupo Tueste Negro. Its shareholders are selling; Don Hugo has gone up the tower.',
     ],
-    intro: 'Grupo Tueste Negro takes harvests and pays in debts, then roasts the beans black so that nobody can tell. Don Hugo is Brandt in a hat. Ten floors, and he is faster than ever.',
+    intro: 'Grupo Tueste Negro takes harvests and pays in debts, then roasts the beans black so that nobody can tell. Don Hugo is Brandt in a hat. Ten floors of robots, and he is faster than ever.',
     memos: [
       'Floor 1, reception. Photos of smiling growers. None of them was asked.',
       'Floor 2, sales. The label says fair trade. Fair is the name of the brand.',
@@ -72,6 +75,7 @@ export const STORY = [
       'Floor 9, the board. A map of the farms to take next, with pins in it.',
       'Floor 10, the CEO. Hugo Brandt, in a hat now. The good harvest he drinks himself.',
     ],
+    boss: 'Don Hugo does not run. Don Hugo walks very fast.',
     won: 'The farms go back to their growers, and Grupo Tueste Negro pays for what it roasts. The hat is yours; Brandt is gone again. Your income is ×{x} for good.',
   },
   // Bean Empire Ltd.: the owner of the other three.
@@ -94,7 +98,8 @@ export const STORY = [
       'Floor 9, the board. Empty chairs. They have all resigned by letter.',
       'Floor 10, the CEO. Hugo Brandt, no disguise. He has not slept since the first tower.',
     ],
-    won: 'Bean Empire is yours, and Hugo Brandt is in court asking for a coffee. Every café in the city pours honest coffee. Your income is ×{x} for good.',
+    boss: 'No more towers. No more names. Only me, and I have had forty cups.',
+    won: 'Bean Empire is yours, and Hugo Brandt is in court asking for a coffee: Beto had left the van across the service exit. Every café in the city pours honest coffee. Your income is ×{x} for good.',
   },
 ];
 
@@ -184,6 +189,41 @@ export const SCENES = {
       ],
     },
   ],
+};
+
+/* What is heard in a tower, the same in every company (tower/game.js › say):
+     speakers  Hugo Brandt over the speakers, one line as each floor below his starts,
+     notices   the recorded voice of the building, once a floor,
+     beto      Beto, who comes up in the goods lift on floor 8 and goes on with the player.
+   Only texts go in quotes inside TOWER. */
+export const TOWER = {
+  speakers: [
+    'Reception: a visitor has no appointment. Show the visitor out.',
+    'Units on two, stand up. That is not a customer.',
+    'Whoever is throwing coffee in my building: that carpet is new.',
+    'Switch to the generator. Nobody needs the lights but the visitor.',
+    'Manager, you have one job left in this company. Do it.',
+    'I am not worried. I am awake. It is not the same thing.',
+    'Do not read what is in the lab. It is all out of context.',
+    'Enough. Lights off. Every unit on eight, wake up. All of them.',
+    'The board signed everything. Ask them. Oh, you cannot: they are not here.',
+  ],
+  notices: [
+    'Smiling is mandatory during service hours.',
+    'This floor has gone a whole year without a human error. There are no humans on this floor.',
+    'Please report any taste to your supervisor.',
+    'Your seat has been reassigned. Thank you for your years of service.',
+  ],
+  beto: {
+    arrive: [
+      'Twenty years carrying boxes up this building. The goods lift stops at eight.',
+      'I never delivered anything above this floor. Let us see what is up there.',
+    ],
+    again: 'They locked the loading dock this time. They forgot who has the keys.',
+    cart: 'Stay close to the cart: it fills your tank, and there is coffee for you too.',
+    box: 'The box on top says floor ten. I carried his coffee up for twenty years.',
+    left: 'On your left!', right: 'On your right!', behind: 'Behind you!', ahead: 'In front of you!',
+  },
 };
 
 // The call of the company a save is on. Like the story, the calls start again past the last.

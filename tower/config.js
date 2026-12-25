@@ -36,7 +36,8 @@ export const JET = {
   slow: 0.55,            // speed of a corporate being sprayed, as a share of their own
 };
 
-// The corporates of floors 1 to 9. Some hit with the briefcase hand, some throw toxic mugs.
+// The office robots of floors 1 to 9 (they were corporates once, and the code still calls
+// them suits). Some hit with the briefcase hand, some throw toxic mugs.
 export const SUIT = {
   count: (floor) => 2 + floor,
   hp: 50, hpPerFloor: 10,
@@ -83,8 +84,8 @@ export const CEO = {
   volley: 3, volleyDamage: 14,
 };
 
-// Security, from floor 5 up: wide, slow to stop, and they shoulder-charge. They take
-// the place of that many corporates, and the CEO calls two of them.
+// Security units, from floor 5 up: wide, slow to stop, and they shoulder-charge. They take
+// the place of that many office robots, and the CEO calls two of them.
 export const GUARD = {
   from: 5,
   count: (floor) => Math.floor((floor - 3) / 2),   // 1, 1, 2, 2, 3 on floors 5 to 9
@@ -100,14 +101,60 @@ export const GUARD = {
   chargeSpeed: 10, chargeTime: 0.7, chargeDamage: 22, chargeKnock: 10,
 };
 
-// The head of security, on floor 5: one guard, bigger, in the place of that floor's guard.
-export const CHIEF = {
+// The general manager, on floor 5: the one human below the CEO. He does not fight: he keeps
+// away and drives the robots of the floor with a remote. With him down, they stop.
+export const MANAGER = {
   floor: 5,
-  hp: 700,
-  scale: 1.3,            // of the guard's model
-  radius: 0.65,
-  chargeEvery: 3,        // s of walking between two charges
-  chargeDamage: 30,
+  hp: 350,
+  speed: 3.2,
+  radius: 0.38, height: 1.8,
+  keep: [9, 13],         // m: he stays this far from the player
+  boostEvery: 8,         // s between two presses of the remote
+  boostFor: 2.5,         // s the robots run faster after one
+  boost: 1.5,            // ...and how much faster
+};
+
+// The robots wait switched off, and wake one after another once the player is on the floor.
+export const WAKE = {
+  first: 0.6,            // s before the first one wakes
+  spread: 2.2,           // s between the first and the last
+  near: 5,               // m: one that the player walks up to wakes at once
+};
+
+// Floor 8, the first time: Brandt cuts the lights and wakes more robots than the floor holds.
+// It cannot be won, and it cannot be lost: Beto comes up in the goods lift.
+export const AMBUSH = {
+  floor: 8,
+  extra: 5,              // robots on top of the floor's own
+  rescueAt: 0.25,        // Beto arrives when the player is down to this share of their health...
+  rescueAfter: 22,       // ...or after this many seconds
+  heal: 0.6,             // share of the health the player has again when he does
+  dark: 0.45,            // how much of the light stays off afterwards (1 during the ambush)
+  late: 4,               // s into the floor he arrives on a later visit
+};
+
+// Beto, from floor 8 up. He cannot be hurt and nobody goes for him: he is not an escort.
+export const BETO = {
+  speed: 5.2,            // m/s
+  leash: 9,              // m: with the player this far he starts after them...
+  follow: 4.5,           // ...and stops this close
+  near: 3.2,             // m: this close to his cart...
+  heal: 5,               // ...the player gains this much health a second
+  refill: 3,             // ...and the tank fills this many times faster
+  sackEvery: 9,          // s between two sacks of coffee
+  sackRange: 13,         // m: he throws at robots this close to him
+  sackTime: 0.8,         // s a sack flies
+  sackRadius: 3.2,       // m: who it knocks over
+  sackDamage: 45,
+  stun: 2.5,             // s a robot stays down
+  warnEvery: 3,          // s at least between two shouts
+};
+
+// What the speakers and the people say on a floor (game.js › say).
+export const SAY = {
+  line: 6.5,             // s a line stays on the screen
+  shout: 1.8,            // s for a warning
+  notice: 20,            // s into a floor the recorded voice speaks
 };
 
 // Each company after the first has a harder tower: for each company already bought,
@@ -156,7 +203,7 @@ export const PROP = {
   sweep: 0.35,           // m: an arm reaches this far over a desk
   again: 0.3,            // s before the same thing is kicked again
   // m/s it flies off with, lowest and highest, by who walked into it
-  kick: { suit: [2.5, 4.5], guard: [5, 8], ceo: [8, 12], player: [1.5, 2.5] },
+  kick: { suit: [2.5, 4.5], manager: [2.5, 4.5], guard: [5, 8], ceo: [8, 12], player: [1.5, 2.5] },
   sheets: 7,             // sheets a stack of papers bursts into
 };
 
@@ -176,7 +223,7 @@ export const MOOD = {
   torch: 20,             // cd of the lamp on the player's head
   lightning: [7, 18],    // s between two flashes, shortest and longest
   lightningPower: 5,
-  eyesFrom: 6,           // first floor where the glasses of the corporates glow
+  eyesFrom: 6,           // first floor where the visors of the robots glow green: years of the company's coffee
   mess: 30,              // sheets already on the floor on floor 9
   fallen: 0.5,           // share of the chairs already down on floor 9
   slowFrame: 1 / 40,     // s: with frames slower than this on average the picture gets cheaper (game.js › setTier)

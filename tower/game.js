@@ -1,8 +1,11 @@
 /* ==========================================================================
    BLACK COFFEE BREW · THE TOWER
    The fight for the rival company: ten office floors in first person, the
-   corporates of each one, and the CEO at the top. The player throws mugs of
-   coffee and sprays it from the tank on their back.
+   robots that took the place of the people on each one, and the CEO at the
+   top. The player throws mugs of coffee and sprays it from the tank on their
+   back. The robots wait switched off and wake as the player comes in; on floor
+   5 a human, the general manager, drives them with a remote; on floor 8 Beto
+   comes up in the goods lift and goes on with the player (historia.md).
 
    The café state is the same save as the kitchen's (kitchen/idle/save.js):
    the tower opens once the takeover is paid, each floor cleared is saved, and
@@ -29,8 +32,9 @@ import { LensPass } from '../kitchen/fx/look.js';
 import { RIVAL } from '../kitchen/idle/config.js';
 import * as E from '../kitchen/idle/economy.js';
 import { restore, store, secondsAway } from '../kitchen/idle/save.js';
-import { tale } from '../kitchen/idle/story.js';
-import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD, PUDDLE, CHIEF, RANK, CREW, PERK, PERKS } from './config.js';
+import { tale, TOWER } from '../kitchen/idle/story.js';
+import { portrait, NAMES } from '../kitchen/idle/portraits.js';
+import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD, PUDDLE, MANAGER, WAKE, AMBUSH, BETO, SAY, RANK, CREW, PERK, PERKS } from './config.js';
 import { createSound } from './sound.js';
 
 const { t } = window.I18N;    // languages (i18n/i18n.js)
@@ -48,6 +52,7 @@ const mix = ([a, b], k) => a + (b - a) * k;
 const sound = createSound();
 const HW = ROOM.w / 2, HD = ROOM.d / 2;
 const COFFEE = new THREE.Color(0x2e1a0c), TOXIC = new THREE.Color(0x58c81a);
+const PALE = new THREE.Color(0xcfe6ff), ALERT = new THREE.Color(0xff2010), SPARK = new THREE.Color(0xfff2a0);
 
 /* ---- The save -------------------------------------------------------------- */
 const saved = restore();
@@ -66,6 +71,8 @@ const rank = Math.min(RANK.max, state.rival.level);
 const tough = 1 + RANK.hp * rank, harsh = 1 + RANK.damage * rank;
 // What this company did, and what the player finds of it on each floor (story.js).
 const story = tale(state.rival.level);
+// What Hugo Brandt wears in this company to pass for somebody else (portraits.js).
+const guise = [null, 'moustache', 'hat', null][state.rival.level % 4];
 // What the player fights with: the plain numbers, what the café brings (people and
 // branches) and what was picked between the floors of this tower.
 const gear = { hp: 0, tank: 0, cup: 1, jet: 1, quick: 1, heal: 0, boots: 1 };
@@ -555,6 +562,7 @@ function bake(lampColor) {
   }
 }
 // Lightning through the windows, the flicker of the dying rows, the turn of the alarm.
+let blackout = 0;         // 0 to 1: how much of the ceiling Brandt has switched off (floor 8)
 function ambience(dt) {
   if (time > storm.next) {
     storm.next = time + mix(MOOD.lightning, Math.random());
@@ -563,7 +571,7 @@ function ambience(dt) {
   }
   storm.flash *= Math.exp(-4 * dt);
   const flash = storm.flash > 0.02 ? storm.flash * (0.55 + 0.45 * Math.sin(time * 50)) : 0;
-  hemi.intensity = storm.ambient + flash * MOOD.lightningPower;
+  hemi.intensity = storm.ambient * (1 - 0.75 * blackout) + flash * MOOD.lightningPower;
   windowMat.color.setScalar(1 + flash * 7);
   for (const r of rows) {
     let k = 1;
@@ -571,6 +579,7 @@ function ambience(dt) {
       const n = Math.sin(time * 13 + r.phase) + Math.sin(time * 37 + r.phase * 2.3);
       k = Math.sin(time * 0.7 + r.phase) > 0.8 ? 0 : n > -0.7 ? 1 : 0.08;
     }
+    k *= 1 - blackout;
     r.light.intensity = r.power * k;
     for (const p of r.panels) p.mat.color.copy(p.lit ? storm.panel : PANEL_OFF).multiplyScalar(p.lit ? 0.1 + 0.9 * k : 1);
   }
@@ -738,6 +747,12 @@ let clearedAt = 0, wonAt = 0, time = 0;
 let shake = 0;            // of the camera, after something heavy lands
 let hintUntil = 0;        // a hint that goes away by itself
 const stats = { knocked: 0, thrown: 0, chairHits: 0 };   // of this floor, for the tests
+let floorAt = 0;          // `time` when this floor was laid
+let ambush = null;        // { t0, done } on floor 8, the first time (config.js › AMBUSH)
+let beto = null;          // Beto and his cart, once he is on the floor
+let betoAt = 0;           // `time` he comes up at, on a later visit to floor 8
+let sacks = [];           // his sacks of coffee in the air
+let noticed = false;      // the recorded voice has spoken on this floor
 
 // The same floor is laid out the same way every time.
 function seeded(seed) {
@@ -930,6 +945,20 @@ function stain(x, z, color, size = 1) {
   m.visible = true;
 }
 
+// The visor of an office robot: dark while it sleeps, pale once it is on, green high in the
+// tower where the company's coffee has run through it for years, red when Brandt takes over.
+function visor(e) {
+  const m = e.visor;
+  if (!m) return;
+  const glow = clamp((floor - MOOD.eyesFrom + 1) / 3, 0, 1);
+  m.emissive.copy(e.asleep ? COFFEE : e.red ? ALERT : glow ? TOXIC : PALE);
+  m.emissiveIntensity = e.asleep ? 0 : e.red ? 2.6 : glow ? glow * 1.6 : 1.1;
+}
+function wakeUp(e) {
+  e.asleep = false;
+  visor(e);
+  sound.boot();
+}
 function spawnSuit(rand, ranged, x, z, chairs = false) {
   const r = rig(models.suit);
   const e = {
@@ -941,26 +970,36 @@ function spawnSuit(rand, ranged, x, z, chairs = false) {
   e.max = e.hp;
   // The throwers wear a lighter suit: the player can tell them apart.
   if (ranged) for (const s of e.stains) if (s.m.name === 'suit') { s.base.setHex(0x5b5f6b); s.m.color.copy(s.base); }
-  // High in the tower they have drunk their own coffee for years: it shows behind the glasses.
-  const glow = clamp((floor - MOOD.eyesFrom + 1) / 3, 0, 1);
-  if (glow) for (const s of e.stains) if (s.m.name === 'glasses') { s.m.emissive.copy(TOXIC); s.m.emissiveIntensity = glow * 1.6; }
+  e.visor = e.stains.find((s) => s.m.name === 'glasses')?.m ?? null;
+  visor(e);
   e.holder.position.set(x, 0, z);
   level.add(e.holder);
   enemies.push(e);
   return e;
 }
-// `chief`: the head of security (config.js › CHIEF), a guard and a half.
-function spawnGuard(rand, x, z, chief = false) {
+function spawnGuard(rand, x, z) {
   const r = rig(models.guard);
   const e = {
-    kind: 'guard', chief, ...r, x, z, r: chief ? CHIEF.radius : GUARD.radius, h: GUARD.height * (chief ? CHIEF.scale : 1), sweep: PROP.sweep, got: 0,
-    hp: (chief ? CHIEF.hp : GUARD.hp + GUARD.hpPerFloor * floor) * tough, speed: GUARD.speed + GUARD.speedPerFloor * floor,
+    kind: 'guard', ...r, x, z, r: GUARD.radius, h: GUARD.height, sweep: PROP.sweep, got: 0,
+    hp: (GUARD.hp + GUARD.hpPerFloor * floor) * tough, speed: GUARD.speed + GUARD.speedPerFloor * floor,
     state: 'walk', timer: rand() * GUARD.chargeEvery * 0.6, cool: 1 + rand(), dx: 0, dz: 1, hit: false,
     side: rand() < 0.5 ? -1 : 1, step: rand() * 6, wet: 0, swing: 0, dead: 0,
   };
   e.max = e.hp;
-  if (chief) e.holder.scale.setScalar(CHIEF.scale);
   e.holder.position.set(x, 0, z);
+  level.add(e.holder);
+  enemies.push(e);
+  return e;
+}
+// The general manager (config.js › MANAGER): at the far end of floor 5, behind his robots.
+function spawnManager() {
+  const r = rig(models.manager);
+  const e = {
+    kind: 'manager', ...r, x: 0, z: -HD + 2.5, r: MANAGER.radius, h: MANAGER.height, sweep: PROP.sweep, got: 0,
+    hp: MANAGER.hp * tough, speed: MANAGER.speed, cool: MANAGER.boostEvery * 0.5, side: 1, step: 0, wet: 0, swing: 0, dead: 0,
+  };
+  e.max = e.hp;
+  e.holder.position.set(e.x, 0, e.z);
   level.add(e.holder);
   enemies.push(e);
   return e;
@@ -1005,6 +1044,9 @@ function loadFloor(n) {
   clearedAt = 0; wonAt = 0; shake = 0; hintUntil = 0;
   for (const p of puddles) { p.life = 0; p.m.visible = false; }
   burn = 0; burnt = false; touched = false;
+  floorAt = time; ambush = null; beto = null; betoAt = 0; sacks = []; noticed = false; blackout = 0;
+  betoLamp.intensity = 0;
+  said = []; saying = null; sayEl.hidden = true;
   Object.assign(stats, { knocked: 0, thrown: 0, chairHits: 0 });
   for (const s of sheets) s.on = false;
   for (const m of stains) m.visible = false;
@@ -1046,7 +1088,7 @@ function loadFloor(n) {
         x = (rand() - 0.5) * (ROOM.w - 2); z = -HD + 2 + rand() * (HD + 1);
         if (!inDesk(x, z, SUIT.radius + 0.1) && !enemies.some((e) => Math.hypot(e.x - x, e.z - z) < 1)) break;
       }
-      if (k >= count - guards) spawnGuard(rand, x, z, n === CHIEF.floor && k === count - 1);
+      if (k >= count - guards) spawnGuard(rand, x, z);
       else spawnSuit(rand, k < throwers, x, z, k >= throwers && k < throwers + chairs);
     }
   } else {
@@ -1055,17 +1097,44 @@ function loadFloor(n) {
     alongWalls(deco, 4, 3);
     spawnCeo();
   }
+  if (n === MANAGER.floor) spawnManager();
+  // The first time on floor 8 Brandt wakes every robot at once, and more than the floor's own.
+  const met = E.sawScene(state, 'beto');
+  if (n === AMBUSH.floor && !met) {
+    ambush = { t0: time, done: false };
+    blackout = 1;
+    const more = seeded(n * 4447);
+    for (let k = 0; k < AMBUSH.extra; k++) spawnSuit(more, false, (more() - 0.5) * (ROOM.w - 2), -HD + 2 + more() * 7).extra = true;
+  }
+  // The robots wait switched off, each turned its own way, and wake one after another.
+  const wake = seeded(n * 31337);
+  for (const e of enemies) {
+    if (e.kind !== 'suit' && e.kind !== 'guard') continue;
+    e.asleep = true;
+    e.wakeAt = ambush ? 0.5 + wake() * 0.6 : WAKE.first + wake() * WAKE.spread;
+    e.face = wake() * Math.PI * 2;
+    e.red = Boolean(ambush);
+    visor(e);
+  }
 
   Object.assign(player, { x: 0, z: HD - 2, yaw: 0, pitch: 0, hp: gear.hp, tank: gear.tank, cool: 0, spraying: false, kx: 0, kz: 0, hurt: 0, moving: false });
   memoEl.textContent = t(story.memos[n - 1]);
   hintEl.textContent = '';
   if (n >= GUARD.from && n < RIVAL.floors) {
-    hintEl.textContent = n === CHIEF.floor ? t('The head of security is on this floor.') : t('Security is on this floor.');
-    hintUntil = time + 4;
+    hintEl.textContent = n === MANAGER.floor ? t('The general manager is on this floor. Bring him down and his robots stop.') : t('Security is on this floor.');
+    hintUntil = time + (n === MANAGER.floor ? 6 : 4);
     sound.alarm();
   }
-  bossEl.hidden = n < RIVAL.floors && n !== CHIEF.floor;
-  bossEl.querySelector('span').textContent = n === CHIEF.floor ? t('Head of security') : t('The CEO');
+  bossEl.hidden = n < RIVAL.floors && n !== MANAGER.floor;
+  bossEl.querySelector('span').textContent = n === MANAGER.floor ? t('The general manager') : t('The CEO');
+  // Who is heard as the floor starts: Brandt over the speakers, or face to face on the last.
+  if (n < RIVAL.floors) say('speakers', TOWER.speakers[n - 1]); else say('brandt', story.boss);
+  // Beto: already with the player above floor 8; on a later visit to it he comes up after a moment.
+  if (n > AMBUSH.floor) {
+    spawnBeto(player.x + 1.3, player.z + 0.8, false);
+    E.seeScene(state, 'beto');
+    if (n === RIVAL.floors) say('beto', TOWER.beto.box);
+  } else if (n === AMBUSH.floor && met) betoAt = time + AMBUSH.late;
   drawHud();
 }
 
@@ -1141,6 +1210,8 @@ const eye = () => camera.position;
 function hurtPlayer(damage, fromX, fromZ, knock = 0) {
   if (mode !== 'play' || damage <= 0) return;
   player.hp -= damage * harsh;
+  // The ambush cannot be lost: Beto is on his way up.
+  if (ambush && !ambush.done && player.hp < 1) player.hp = 1;
   touched = true;
   player.hurt = 1;
   sound.hurt();
@@ -1166,12 +1237,17 @@ function hurtEnemy(e, damage) {
   stain(e.x, e.z, COFFEE, 1.8);
   sound.thud();
   if (e.carry) { e.carry.held = null; e.carry.air = true; e.carry = null; }    // the chair comes down with them
-  // Security always leaves an espresso; a corporate, sometimes.
-  if (e.kind === 'guard' || (e.kind === 'suit' && Math.random() < PICKUP.chance)) {
+  // Security and the manager always leave an espresso; an office robot, sometimes.
+  if (e.kind === 'guard' || e.kind === 'manager' || (e.kind === 'suit' && Math.random() < PICKUP.chance)) {
     const mesh = goodMug.clone(true);
     mesh.position.set(e.x, 0.5, e.z);
     level.add(mesh);
     pickups.push({ mesh, x: e.x, z: e.z });
+  }
+  if (e.kind === 'manager') {
+    // Nobody holds the remote: the robots of the floor switch off where they stand.
+    for (const o of enemies) if (o !== e && !o.dead) { o.hp = 0; o.dead = 0.001; if (o.carry) { o.carry.held = null; o.carry.air = true; o.carry = null; } }
+    sound.down();
   }
   if (e.kind === 'ceo') {
     // The company falls with him: whoever is left gives up.
@@ -1191,7 +1267,8 @@ function lob(e, damage, spread = 0) {
 }
 
 function moveEnemy(e, vx, vz, dt) {
-  const slow = e.wet > 0 ? (e.kind === 'guard' ? GUARD.slow : JET.slow) : 1;
+  // Wet, a robot shorts and drags; with the manager's remote pressed, it runs.
+  const slow = (e.wet > 0 ? (e.kind === 'guard' ? GUARD.slow : JET.slow) : 1) * (e.boost > 0 ? MANAGER.boost : 1);
   const x0 = e.x, z0 = e.z;
   e.x += vx * slow * dt; e.z += vz * slow * dt;
   pushOut(e, e.r, e.kind === 'ceo');
@@ -1279,7 +1356,7 @@ function guardThinks(e, dt, ux, uz, dist) {
       hurtPlayer(GUARD.hit + GUARD.hitPerFloor * floor, e.x, e.z, GUARD.knock);
       shake = Math.max(shake, 0.5);
     }
-    if (e.timer > (e.chief ? CHIEF.chargeEvery : GUARD.chargeEvery) && dist > GUARD.chargeFrom[0] && dist < GUARD.chargeFrom[1]) { e.state = 'windup'; e.timer = 0; sound.roar(); }
+    if (e.timer > GUARD.chargeEvery && dist > GUARD.chargeFrom[0] && dist < GUARD.chargeFrom[1]) { e.state = 'windup'; e.timer = 0; sound.roar(); warn(e); }
   } else if (e.state === 'windup') {
     if (e.timer > GUARD.windup) { e.state = 'charge'; e.timer = 0; e.dx = ux; e.dz = uz; e.hit = false; }
   } else {
@@ -1287,13 +1364,27 @@ function guardThinks(e, dt, ux, uz, dist) {
     const got = moveEnemy(e, e.dx * GUARD.chargeSpeed, e.dz * GUARD.chargeSpeed, dt);
     if (!e.hit && Math.hypot(player.x - e.x, player.z - e.z) < e.r + PLAYER.radius + 0.2) {
       e.hit = true;
-      hurtPlayer(e.chief ? CHIEF.chargeDamage : GUARD.chargeDamage, x0, z0, GUARD.chargeKnock);
+      hurtPlayer(GUARD.chargeDamage, x0, z0, GUARD.chargeKnock);
       shake = Math.max(shake, 0.8);
     }
     const stopped = got < GUARD.chargeSpeed * dt * 0.4;
     if (stopped) { shake = Math.max(shake, 0.4); sound.thud(); }
     if (stopped || e.timer > GUARD.chargeTime) { e.state = 'walk'; e.timer = 0; e.cool = Math.max(e.cool, 0.6); }
   }
+}
+
+// The general manager keeps his distance, walks sideways behind his robots and, now and
+// then, presses the remote: for a moment every robot awake runs.
+function managerThinks(e, dt, ux, uz, dist) {
+  const [near, far] = MANAGER.keep;
+  let vx = -uz * e.side * 0.5, vz = ux * e.side * 0.5;
+  if (dist < near) { vx = -ux; vz = -uz; } else if (dist > far) { vx = ux; vz = uz; }
+  if (moveEnemy(e, vx * e.speed, vz * e.speed, dt) < 1e-4) e.side = -e.side;
+  if ((e.cool -= dt) > 0) return;
+  e.cool = MANAGER.boostEvery;
+  e.swing = 1;
+  for (const o of enemies) if (o !== e && !o.dead && !o.asleep) o.boost = MANAGER.boostFor;
+  sound.boot();
 }
 
 function ceoThinks(e, dt, ux, uz, dist) {
@@ -1310,7 +1401,7 @@ function ceoThinks(e, dt, ux, uz, dist) {
   if (e.state === 'chase') {
     if (dist > CEO.reach) moveEnemy(e, ux * e.speed * rage, uz * e.speed * rage, dt);
     else if (e.cool <= 0) { e.cool = CEO.slapEvery; e.swing = 1; hurtPlayer(CEO.slap, e.x, e.z, 5); }
-    if (e.timer > CEO.chase / rage) { e.state = 'windup'; e.timer = 0; sound.roar(); }
+    if (e.timer > CEO.chase / rage) { e.state = 'windup'; e.timer = 0; sound.roar(); warn(e); }
   } else if (e.state === 'windup') {
     if (e.timer > CEO.windup / rage) { e.state = 'charge'; e.timer = 0; e.dx = ux; e.dz = uz; e.hit = false; }
   } else if (e.state === 'charge') {
@@ -1343,14 +1434,25 @@ function animate(e, dt) {
     return;
   }
   e.holder.position.set(e.x, 0, e.z);
+  // Switched off: it stands where it was left, a little bent, looking at nothing.
+  if (e.asleep) {
+    e.holder.rotation.y = e.face;
+    e.body.rotation.x = 0.14;
+    if (e.eyes) e.eyes.emissiveIntensity = 0;
+    return;
+  }
   e.holder.rotation.y = Math.atan2(player.x - e.x, player.z - e.z);
+  // Knocked back by a sack of coffee, or upright again.
+  if (e.kind === 'suit') e.body.rotation.x = e.stun > 0 ? -0.75 : 0;
+  // Its visor stutters while coffee runs through it.
+  if (e.visor && e.wet > 0) e.visor.emissiveIntensity = Math.random() < 0.5 ? 0.1 : 2.2; else if (e.visor && e.wet > -0.1) visor(e);
   if (p.leg_l) p.leg_l.rotation.x = walk * 0.55;
   if (p.leg_r) p.leg_r.rotation.x = -walk * 0.55;
   if (p.arm_l) p.arm_l.rotation.x = -walk * 0.45;
   if (p.arm_r) p.arm_r.rotation.x = walk * 0.45 - e.swing * 2.2;
   if (e.carry) { p.arm_l.rotation.x = -2.9; p.arm_r.rotation.x = -2.9; }
   if (e.kind === 'guard') {
-    e.body.rotation.x = e.state === 'windup' ? -0.22 : e.state === 'charge' ? 0.4 : 0;
+    e.body.rotation.x = e.stun > 0 ? -0.6 : e.state === 'windup' ? -0.22 : e.state === 'charge' ? 0.4 : 0;
     if (e.state === 'charge') e.holder.rotation.y = Math.atan2(e.dx, e.dz);
     if (e.eyes) e.eyes.emissiveIntensity = e.state === 'windup' ? 5 : 1.6;
   }
@@ -1363,10 +1465,200 @@ function animate(e, dt) {
   if (e.eyes) e.eyes.emissiveIntensity = (e.state === 'windup' ? 4 : e.raged ? 2.4 : 1.4) + Math.sin(time * 12) * 0.5;
 }
 
+const THINKS = { suit: suitThinks, guard: guardThinks, manager: managerThinks, ceo: ceoThinks };
+// Coffee on the circuits: a spark off the robot. One of the splashes, small and short.
+function spark(e) {
+  const s = splashes[splashAt++ % SPLASHES];
+  s.m.material.color.copy(SPARK);
+  s.m.position.set(e.x + (Math.random() - 0.5) * 0.5, e.h * (0.45 + Math.random() * 0.45), e.z + (Math.random() - 0.5) * 0.5);
+  s.m.lookAt(camera.position);
+  s.m.visible = true;
+  s.life = 0.4; s.size = 0.16;
+  sound.zap();
+}
+
+/* ---- Who speaks: the speakers, Hugo Brandt, Beto ---------------------------------- */
+// One line at a time under the middle of the screen, with a small portrait where there is
+// somebody to see. A shout goes in front of what was being said.
+const sayEl = document.createElement('div');
+sayEl.className = 'tower__say';
+sayEl.hidden = true;
+sayEl.innerHTML = '<div class="talk__portrait" data-say-face></div><div><p class="tower__say-name" data-say-name></p><p class="tower__say-text" data-say-text aria-live="polite"></p></div>';
+hud.append(sayEl);
+const sayFace = sayEl.querySelector('[data-say-face]'), sayName = sayEl.querySelector('[data-say-name]'), sayText = sayEl.querySelector('[data-say-text]');
+const VOICES = {
+  speakers: () => [t('Hugo Brandt, over the speakers'), portrait('brandt', guise)],
+  brandt: () => [NAMES.brandt, portrait('brandt', guise)],
+  voice: () => [t('The recorded voice of the building'), ''],
+  beto: () => [NAMES.beto, portrait('beto')],
+};
+let said = [];            // lines waiting: { who, text, seconds }
+let saying = null, sayUntil = 0;
+function say(who, text, seconds = SAY.line, shout = false) {
+  if (shout) { said.unshift({ who, text, seconds }); saying = null; } else said.push({ who, text, seconds });
+}
+function writeSay() {
+  const [name, face] = VOICES[saying.who]();
+  sayEl.classList.toggle('has-face', Boolean(face));
+  sayEl.classList.toggle('is-speakers', saying.who === 'speakers' || saying.who === 'voice');
+  sayFace.innerHTML = face;
+  sayFace.dataset.face = saying.who === 'beto' ? 'calm' : 'angry';
+  sayName.textContent = name;
+  sayText.textContent = t(saying.text);
+}
+function speak() {
+  if (saying && time < sayUntil) return;
+  saying = said.shift() ?? null;
+  sayEl.hidden = !saying;
+  if (!saying) return;
+  writeSay();
+  sayUntil = time + saying.seconds;
+  if (saying.who === 'speakers' || saying.who === 'voice') sound.speakers();
+}
+
+/* ---- Beto ------------------------------------------------------------------------ */
+// He comes out of the goods lift on the left wall, pushing his cart, and stays behind the
+// player's shoulder. Near the cart the tank fills and the player heals; now and then he
+// throws a sack of coffee that knocks the robots over; he calls out a charge. Nobody can
+// hurt him and nobody tries (config.js › BETO).
+const GOODS = { x: -HW + 0.25, z: HD - 7 };
+const betoLamp = new THREE.PointLight(0xffd9a0, 0, 11, 1.5);
+office.add(betoLamp);
+const sackGeo = new THREE.SphereGeometry(0.22, 10, 8);
+const sackMat = new THREE.MeshStandardMaterial({ color: 0x9a7d52, roughness: 0.95 });
+function spawnBeto(x, z, fromLift) {
+  const r = rig(models.beto);
+  const cart = shade(models.cart.clone(true));
+  cart.position.set(0.1, 0, 0.78);
+  r.holder.add(cart);
+  beto = { ...r, x, z, r: 0.4, step: 0, face: Math.PI, moving: false, sack: BETO.sackEvery * 0.35, warned: -99 };
+  pushOut(beto, beto.r);
+  r.holder.position.set(beto.x, 0, beto.z);
+  level.add(r.holder);
+  betoLamp.intensity = 9;
+  if (!fromLift) return;
+  // The goods lift he came up in: the same doors as the other one, open, its lamp green.
+  const lift2 = shade(models.elevator.clone(true));
+  lift2.position.set(GOODS.x, 0, GOODS.z);
+  lift2.rotation.y = HALF;
+  lift2.getObjectByName('door_l').position.x -= 0.8;
+  lift2.getObjectByName('door_r').position.x += 0.8;
+  lift2.getObjectByName('lamp').traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.setHex(0x2fd35a); o.material.emissive.setHex(0x2fd35a); } });
+  level.add(lift2);
+}
+// Brandt's ambush ends: the lights come half back, the robots that were one too many switch
+// off, the rest are knocked over, and the player is on their feet again.
+function rescue() {
+  ambush.done = true;
+  blackout = AMBUSH.dark;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    e.red = false;
+    if (e.asleep) wakeUp(e); else visor(e);
+    if (e.extra) { e.hp = 0; e.dead = 0.001; } else if (e.kind !== 'ceo') e.stun = BETO.stun * 2;
+  }
+  player.hp = Math.max(player.hp, gear.hp * AMBUSH.heal);
+  spawnBeto(GOODS.x + 1.2, GOODS.z, true);
+  said = []; saying = null;
+  for (const line of TOWER.beto.arrive) say('beto', line);
+  say('beto', TOWER.beto.cart);
+  hintUntil = 0; hintEl.textContent = '';
+  shake = Math.max(shake, 0.8);
+  sound.sack(); sound.ding();
+  if (E.seeScene(state, 'beto')) keep();
+}
+// Where a charge comes from, as the player looks.
+function warn(e) {
+  if (!beto || time - beto.warned < BETO.warnEvery) return;
+  beto.warned = time;
+  const dx = e.x - player.x, dz = e.z - player.z, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  const ahead = -sin * dx - cos * dz, right = cos * dx - sin * dz;
+  const where = Math.abs(right) > Math.abs(ahead) ? (right > 0 ? 'right' : 'left') : ahead > 0 ? 'ahead' : 'behind';
+  say('beto', TOWER.beto[where], SAY.shout, true);
+}
+function betoActs(dt) {
+  if (!beto) return;
+  // He holds his place with the cart until the player is far, then catches up and stops
+  // short: the coffee is where he is, and the player has to step back for it.
+  const dx = player.x - beto.x, dz = player.z - beto.z, d = Math.hypot(dx, dz);
+  if (d > BETO.leash) beto.moving = true; else if (d < BETO.follow) beto.moving = false;
+  if (beto.moving && mode === 'play') {
+    const v = BETO.speed * dt;
+    beto.x += dx / d * v; beto.z += dz / d * v;
+    pushOut(beto, beto.r);
+    beto.step += v * 3.2;
+    beto.face = Math.atan2(dx, dz);
+  } else if (d > 0.5) beto.face = Math.atan2(dx, dz);
+  beto.holder.position.set(beto.x, 0, beto.z);
+  // Turns the short way round, with the cart in front.
+  let turn = beto.face - beto.holder.rotation.y;
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  beto.holder.rotation.y += turn * Math.min(1, dt * 8);
+  const walk = Math.sin(beto.step), p = beto.parts;
+  p.leg_l.rotation.x = walk * 0.5; p.leg_r.rotation.x = -walk * 0.5;
+  beto.throwing = Math.max(0, (beto.throwing ?? 0) - dt * 2.5);
+  p.arm_l.rotation.x = -1.05; p.arm_r.rotation.x = -1.05 - beto.throwing * 1.8;
+  betoLamp.position.set(beto.x, 1.5, beto.z);
+  if (mode !== 'play') return;
+  if (d < BETO.near) {
+    player.hp = Math.min(gear.hp, player.hp + BETO.heal * dt);
+    if (!player.spraying) player.tank = Math.min(gear.tank, player.tank + JET.refill * (BETO.refill - 1) * dt);
+  }
+  // A sack at the robot nearest the player, among those he can reach.
+  if ((beto.sack -= dt) > 0) return;
+  let target = null, best = 1e9;
+  for (const e of enemies) {
+    if (e.dead || e.asleep || e.stun > 0 || Math.hypot(e.x - beto.x, e.z - beto.z) > BETO.sackRange) continue;
+    const near = Math.hypot(e.x - player.x, e.z - player.z);
+    if (near < best) { best = near; target = e; }
+  }
+  if (!target) return;
+  beto.sack = BETO.sackEvery;
+  beto.throwing = 1;
+  const T = BETO.sackTime, y0 = 1.5, mesh = new THREE.Mesh(sackGeo, sackMat);
+  mesh.scale.set(1.2, 0.8, 0.9);
+  mesh.castShadow = true;
+  level.add(mesh);
+  sacks.push({ mesh, x: beto.x, y: y0, z: beto.z, vx: (target.x - beto.x) / T, vy: (0.3 - y0 + 0.5 * CUP.gravity * T * T) / T, vz: (target.z - beto.z) / T });
+  sound.whoosh();
+}
+function moveSacks(dt) {
+  for (const k of sacks) {
+    k.vy -= CUP.gravity * dt;
+    k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt;
+    k.mesh.position.set(k.x, k.y, k.z);
+    k.mesh.rotation.x += dt * 5;
+    if (k.y > 0.2) continue;
+    k.done = true;
+    level.remove(k.mesh);
+    for (const e of enemies) {
+      if (e.dead || Math.hypot(e.x - k.x, e.z - k.z) > BETO.sackRadius + e.r) continue;
+      hurtEnemy(e, BETO.sackDamage);
+      if (e.kind === 'suit' || e.kind === 'guard') { e.stun = BETO.stun; e.asleep = false; }
+    }
+    splash(k.x, 0, k.z, COFFEE, 2.4);
+    shake = Math.max(shake, 0.5);
+    sound.sack();
+  }
+  sacks = sacks.filter((k) => !k.done);
+}
+
 /* ---- One step of the fight ------------------------------------------------------ */
 function step(dt) {
   time += dt;
   ambience(dt);
+  speak();
+  // The recorded voice of the building, once a floor.
+  if (!noticed && mode === 'play' && floor < RIVAL.floors && time - floorAt > SAY.notice && !(ambush && !ambush.done)) {
+    noticed = true;
+    say('voice', TOWER.notices[(floor + state.rival.level) % TOWER.notices.length]);
+  }
+  if (betoAt && time >= betoAt && mode === 'play') {
+    betoAt = 0;
+    spawnBeto(GOODS.x + 1.2, GOODS.z, true);
+    say('beto', state.rival.level > 0 ? TOWER.beto.again : TOWER.beto.cart);
+    sound.ding();
+  }
   shake = Math.max(0, shake - dt * 2.2);
   if (hintUntil && time > hintUntil) { hintUntil = 0; hintEl.textContent = ''; }
   player.moving = false;
@@ -1426,9 +1718,18 @@ function step(dt) {
     e.got = 0;
     if (!e.dead && mode === 'play') {
       const dx = player.x - e.x, dz = player.z - e.z, dist = Math.hypot(dx, dz) || 1e-6;
-      (e.kind === 'ceo' ? ceoThinks : e.kind === 'guard' ? guardThinks : suitThinks)(e, dt, dx / dist, dz / dist, dist);
-      // Their way through the office: what they walk into goes flying.
-      if (e.got > 1e-4) trample(e, PROP.kick[e.kind]);
+      // Its turn to wake, or the player came close, or coffee hit it.
+      if (e.asleep && (time - floorAt > e.wakeAt || dist < WAKE.near || e.hp < e.max)) wakeUp(e);
+      if (e.boost > 0) e.boost -= dt;
+      if (e.stun > 0) {
+        e.stun -= dt;
+        if (e.kind === 'guard' && e.state !== 'walk') { e.state = 'walk'; e.timer = 0; }
+      } else if (!e.asleep) {
+        THINKS[e.kind](e, dt, dx / dist, dz / dist, dist);
+        // Their way through the office: what they walk into goes flying.
+        if (e.got > 1e-4) trample(e, PROP.kick[e.kind]);
+      }
+      if (e.wet > 0 && (e.kind === 'suit' || e.kind === 'guard') && Math.random() < dt * 9) spark(e);
     }
     animate(e, dt);
   }
@@ -1502,10 +1803,14 @@ function step(dt) {
   }
   pickups.forEach((p) => { p.mesh.rotation.y += dt * 2; p.mesh.position.y = 0.45 + Math.sin(time * 3) * 0.08; });
 
+  betoActs(dt);
+  moveSacks(dt);
   // The floor is cleared: the lift opens, and stepping into it goes up.
   const standing = enemies.some((e) => !e.dead);
+  // The ambush of floor 8 ends when the player is nearly down, or held out, or won it anyway.
+  if (ambush && !ambush.done && mode === 'play' && (player.hp <= gear.hp * AMBUSH.rescueAt || time - ambush.t0 > AMBUSH.rescueAfter || !standing)) rescue();
   if (mode === 'play' && floor < RIVAL.floors && !standing) {
-    if (!clearedAt) { clearedAt = time; liftLamp(true); hintUntil = 0; hintEl.textContent = t('Floor cleared. Take the lift.'); sound.ding(); }
+    if (!clearedAt) { clearedAt = time; liftLamp(true); hintUntil = 0; hintEl.textContent = floor === MANAGER.floor ? t('The general manager is down: his robots stop. Take the lift.') : t('Floor cleared. Take the lift.'); sound.ding(); }
     if (lift.open > 0.9 && Math.abs(player.x) < 0.8 && player.z < -HD + 1.1) goUp();
   }
   lift.open = clamp(lift.open + (clearedAt ? dt : -dt) * 1.4, 0, 1);
@@ -1551,7 +1856,7 @@ function pick(k) {
 perksEl.addEventListener('click', (e) => { const b = e.target.closest('[data-perk]'); if (b) pick(Number(b.dataset.perk)); });
 function rise() {
   mode = 'lift';
-  if (floor === CHIEF.floor && !touched) E.grant(state, 'untouched');
+  if (floor === MANAGER.floor && !touched) E.grant(state, 'untouched');
   E.clearFloor(state, floor);
   keep();
   fade.classList.add('is-on');
@@ -1586,7 +1891,7 @@ function drawHud() {
   show(hpEl, 'transform', `scaleX(${(player.hp / gear.hp).toFixed(3)})`);
   show(tankEl, 'transform', `scaleX(${(player.tank / gear.tank).toFixed(3)})`);
   show(hurtEl, 'opacity', Math.max(player.hurt, player.hp < 30 ? 0.35 : 0).toFixed(2));
-  const ceo = enemies.find((e) => e.kind === 'ceo' || e.chief);
+  const ceo = enemies.find((e) => e.kind === 'ceo' || e.kind === 'manager');
   if (ceo) show(bossHpEl, 'transform', `scaleX(${(Math.max(0, ceo.hp) / ceo.max).toFixed(3)})`);
 }
 
@@ -1610,7 +1915,7 @@ function showPanel() {
 }
 window.I18N.onChange(() => {
   showPanel();
-  if (!hud.hidden) { memoEl.textContent = t(story.memos[floor - 1]); drawHud(); }
+  if (!hud.hidden) { memoEl.textContent = t(story.memos[floor - 1]); drawHud(); if (saying) writeSay(); }
   if (!perksEl.hidden) drawPerks();
 });
 
@@ -1743,7 +2048,7 @@ function frame(now) {
 /* ---- Start -------------------------------------------------------------------------- */
 showPanel();
 requestAnimationFrame(frame);
-Promise.all(['suit', 'ceo', 'guard', 'mug', 'sprayer', 'tank', 'desk', 'chair', 'monitor', 'plant', 'cooler', 'elevator', 'tower'].map(load)).then(() => {
+Promise.all(['suit', 'ceo', 'guard', 'manager', 'beto', 'cart', 'mug', 'sprayer', 'tank', 'desk', 'chair', 'monitor', 'plant', 'cooler', 'elevator', 'tower'].map(load)).then(() => {
   street.add(models.tower, camera);
   mugs();
   buildLift();
@@ -1757,7 +2062,7 @@ Promise.all(['suit', 'ceo', 'guard', 'mug', 'sprayer', 'tank', 'desk', 'chair', 
     root.towerDebug = {
       mode: () => mode, floor: () => floor, state: () => state,
       player: () => ({ ...player }),
-      enemies: () => enemies.filter((e) => !e.dead).map((e) => ({ kind: e.kind, chief: Boolean(e.chief), ranged: Boolean(e.ranged), chairs: Boolean(e.chairs), carrying: Boolean(e.carry), hp: e.hp, x: e.x, z: e.z, state: e.state })),
+      enemies: () => enemies.filter((e) => !e.dead).map((e) => ({ kind: e.kind, asleep: Boolean(e.asleep), stunned: e.stun > 0, boosted: e.boost > 0, extra: Boolean(e.extra), ranged: Boolean(e.ranged), chairs: Boolean(e.chairs), carrying: Boolean(e.carry), hp: e.hp, x: e.x, z: e.z, state: e.state })),
       shots: () => shots.length,
       puddles: () => puddles.filter((p) => p.life > 0).map((p) => ({ x: p.x, z: p.z, r: p.r, life: p.life, dps: p.dps })),
       spill,
@@ -1768,6 +2073,9 @@ Promise.all(['suit', 'ceo', 'guard', 'mug', 'sprayer', 'tank', 'desk', 'chair', 
       inside: () => ({ THREE, renderer, composer, office, rows, torch, beacon, hemi, aoPass, lensPass, camera }),
       info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs?.length, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
       heal() { player.hp = gear.hp; },
+      beto: () => (beto ? { x: beto.x, z: beto.z, sack: beto.sack } : null), ambush: () => (ambush ? { ...ambush } : null), blackout: () => blackout,
+      said: () => ({ now: saying ? { who: saying.who, text: saying.text } : null, waiting: said.map((x) => x.who), shown: sayEl.hidden ? null : { name: sayName.textContent, text: sayText.textContent } }),
+      sacks: () => sacks.length, alone() { if (beto) level.remove(beto.holder); beto = null; betoAt = 0; betoLamp.intensity = 0; }, wake() { for (const e of enemies) if (e.asleep) wakeUp(e); },
       gear: () => ({ ...gear }), equip, rank: () => rank, offer: () => offer.map((d) => d.id), pick, touched: () => touched,
       start() { noLock = true; start(); },
       retry,

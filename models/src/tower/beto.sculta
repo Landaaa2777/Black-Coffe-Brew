@@ -1,0 +1,42 @@
+# Beto, logistics: he delivered to every tower for twenty years. Work trousers, a brown delivery
+# jacket with a pale stripe, a cap, a moustache. Z up, feet on z = 0, facing -Y.
+# Each named part is a node of the .glb: tower/game.js swings the arms and legs.
+jacket = (0.36, 0.22, 0.11)
+jeans = (0.13, 0.17, 0.26)
+skin = (0.66, 0.46, 0.33)
+boot = (0.07, 0.05, 0.04)
+capc = (0.5, 0.33, 0.14)
+hairc = (0.08, 0.06, 0.05)
+def rect(w, d) = [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)]
+def leg(x) = box(0.19, 0.21, 0.8, at=(x, 0, 0), z0=0.06) | bevel(vertical, 0.05, segs=2) | mat("beto_jeans", color=jeans, roughness=0.85)
+  | add(box(0.2, 0.33, 0.11, at=(x, -0.055, 0), z0=0) | bevel(vertical, 0.07, segs=2) | mat("beto_boot", color=boot, roughness=0.5))
+def arm(x) = box(0.14, 0.16, 0.52, at=(x, 0, 0), z0=0.94) | bevel(vertical, 0.045, segs=2) | mat("beto_jacket", color=jacket, roughness=0.8)
+  | add(sphere(0.095, segs=14) | scale(1.0, 1.05, 0.9) | move(x, 0, 1.43) | mat("beto_jacket", color=jacket, roughness=0.8))
+  | add(box(0.145, 0.165, 0.05, at=(x, 0, 0), z0=1.2) | bevel(vertical, 0.045) | mat("beto_stripe", color=(0.9, 0.85, 0.7), roughness=0.6))
+  | add(sphere(0.066, segs=12) | scale(0.9, 1.05, 1.25) | move(x, 0, 0.86) | mat("beto_skin", color=skin, roughness=0.7))
+leg_l = leg(-0.125)
+leg_r = leg(0.125)
+body = loft([(0.84, rect(0.46, 0.27)), (1.04, rect(0.5, 0.3)), (1.3, rect(0.54, 0.3)), (1.45, rect(0.54, 0.28)), (1.5, rect(0.34, 0.21))]) | mat("beto_jacket", color=jacket, roughness=0.8)
+  # the belt, the stripe across the chest, the zip and a name tag with no name on it
+  | add(box(0.47, 0.28, 0.05, at=(0, 0, 0), z0=0.84) | mat("beto_boot", color=boot, roughness=0.5))
+  | add(box(0.545, 0.305, 0.06, at=(0, 0, 0), z0=1.24) | mat("beto_stripe", color=(0.9, 0.85, 0.7), roughness=0.6))
+  | add(box(0.02, 0.02, 0.5, at=(0, -0.152, 0), z0=0.92) | mat("beto_zip", color=(0.7, 0.7, 0.72), metallic=0.8, roughness=0.35))
+  | add(box(0.1, 0.012, 0.05, at=(0.15, -0.15, 0), z0=1.34) | mat("beto_stripe", color=(0.9, 0.85, 0.7), roughness=0.6))
+  | add(cyl(0.065, 0.08, segs=14, at=(0, 0, 0), z0=1.47) | mat("beto_skin", color=skin, roughness=0.7))
+head = sphere(0.14, segs=20) | scale(0.97, 1.02, 1.08) | move(0, 0, 1.665) | mat("beto_skin", color=skin, roughness=0.7)
+  | add(box(0.2, 0.21, 0.1, at=(0, -0.012, 0), z0=1.53) | bevel(vertical, 0.07, segs=2) | mat("beto_skin", color=skin, roughness=0.7))
+  | add(sphere(0.033, segs=10) | scale(0.5, 0.8, 1.2) | move(-0.133, 0.01, 1.655) | mat("beto_skin", color=skin, roughness=0.7))
+  | add(sphere(0.033, segs=10) | scale(0.5, 0.8, 1.2) | move(0.133, 0.01, 1.655) | mat("beto_skin", color=skin, roughness=0.7))
+  | add(box(0.04, 0.055, 0.065, at=(0, -0.145, 0), z0=1.61) | bevel(vertical, 0.014) | mat("beto_skin", color=skin, roughness=0.7))
+  # the eyes, the brows and a thick moustache
+  | add(sphere(0.017, segs=8, at=(-0.055, -0.128, 1.685)) | mat("beto_hair", color=hairc, roughness=0.6))
+  | add(sphere(0.017, segs=8, at=(0.055, -0.128, 1.685)) | mat("beto_hair", color=hairc, roughness=0.6))
+  | add(box(0.06, 0.02, 0.012, at=(-0.056, -0.13, 0), z0=1.71) | mat("beto_hair", color=hairc, roughness=0.9))
+  | add(box(0.06, 0.02, 0.012, at=(0.056, -0.13, 0), z0=1.71) | mat("beto_hair", color=hairc, roughness=0.9))
+  | add(box(0.12, 0.03, 0.03, at=(0, -0.133, 0), z0=1.575) | bevel(vertical, 0.012) | mat("beto_hair", color=hairc, roughness=0.9))
+  | add(box(0.26, 0.12, 0.1, at=(0, 0.085, 0), z0=1.6) | bevel(vertical, 0.05, segs=2) | mat("beto_hair", color=hairc, roughness=0.9))
+  # the cap and its peak
+  | add(sphere(0.148, segs=16) | scale(1.0, 1.05, 0.72) | move(0, 0.01, 1.76) | mat("beto_cap", color=capc, roughness=0.8))
+  | add(box(0.2, 0.15, 0.02, at=(0, -0.17, 0), z0=1.745) | bevel(vertical, 0.06, segs=2) | mat("beto_cap", color=capc, roughness=0.8))
+arm_l = arm(-0.33)
+arm_r = arm(0.33)

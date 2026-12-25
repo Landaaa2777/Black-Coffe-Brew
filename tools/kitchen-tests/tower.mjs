@@ -1,7 +1,8 @@
 // The rival and its tower, end to end: people, a branch and the takeover bought in the
 // kitchen shop; then the tower page: shut without the takeover, a floor fought with mugs
-// and the jet, the lift, the save, what the corporates knock over, the chairs they throw,
+// and the jet, the lift, the save, what the robots knock over, the chairs they throw,
 // security from floor 5, and the CEO on floor 10 down to the company bought.
+// The story of the tower (asleep robots, the manager, Beto) is in tower-story.mjs.
 // Usage: node tools/kitchen-tests/tower.mjs <outDir> [width height]   (dev server on 5180)
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
@@ -158,14 +159,14 @@ check('the first burn of a floor says to step out', /step out of it/.test(await 
 await openTower(save(4));
 await tower((d) => d.start());
 const fifth = await tower((d) => ({ floor: d.floor(), enemies: d.enemies(), lights: d.lights() }));
-check('floor 5 brings one guard among seven, stronger than the corporates',
-  fifth.floor === 5 && fifth.enemies.length === 7 && fifth.enemies.filter((e) => e.kind === 'guard').length === 1
+check('floor 5 brings one guard among seven robots, stronger than the others',
+  fifth.floor === 5 && fifth.enemies.filter((e) => e.kind !== 'manager').length === 7 && fifth.enemies.filter((e) => e.kind === 'guard').length === 1
   && fifth.enemies.find((e) => e.kind === 'guard').hp > 2 * fifth.enemies.find((e) => e.kind === 'suit').hp, JSON.stringify(fifth.enemies.map((e) => e.kind + e.hp)));
-const chief = fifth.enemies.find((e) => e.chief);
-check('its guard is the head of security, with a health bar of his own', Boolean(chief) && chief.hp === 700 && fifth.enemies.filter((e) => e.kind === 'guard').length === 1
-  && await p.evaluate(() => !document.querySelector('[data-tower-boss]').hidden && /Head of security/.test(document.querySelector('[data-tower-boss]').textContent)), JSON.stringify(chief));
+const chief = fifth.enemies.find((e) => e.kind === 'manager');
+check('and the general manager, with a health bar of his own', Boolean(chief) && chief.hp === 350
+  && await p.evaluate(() => !document.querySelector('[data-tower-boss]').hidden && /general manager/i.test(document.querySelector('[data-tower-boss]').textContent)), JSON.stringify(chief));
 check('and corporates who throw chairs', fifth.enemies.some((e) => e.chairs && !e.ranged));
-check('the hint warns of security', /head of security is on this floor/.test(await text('[data-tower-hint]')));
+check('the hint warns of him', /general manager is on this floor/.test(await text('[data-tower-hint]')));
 check('part of its ceiling is dead', fifth.lights.reduce((n, r) => n + r.lit, 0) < 15 && fifth.lights.some((r) => r.lit > 0), JSON.stringify(fifth.lights));
 await wait(300);
 await p.screenshot({ path: `${outDir}/tower-floor5.png` });
@@ -189,8 +190,10 @@ await p.screenshot({ path: `${outDir}/tower-floor5-after.png` });
 // guard, two of their punches would take away what his espresso gives.
 const cup = await tower((d) => {
   const guard = () => d.enemies().findIndex((e) => e.kind === 'guard');
-  const left = d.enemies().filter((e) => e.kind !== 'guard');
-  for (let k; (k = d.enemies().findIndex((e) => e.kind !== 'guard')) >= 0;) d.hit(k, 1e9);
+  // The manager stays up: with him down the guard would stop by itself, and leave nothing.
+  const office = (e) => e.kind === 'suit';
+  const left = d.enemies().filter(office);
+  for (let k; (k = d.enemies().findIndex(office)) >= 0;) d.hit(k, 1e9);
   for (const e of left) for (let n = 0; n < 6; n++) { d.heal(); d.hurt(1); d.move(e.x, e.z); d.step(1 / 60); }
   for (let k = 0; k < 300 && d.shots(); k++) { d.heal(); d.step(1 / 60); }
   const g = d.enemies()[guard()];
@@ -198,9 +201,9 @@ const cup = await tower((d) => {
   const before = d.player().hp;
   d.hit(guard(), 1e9);
   d.move(g.x, g.z); d.step(0.1);
-  return { alone: d.enemies().length === 0 && !d.shots(), before, after: d.player().hp };
+  return { alone: d.enemies().every((e) => e.kind === 'manager') && !d.shots(), before, after: d.player().hp };
 });
-check('a guard down always leaves an espresso', cup.alone && cup.before === 70 && cup.after === 95, JSON.stringify(cup));
+check('a guard down always leaves an espresso', cup.alone && cup.after - cup.before === 25, JSON.stringify(cup));
 await openTower(save(8));
 await tower((d) => d.start());
 const ninth = await tower((d) => ({ guards: d.enemies().filter((e) => e.kind === 'guard').length, all: d.enemies().length, lit: d.lights().reduce((n, r) => n + r.lit, 0) }));
@@ -210,6 +213,7 @@ await wait(300);
 await p.screenshot({ path: `${outDir}/tower-floor9.png` });
 // Toxic coffee on the carpet, with nobody left to get in the way.
 const pool = await tower((d) => {
+  d.alone();      // Beto's cart heals: not here
   d.killAll(); d.step(0.1); d.heal(); d.move(0, 11);
   d.spill(0, 11);
   const made = d.puddles().find((q) => q.x === 0 && q.z === 11);
@@ -230,7 +234,7 @@ await p.screenshot({ path: `${outDir}/tower-puddles.png` });
 /* ---- Floor 10: the CEO ------------------------------------------------------ */
 await openTower(save(9));
 check('the panel resumes at floor 10', await text('[data-tower-go]') === 'Go up to floor 10');
-await tower((d) => d.start());
+await tower((d) => { d.start(); d.alone(); });
 const boss = await tower((d) => d.enemies());
 check('the CEO waits alone on floor 10', boss.length === 1 && boss[0].kind === 'ceo' && boss[0].hp === 1500);
 const seen = await tower((d) => {
@@ -241,7 +245,7 @@ const seen = await tower((d) => {
 });
 check('he chases, winds up, charges and tires', ['chase', 'windup', 'charge', 'tired'].every((s) => seen.states.includes(s)), JSON.stringify(seen));
 check('and he hurts a player who stands still', seen.hp < 100, String(seen.hp));
-await tower((d) => { if (d.mode() === 'play') d.hurt(1e9); d.retry(); d.move(0, 11); });
+await tower((d) => { if (d.mode() === 'play') d.hurt(1e9); d.retry(); d.alone(); d.move(0, 11); });
 await wait(300);
 await p.screenshot({ path: `${outDir}/tower-ceo.png` });
 const half = await tower((d) => { d.hit(0, 400); d.step(0.1); const calm = d.enemies().length; d.hit(0, 400); d.step(0.1); return { calm, enemies: d.enemies().map((e) => e.kind) }; });

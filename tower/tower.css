@@ -37,3 +37,13 @@
 .tower__fade { position: absolute; inset: 0; opacity: 0; background: var(--black-coffee); pointer-events: none; transition: opacity var(--dur-short) var(--ease-in-out); }
 .tower__fade.is-on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .tower__fade { transition: none; } }
+
+/* Who speaks on a floor (game.js › say): the speakers, Hugo Brandt, Beto. A small portrait and one line. */
+.tower__say { position: absolute; left: 50%; bottom: calc(var(--space-sm) + 7rem); transform: translateX(-50%); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-sm); width: min(40rem, calc(100% - 2 * var(--space-md))); padding: var(--space-xs) var(--space-md) var(--space-xs) var(--space-xs); border: 1px solid color-mix(in oklab, var(--crema) 24%, transparent); border-radius: var(--space-xs); background: color-mix(in oklab, var(--black-coffee) 86%, transparent); }
+.tower__say[hidden] { display: none; }
+.tower__say .talk__portrait { width: 3.6rem; animation: none; box-shadow: none; }
+.tower__say:not(.has-face) { grid-template-columns: minmax(0, 1fr); padding-left: var(--space-md); }
+.tower__say:not(.has-face) .talk__portrait { display: none; }
+.tower__say-name { margin: 0; font: 600 var(--text-xs)/1.2 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass-light); }
+.tower__say-text { margin: 2px 0 0; font-size: var(--text-md); line-height: 1.35; }
+.tower__say.is-speakers .tower__say-text { font-style: italic; color: var(--crema-dim); }

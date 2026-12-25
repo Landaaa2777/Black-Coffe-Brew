@@ -1,6 +1,6 @@
 # La torre: pruebas
 
-**Actualizado:** 2026-12-22 · [Diseño](design.md) · [Implementación](implementation.md)
+**Actualizado:** 2026-12-25 · [Diseño](design.md) · [Implementación](implementation.md)
 
 ## Criterios de aceptación
 Todos en `tools/kitchen-tests/tower.mjs` (Chrome sin ventana, 2026-12-22, 46 comprobaciones).
@@ -21,6 +21,12 @@ Todos en `tools/kitchen-tests/tower.mjs` (Chrome sin ventana, 2026-12-22, 46 com
 - [x] Ningún error en la consola.
 - [ ] Una persona sube los diez pisos y vence al director general sin trucos. *(no probado)*
 - [ ] 60 fotogramas por segundo o más a 1600 × 900. *(medido en Intel UHD integrada: 40 con todo y de 49 a 57 sin oclusión, que es donde se queda sola; sin medir en una gráfica dedicada)*
+- [x] *(tower-story.mjs)* Los robots del piso 1 esperan apagados y no se mueven; despiertan uno tras otro, o al acercarse, o con café.
+- [x] *(tower-story.mjs)* Brandt habla por megafonía al empezar el piso, con su retrato; la voz grabada, una vez por piso.
+- [x] *(tower-story.mjs)* Piso 5: el gerente general (350 de salud, barra propia, aviso), se mantiene lejos y hace correr a los robots; al caer, todos se apagan.
+- [x] *(tower-story.mjs)* Piso 8, primera vez: sin luz, quince robots despiertos a la vez; no se puede perder; llega Beto, dice su frase y queda guardado.
+- [x] *(tower-story.mjs)* Beto lanza sacos que dañan, cura junto al carro, sigue al jugador y se detiene antes; avisa de una embestida.
+- [x] *(tower-story.mjs)* Piso 8 otra vez: sin emboscada, Beto sube solo. Pisos 9 y 10: está desde el principio; Brandt habla en persona; las frases se traducen.
 - [ ] El sonido se oye bien y no molesta. *(no probado: las pruebas no tienen audio)*
 
 ## Comprobaciones a mano
@@ -33,3 +39,4 @@ Todos en `tools/kitchen-tests/tower.mjs` (Chrome sin ventana, 2026-12-22, 46 com
 ## Historial
 - 2026-12-22: criterios escritos.
 - 2026-12-22: criterios de guardias, sillas, muebles y luces; fotogramas medidos.
+- 2026-12-25: `tools/kitchen-tests/tower-story.mjs` (27 comprobaciones) para robots, megafonía, gerente general, emboscada y Beto. `tower.mjs` actualizada al gerente general; aparta a Beto (`alone()`) donde mide salud exacta. Ejecutadas aquí con Chrome sin tarjeta gráfica (SwiftShader): 27/27 y 60/60.

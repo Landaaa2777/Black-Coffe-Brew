@@ -9,12 +9,14 @@ Una página propia con su escena de three.js, sin Rapier: las colisiones son cí
 | Archivo | Papel en esta función |
 |---|---|
 | `tower.html` | La página: panel de entrada y final, HUD |
-| `tower/game.js` | Escenas (calle y oficina), luces de cada piso, jugador, corporativos, guardias, director general, lo que se cae, tazas, chorro, ascensor, guardado |
+| `tower/game.js` | Escenas (calle y oficina), luces de cada piso, jugador, robots (`suit`, `guard`), gerente general, director general, lo que se cae, tazas, chorro, ascensor, quién habla (`say`), la emboscada y Beto, guardado |
+| `kitchen/idle/story.js › TOWER` | Lo que se oye en la torre: megafonía, voz grabada, Beto |
+| `kitchen/idle/portraits.js` | Los retratos de quien habla, los mismos de las escenas de la cocina |
 | `tower/sound.js` | El sonido, sintetizado con Web Audio: no hay archivos |
 | `tower/config.js` | Todos los números de la pelea |
 | `tower/tower.css` | Panel y HUD, con los tokens de `styles.css` |
 | `models/src/tower/*.sculta` | La fuente de cada modelo, en el lenguaje de sculta-3d |
-| `models/tower/*.glb` | Los modelos exportados: `suit`, `ceo`, `guard`, `mug`, `sprayer`, `tank`, `desk`, `chair`, `monitor`, `plant`, `cooler`, `elevator`, `tower` |
+| `models/tower/*.glb` | Los modelos exportados: `suit` (robot de oficina), `ceo`, `guard` (unidad de seguridad), `manager`, `beto`, `cart`, `mug`, `sprayer`, `tank`, `desk`, `chair`, `monitor`, `plant`, `cooler`, `elevator`, `tower` |
 | `vite.config.js` | `tower.html` como tercera entrada de la compilación |
 
 ## Modelos
@@ -59,3 +61,4 @@ El escritorio ya no lleva el monitor ni los papeles en su modelo: `furnish` los 
 - 2026-12-22: implementada.
 - 2026-12-22: imagen como la de la cocina, luces por piso, lo que se cae, guardias, sillas, sonido.
 - 2026-12-23: relieve, acabado de los modelos, luz de rebote, lente de la cocina; corporativo, guardia, director general, escritorio, monitor, silla, dispensador, planta, ascensor, taza y rociador rehechos con más detalle.
+- 2026-12-25: robots (`suit.sculta` y `guard.sculta` rehechos), `manager`, `beto` y `cart` nuevos; `say`/`speak` para las frases; `visor` (apagado, encendido, verde, rojo); `rescue`, `betoActs`, `moveSacks`. `towerDebug` gana `beto()`, `ambush()`, `blackout()`, `said()`, `sacks()`, `wake()` y `alone()` (quita a Beto).
