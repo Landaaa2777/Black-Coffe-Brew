@@ -103,8 +103,8 @@ Después de la cuarta **[por confirmar]**: el modo sin fin tiene explicación. B
 
 1. **Al empezar, un diálogo.** **[en código]** Don Anselmo te vende la barra ([escena](#escena-de-apertura-en-código)).
 2. **En la cocina, antes de comprar.** **[en código]** Al llegar al 10 %, al 25 % y al 40 % del mercado aparece una noticia junto a las monedas, y la última se queda en la tienda, bajo «Comprar». La primera es una queja de un cliente o de una caficultora, la segunda es Brandt hablando, la tercera son los accionistas queriendo vender.
-3. **Entre pedidos, diálogos cortos.** **[diseñado]** Beto avisa, Brandt llama, un habitual cuenta algo.
-4. **En los sabotajes.** **[diseñado]** Cada uno deja una prueba con el sello de la empresa.
+3. **Entre pedidos, diálogos cortos.** **[en código]** en parte: Beto avisa y Brandt llama. Falta el habitual.
+4. **En los sabotajes.** **[en código]** Cada uno deja una prueba. Falta darles texto y sello (el expediente).
 5. **Al comprar.** **[en código]** La tienda dice que los accionistas venden y que a la directiva no le va a gustar.
 6. **En la entrada de la torre.** **[en código]** Un párrafo: qué hace esta empresa, quién está arriba y por qué no te dejan pasar.
 7. **Piso a piso.** **[en código]** Una nota por piso, siempre en el mismo orden de departamentos: recepción, ventas, marketing, contabilidad, legal, compras, laboratorio (o tostadora), cumplimiento, directiva, director general. Los primeros pisos insinúan, el 7 lo prueba, el 9 muestra que todos firmaron. Nuevo **[diseñado]**: Brandt habla por megafonía al empezar cada piso, y Beto llega en el 8.
@@ -132,7 +132,7 @@ Dónde hay diálogos:
 | Partida nueva **[en código]** | Don Anselmo | Por qué vende; presenta a Beto y a MegaBrew |
 | Tras cada noticia 2 **[en código]** | Brandt, por teléfono | Oferta, luego amenaza |
 | Primera compra de cada tipo **[diseñado]** | Don Anselmo, como cliente | Explicar en una frase |
-| Antes de un sabotaje **[diseñado]** | Beto | Avisar: qué viene y cuánto falta |
+| Antes de un sabotaje **[en código]** | Beto | Avisar: qué viene y cuánto falta |
 | Hitos de cuota **[diseñado]** | Un habitual | Dar cara a la trampa de esa empresa |
 | Piso 8 de la torre **[en código]** | Beto | El giro |
 | Piso 10 de la torre **[en código]** | Brandt | Una frase antes de embestir |
@@ -227,7 +227,7 @@ Es la experiencia del juego: un número que solo sube y nunca se gasta.
 
 No sube con las estaciones automáticas. La reputación se gana con las manos (principio 1 del GDD).
 
-### Logística: lo que hace Beto **[diseñado]**
+### Logística: lo que hace Beto **[en código]**
 
 No hay inventario que gestionar: el juego sigue siendo entrar, preparar y pasar al siguiente. La logística es un panel de Beto con tres líneas de mejora, cinco niveles cada una, compradas con monedas y desbloqueadas por reputación.
 
@@ -239,7 +239,9 @@ No hay inventario que gestionar: el juego sigue siendo entrar, preparar y pasar 
 
 La logística es de la cadena, no de un local: **no se pierde al abrir cafetería nueva [por confirmar]**. Es lo que hace que crecer en locales tenga sentido.
 
-### Sabotajes **[diseñado]**
+En código (2026-12-25), con sus números en [Sabotajes y logística](docs/features/sabotage/design.md): las tres líneas se compran con monedas y se conservan al abrir cafetería nueva (así está programado; sigue por confirmar). Rutas da +10 % a las estaciones por nivel; Almacén acorta cortes y apagones; Ojos alarga el aviso. Aún no: el desbloqueo por reputación, la renta de los locales viejos y la marca de los infiltrados, que dependen de pasos posteriores.
+
+### Sabotajes **[en código]**
 
 Empiezan con la primera noticia de cada empresa (10 % del mercado) y son más frecuentes cuanto más te acercas a la mitad. Resuelven lo que faltaba: hasta ahora el rival no te quitaba nada.
 
@@ -254,11 +256,13 @@ Empiezan con la primera noticia de cada empresa (10 % del mercado) y son más fr
 
 Reglas:
 
-1. Beto avisa antes con un diálogo, con más margen según su nivel de Ojos.
+1. Beto avisa antes con un diálogo, con más margen según su nivel de Ojos. *Hoy:* el diálogo sale la primera vez de cada tipo; después avisa en una línea junto a las monedas, para no cortar el ritmo.
 2. Un sabotaje sin responder cuesta algo temporal. Nunca se pierde nada para siempre.
 3. No hay sabotajes mientras no estás (principio 4 del GDD: irse está bien). El rival actúa cuando puedes contestar.
-4. Cada sabotaje resistido deja una **prueba** y da reputación.
+4. Cada sabotaje resistido deja una **prueba** y da reputación. *Hoy:* deja la prueba; la reputación llega con el paso 4.
 5. Cada empresa tiene su sabotaje preferido, ligado a su trampa: MegaBrew corta suministros, Kolossal envía infiltrados, Tueste Negro compra inspectores, Bean Empire los usa todos.
+
+En código (2026-12-25) están cinco de los seis: falta el cliente infiltrado, que llega con los clientes más difíciles; mientras tanto el preferido de Kolossal son las reseñas falsas. Se responde con la tecla K donde hay que elegir (pagar a Beto, enseñar una prueba). Reglas exactas y números en [Sabotajes y logística](docs/features/sabotage/design.md).
 
 ### El expediente **[por confirmar]**
 
@@ -382,7 +386,7 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 
 1. **Diálogos y apertura.** **Hecho (2026-12-25).** El sistema de retratos, la escena de Don Anselmo y las llamadas de Brandt. Faltan los retratos de los habituales, que llegan con sus escenas.
 2. **Robots y Beto en la torre.** **Hecho (2026-12-25).** Textos, megafonía, modelos, gerente general en el piso 5 y el giro del piso 8. Queda del diseño lo que se lista en [La torre](#la-torre).
-3. **Sabotajes y logística.** Con el expediente, si se confirma.
+3. **Sabotajes y logística.** **Hecho (2026-12-25)**, sin el expediente (por confirmar) y sin el infiltrado (paso 6).
 4. **Reputación y las cinco cafeteras.**
 5. **Las cafeterías que dejas siguen abiertas.** El cambio más delicado para la economía: va con simulador.
 6. **Clientes más difíciles e infiltrados.**

@@ -673,3 +673,7 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 @keyframes talk-ring { 0%, 100% { transform: none; } 20% { transform: rotate(-1.2deg); } 40% { transform: rotate(1.2deg); } 60% { transform: rotate(-0.8deg); } 80% { transform: none; } }
 @media (max-width: 40rem) { .talk { grid-template-columns: 1fr; padding: var(--space-md); } .talk__portrait { width: 8rem; margin-bottom: var(--space-xs); } }
 @media (prefers-reduced-motion: reduce) { .talk, .talk__portrait, .talk__lid, .cafe__phone { animation: none; } }
+
+/* A sabotage of the rival (cafe.js › sabotageLine): Beto's warning, then what is happening. */
+.cafe__sabotage { max-width: 24rem; border: 0; background: var(--espresso); color: var(--brass-light); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+.cafe__sabotage.is-on { background: #7a1512; color: var(--cream); }

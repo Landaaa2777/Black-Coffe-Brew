@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -32,6 +32,12 @@ export function newState(stars = 0) {
     // The scenes already played (story.js › SCENES), each with what was answered: 0 for a scene
     // with nothing to answer, 1 and up for a reply, -1 for a call that rang out. They stay for good.
     scenes: {},
+    // Beto's logistics: the level of each line (config.js › LOGISTICS). They stay for good.
+    logistics: { routes: 0, stock: 0, eyes: 0 },
+    proofs: 0,        // proofs kept from the sabotages answered: they stay for good
+    // The sabotage under way, if any, and the seconds of play until the next. Neither is
+    // saved: the rival acts only while the café is being played.
+    sabotage: null, sabotageIn: 0,
     methods: M.map((_, i) => ({ unlocked: i === 0, rig: false, n: 0 })),
   };
 }
@@ -68,7 +74,8 @@ export const nextMilestone = (n) => MILESTONES.find((x) => x > n) ?? null;
 
 // Coins per second from the stations of method i (optionally as if it had n stations).
 export function methodRate(s, i, n = s.methods[i].n) {
-  return n * M[i].value * speed(n) / M[i].cycle * mult(s) * tech(s, 'stations');
+  if (stopped(s, i)) return 0;
+  return n * M[i].value * speed(n) / M[i].cycle * mult(s) * tech(s, 'stations') * routesMult(s);
 }
 export const income = (s) => s.methods.reduce((sum, _, i) => sum + methodRate(s, i), 0);
 
@@ -119,6 +126,7 @@ export const canBranch = (s) => s.staff >= branchStaff(s) && s.coins >= branchCo
 export function openBranch(s) {
   if (s.staff < branchStaff(s) || !spend(s, branchCost(s))) return false;
   s.branches += 1;
+  if (active(s, 'prices')) answered(s);
   return true;
 }
 
@@ -156,8 +164,8 @@ export function nextRival(s) {
   s.rival = { age: 0, paid: false, floor: 0, bought: false, level: s.rival.level + 1, perks: [] };
   return true;
 }
-// The rival's clock. It stops once the takeover is paid.
-function rivalTick(s, seconds) { if (!s.rival.paid) s.rival.age += seconds; }
+// The rival's clock. It stops once the takeover is paid. A price war hurries it.
+function rivalTick(s, seconds) { if (!s.rival.paid) s.rival.age += seconds * (active(s, 'prices') ? SABOTAGE.prices.speed : 1); }
 
 /* ---- Orders -------------------------------------------------------------- */
 // Seconds to brew a method (a row of METHODS) by hand: its clicks and what runs after them.
@@ -171,7 +179,7 @@ export function orderPay(s, i) {
 }
 // Share of the full tip: 1 at par or faster, 0 at twice par, less 10 % per mistake.
 // The full tip, as a share of the pay.
-export const maxTip = (s) => ORDERS.maxTip * tech(s, 'tips');
+export const maxTip = (s) => (active(s, 'reviews') ? 0 : ORDERS.maxTip * tech(s, 'tips'));
 export function tipShare(seconds, parSeconds, mistakes = 0) {
   const fast = 1 - (seconds - parSeconds) / parSeconds;
   return Math.max(0, Math.min(1, fast) - 0.1 * mistakes);
@@ -180,11 +188,14 @@ export function tipShare(seconds, parSeconds, mistakes = 0) {
 // Returns { pay, tip, full } (the tip is on top of the pay; `full` when it was the whole tip).
 export function serve(s, i, seconds, mistakes = 0, times = 1) {
   if (!s.methods[i].unlocked) return { pay: 0, tip: 0, full: false };
-  const pay = orderPay(s, i) * times;
+  const pay = orderPay(s, i) * times * flamePay(s, i);
   const share = tipShare(seconds, par(s, i), mistakes);
   const tip = pay * maxTip(s) * share;
   gain(s, pay + tip);
   s.served += 1;
+  // Orders with the full quality bury the fake reviews; one brewed on a flame answers a blackout.
+  if (active(s, 'reviews') && share === 1 && (s.sabotage.done += 1) >= SABOTAGE.reviews.orders) answered(s);
+  if (active(s, 'blackout') && onFlame(i)) answered(s, false);
   return { pay, tip, full: share === 1 };
 }
 
@@ -204,6 +215,7 @@ export const dailyPay = (s, day) => DAILY.pay * (1 + DAILY.streak * Math.min(DAI
 export function serveDaily(s, day) {
   if (!dailyOpen(s, day)) return false;
   s.daily = { day, streak: dailyStreak(s, day) + 1 };
+  if (active(s, 'prices')) answered(s);
   return true;
 }
 
@@ -246,6 +258,8 @@ export const awayHours = (s) => OFFLINE.capHours * tech(s, 'hours');
 export function away(s, seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0) return 0;
   const counted = Math.min(seconds, awayHours(s) * 3600);
+  // Nothing of the rival's goes on while away: a sabotage under way is over.
+  s.sabotage = null;
   // The rival's clock keeps its own pace: an upgrade does not hurry it.
   rivalTick(s, Math.min(seconds, OFFLINE.capHours * 3600) * OFFLINE.efficiency);
   return gain(s, income(s) * counted * awayShare(s));
@@ -267,7 +281,119 @@ export function newCafe(s) {
   fresh.daily = { ...s.daily };
   fresh.rival = { ...s.rival, perks: [...s.rival.perks] };
   fresh.scenes = { ...s.scenes };
+  fresh.logistics = { ...s.logistics };
+  fresh.proofs = s.proofs;
   return fresh;
+}
+
+/* ---- Beto's logistics ------------------------------------------------------- */
+const line = (id) => LOGISTICS.lines.find((d) => d.id === id);
+export const logisticsLevel = (s, id) => s.logistics[id] ?? 0;
+// The price of the next level of a line, or null when it is at its last.
+export function logisticsCost(s, id) {
+  const d = line(id), level = logisticsLevel(s, id);
+  return d && level < LOGISTICS.levels ? d.base * LOGISTICS.growth ** level : null;
+}
+export function buyLogistics(s, id) {
+  const price = logisticsCost(s, id);
+  if (price === null || !spend(s, price)) return false;
+  s.logistics[id] += 1;
+  return true;
+}
+// Routes: what every station earns more.
+export const routesMult = (s) => 1 + LOGISTICS.routes * logisticsLevel(s, 'routes');
+// Stockroom: the share of its time that a supply cut or a blackout lasts.
+export const stockShare = (s) => 1 - LOGISTICS.stock * logisticsLevel(s, 'stock');
+// Eyes: the seconds Beto warns before a sabotage.
+export const warning = (s) => SABOTAGE.warn + LOGISTICS.eyes * logisticsLevel(s, 'eyes');
+
+/* ---- Sabotages --------------------------------------------------------------- */
+// s.sabotage: { kind, warn, left, method, done, answered }. `warn` seconds of warning run
+// first, then `left` seconds of the sabotage itself. `method` is the one a supply cut stops.
+const onFlame = (i) => SABOTAGE.blackout.flame.includes(M[i].id);
+// The sabotage of `kind` is past its warning and still on.
+export const active = (s, kind) => Boolean(s.sabotage) && s.sabotage.kind === kind && s.sabotage.warn <= 0 && s.sabotage.left > 0;
+// The stations of method i are stopped just now.
+export const stopped = (s, i) => (active(s, 'supply') && s.sabotage.method === i) || (active(s, 'blackout') && !onFlame(i));
+// What an order of method i pays more during a blackout.
+export const flamePay = (s, i) => (active(s, 'blackout') && onFlame(i) ? SABOTAGE.blackout.pay : 1);
+// The café's whole income as if nothing were stopped: what a bribe and a fine are counted in.
+export function fullIncome(s) {
+  const held = s.sabotage;
+  s.sabotage = null;
+  const all = income(s);
+  s.sabotage = held;
+  return all;
+}
+// The rival acts from its first piece of news until its company is bought.
+export const sabotageOn = (s) => !s.rival.bought && (s.rival.paid || marketShare(s) >= RIVAL.news[0]);
+// Seconds of play between two: fewer as the market share nears what a takeover needs.
+export function sabotageGap(s) {
+  const near = s.rival.paid ? 1 : Math.min(1, Math.max(0, (marketShare(s) - RIVAL.news[0]) / (RIVAL.share - RIVAL.news[0])));
+  return SABOTAGE.every[0] + (SABOTAGE.every[1] - SABOTAGE.every[0]) * near;
+}
+// The kinds that can come now: each needs something to hit, and a way to answer it.
+export function sabotageKinds(s) {
+  const can = {
+    reviews: true,
+    supply: s.methods.some((m) => m.n > 0),
+    blackout: s.methods.some((m, i) => m.unlocked && onFlame(i)) && s.methods.some((m, i) => m.n > 0 && !onFlame(i)),
+    inspector: s.coins > 0,
+    prices: !s.rival.paid,
+  };
+  return SABOTAGES.filter((k) => can[k]);
+}
+// Starts the warning of a sabotage. `rand` is a number from 0 to 1 (the game: Math.random).
+// The company's favourite comes most of the time. Returns it, or null when none can come.
+export function startSabotage(s, rand = Math.random, kind = null) {
+  const kinds = sabotageKinds(s);
+  if (s.sabotage || !sabotageOn(s) || !kinds.length || (kind && !kinds.includes(kind))) return null;
+  const liked = SABOTAGE.prefer[s.rival.level % SABOTAGE.prefer.length];
+  const picked = kind ?? (kinds.includes(liked) && rand() < SABOTAGE.preferShare ? liked : kinds[Math.min(kinds.length - 1, Math.floor(rand() * kinds.length))]);
+  const lasts = SABOTAGE[picked].lasts * (picked === 'supply' || picked === 'blackout' ? stockShare(s) : 1);
+  // A supply cut goes for the method that earns most.
+  const method = picked === 'supply' ? s.methods.reduce((best, _, i) => (methodRate(s, i) > methodRate(s, best) ? i : best), 0) : -1;
+  s.sabotage = { kind: picked, warn: warning(s), left: lasts, method, done: 0, answered: false };
+  return s.sabotage;
+}
+// It was answered: a proof, once. It ends here unless `ends` is false (a blackout runs its time).
+function answered(s, ends = true) {
+  if (!s.sabotage.answered) { s.sabotage.answered = true; s.proofs += 1; }
+  if (ends) s.sabotage.left = 0;
+}
+// What answering it by hand costs: Beto's other road for a supply cut, a proof for the inspector.
+export const sabotagePrice = (s) => (s.sabotage?.kind === 'supply' ? SABOTAGE.supply.bribe * fullIncome(s) : 0);
+export const canAnswer = (s) => (active(s, 'supply') && s.coins >= sabotagePrice(s)) || (active(s, 'inspector') && s.proofs > 0);
+export function answerSabotage(s) {
+  if (!canAnswer(s)) return false;
+  if (s.sabotage.kind === 'supply') { spend(s, sabotagePrice(s)); answered(s); return true; }
+  // The inspector leaves without his fine. The proof shown is spent, and none is gained.
+  s.proofs -= 1;
+  s.sabotage.answered = true;
+  s.sabotage.left = 0;
+  return true;
+}
+// The fine of the inspector: never more than what is in the till.
+export const fine = (s) => Math.min(s.coins, SABOTAGE.inspector.fine * fullIncome(s));
+// The clock of the sabotages, for dt seconds of play (never of time away). Returns what
+// happened, for the screen: 'warned' (a new one is announced), 'began', 'ended', or null.
+// `fined` is set on the sabotage when the inspector took his fine.
+export function sabotageTick(s, dt, rand = Math.random) {
+  if (!sabotageOn(s)) { s.sabotage = null; s.sabotageIn = 0; return null; }
+  const now = s.sabotage;
+  if (!now) {
+    if (s.sabotageIn <= 0) { s.sabotageIn = sabotageGap(s); return null; }
+    if ((s.sabotageIn -= dt) > 0) return null;
+    s.sabotageIn = 0;
+    return startSabotage(s, rand) ? 'warned' : null;
+  }
+  if (now.warn > 0) { now.warn -= dt; return now.warn <= 0 ? 'began' : null; }
+  if ((now.left -= dt) > 0) return null;
+  if (now.kind === 'inspector' && !now.answered) { now.fined = fine(s); spend(s, now.fined); }
+  s.sabotage = null;
+  s.sabotageIn = sabotageGap(s);
+  s.last = now;                // what just ended, for the screen to say
+  return 'ended';
 }
 
 /* ---- Scenes ---------------------------------------------------------------- */

@@ -191,6 +191,53 @@ export const SCENES = {
   ],
 };
 
+/* Beto, the first time each kind of sabotage comes (config.js › SABOTAGES): what it is and
+   how it is answered. After that he only warns, in one line by the coins (cafe.js).
+   Only texts go in quotes inside BETO_SAYS. */
+const BETO = 'beto';
+export const BETO_SAYS = {
+  reviews: {
+    who: BETO, title: 'Beto: the fake reviews',
+    lines: [
+      [WORRIED, 'Boss. Forty reviews of the café went up in one minute. All of them say the coffee tastes of soap.'],
+      [CALM, 'Robots write them. Nobody will tip while they are on top.'],
+      [CALM, 'Serve a few orders with nothing wrong in them. Real people write too, and they bury the rest.'],
+    ],
+  },
+  supply: {
+    who: BETO, title: 'Beto: the supply cut',
+    lines: [
+      [WORRIED, 'They bought the whole load of our supplier this morning. The stations of our best method are about to stop.'],
+      [CALM, 'It passes by itself when the next load comes. With more in the stockroom, sooner.'],
+      [CALM, 'Or I take the other road today. It costs, but the stations go on. Your call.'],
+    ],
+  },
+  blackout: {
+    who: BETO, title: 'Beto: the blackout',
+    lines: [
+      [WORRIED, 'A man from the power company is at the box on the corner. He is not from the power company.'],
+      [CALM, 'When the light goes, everything with a plug stops. A flame does not have a plug.'],
+      [CALM, 'Moka, cowboy, Turkish, percolator, cuccumella. People pay double for a hot coffee in the dark.'],
+    ],
+  },
+  inspector: {
+    who: BETO, title: 'Beto: the inspector',
+    lines: [
+      [WORRIED, 'An inspector is on his way. He had lunch with their lawyers. He already knows what he will find.'],
+      [CALM, 'He writes a fine and leaves. Unless you show him one of the proofs we keep: then he remembers another appointment.'],
+      [CALM, 'A proof shown is a proof spent. Every sabotage we answer leaves us a new one.'],
+    ],
+  },
+  prices: {
+    who: BETO, title: 'Beto: the price war',
+    lines: [
+      [WORRIED, 'They are giving coffee away on every corner, and opening cafés as fast as they can paint them.'],
+      [CALM, 'They cannot keep it up if we grow too. Open a branch and they stop.'],
+      [CALM, 'Or serve the special of the day. A queue at our door is the one thing they cannot copy.'],
+    ],
+  },
+};
+
 /* What is heard in a tower, the same in every company (tower/game.js › say):
      speakers  Hugo Brandt over the speakers, one line as each floor below his starts,
      notices   the recorded voice of the building, once a floor,

@@ -101,6 +101,43 @@ export const PHONE = {
   every: 3,              // s between two rings
 };
 
+// Beto's logistics: three lines, bought level by level with coins. They belong to the
+// chain, not to one café: a new café (prestige) keeps them.
+export const LOGISTICS = {
+  levels: 5,
+  growth: 40,            // price multiplier for each level already bought
+  lines: [
+    { id: 'routes', name: 'Routes', base: 2e3 },     // the van, then two, then a warehouse
+    { id: 'stock', name: 'Stockroom', base: 1e4 },   // product put by
+    { id: 'eyes', name: 'Eyes', base: 5e3 },         // Beto's people on the loading docks
+  ],
+  routes: 0.1,           // share more that every station earns, for each level
+  stock: 0.15,           // share shorter that a supply cut and a blackout last, for each level
+  eyes: 10,              // s more of warning before a sabotage, for each level
+};
+
+// What the rival does to the café once its first piece of news has come, and until its
+// company is bought. Only while the café is being played: never while away. One at a time.
+// A sabotage answered leaves a proof; nothing is ever lost for good.
+export const SABOTAGE = {
+  every: [420, 180],     // s of play between two: at the first piece of news, and at RIVAL.share
+  warn: 15,              // s Beto warns before one (LOGISTICS.eyes adds to it)
+  // Fake reviews: no tips. Orders with the full quality bury them.
+  reviews: { lasts: 180, orders: 3 },
+  // Supply cut: the stations of the method that earns most stop. Beto finds another road, for a price.
+  supply: { lasts: 150, bribe: 45 },                 // bribe: s of the café's whole income
+  // Blackout: only what brews on a flame goes on, and an order brewed on it pays more.
+  blackout: { lasts: 120, pay: 2, flame: ['moka', 'cowboy', 'turkish', 'percolator', 'napoletana'] },
+  // A bought inspector: a fine when his visit ends, unless a proof is shown.
+  inspector: { lasts: 30, fine: 90 },                // fine: s of the café's whole income, never more than the coins in the till
+  // Price war: the rival opens cafés faster. A branch opened or the special of the day served ends it.
+  prices: { lasts: 180, speed: 4 },
+  // The sabotage each company likes best, and how often it picks it. The last one uses them all.
+  prefer: ['supply', 'reviews', 'inspector', null],
+  preferShare: 0.6,
+};
+export const SABOTAGES = ['reviews', 'supply', 'blackout', 'inspector', 'prices'];
+
 // The companies to buy, in order. After the last the list starts again with a number.
 // The same names in every language.
 export const RIVALS = ['MegaBrew Corp.', 'Kolossal Kaffee AG', 'Grupo Tueste Negro', 'Bean Empire Ltd.'];

@@ -15,10 +15,13 @@
    hooks.phone() (the phone of the bar rings once).
    The scenes (story.js › SCENES) are played by dialogue.js: the opening of a new game, and
    the calls of Hugo Brandt, which ring first. The story card of the shop plays them again.
+   The sabotages of the rival (economy.js › sabotageTick) show as one line by the coins: Beto
+   warns, then what is happening and how to answer it (K). The first of each kind is a scene.
+   Beto's logistics (config.js › LOGISTICS) have their own card, opened from the shop.
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
-import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE } from './config.js';
-import { tale, SCENES, callFor } from './story.js';
+import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE } from './config.js';
+import { tale, SCENES, callFor, BETO_SAYS } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
 import { restore, store, erase, secondsAway, exportText, importText } from './save.js';
@@ -30,6 +33,7 @@ const RAIL = 3;             // tickets on the rail
 const SAVE_EVERY = 10;      // seconds
 const AWAY_AFTER = 5;       // a gap this long between two ticks is time away (a sleeping tab)
 const FEAT_SHOWN = 7;       // seconds an achievement stays on the screen
+const SAID_SHOWN = 9;        // seconds the end of a sabotage stays on the screen
 const NEWS_SHOWN = 12;      // seconds a piece of news about the rival stays on the screen
 // The tests of the kitchen turn the scenes off (tools/kitchen-tests/keep-mouse.mjs): none starts by itself.
 const SCENES_OFF = (() => { try { return localStorage.getItem('black-coffee-brew.scenes') === 'off'; } catch { return false; } })();
@@ -122,6 +126,8 @@ export function createCafe(root, hooks) {
     <p class="cafe__away cafe__feat" data-cafe-feat role="status" hidden></p>
     <p class="cafe__away cafe__news" data-cafe-news role="status" hidden></p>
     <button class="cafe__away cafe__phone" type="button" data-cafe-phone hidden></button>
+    <button class="cafe__away cafe__sabotage" type="button" data-cafe-sabotage hidden></button>
+    <p class="cafe__away cafe__feat" data-cafe-proof role="status" hidden></p>
     <p class="cafe__away" data-cafe-away hidden></p>`;
   const shop = document.createElement('section');
   shop.className = 'cafe__shop';
@@ -158,9 +164,15 @@ export function createCafe(root, hooks) {
   tales.className = 'cafe__shop cafe__hall cafe__tales';
   tales.hidden = true;
   tales.setAttribute('role', 'dialog');
-  hud.append(box, shop, vault, lab, hall, tales);
+  // Beto's logistics: a card like the tree's.
+  const freight = document.createElement('section');
+  freight.className = 'cafe__shop cafe__hall cafe__freight';
+  freight.hidden = true;
+  freight.setAttribute('role', 'dialog');
+  hud.append(box, shop, vault, lab, hall, tales, freight);
   const talk = createDialogue(hud, { t, click: () => hooks.click?.() });
   const phoneEl = box.querySelector('[data-cafe-phone]');
+  const sabotageEl = box.querySelector('[data-cafe-sabotage]'), proofEl = box.querySelector('[data-cafe-proof]');
   const specialEl = box.querySelector('[data-cafe-special]');
   const rushEl = box.querySelector('[data-cafe-rush]');
   const featEl = box.querySelector('[data-cafe-feat]');
@@ -184,6 +196,7 @@ export function createCafe(root, hooks) {
     lab.setAttribute('aria-label', t('Upgrades'));
     hall.setAttribute('aria-label', t('Achievements'));
     tales.setAttribute('aria-label', t('The story'));
+    freight.setAttribute('aria-label', t('Logistics'));
     talk.relabel();
     awayEl.textContent = t('While you were away the stations made {coins} coins.', { coins: E.format(earnedAway) });
     draw();
@@ -324,13 +337,14 @@ export function createCafe(root, hooks) {
   function sceneList() {
     const list = [{ id: 'opening', scene: SCENES.opening, title: t(SCENES.opening.title) }];
     for (let level = 0; level <= state.rival.level; level++) list.push({ id: E.callId(state, level), scene: callFor(level), title: t('A call from {name}', { name: E.rivalName(state, level) }) });
+    for (const [kind, scene] of Object.entries(BETO_SAYS)) list.push({ id: `beto:${kind}`, scene, title: t(scene.title) });
     return list.filter((x) => E.sawScene(state, x.id));
   }
   // Play a scene over the kitchen. The mouse is freed, the order in hand does not count the
   // time it takes, and the stations go on. `id` is saved with the answer; none when read again.
   function tell(scene, id, then) {
     if (talk.open()) return false;
-    shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true;
+    shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true;
     document.exitPointerLock?.();
     const t0 = performance.now();
     talk.play(scene).then((reply) => {
@@ -356,11 +370,88 @@ export function createCafe(root, hooks) {
     ringing = 0;
     tell(callFor(state.rival.level), E.callId(state));
   }
+  /* ---- Sabotages and Beto's logistics ------------------------------------------ */
+  // The line by the coins: Beto's warning, then what is happening and how it is answered.
+  function sabotageLine() {
+    const x = state.sabotage;
+    if (!x) return '';
+    const s = Math.ceil(x.warn > 0 ? x.warn : x.left), rival = E.rivalName(state);
+    const name = x.method >= 0 ? t(METHODS[x.method].name) : '';
+    if (x.warn > 0) return {
+      reviews: () => t('Beto: fake reviews of the café go up in {s} s', { s }),
+      supply: () => t('Beto: they cut the supply of {name} in {s} s', { name, s }),
+      blackout: () => t('Beto: they cut the power in {s} s. Have something for the flame at hand', { s }),
+      inspector: () => t('Beto: a bought inspector is here in {s} s', { s }),
+      prices: () => t('Beto: {name} starts a price war in {s} s', { name: rival, s }),
+    }[x.kind]();
+    return {
+      reviews: () => t('Fake reviews: no tips · {n} of {all} flawless orders to bury them · {s} s', { n: x.done, all: SABOTAGE.reviews.orders, s }),
+      supply: () => `${t('Supply cut: the {name} stations are stopped · {s} s', { name, s })} · ${t('K: Beto takes the other road for {coins}', { coins: E.format(E.sabotagePrice(state)) })}`,
+      blackout: () => t('Blackout: only the flame brews, and its orders pay ×{x} · {s} s', { x: SABOTAGE.blackout.pay, s }),
+      inspector: () => `${t('The inspector is writing a fine of {coins} · {s} s', { coins: E.format(E.fine(state)), s })} · ${state.proofs ? t('K: show him a proof') : t('no proof to show him')}`,
+      prices: () => t('Price war: {name} opens cafés ×{x} faster · {s} s · open a branch or serve the special', { name: rival, x: SABOTAGE.prices.speed, s }),
+    }[x.kind]();
+  }
+  let saidTimer = 0;
+  function say(text) {
+    proofEl.textContent = text;
+    proofEl.hidden = false;
+    clearTimeout(saidTimer);
+    saidTimer = setTimeout(() => { proofEl.hidden = true; }, SAID_SHOWN * 1000);
+  }
+  // How the last one ended.
+  function sabotageOver(x) {
+    if (x.kind === 'inspector') say(x.answered ? t('The inspector left without his fine. The proof is spent.') : t('The inspector fined the café {coins} coins.', { coins: E.format(x.fined ?? 0) }));
+    else say(x.answered ? t('Sabotage answered: a proof for the file · {n} kept', { n: state.proofs }) : t('The sabotage is over.'));
+    if (x.fined > 0) float('−' + E.format(x.fined), 'spend');
+    if (x.answered) hooks.feat?.();
+    store(state);
+  }
+  // The clock of the sabotages: only while the café is played. Beto rings as he warns; the
+  // first time a kind comes he explains it in a scene.
+  function sabotage(dt, rand) {
+    const what = E.sabotageTick(state, dt, rand);
+    if (what === 'warned') {
+      hooks.phone?.();
+      const id = `beto:${state.sabotage.kind}`;
+      if (!SCENES_OFF && !E.sawScene(state, id)) tell(BETO_SAYS[state.sabotage.kind], id);
+    } else if (what === 'ended') sabotageOver(state.last);
+    return what;
+  }
+  // K, or a click on the line: pay Beto's other road, or show the inspector a proof.
+  function answer() {
+    const had = state.coins, x = state.sabotage;
+    if (!E.answerSabotage(state)) return false;
+    hooks.click?.();
+    if (had > state.coins) bought(had);
+    // It ends on the next tick of its clock: say so now.
+    state.sabotage = null; state.sabotageIn = E.sabotageGap(state);
+    sabotageOver(x);
+    draw();
+    return true;
+  }
+  const levels = () => LOGISTICS.lines.reduce((n, d) => n + E.logisticsLevel(state, d.id), 0);
+  const freightRow = () => `<li class="cafe__row"><div><b>${t('Logistics')}</b><span>${t('{n} of {all} levels', { n: levels(), all: LOGISTICS.lines.length * LOGISTICS.levels })} · ${t(state.proofs === 1 ? '{n} proof kept' : '{n} proofs kept', { n: state.proofs })}</span></div>
+      <button type="button" data-cafe-freight>${t('Open')}</button></li>`;
+  // What a line gives at the level it is on.
+  const lineGives = (id) => ({
+    routes: () => t('Stations earn +{n} %', { n: Math.round((E.routesMult(state) - 1) * 100) }),
+    stock: () => t('Supply cuts and blackouts last {n} % less', { n: Math.round((1 - E.stockShare(state)) * 100) }),
+    eyes: () => t('{s} s of warning before a sabotage', { s: E.warning(state) }),
+  })[id]();
+  function freightRows() {
+    return LOGISTICS.lines.map((d) => {
+      const price = E.logisticsCost(state, d.id);
+      return `<li class="cafe__row"><div><b>${t(d.name)} · ${t('level {n} of {all}', { n: E.logisticsLevel(state, d.id), all: LOGISTICS.levels })}</b><span>${lineGives(d.id)}</span></div>
+        <button type="button" data-freight="${d.id}"${price !== null && state.coins >= price ? '' : ' disabled'}>${price === null ? t('Full') : `${t('Buy')} · ${E.format(price)}`}</button></li>`;
+    }).join('');
+  }
+
   const taleRow = () => { const n = sceneList().length; return n ? `<li class="cafe__row"><div><b>${t('The story')}</b><span>${t(n === 1 ? '{n} scene to read again' : '{n} scenes to read again', { n })}</span></div>
       <button type="button" data-cafe-tales>${t('Open')}</button></li>` : ''; };
 
   function shopRows() {
-    const rows = [newCafeRow(), rivalRow(), chainRows(), techRow(), featRow(), taleRow()];
+    const rows = [newCafeRow(), rivalRow(), chainRows(), techRow(), freightRow(), featRow(), taleRow()];
     for (let i = 0; i < METHODS.length; i++) {
       const d = METHODS[i], m = state.methods[i];
       const can = (price) => (state.coins >= price ? '' : ' disabled');
@@ -394,7 +485,7 @@ export function createCafe(root, hooks) {
       : t('Market {n} % · {name}: {cafes} cafés', { n: share(), name: E.rivalName(state), cafes: E.format(Math.floor(E.rivalCafes(state))) });
     news();
     put(railEl, tickets.map((i, at) =>
-      `<li><button type="button" class="cafe__ticket${at === 0 ? ' is-now' : ''}${at === 0 && special ? ' is-special' : ''}" data-ticket="${at}"${at === 0 ? ' aria-current="true"' : ''}><b>${t(METHODS[i].name)}</b><span>${E.format(E.orderPay(state, i) * times(at === 0 && special))}</span></button></li>`).join(''));
+      `<li><button type="button" class="cafe__ticket${at === 0 ? ' is-now' : ''}${at === 0 && special ? ' is-special' : ''}" data-ticket="${at}"${at === 0 ? ' aria-current="true"' : ''}><b>${t(METHODS[i].name)}</b><span>${E.format(E.orderPay(state, i) * times(at === 0 && special) * E.flamePay(state, i))}</span></button></li>`).join(''));
     // The special of the day, until it is in hand or served.
     const day = today(), open = E.dailyOpen(state, day) && !special;
     specialEl.hidden = !open;
@@ -403,6 +494,17 @@ export function createCafe(root, hooks) {
     if (rush > 0) rushEl.textContent = t('Rush hour: orders pay ×{x} · {s} s', { x: RUSH.pay, s: Math.ceil(rush) });
     phoneEl.hidden = ringing <= 0 || talk.open();
     if (ringing > 0) phoneEl.textContent = t('The phone of the bar is ringing · P: pick up');
+    const line = talk.open() ? '' : sabotageLine();
+    sabotageEl.hidden = !line;
+    sabotageEl.textContent = line;
+    sabotageEl.classList.toggle('is-on', Boolean(state.sabotage) && state.sabotage.warn <= 0);
+    if (!freight.hidden) put(freight, `
+      <h2 class="cafe__title">${t('Logistics')}</h2>
+      <p class="cafe__note">${t('Beto runs it. It belongs to the chain: a new café keeps it.')} ${t(state.proofs === 1 ? '{n} proof kept' : '{n} proofs kept', { n: state.proofs })}.</p>
+      <ul class="cafe__rows">${freightRows()}</ul>
+      <div class="cafe__foot">
+        <button class="kitchen__text-btn" type="button" data-cafe-back>${t('Back to the shop')}</button>
+      </div>`);
     if (!tales.hidden) put(tales, `
       <h2 class="cafe__title">${t('The story')}</h2>
       <p class="cafe__note">${t('What has been said so far. A call that rang out was never heard.')}</p>
@@ -441,6 +543,7 @@ export function createCafe(root, hooks) {
     lab.hidden = true;
     hall.hidden = true;
     tales.hidden = true;
+    freight.hidden = true;
     if (shop.hidden === !open) return;
     shop.hidden = !open;
     if (open) { document.exitPointerLock?.(); draw(); } else hooks.lock?.();
@@ -495,6 +598,18 @@ export function createCafe(root, hooks) {
     // Read again: nothing is saved, and the card comes back after it.
     if (found) { hooks.click?.(); tell(found.scene, null, () => { tales.hidden = false; }); }
   });
+  freight.addEventListener('click', (e) => {
+    if (e.target.closest('[data-cafe-back]')) { freight.hidden = true; shop.hidden = false; draw(); return; }
+    const b = e.target.closest('[data-freight]');
+    if (!b || b.disabled) return;
+    const had = state.coins;
+    if (!E.buyLogistics(state, b.dataset.freight)) return;
+    hooks.click?.();
+    bought(had);
+    store(state);
+    draw();
+  });
+  sabotageEl.addEventListener('click', () => { answer(); hooks.lock?.(); });
   phoneEl.addEventListener('click', pickUp);
   specialEl.addEventListener('click', () => { takeSpecial(); hooks.lock?.(); });
   railEl.addEventListener('click', (e) => {
@@ -508,6 +623,7 @@ export function createCafe(root, hooks) {
     if (e.target.closest('[data-cafe-lab]')) { shop.hidden = true; lab.hidden = false; draw(); return; }
     if (e.target.closest('[data-cafe-hall]')) { shop.hidden = true; hall.hidden = false; draw(); return; }
     if (e.target.closest('[data-cafe-tales]')) { shop.hidden = true; tales.hidden = false; draw(); return; }
+    if (e.target.closest('[data-cafe-freight]')) { shop.hidden = true; freight.hidden = false; draw(); return; }
     if (e.target.closest('[data-cafe-next]')) {
       if (!E.nextRival(state)) return;
       hooks.click?.();
@@ -561,14 +677,15 @@ export function createCafe(root, hooks) {
     draw();
   });
   // Clicking back into the kitchen takes the mouse again: the shop closes with it.
-  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; } });
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; } });
   document.addEventListener('keydown', (e) => {
     if (hud.hidden || off || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     // While the save is being typed or pasted, the keys are letters.
     if (!vault.hidden) { if (e.code === 'Escape') openShop(false); return; }
     // The tree closes with the keys that close the shop.
-    if (!lab.hidden || !hall.hidden || !tales.hidden) { if (e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); lab.hidden = true; hall.hidden = true; tales.hidden = true; hooks.lock?.(); } return; }
+    if (!lab.hidden || !hall.hidden || !tales.hidden || !freight.hidden) { if (e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; hooks.lock?.(); } return; }
     if (e.code === 'KeyP' && ringing > 0) { e.preventDefault(); pickUp(); return; }
+    if (e.code === 'KeyK' && E.canAnswer(state)) { e.preventDefault(); answer(); return; }
     if (e.code === 'KeyG' && shop.hidden) { e.preventDefault(); takeSpecial(); return; }
     if (e.code === 'KeyB') { e.preventDefault(); openShop(shop.hidden); }
     else if (e.code === 'KeyT' && shop.hidden) { e.preventDefault(); take(tickets.findIndex((i) => i !== tickets[0])); }
@@ -594,6 +711,8 @@ export function createCafe(root, hooks) {
       if (!E.sawScene(state, 'opening') && !state.lifetime) tell(SCENES.opening, 'opening');
       else phone(dt);
     }
+    // The rival acts only while the café is played and nobody is talking. The tests start theirs by hand.
+    if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !SCENES_OFF) sabotage(dt);
     feats();
     if (restart && !hud.hidden && !off) restart = hooks.next?.(METHODS[tickets[0]].id) === false;
     sinceSave += dt;
@@ -682,6 +801,11 @@ export function createCafe(root, hooks) {
       // The scenes: what is on the screen, play one by hand, the phone.
       talk, tell: (id) => tell(id === 'opening' ? SCENES.opening : callFor(Number(id)), null), ringing: () => ringing, pickUp,
       phone(dt = 0.25) { phone(dt); draw(); return ringing; },
+      // The sabotages: start one by hand (its warning), run its clock, answer it.
+      sabotage(kind) { const x = E.startSabotage(state, Math.random, kind); draw(); return x; },
+      sabotageTick(seconds) { const what = sabotage(seconds); draw(); return what; },
+      tellBeto: (kind) => tell(BETO_SAYS[kind], `beto:${kind}`),
+      answer, logistics(id) { const ok = E.buyLogistics(state, id); draw(); return ok; },
       refill() { fillRail(); draw(); },            // refresh the rail after a purchase made here
       buy(kind, id) { const i = indexOf(id); const ok = kind === 'rig' ? E.buyRig(state, i) : kind === 'unlock' ? E.unlock(state, i) : E.buyStation(state, i); draw(); return ok; },
     };
