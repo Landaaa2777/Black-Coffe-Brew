@@ -2,7 +2,7 @@
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
 import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS } from '../kitchen/idle/config.js';
-import { STORY, tale } from '../kitchen/idle/story.js';
+import { STORY, tale, SCENES, callFor, NOTE } from '../kitchen/idle/story.js';
 import * as E from '../kitchen/idle/economy.js';
 import { encode, decode, secondsAway, SAVE_VERSION, exportText, importText } from '../kitchen/idle/save.js';
 
@@ -466,6 +466,44 @@ test('the save as a text: out and back in, and what is not a save', () => {
   assert.equal(back.state.methods[0].n, 7);
   assert.equal(importText(encode(s, 4000)).state.coins, 1234.5, 'the bare JSON of a save is taken too');
   for (const junk of ['', '   ', 'hello', 'BCB1.', 'BCB1.!!!', 'BCB1.aGVsbG8=', null, undefined]) assert.equal(importText(junk), null, String(junk));
+});
+
+test('the scenes: well formed, played once, kept in a new café and in the save', () => {
+  // Every scene: a title, lines of a face and a text, six at most before the replies, and an answer to each reply.
+  for (const scene of [SCENES.opening, ...SCENES.calls]) {
+    assert.ok(scene.title && scene.who, 'a title and somebody');
+    assert.ok(scene.lines.length >= 1 && scene.lines.length <= 6, `${scene.title}: one to six lines`);
+    for (const [face, text] of [...scene.lines, ...(scene.after ?? []).flat()]) assert.ok(['calm', 'worried', 'angry', NOTE].includes(face) && text.length > 3, `${scene.title}: ${face}`);
+    if (scene.replies) {
+      assert.ok(scene.replies.length >= 2 && scene.replies.length <= 3, 'two or three replies');
+      assert.equal(scene.after.length, scene.replies.length, 'each reply is answered');
+      assert.ok(scene.quiet >= 1 && scene.quiet <= scene.replies.length, 'one reply is saying nothing');
+    }
+  }
+  assert.equal(SCENES.calls.length, RIVALS.length, 'one call for each company');
+  assert.equal(callFor(SCENES.calls.length + 1), SCENES.calls[1], 'past the last company the calls start again');
+
+  const s = E.newState();
+  assert.equal(E.sawScene(s, 'opening'), false);
+  assert.equal(E.seeScene(s, 'opening'), true);
+  assert.equal(E.seeScene(s, 'opening', 2), false, 'a scene counts once');
+  assert.equal(s.scenes.opening, 0);
+  assert.equal(E.callId(s), 'call:0');
+  E.seeScene(s, E.callId(s), 1);
+  s.rival.level = 5;
+  E.seeScene(s, E.callId(s), -1);
+  assert.deepEqual(s.scenes, { opening: 0, 'call:0': 1, 'call:5': -1 });
+  s.lifetime = 1e12;
+  assert.deepEqual(E.newCafe(s).scenes, s.scenes, 'a new café does not forget what was said');
+  assert.deepEqual(decode(encode(s)).state.scenes, s.scenes);
+
+  // A save from before the scenes: one that has earned is past the opening, one that has not is not.
+  const old = (lifetime) => JSON.stringify({ v: 4, coins: 0, earned: 0, lifetime, stars: 0, methods: {} });
+  assert.deepEqual(decode(old(500)).state.scenes, { opening: 0 });
+  assert.deepEqual(decode(old(0)).state.scenes, {});
+  const bad = decode(JSON.stringify({ v: SAVE_VERSION, scenes: { opening: 0, 'call:1': 2, 'a b': 1, 'call:2': 9, 'call:3': 1.5, 'call:4': '1', ['x'.repeat(30)]: 0 }, methods: {} })).state;
+  assert.deepEqual(bad.scenes, { opening: 0, 'call:1': 2 }, 'only plain names and small whole numbers');
+  assert.deepEqual(decode(JSON.stringify({ v: SAVE_VERSION, scenes: ['opening'], methods: {} })).state.scenes, {});
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

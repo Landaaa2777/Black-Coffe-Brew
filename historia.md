@@ -101,7 +101,7 @@ Después de la cuarta **[por confirmar]**: el modo sin fin tiene explicación. B
 
 ## Cómo llega la historia a quien juega
 
-1. **Al empezar, un diálogo.** **[diseñado]** Don Anselmo te vende la barra ([escena](#escena-de-apertura-diseñado)).
+1. **Al empezar, un diálogo.** **[en código]** Don Anselmo te vende la barra ([escena](#escena-de-apertura-en-código)).
 2. **En la cocina, antes de comprar.** **[en código]** Al llegar al 10 %, al 25 % y al 40 % del mercado aparece una noticia junto a las monedas, y la última se queda en la tienda, bajo «Comprar». La primera es una queja de un cliente o de una caficultora, la segunda es Brandt hablando, la tercera son los accionistas queriendo vender.
 3. **Entre pedidos, diálogos cortos.** **[diseñado]** Beto avisa, Brandt llama, un habitual cuenta algo.
 4. **En los sabotajes.** **[diseñado]** Cada uno deja una prueba con el sello de la empresa.
@@ -110,7 +110,7 @@ Después de la cuarta **[por confirmar]**: el modo sin fin tiene explicación. B
 7. **Piso a piso.** **[en código]** Una nota por piso, siempre en el mismo orden de departamentos: recepción, ventas, marketing, contabilidad, legal, compras, laboratorio (o tostadora), cumplimiento, directiva, director general. Los primeros pisos insinúan, el 7 lo prueba, el 9 muestra que todos firmaron. Nuevo **[diseñado]**: Brandt habla por megafonía al empezar cada piso, y Beto llega en el 8.
 8. **Al ganar.** **[en código]** Qué cambia en las cafeterías de esa empresa y cómo se escapa Brandt.
 
-## Los diálogos **[diseñado]**
+## Los diálogos **[en código]**
 
 Conversaciones en 2D sobre la cocina, como en las novelas visuales de terror de bajo presupuesto: un retrato fijo, una caja de texto y poco más. Cuestan muy poco: son una imagen y HTML encima del 3D, sin modelos ni animación.
 
@@ -120,23 +120,24 @@ Reglas:
 2. El texto se escribe letra a letra. Un clic lo completa; otro pasa a la línea siguiente.
 3. Seis líneas como máximo por escena. Si hay que decir más, son dos escenas en dos momentos.
 4. Como mucho una respuesta a elegir por escena, entre dos o tres. La respuesta cambia el tono de la contestación, no los números, salvo donde este documento diga otra cosa.
-5. Las estaciones siguen ganando mientras se habla. Toda escena se puede saltar y se puede releer en la tienda.
+5. Las estaciones siguen ganando mientras se habla, y el pedido en mano no cuenta ese tiempo contra la propina. Toda escena se puede saltar y se puede releer en la tienda, en la fila «La historia».
 6. Los retratos son inquietantes a propósito: mucha sombra, ojos demasiado abiertos, colores apagados. El de Brandt es el único con color vivo: el rojo de los ojos.
-7. Los textos van en `story.js` y se traducen como los demás.
+7. Los textos van en `story.js` (`SCENES`) y se traducen como los demás. Los dibuja `kitchen/idle/dialogue.js`; los retratos son SVG en `kitchen/idle/portraits.js`.
+8. Enter, espacio o un clic avanzan; 1, 2 y 3 eligen respuesta; Esc salta la escena. Saltar una escena con respuestas elige la de callar.
 
 Dónde hay diálogos:
 
 | Momento | Quién habla | Para qué |
 |---|---|---|
-| Partida nueva | Don Anselmo | Por qué vende; presenta a Beto y a MegaBrew |
-| Primera compra de cada tipo | Don Anselmo, como cliente | Explicar en una frase |
-| Antes de un sabotaje | Beto | Avisar: qué viene y cuánto falta |
-| Tras cada noticia 2 | Brandt, por teléfono | Oferta, luego amenaza |
-| Hitos de cuota | Un habitual | Dar cara a la trampa de esa empresa |
-| Piso 8 de la torre | Beto | El giro |
-| Piso 10 de la torre | Brandt | Una frase antes de embestir |
+| Partida nueva **[en código]** | Don Anselmo | Por qué vende; presenta a Beto y a MegaBrew |
+| Tras cada noticia 2 **[en código]** | Brandt, por teléfono | Oferta, luego amenaza |
+| Primera compra de cada tipo **[diseñado]** | Don Anselmo, como cliente | Explicar en una frase |
+| Antes de un sabotaje **[diseñado]** | Beto | Avisar: qué viene y cuánto falta |
+| Hitos de cuota **[diseñado]** | Un habitual | Dar cara a la trampa de esa empresa |
+| Piso 8 de la torre **[diseñado]** | Beto | El giro |
+| Piso 10 de la torre **[diseñado]** | Brandt | Una frase antes de embestir |
 
-### Escena de apertura **[diseñado]**
+### Escena de apertura **[en código]**
 
 Persiana a medio bajar, la cocina a oscuras, solo la luz de la calle. Retrato de Don Anselmo.
 
@@ -154,16 +155,18 @@ Persiana a medio bajar, la cocina a oscuras, solo la luz de la calle. Retrato de
 
 Se enciende la luz. Primer ticket.
 
-### Las llamadas de Brandt **[diseñado]**
+### Las llamadas de Brandt **[en código]**
 
-Suena el teléfono de la barra tras la segunda noticia de cada empresa. Si descuelgas:
+Suena el teléfono de la barra tras la segunda noticia de cada empresa, durante 30 segundos (`PHONE`). Se contesta con P o con su botón junto a las monedas. Por teléfono a Brandt no se le ve: el retrato es una sombra con los ojos rojos y, cuando se hace pasar por otro, el bigote o el sombrero. Si descuelgas:
 
 1. **MegaBrew:** una oferta amable por la barra. Di lo que digas, cuelga él.
 2. **Kolossal Kaffee:** se presenta como otra persona. Tiene la misma voz.
 3. **Tueste Negro:** ya no ofrece nada. Enumera lo que sabe de ti.
 4. **Bean Empire:** no habla. Se le oye beber.
 
-Responder que no adelanta el siguiente sabotaje. No descolgar, como pidió Anselmo, lo retrasa. Es la única elección de diálogo que toca un número.
+Responder que no adelanta el siguiente sabotaje. Callar o no descolgar, como pidió Anselmo, lo retrasa. Es la única elección de diálogo que toca un número.
+
+Lo respondido ya se guarda (1 plantarle cara, 2 callar, −1 no descolgar) y cuenta solo la primera vez. Todavía no cambia nada: lo leerán los sabotajes cuando existan.
 
 ## El mundo alrededor
 
@@ -369,7 +372,7 @@ Cuando se programe esta versión, estos textos y documentos se quedan viejos:
 
 Cada paso se puede jugar solo y deja el juego mejor que antes.
 
-1. **Diálogos y apertura.** El sistema de retratos, la escena de Don Anselmo y las llamadas de Brandt. Es lo más barato y lo que más cambia la sensación.
+1. **Diálogos y apertura.** **Hecho (2026-12-25).** El sistema de retratos, la escena de Don Anselmo y las llamadas de Brandt. Faltan los retratos de Beto y de los habituales, que llegan con sus escenas.
 2. **Robots y Beto en la torre.** Textos, megafonía, modelos, gerente general en el piso 5 y el giro del piso 8.
 3. **Sabotajes y logística.** Con el expediente, si se confirma.
 4. **Reputación y las cinco cafeteras.**
@@ -391,7 +394,7 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 
 De la lista anterior, esto ya tiene respuesta en esta versión, pero sigue sin estar en código:
 
-- Brandt no hablaba en la torre: ahora habla por megafonía y por teléfono.
+- Brandt no hablaba en la torre: ahora habla por teléfono (en código) y por megafonía (pendiente).
 - Los clientes de la cola no decían nada: ahora están los habituales.
 - El rival no te quitaba nada: ahora están los sabotajes.
 - El modo sin fin no tenía texto: hay una propuesta.
@@ -415,7 +418,7 @@ Resumen de lo que pidió el dueño y dónde quedó en este documento:
 - Jugabilidad sencilla, con clientes cada vez más difíciles → [Clientes más difíciles](#clientes-más-difíciles-diseñado).
 - Cinco cafeteras que se desbloquean con experiencia → [Las cinco cafeteras](#las-cinco-cafeteras-diseñado) y [Reputación](#reputación-diseñado).
 - El de logística, con mejoras, como los ojos que todo lo ven → [Beto](#beto-logística-diseñado) y [Logística](#logística-lo-que-hace-beto-diseñado).
-- Diálogos 2D, empezando por el dueño anterior que vende → [Los diálogos](#los-diálogos-diseñado).
+- Diálogos 2D, empezando por el dueño anterior que vende → [Los diálogos](#los-diálogos-en-código).
 - El de logística aparece en el piso 8 y sube contigo → [Beto en el piso 8](#beto-en-el-piso-8-diseñado).
 - Sabotajes del rival → [Sabotajes](#sabotajes-diseñado).
 - Una torre abandonada, de ultratumba → [Un edificio donde ya no trabaja nadie](#un-edificio-donde-ya-no-trabaja-nadie-diseñado).

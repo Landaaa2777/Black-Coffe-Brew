@@ -2031,6 +2031,8 @@ export function initKitchen(root) {
     // A rush hour starts, or an achievement is reached: the bell of the till.
     rush: (on) => { if (on) sound.till(); },
     feat: () => sound.till(),
+    // The phone of the bar: two short trills.
+    phone: () => sound.ring([0, 0.42].flatMap((at) => Array.from({ length: 6 }, (_, i) => [i % 2 ? 1720 : 1380, at + i * 0.05, 0.07])), 0.07),
   });
   function recipeFor(key) {
     if (key === 'free') return FREE;

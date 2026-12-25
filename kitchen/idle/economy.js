@@ -29,6 +29,9 @@ export function newState(stars = 0) {
     // `level` is how many companies were bought before this one; `perks` is what was
     // picked between the floors of its tower (tower/config.js › PERKS).
     rival: { age: 0, paid: false, floor: 0, bought: false, level: 0, perks: [] },
+    // The scenes already played (story.js › SCENES), each with what was answered: 0 for a scene
+    // with nothing to answer, 1 and up for a reply, -1 for a call that rang out. They stay for good.
+    scenes: {},
     methods: M.map((_, i) => ({ unlocked: i === 0, rig: false, n: 0 })),
   };
 }
@@ -263,7 +266,19 @@ export function newCafe(s) {
   fresh.feats = [...s.feats];
   fresh.daily = { ...s.daily };
   fresh.rival = { ...s.rival, perks: [...s.rival.perks] };
+  fresh.scenes = { ...s.scenes };
   return fresh;
+}
+
+/* ---- Scenes ---------------------------------------------------------------- */
+// The call of each company is its own scene: the same four calls come again past the last.
+export const callId = (s, level = s.rival.level) => `call:${level}`;
+export const sawScene = (s, id) => Object.hasOwn(s.scenes, id);
+// A scene was played (or a call rang out): once, and the first answer is the one that counts.
+export function seeScene(s, id, reply = 0) {
+  if (sawScene(s, id)) return false;
+  s.scenes[id] = reply;
+  return true;
 }
 
 /* ---- Display ------------------------------------------------------------- */

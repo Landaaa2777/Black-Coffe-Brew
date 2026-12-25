@@ -100,3 +100,91 @@ export const STORY = [
 
 // The story of the company a save is on.
 export const tale = (level) => STORY[level % STORY.length];
+
+/* The scenes: short talks in 2D over the kitchen (dialogue.js draws them, cafe.js starts them).
+   A scene is who speaks, a title for the list in the shop, and its lines: each line is a face
+   and a text, and a NOTE is a line that nobody says. A scene may end in `replies` to pick from,
+   with the lines that answer each one in `after`; `quiet` is the reply that stands for saying
+   nothing (1 for the first), which is also what skipping the scene picks.
+     opening  a new game: the owner before you sells the bar,
+     calls    Hugo Brandt on the phone of the bar, one call for each company (cafe.js › phone).
+   Only texts go in quotes inside SCENES, as in STORY: the test reads them all. */
+export const ANSELMO = 'anselmo', BRANDT = 'brandt';
+export const CALM = 'calm', WORRIED = 'worried', ANGRY = 'angry', NOTE = 'note';
+const MOUSTACHE = 'moustache', HAT = 'hat';
+export const SCENES = {
+  opening: {
+    who: ANSELMO,
+    title: 'Don Anselmo sells the bar',
+    lines: [
+      [CALM, 'Thirty years behind this bar. And I am selling it in one afternoon.'],
+      [WORRIED, 'It is not the money. First the milk stopped coming. Then the beans. Then, one morning, this was on the shutter.'],
+      [NOTE, 'A sheet of paper: PURCHASE OFFER. No signature. One stamp: MegaBrew Corp.'],
+      [WORRIED, 'Nobody works across the street any more. Go in and look. The lights are on, the coffee is poured, and there is nobody there.'],
+      [CALM, 'I am leaving you the machine. And Beto: he knows how everything gets into this city.'],
+      [ANGRY, 'One thing. When they call to buy you out, and they will call, do not tell them no. Do not answer at all.'],
+    ],
+  },
+  calls: [
+    // MegaBrew Corp.: a kind offer.
+    {
+      who: BRANDT, dark: true,
+      title: 'A call from MegaBrew',
+      lines: [
+        [CALM, 'Hugo Brandt, MegaBrew. I hear the old man sold. A pity: I was about to be generous with him.'],
+        [CALM, 'I will be generous with you instead. Name a price for the bar. You may keep the apron.'],
+      ],
+      replies: ['Tell him no', 'Say nothing'], quiet: 2,
+      after: [
+        [[ANGRY, 'No. People tell me that once.'], [NOTE, 'He hangs up.']],
+        [[CALM, 'Quiet. The old man taught you that. It will not last.'], [NOTE, 'He hangs up.']],
+      ],
+    },
+    // Kolossal Kaffee AG: somebody else, with the same voice.
+    {
+      who: BRANDT, dark: true, guise: MOUSTACHE,
+      title: 'A call from Kolossal Kaffee',
+      lines: [
+        [CALM, 'Good evening. I am the new CEO of Kolossal Kaffee. We have never spoken.'],
+        [CALM, 'I admire small businesses. I collect them. Shall we say a price?'],
+      ],
+      replies: ['Tell him no', 'Say nothing'], quiet: 2,
+      after: [
+        [[ANGRY, 'A no. How familiar. From what I am told, of course.'], [NOTE, 'He hangs up.']],
+        [[CALM, 'Silence. How familiar. From what I am told, of course.'], [NOTE, 'He hangs up.']],
+      ],
+    },
+    // Grupo Tueste Negro: no offer, only what he knows.
+    {
+      who: BRANDT, dark: true, guise: HAT,
+      title: 'A call from Grupo Tueste Negro',
+      lines: [
+        [CALM, 'Don Hugo speaking. I am not offering anything this time.'],
+        [CALM, 'You open at dawn. You grind by hand. Your supplier takes the north road. The drawer of your till sticks.'],
+        [ANGRY, 'I only wanted you to know that I know.'],
+      ],
+      replies: ['Tell him you know about him too', 'Say nothing'], quiet: 2,
+      after: [
+        [[ANGRY, 'Then we understand each other. Sleep well. I never do.'], [NOTE, 'He hangs up.']],
+        [[CALM, 'Good. Listen, then. Sleep well. I never do.'], [NOTE, 'He hangs up.']],
+      ],
+    },
+    // Bean Empire Ltd.: he does not speak.
+    {
+      who: BRANDT, dark: true,
+      title: 'A call from Bean Empire',
+      lines: [
+        [NOTE, 'Nobody speaks. Somebody is drinking, slowly, close to the phone.'],
+        [NOTE, 'A cup is set down. Another one is poured.'],
+      ],
+      replies: ['Say his name', 'Hang up'], quiet: 2,
+      after: [
+        [[ANGRY, 'Ten floors. Come up and say it to my face.'], [NOTE, 'He hangs up.']],
+        [[NOTE, 'The phone rings once more as you put it down. Then it stops.']],
+      ],
+    },
+  ],
+};
+
+// The call of the company a save is on. Like the story, the calls start again past the last.
+export const callFor = (level) => SCENES.calls[level % SCENES.calls.length];

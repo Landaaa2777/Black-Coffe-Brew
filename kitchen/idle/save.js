@@ -8,7 +8,7 @@
 import { newState, methods } from './economy.js';
 import { RIVAL, TECH, FEATS } from './config.js';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 const KEY = 'black-coffee-brew.cafe';
 
 // MIGRATIONS[v] turns a save of version v into version v + 1.
@@ -20,7 +20,11 @@ const MIGRATIONS = {
   // 4: orders served, achievements, the special of the day, and the rivals after the first
   // (`level`) with what was picked in their tower (`perks`).
   3: (d) => ({ ...d, v: 4, served: 0, feats: [], daily: { day: 0, streak: 0 }, rival: { ...(d.rival ?? {}), level: 0, perks: [] } }),
+  // 5: the scenes played. A café that has already earned something is past the opening.
+  4: (d) => ({ ...d, v: 5, scenes: d.lifetime > 0 || d.earned > 0 || d.served > 0 ? { opening: 0 } : {} }),
 };
+const SCENE_ID = /^[\w:]{1,24}$/;   // "opening", "call:3"
+const SCENES_KEPT = 200;
 
 const num = (x) => (Number.isFinite(x) && x >= 0 ? x : 0);
 
@@ -34,6 +38,7 @@ export function encode(state, now = Date.now()) {
     tech: TECH.filter((d) => state.tech.includes(d.id)).map((d) => d.id),
     served: num(state.served), feats: FEATS.filter((d) => state.feats.includes(d.id)).map((d) => d.id),
     daily: { day: num(state.daily.day), streak: num(state.daily.streak) },
+    scenes: { ...state.scenes },
     rival: {
       age: num(state.rival.age), paid: Boolean(state.rival.paid), floor: num(state.rival.floor), bought: Boolean(state.rival.bought),
       level: num(state.rival.level), perks: [...state.rival.perks],
@@ -74,6 +79,9 @@ export function decode(text) {
   state.feats = FEATS.filter((d) => feats.includes(d.id)).map((d) => d.id);
   const streak = Math.floor(num(data.daily?.streak));
   state.daily = { day: streak ? Math.floor(num(data.daily?.day)) : 0, streak: Math.floor(num(data.daily?.day)) ? streak : 0 };
+  // Each scene a plain name and a small whole number: -1 (a call not answered) to 3.
+  const scenes = data.scenes && typeof data.scenes === 'object' && !Array.isArray(data.scenes) ? Object.entries(data.scenes) : [];
+  for (const [id, reply] of scenes.slice(0, SCENES_KEPT)) if (SCENE_ID.test(id) && Number.isInteger(reply) && reply >= -1 && reply <= 3) state.scenes[id] = reply;
   methods().forEach((d, i) => {
     const m = data.methods?.[d.id];
     if (!m) return;

@@ -93,6 +93,14 @@ export const RIVAL = {
   nextWorth: 1e4,        // each company after the first is worth this many times the one before
 };
 
+// The phone of the bar: Hugo Brandt calls once for each company (story.js › SCENES.calls),
+// when the news of RIVAL.news at `news` has arrived.
+export const PHONE = {
+  news: 1,               // which piece of news he calls after (0 is the first)
+  rings: 30,             // s it rings before he gives up
+  every: 3,              // s between two rings
+};
+
 // The companies to buy, in order. After the last the list starts again with a number.
 // The same names in every language.
 export const RIVALS = ['MegaBrew Corp.', 'Kolossal Kaffee AG', 'Grupo Tueste Negro', 'Bean Empire Ltd.'];
