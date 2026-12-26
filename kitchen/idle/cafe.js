@@ -20,9 +20,10 @@
    Beto's logistics (config.js › LOGISTICS) have their own card, opened from the shop.
    The reputation (economy.js › repLevel) shows under the coins; the coffee machine of the
    bar (config.js › MACHINES) has its own card, opened from the shop.
+   The cafés left behind (economy.js › rent) have a card too: what each pays, and who runs it.
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
-import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE } from './config.js';
+import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL } from './config.js';
 import { tale, SCENES, callFor, BETO_SAYS } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
@@ -177,7 +178,12 @@ export function createCafe(root, hooks) {
   bar.className = 'cafe__shop cafe__hall cafe__bar';
   bar.hidden = true;
   bar.setAttribute('role', 'dialog');
-  hud.append(box, shop, vault, lab, hall, tales, freight, bar);
+  // The cafés left behind: a card like the tree's.
+  const chain = document.createElement('section');
+  chain.className = 'cafe__shop cafe__hall cafe__chain';
+  chain.hidden = true;
+  chain.setAttribute('role', 'dialog');
+  hud.append(box, shop, vault, lab, hall, tales, freight, bar, chain);
   const talk = createDialogue(hud, { t, click: () => hooks.click?.() });
   const phoneEl = box.querySelector('[data-cafe-phone]');
   const sabotageEl = box.querySelector('[data-cafe-sabotage]'), proofEl = box.querySelector('[data-cafe-proof]');
@@ -207,6 +213,7 @@ export function createCafe(root, hooks) {
     tales.setAttribute('aria-label', t('The story'));
     freight.setAttribute('aria-label', t('Logistics'));
     bar.setAttribute('aria-label', t('Coffee machine'));
+    chain.setAttribute('aria-label', t('Your cafés'));
     talk.relabel();
     awayEl.textContent = t('While you were away the stations made {coins} coins.', { coins: E.format(earnedAway) });
     draw();
@@ -354,7 +361,7 @@ export function createCafe(root, hooks) {
   // time it takes, and the stations go on. `id` is saved with the answer; none when read again.
   function tell(scene, id, then) {
     if (talk.open()) return false;
-    shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true;
+    shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; chain.hidden = true;
     document.exitPointerLock?.();
     const t0 = performance.now();
     talk.play(scene).then((reply) => {
@@ -393,6 +400,7 @@ export function createCafe(root, hooks) {
       blackout: () => t('Beto: they cut the power in {s} s. Have something for the flame at hand', { s }),
       inspector: () => t('Beto: a bought inspector is here in {s} s', { s }),
       prices: () => t('Beto: {name} starts a price war in {s} s', { name: rival, s }),
+      locals: () => t('Beto: trouble at the cafés you left, in {s} s', { s }),
     }[x.kind]();
     return {
       reviews: () => t('Fake reviews: no tips · {n} of {all} flawless orders to bury them · {s} s', { n: x.done, all: SABOTAGE.reviews.orders, s }),
@@ -400,6 +408,7 @@ export function createCafe(root, hooks) {
       blackout: () => t('Blackout: only the flame brews, and its orders pay ×{x} · {s} s', { x: SABOTAGE.blackout.pay, s }),
       inspector: () => `${t('The inspector is writing a fine of {coins} · {s} s', { coins: E.format(E.fine(state)), s })} · ${state.proofs ? t('K: show him a proof') : t('no proof to show him')}`,
       prices: () => t('Price war: {name} opens cafés ×{x} faster · {s} s · open a branch or serve the special', { name: rival, x: SABOTAGE.prices.speed, s }),
+      locals: () => `${t('Trouble at the cafés you left: no rent comes in · {s} s', { s })} · ${t('K: send Beto round')}`,
     }[x.kind]();
   }
   let saidTimer = 0;
@@ -440,6 +449,7 @@ export function createCafe(root, hooks) {
     draw();
     return true;
   }
+  const active = (kind) => E.active(state, kind);
   const levels = () => LOGISTICS.lines.reduce((n, d) => n + E.logisticsLevel(state, d.id), 0);
   const freightRow = () => `<li class="cafe__row"><div><b>${t('Logistics')}</b><span>${t('{n} of {all} levels', { n: levels(), all: LOGISTICS.lines.length * LOGISTICS.levels })} · ${t(state.proofs === 1 ? '{n} proof kept' : '{n} proofs kept', { n: state.proofs })}</span></div>
       <button type="button" data-cafe-freight>${t('Open')}</button></li>`;
@@ -455,6 +465,17 @@ export function createCafe(root, hooks) {
       return `<li class="cafe__row"><div><b>${t(d.name)} · ${t('level {n} of {all}', { n: E.logisticsLevel(state, d.id), all: LOGISTICS.levels })}</b><span>${lineGives(d.id)}${short ? ` · ${t('needs reputation {n}', { n: need })}` : ''}</span></div>
         <button type="button" data-freight="${d.id}"${price !== null && !short && state.coins >= price ? '' : ' disabled'}>${price === null ? t('Full') : `${t('Buy')} · ${E.format(price)}`}</button></li>`;
     }).join('');
+  }
+
+  /* ---- The cafés left behind ------------------------------------------------------ */
+  const cafes = (n) => t(n === 1 ? '{n} café' : '{n} cafés', { n });
+  const folk = (n) => t(n === 1 ? '{n} person' : '{n} people', { n });
+  const chainRow = () => (state.locals.length ? `<li class="cafe__row"><div><b>${t('Your cafés')}</b><span>${cafes(state.locals.length)} · ${t('{rate} a second of rent', { rate: perSecond(E.rent(state)) })} · ${folk(E.people(state) - state.staff)}</span></div>
+      <button type="button" data-cafe-chain>${t('Open')}</button></li>` : '');
+  // The newest first: it is the one that pays most.
+  function localRows() {
+    return state.locals.map((x, at) => `<li class="cafe__row${x.lead ? '' : ' is-cafe'}"><div><b>${t('Café {n}', { n: at + 1 })}</b><span>${t('{rate} a second of rent', { rate: perSecond(E.localRent(state, x)) })} · ${folk(x.staff)} · ${x.lead ? t('somebody is in charge') : t('nobody in charge: it pays half')}</span></div>
+        ${x.lead ? '<i>✓</i>' : `<button type="button" data-lead="${at}"${state.staff > 0 ? '' : ' disabled'}>${t('Send one of your people')}</button>`}</li>`).reverse().join('');
   }
 
   /* ---- The coffee machine --------------------------------------------------------- */
@@ -503,7 +524,7 @@ export function createCafe(root, hooks) {
       <button type="button" data-cafe-tales>${t('Open')}</button></li>` : ''; };
 
   function shopRows() {
-    const rows = [newCafeRow(), rivalRow(), chainRows(), techRow(), machineRow(), freightRow(), featRow(), taleRow()];
+    const rows = [newCafeRow(), rivalRow(), chainRows(), techRow(), machineRow(), freightRow(), chainRow(), featRow(), taleRow()];
     for (let i = 0; i < METHODS.length; i++) {
       const d = METHODS[i], m = state.methods[i];
       const can = (price) => (state.coins >= price ? '' : ' disabled');
@@ -551,6 +572,13 @@ export function createCafe(root, hooks) {
     sabotageEl.hidden = !line;
     sabotageEl.textContent = line;
     sabotageEl.classList.toggle('is-on', Boolean(state.sabotage) && state.sabotage.warn <= 0);
+    if (!chain.hidden) put(chain, `
+      <h2 class="cafe__title">${t('Your cafés')}</h2>
+      <p class="cafe__note">${t('The cafés you left stay open. Each pays a rent, a share of what its stations earned, and keeps its people.')}${active('locals') ? ` ${t('There is trouble there now: no rent comes in.')}` : ''}</p>
+      <ul class="cafe__rows">${localRows()}</ul>
+      <div class="cafe__foot">
+        <button class="kitchen__text-btn" type="button" data-cafe-back>${t('Back to the shop')}</button>
+      </div>`);
     if (!bar.hidden) put(bar, `
       <h2 class="cafe__title">${t('Coffee machine')}</h2>
       <p class="cafe__note">${t('Five models, bought in order once your reputation allows. A new café starts again with the lever; a model bought before costs half.')}</p>
@@ -605,6 +633,7 @@ export function createCafe(root, hooks) {
     tales.hidden = true;
     freight.hidden = true;
     bar.hidden = true;
+    chain.hidden = true;
     if (shop.hidden === !open) return;
     shop.hidden = !open;
     if (open) { document.exitPointerLock?.(); draw(); } else hooks.lock?.();
@@ -670,6 +699,14 @@ export function createCafe(root, hooks) {
     store(state);
     draw();
   });
+  chain.addEventListener('click', (e) => {
+    if (e.target.closest('[data-cafe-back]')) { chain.hidden = true; shop.hidden = false; draw(); return; }
+    const b = e.target.closest('[data-lead]');
+    if (!b || b.disabled || !E.sendLead(state, Number(b.dataset.lead))) return;
+    hooks.click?.();
+    store(state);
+    draw();
+  });
   bar.addEventListener('click', (e) => {
     if (e.target.closest('[data-cafe-back]')) { bar.hidden = true; shop.hidden = false; draw(); return; }
     const b = e.target.closest('[data-machine], [data-fitting]');
@@ -697,6 +734,7 @@ export function createCafe(root, hooks) {
     if (e.target.closest('[data-cafe-tales]')) { shop.hidden = true; tales.hidden = false; draw(); return; }
     if (e.target.closest('[data-cafe-freight]')) { shop.hidden = true; freight.hidden = false; draw(); return; }
     if (e.target.closest('[data-cafe-bar]')) { shop.hidden = true; bar.hidden = false; draw(); return; }
+    if (e.target.closest('[data-cafe-chain]')) { shop.hidden = true; chain.hidden = false; draw(); return; }
     if (e.target.closest('[data-cafe-next]')) {
       if (!E.nextRival(state)) return;
       hooks.click?.();
@@ -713,7 +751,7 @@ export function createCafe(root, hooks) {
     if (e.target.closest('[data-cafe-new]')) {
       if (!E.canNewCafe(state)) return;
       const stars = E.starsFor(state);
-      if (!confirm(t('Open a new café with {stars} ({percent} for good)? Coins, methods, rigs and stations start over.', { stars: starCount(stars), percent: percent(stars) }))) return;
+      if (!confirm(t('Open a new café with {stars} ({percent} for good)? Coins, methods, rigs and stations start over. This café stays open: it pays you a rent and keeps its people.', { stars: starCount(stars), percent: percent(stars) }))) return;
       hooks.click?.();
       startOver(E.newCafe(state));
       store(state);
@@ -726,11 +764,11 @@ export function createCafe(root, hooks) {
       location.href = TOWER_PAGE;
       return;
     }
-    const chain = e.target.closest('[data-cafe-hire], [data-cafe-branch], [data-cafe-takeover]');
-    if (chain) {
-      if (chain.disabled) return;
+    const deal = e.target.closest('[data-cafe-hire], [data-cafe-branch], [data-cafe-takeover]');
+    if (deal) {
+      if (deal.disabled) return;
       const had = state.coins;
-      const ok = chain.matches('[data-cafe-hire]') ? E.hire(state) : chain.matches('[data-cafe-branch]') ? E.openBranch(state) : E.takeover(state);
+      const ok = deal.matches('[data-cafe-hire]') ? E.hire(state) : deal.matches('[data-cafe-branch]') ? E.openBranch(state) : E.takeover(state);
       if (!ok) return;
       hooks.click?.();
       bought(had);
@@ -750,13 +788,13 @@ export function createCafe(root, hooks) {
     draw();
   });
   // Clicking back into the kitchen takes the mouse again: the shop closes with it.
-  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; } });
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; chain.hidden = true; } });
   document.addEventListener('keydown', (e) => {
     if (hud.hidden || off || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     // While the save is being typed or pasted, the keys are letters.
     if (!vault.hidden) { if (e.code === 'Escape') openShop(false); return; }
     // The tree closes with the keys that close the shop.
-    if (!lab.hidden || !hall.hidden || !tales.hidden || !freight.hidden || !bar.hidden) { if (e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; hooks.lock?.(); } return; }
+    if (!lab.hidden || !hall.hidden || !tales.hidden || !freight.hidden || !bar.hidden || !chain.hidden) { if (e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; chain.hidden = true; hooks.lock?.(); } return; }
     if (e.code === 'KeyP' && ringing > 0) { e.preventDefault(); pickUp(); return; }
     if (e.code === 'KeyK' && E.canAnswer(state)) { e.preventDefault(); answer(); return; }
     if (e.code === 'KeyG' && shop.hidden) { e.preventDefault(); takeSpecial(); return; }
@@ -878,6 +916,7 @@ export function createCafe(root, hooks) {
       sabotage(kind) { const x = E.startSabotage(state, Math.random, kind); draw(); return x; },
       sabotageTick(seconds) { const what = sabotage(seconds); draw(); return what; },
       tellBeto: (kind) => tell(BETO_SAYS[kind], `beto:${kind}`),
+      newCafe() { startOver(E.newCafe(state)); store(state); return state.locals.length; }, sendLead(at) { const ok = E.sendLead(state, at); draw(); return ok; },
       machine() { const ok = E.buyMachine(state); draw(); return ok; }, fitting() { const ok = E.buyFitting(state); draw(); return ok; },
       answer, logistics(id) { const ok = E.buyLogistics(state, id); draw(); return ok; },
       refill() { fillRail(); draw(); },            // refresh the rail after a purchase made here

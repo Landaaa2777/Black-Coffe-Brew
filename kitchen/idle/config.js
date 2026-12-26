@@ -62,6 +62,14 @@ export const PRESTIGE = {
   bonusPerStar: 0.1,     // each star adds 10 % to all income
 };
 
+// The cafés left behind (a new café, prestige) stay open: each pays a rent, a share of what
+// its stations earned a second when it was left, and keeps its people.
+export const LOCAL = {
+  rent: 0.01,            // share of the café's station income a second, as it was left (0.05 bought the first company an hour sooner)
+  noLead: 0.5,           // share of its rent that a café with nobody in charge pays
+  kept: 40,              // cafés listed one by one; older ones are counted together
+};
+
 // People hired for the café. Each one adds to every income; a new café (prestige) lets them go.
 export const STAFF = {
   base: 100,             // coins: the first hire
@@ -172,11 +180,13 @@ export const SABOTAGE = {
   inspector: { lasts: 30, fine: 90 },                // fine: s of the café's whole income, never more than the coins in the till
   // Price war: the rival opens cafés faster. A branch opened or the special of the day served ends it.
   prices: { lasts: 180, speed: 4 },
+  // Trouble at the cafés left behind: their rent stops until Beto is sent (free, with K).
+  locals: { lasts: 240 },
   // The sabotage each company likes best, and how often it picks it. The last one uses them all.
   prefer: ['supply', 'reviews', 'inspector', null],
   preferShare: 0.6,
 };
-export const SABOTAGES = ['reviews', 'supply', 'blackout', 'inspector', 'prices'];
+export const SABOTAGES = ['reviews', 'supply', 'blackout', 'inspector', 'prices', 'locals'];
 
 // The companies to buy, in order. After the last the list starts again with a number.
 // The same names in every language.

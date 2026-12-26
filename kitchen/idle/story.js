@@ -228,6 +228,14 @@ export const BETO_SAYS = {
       [CALM, 'A proof shown is a proof spent. Every sabotage we answer leaves us a new one.'],
     ],
   },
+  locals: {
+    who: BETO, title: 'Beto: trouble at the old cafés',
+    lines: [
+      [WORRIED, 'Somebody is at the cafés we left. Locks glued, deliveries sent back, a queue of people who order nothing.'],
+      [CALM, 'They keep no rent coming while it lasts. Nobody can close them, and nobody can take them.'],
+      [CALM, 'Say the word and I go round with the van. It costs you nothing but the word.'],
+    ],
+  },
   prices: {
     who: BETO, title: 'Beto: the price war',
     lines: [

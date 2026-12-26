@@ -14,6 +14,7 @@ Hasta ahora el [rival](../rival/design.md) no te quitaba nada. Desde su primera 
 7. **Apagón:** durante `blackout.lasts` segundos (menos con Almacén) solo ganan las estaciones de fuego (`blackout.flame`: moka, vaquero, turco, percoladora, cuccumella), y un pedido de esos métodos paga ×`blackout.pay`. Servir uno lo responde; el apagón sigue hasta su hora.
 8. **Inspector comprado:** está `inspector.lasts` segundos y al irse cobra una multa de `inspector.fine` segundos del ingreso total, nunca más de lo que hay en caja. Con K se le enseña una prueba: se va sin multa y la prueba se gasta.
 9. **Guerra de precios:** el reloj del rival corre ×`prices.speed` durante `prices.lasts` segundos. Abrir una sucursal o servir el especial del día la corta. No ocurre con la compra ya pagada.
+9b. **Problemas en los locales:** solo con alguna [cafetería dejada](../new-cafe/design.md). Para su renta `locals.lasts` segundos. Mandar a Beto (K, gratis) lo corta.
 10. **Pruebas:** cada sabotaje respondido da reputación y deja una prueba (una por sabotaje), salvo el inspector, que gasta una. Se conservan para siempre, también al abrir cafetería nueva. Hoy solo sirven contra el inspector.
 11. **Qué puede venir:** cada tipo necesita algo que golpear y una forma de responder: sin estaciones no hay corte; sin un método de fuego desbloqueado no hay apagón; sin monedas no hay inspector.
 12. **El favorito de cada empresa:** `SABOTAGE.preferShare` de las veces viene el suyo: MegaBrew corta suministros, Kolossal sube reseñas, Tueste Negro compra inspectores, Bean Empire no tiene favorito.
@@ -59,3 +60,4 @@ En `kitchen/idle/config.js` (`SABOTAGE`, `LOGISTICS`).
 
 ## Historial
 - 2026-12-25: diseñada y en código: cinco sabotajes, pruebas y las tres líneas de logística.
+- 2026-12-26: sexto sabotaje, los problemas en los locales dejados.

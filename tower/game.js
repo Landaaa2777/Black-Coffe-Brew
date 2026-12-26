@@ -78,7 +78,7 @@ const guise = [null, 'moustache', 'hat', null][state.rival.level % 4];
 const gear = { hp: 0, tank: 0, cup: 1, jet: 1, quick: 1, heal: 0, boots: 1 };
 function equip() {
   Object.assign(gear, {
-    hp: PLAYER.hp + Math.min(CREW.hpMax, state.staff * CREW.hpPerPerson),
+    hp: PLAYER.hp + Math.min(CREW.hpMax, E.people(state) * CREW.hpPerPerson),
     tank: JET.tank + Math.min(CREW.tankMax, state.branches * CREW.tankPerBranch),
     cup: 1, jet: 1, quick: 1, heal: PICKUP.heal, boots: 1,
   });

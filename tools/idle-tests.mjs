@@ -1,7 +1,7 @@
 // Tests of the café economy and its save. No browser needed:
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
-import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE } from '../kitchen/idle/config.js';
+import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL } from '../kitchen/idle/config.js';
 import { STORY, tale, SCENES, callFor, NOTE, BETO_SAYS } from '../kitchen/idle/story.js';
 import * as E from '../kitchen/idle/economy.js';
 import { encode, decode, secondsAway, SAVE_VERSION, exportText, importText } from '../kitchen/idle/save.js';
@@ -592,7 +592,7 @@ test('the sabotages: from the first news, never while away, one at a time, soone
   // Nothing to hit, nothing comes: no stations, no supply cut; no flame, no blackout.
   const small = E.newState(); small.lifetime = E.rivalWorth(small);
   assert.deepEqual(E.sabotageKinds(small), ['reviews', 'prices']);
-  assert.deepEqual(E.sabotageKinds(grown()), SABOTAGES);
+  assert.deepEqual(E.sabotageKinds(grown()), SABOTAGES.filter((k) => k !== 'locals'), 'no café left behind, no trouble there');
   assert.equal(decode(encode(s)).state.sabotage, null, 'a sabotage is not saved');
 });
 
@@ -683,7 +683,7 @@ test('each sabotage: what it takes, how it is answered, and the proof it leaves'
 });
 
 test('Beto explains each sabotage once: a scene for each kind', () => {
-  assert.deepEqual(Object.keys(BETO_SAYS), SABOTAGES);
+  assert.deepEqual(Object.keys(BETO_SAYS).sort(), [...SABOTAGES].sort());
   for (const scene of Object.values(BETO_SAYS)) {
     assert.equal(scene.who, 'beto');
     assert.ok(scene.title && scene.lines.length >= 2 && scene.lines.length <= 4);
@@ -780,6 +780,72 @@ test('the fittings of a machine, and what a new café keeps of it', () => {
   const bad = decode(JSON.stringify({ v: SAVE_VERSION, machine: { model: 99, fittings: 9, best: -1 }, methods: {} })).state;
   assert.deepEqual(bad.machine, { model: 4, fittings: 3, best: 4 });
   assert.deepEqual(decode(JSON.stringify({ v: 6, methods: {} })).state.machine, { model: 0, fittings: 0, best: 0 });
+});
+
+test('the cafés left behind stay open: a rent, their people, somebody in charge', () => {
+  const s = E.newState();
+  s.methods[0].rig = true; s.methods[0].n = 10;
+  s.staff = 4; s.lifetime = 1e12;
+  const was = E.stationIncome(s);
+  near(E.income(s), was, 'no rent with no café left');
+  const next = E.newCafe(s);
+  assert.equal(next.staff, 0, 'new people are hired in the new café');
+  assert.deepEqual(next.locals, [{ rent: LOCAL.rent * was, staff: 4, lead: true }]);
+  near(E.income(next), LOCAL.rent * was, 'the rent comes in from the first second');
+  assert.equal(E.stationIncome(next), 0);
+  assert.equal(E.people(next), 4, 'they still work for the chain');
+  const before = next.coins;
+  E.tick(next, 10);
+  near(next.coins - before, 10 * LOCAL.rent * was);
+  // Nobody hired, nobody in charge: half the rent, until one of the new people is sent.
+  next.methods[0].rig = true; next.methods[0].n = 10;
+  const worth = E.stationIncome(next);
+  const third = E.newCafe(next);
+  assert.equal(third.locals[1].lead, false);
+  const half = E.localRent(third, third.locals[1]);
+  near(half, third.locals[1].rent * LOCAL.noLead);
+  assert.equal(E.sendLead(third, 1), false, 'nobody to send');
+  third.staff = 2;
+  assert.equal(E.sendLead(third, 0), false, 'that one has somebody');
+  assert.equal(E.sendLead(third, 1), true);
+  assert.equal(third.staff, 1);
+  assert.equal(third.locals[1].staff, 1);
+  near(E.localRent(third, third.locals[1]), 2 * half);
+  assert.equal(E.sendLead(third, 7), false);
+  // The rent of a café is what its own stations earned, not the rents it was collecting.
+  near(third.locals[1].rent, LOCAL.rent * worth);
+  // Beto's routes raise it.
+  const plain = E.rent(third);
+  third.logistics.routes = 2;
+  near(E.rent(third), plain * 1.2);
+  // Saved, repaired, and an older save has none.
+  assert.deepEqual(decode(encode(third)).state.locals, third.locals);
+  assert.deepEqual(decode(JSON.stringify({ v: 7, methods: {} })).state.locals, []);
+  const bad = decode(JSON.stringify({ v: SAVE_VERSION, locals: [{ rent: -4, staff: 2.7, lead: 1 }, null, 'x', { rent: 3 }], methods: {} })).state;
+  assert.deepEqual(bad.locals, [{ rent: 0, staff: 2, lead: true }, { rent: 3, staff: 0, lead: false }]);
+  // Past forty they are counted together, and nothing is lost.
+  let many = E.newState(), total = 0; many.lifetime = 1e12;
+  for (let k = 0; k < LOCAL.kept + 5; k++) { many.methods[0].rig = true; many.methods[0].n = 1; many.staff = 1; total += LOCAL.rent * E.stationIncome(many); many = E.newCafe(many); }
+  assert.equal(many.locals.length, LOCAL.kept);
+  assert.equal(E.people(many), LOCAL.kept + 5);
+  near(E.rent(many), total);
+});
+
+test('trouble at the cafés left: the rent stops until Beto is sent, and it costs nothing', () => {
+  const s = grown();
+  assert.equal(E.startSabotage(s, () => 0, 'locals'), null, 'not with no café left');
+  s.locals = [{ rent: 100, staff: 3, lead: true }];
+  const whole = E.income(s);
+  E.startSabotage(s, () => 0, 'locals');
+  E.sabotageTick(s, 15);
+  near(E.income(s), whole - 100);
+  assert.equal(E.canAnswer(s), true);
+  const coins = s.coins;
+  assert.equal(E.answerSabotage(s), true);
+  assert.equal(s.coins, coins);
+  near(E.income(s), whole);
+  assert.equal(s.proofs, 1);
+  assert.deepEqual(s.locals, [{ rent: 100, staff: 3, lead: true }], 'a café is never closed or taken');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

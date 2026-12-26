@@ -176,9 +176,9 @@ Una pantalla 2D con la ciudad por barrios. Tus cafeterías son puntos con luz c�
 
 Desde el mapa se ve qué local está bajo sabotaje y cuánto rinde cada uno.
 
-### Las cafeterías que dejas siguen abiertas **[diseñado]**
+### Las cafeterías que dejas siguen abiertas **[en código]**
 
-Hoy abrir una cafetería nueva lo borra todo menos las estrellas. Cambia así:
+Antes abrir una cafetería nueva lo borraba todo menos las estrellas. Ahora:
 
 1. La cafetería que dejas no cierra. Se queda con su personal y con una persona al mando, la **encargada**, que eliges entre los contratados.
 2. Sigue pagando una **renta**: una parte de lo que ganaba por segundo cuando te fuiste. La renta se suma a tus ingresos en la cafetería nueva.
@@ -194,6 +194,8 @@ Números de partida **[por confirmar]**, todos por simular antes de tocarlos (la
 | Renta de un local | 5 % de sus ingresos por segundo al dejarlo | Se nota en la cafetería siguiente, se vuelve pequeña después |
 | Sin encargada | la mitad | |
 | Personas que se quedan | todas | Cuentan para la salud en la torre |
+
+En código (2026-12-26), con sus reglas en [Nueva cafetería](docs/features/new-cafe/design.md). Lo que se aparta de lo escrito: la renta es **1 %**, no 5 % (con 5 % el simulador compraba la primera empresa una hora antes); la encargada no se elige, es una de las contratadas, y a un local sin nadie le mandas a una persona de tu equipo; el sabotaje para la renta de todos los locales a la vez y se corta mandando a Beto, gratis.
 
 ### Las cinco cafeteras **[en código]**
 
@@ -392,7 +394,7 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 2. **Robots y Beto en la torre.** **Hecho (2026-12-25).** Textos, megafonía, modelos, gerente general en el piso 5 y el giro del piso 8. Queda del diseño lo que se lista en [La torre](#la-torre).
 3. **Sabotajes y logística.** **Hecho (2026-12-25)**, sin el expediente (por confirmar) y sin el infiltrado (paso 6).
 4. **Reputación y las cinco cafeteras.** **Hecho (2026-12-26).** Falta el modelo 3D de cada máquina.
-5. **Las cafeterías que dejas siguen abiertas.** El cambio más delicado para la economía: va con simulador.
+5. **Las cafeterías que dejas siguen abiertas.** **Hecho (2026-12-26)**, con simulador. Los locales aún no tienen nombre ni barrio: llega con el mapa.
 6. **Clientes más difíciles e infiltrados.**
 7. **El mapa del barrio** y lo que se elija de la lista de ideas.
 

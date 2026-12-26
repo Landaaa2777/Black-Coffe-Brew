@@ -91,7 +91,7 @@ await p.keyboard.press('Escape');
 /* ---- The save ------------------------------------------------------------------------- */
 await cafe((c) => c.save());
 const kept = await saved();
-check('the reputation and the machine are saved', kept.v === 7 && kept.rep === after && kept.machine.model === 1 && kept.machine.fittings === 1 && kept.machine.best === 1, JSON.stringify({ rep: kept.rep, m: kept.machine }));
+check('the reputation and the machine are saved', kept.v === 8 && kept.rep === after && kept.machine.model === 1 && kept.machine.fittings === 1 && kept.machine.best === 1, JSON.stringify({ rep: kept.rep, m: kept.machine }));
 } catch (err) {
   check('the test ran to its end', false, String(err.stack ?? err).slice(0, 600));
 }

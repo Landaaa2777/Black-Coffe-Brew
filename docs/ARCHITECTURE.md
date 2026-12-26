@@ -35,6 +35,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `tools/kitchen-tests/upgrades.mjs` | El árbol de mejoras en la tienda |
 | `tools/kitchen-tests/extras.mjs` | Clientes, especial del día, hora punta, logros, mejoras a la vista y la siguiente empresa |
 | `tools/kitchen-tests/tower.mjs` | Personal, sucursal y compra del rival en la tienda; la torre hasta el director general |
+| `tools/kitchen-tests/locals.mjs` | Las cafeterías que siguen abiertas: renta, tarjeta, encargada, su sabotaje, guardado |
 | `tools/kitchen-tests/reputation.mjs` | Reputación y cafeteras sobre la cocina: nivel, tarjeta, compras, guardado |
 | `tools/kitchen-tests/sabotage.mjs` | Sabotajes y logística sobre la cocina: tarjeta, aviso, escena de Beto, respuestas con K, guardado |
 | `tools/kitchen-tests/tower-story.mjs` | La historia en la torre: robots apagados, megafonía, gerente general, emboscada del piso 8 y Beto |
@@ -45,7 +46,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 `{ coins, earned, lifetime, stars, staff, branches, tech: [id], served, feats: [id], daily: { day, streak }, rival: { age, paid, floor, bought, level, perks: [id] }, methods: [{ unlocked, rig, n }] }`, un elemento de `methods` por método, en el orden de `METHOD_ORDER`. Solo `economy.js` lo modifica.
 
 ## Guardado
-- Clave de `localStorage`: `black-coffee-brew.cafe`. Versión actual: `SAVE_VERSION = 7` (la 6 no tenía reputación ni cafetera; `MIGRATIONS[6]` da la reputación de los pedidos y pisos ya hechos. la 4 no tenía escenas; `MIGRATIONS[4]` las añade. La 5 no tenía logística ni pruebas; `MIGRATIONS[5]` las añade en cero. Antes: la 1 no tenía personal, sucursales ni rival; `MIGRATIONS[1]` los añade en cero. La 2 no tenía mejoras; `MIGRATIONS[2]` añade el árbol vacío. La 3 no tenía pedidos servidos, logros, especial del día ni empresas sucesivas; `MIGRATIONS[3]` los añade en cero).
+- Clave de `localStorage`: `black-coffee-brew.cafe`. Versión actual: `SAVE_VERSION = 8` (la 7 no tenía los locales dejados: `MIGRATIONS[7]` los deja vacíos; la 6 no tenía reputación ni cafetera; `MIGRATIONS[6]` da la reputación de los pedidos y pisos ya hechos. la 4 no tenía escenas; `MIGRATIONS[4]` las añade. La 5 no tenía logística ni pruebas; `MIGRATIONS[5]` las añade en cero. Antes: la 1 no tenía personal, sucursales ni rival; `MIGRATIONS[1]` los añade en cero. La 2 no tenía mejoras; `MIGRATIONS[2]` añade el árbol vacío. La 3 no tenía pedidos servidos, logros, especial del día ni empresas sucesivas; `MIGRATIONS[3]` los añade en cero).
 - Formato: `{ v, savedAt, coins, earned, lifetime, stars, staff, branches, rival, methods: { <id>: { unlocked, rig, n } } }`. Los métodos van por id, no por posición, para que cambiar el orden no rompa partidas.
 - Se guarda cada 10 s, al ocultar la pestaña, al salir y tras cada compra o pedido servido. La torre guarda al despejar cada piso y al ocultar la pestaña, y antes paga el tiempo pasado como tiempo fuera.
 - Al cargar, cada número se comprueba (NaN o negativo → 0) y no se aceptan estados imposibles (método desbloqueado tras uno bloqueado, estaciones sin máquina pro, pisos de la torre sin la compra pagada).

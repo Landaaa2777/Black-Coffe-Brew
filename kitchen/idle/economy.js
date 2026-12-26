@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -38,6 +38,9 @@ export function newState(stars = 0) {
     // The coffee machine of the bar (config.js › MACHINES): the model in this café, how many of
     // its fittings are on it, and the best model ever bought (it stays for good).
     machine: { model: 0, fittings: 0, best: 0 },
+    // The cafés left behind, oldest first: the rent each pays a second (before who is in charge
+    // counts), its people, and whether somebody is in charge (config.js › LOCAL). They stay for good.
+    locals: [],
     proofs: 0,        // proofs kept from the sabotages answered: they stay for good
     // The sabotage under way, if any, and the seconds of play until the next. Neither is
     // saved: the rival acts only while the café is being played.
@@ -81,7 +84,10 @@ export function methodRate(s, i, n = s.methods[i].n) {
   if (stopped(s, i)) return 0;
   return n * M[i].value * speed(n) / M[i].cycle * mult(s) * tech(s, 'stations') * routesMult(s);
 }
-export const income = (s) => s.methods.reduce((sum, _, i) => sum + methodRate(s, i), 0);
+// What the stations of this café earn a second.
+export const stationIncome = (s) => s.methods.reduce((sum, _, i) => sum + methodRate(s, i), 0);
+// Every coin a second: the stations here, and the rent of the cafés left behind.
+export const income = (s) => stationIncome(s) + rent(s);
 
 export const stationCost = (s, i) => M[i].station * TIER.stationGrowth ** s.methods[i].n * tech(s, 'prices');
 
@@ -289,9 +295,42 @@ export function newCafe(s) {
   fresh.scenes = { ...s.scenes };
   fresh.logistics = { ...s.logistics };
   fresh.proofs = s.proofs;
+  // The café left stays open: its rent, its people, and one of them in charge if there is anybody.
+  fresh.locals = [...s.locals.map((x) => ({ ...x })), { rent: LOCAL.rent * plainStations(s), staff: s.staff, lead: s.staff > 0 }];
+  // Past LOCAL.kept the two oldest are counted as one.
+  while (fresh.locals.length > LOCAL.kept) {
+    const [a, b] = fresh.locals.splice(0, 2);
+    const paid = (x) => x.rent * (x.lead ? 1 : LOCAL.noLead);
+    fresh.locals.unshift({ rent: paid(a) + paid(b), staff: a.staff + b.staff, lead: true });
+  }
   fresh.rep = s.rep + REP.cafe;
   fresh.machine = { model: 0, fittings: 0, best: s.machine.best };
   return fresh;
+}
+
+/* ---- The cafés left behind ------------------------------------------------------- */
+// What the stations earn with nothing stopped: what a café is worth as it is left.
+function plainStations(s) {
+  const held = s.sabotage;
+  s.sabotage = null;
+  const all = stationIncome(s);
+  s.sabotage = held;
+  return all;
+}
+// What one of them pays a second: less with nobody in charge, more with Beto's routes.
+export const localRent = (s, x) => x.rent * (x.lead ? 1 : LOCAL.noLead) * routesMult(s);
+// The rent of them all. Trouble at the cafés (a sabotage) stops it.
+export const rent = (s) => (active(s, 'locals') ? 0 : s.locals.reduce((sum, x) => sum + localRent(s, x), 0));
+// Everybody who works for the chain: those hired here and those who stayed in the cafés left.
+export const people = (s) => s.staff + s.locals.reduce((n, x) => n + x.staff, 0);
+// One of the people hired here goes to take charge of a café that has nobody.
+export function sendLead(s, at) {
+  const x = s.locals[at];
+  if (!x || x.lead || s.staff < 1) return false;
+  s.staff -= 1;
+  x.staff += 1;
+  x.lead = true;
+  return true;
 }
 
 /* ---- Reputation ---------------------------------------------------------------- */
@@ -397,6 +436,7 @@ export function sabotageKinds(s) {
     blackout: s.methods.some((m, i) => m.unlocked && onFlame(i)) && s.methods.some((m, i) => m.n > 0 && !onFlame(i)),
     inspector: s.coins > 0,
     prices: !s.rival.paid,
+    locals: s.locals.length > 0,
   };
   return SABOTAGES.filter((k) => can[k]);
 }
@@ -420,10 +460,11 @@ function answered(s, ends = true) {
 }
 // What answering it by hand costs: Beto's other road for a supply cut, a proof for the inspector.
 export const sabotagePrice = (s) => (s.sabotage?.kind === 'supply' ? SABOTAGE.supply.bribe * fullIncome(s) : 0);
-export const canAnswer = (s) => (active(s, 'supply') && s.coins >= sabotagePrice(s)) || (active(s, 'inspector') && s.proofs > 0);
+export const canAnswer = (s) => (active(s, 'supply') && s.coins >= sabotagePrice(s)) || (active(s, 'inspector') && s.proofs > 0) || active(s, 'locals');
 export function answerSabotage(s) {
   if (!canAnswer(s)) return false;
   if (s.sabotage.kind === 'supply') { spend(s, sabotagePrice(s)); answered(s); return true; }
+  if (s.sabotage.kind === 'locals') { answered(s); return true; }
   // The inspector leaves without his fine. The proof shown is spent, and none is gained.
   s.proofs -= 1;
   if (!s.sabotage.answered) s.rep += REP.sabotage;
