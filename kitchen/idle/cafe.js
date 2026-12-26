@@ -20,13 +20,15 @@
    Beto's logistics (config.js › LOGISTICS) have their own card, opened from the shop.
    The reputation (economy.js › repLevel) shows under the coins; the coffee machine of the
    bar (config.js › MACHINES) has its own card, opened from the shop.
-   The cafés left behind (economy.js › rent) have a card too: what each pays, and who runs it.
+   The city (M, or from the shop) is a card with a map: the districts take your colour with the
+   market share, your cafés are warm lights and the rival's are white. Under it, the cafés left
+   behind (economy.js › rent): what each pays, and who runs it.
    Who orders (economy.js › rollGuest) rides on each ticket: a condition, a critic, an
    infiltrator. V looks at the customer in front, N turns them away; with reputation the
    customers leave unpaid when they wait too long (hooks.gone()).
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
-import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS } from './config.js';
+import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY } from './config.js';
 import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
@@ -243,7 +245,7 @@ export function createCafe(root, hooks) {
     tales.setAttribute('aria-label', t('The story'));
     freight.setAttribute('aria-label', t('Logistics'));
     bar.setAttribute('aria-label', t('Coffee machine'));
-    chain.setAttribute('aria-label', t('Your cafés'));
+    chain.setAttribute('aria-label', t('The city'));
     talk.relabel();
     awayEl.textContent = t('While you were away the stations made {coins} coins.', { coins: E.format(earnedAway) });
     draw();
@@ -354,12 +356,12 @@ export function createCafe(root, hooks) {
     return `<li><button type="button" class="cafe__node${own ? ' is-owned' : open ? '' : ' is-locked'}" data-tech="${d.id}"${open && state.coins >= d.price ? '' : ' disabled'}>
       <b>${t(d.name)}</b><span>${gives(d.gives)}</span><i>${own ? t('Bought') : E.format(d.price)}</i></button>${kids.length ? `<ul>${kids.map(techNode).join('')}</ul>` : ''}</li>`;
   }
-  const techRow = () => `<li class="cafe__row"><div><b>${t('Upgrades')}</b><span>${t('{n} of {all} bought', { n: state.tech.length, all: TECH.length })}</span></div>
+  const techRow = () => `<li class="cafe__row is-card"><div><b>${t('Upgrades')}</b><span>${t('{n} of {all} bought', { n: state.tech.length, all: TECH.length })}</span></div>
       <button type="button" data-cafe-lab>${t('Open')}</button></li>`;
 
   /* ---- Achievements --------------------------------------------------------- */
   const featBonus = (n) => t('+{n} % income', { n: Math.round(n * FEAT.bonus * 100) });
-  const featRow = () => `<li class="cafe__row"><div><b>${t('Achievements')}</b><span>${t('{n} of {all} reached', { n: state.feats.length, all: FEATS.length })} · ${featBonus(state.feats.length)}</span></div>
+  const featRow = () => `<li class="cafe__row is-card"><div><b>${t('Achievements')}</b><span>${t('{n} of {all} reached', { n: state.feats.length, all: FEATS.length })} · ${featBonus(state.feats.length)}</span></div>
       <button type="button" data-cafe-hall>${t('Open')}</button></li>`;
   let featTimer = 0;
   // One was reached: it shows by the coins for a while.
@@ -480,8 +482,10 @@ export function createCafe(root, hooks) {
     return true;
   }
   const active = (kind) => E.active(state, kind);
+  // A sabotage is past its warning and not over.
+  const underway = () => Boolean(state.sabotage) && E.active(state, state.sabotage.kind);
   const levels = () => LOGISTICS.lines.reduce((n, d) => n + E.logisticsLevel(state, d.id), 0);
-  const freightRow = () => `<li class="cafe__row"><div><b>${t('Logistics')}</b><span>${t('{n} of {all} levels', { n: levels(), all: LOGISTICS.lines.length * LOGISTICS.levels })} · ${t(state.proofs === 1 ? '{n} proof kept' : '{n} proofs kept', { n: state.proofs })}</span></div>
+  const freightRow = () => `<li class="cafe__row is-card"><div><b>${t('Logistics')}</b><span>${t('{n} of {all} levels', { n: levels(), all: LOGISTICS.lines.length * LOGISTICS.levels })} · ${t(state.proofs === 1 ? '{n} proof kept' : '{n} proofs kept', { n: state.proofs })}</span></div>
       <button type="button" data-cafe-freight>${t('Open')}</button></li>`;
   // What a line gives at the level it is on.
   const lineGives = (id) => ({
@@ -524,16 +528,47 @@ export function createCafe(root, hooks) {
   /* ---- The cafés left behind ------------------------------------------------------ */
   const cafes = (n) => t(n === 1 ? '{n} café' : '{n} cafés', { n });
   const folk = (n) => t(n === 1 ? '{n} person' : '{n} people', { n });
-  const chainRow = () => (state.locals.length ? `<li class="cafe__row"><div><b>${t('Your cafés')}</b><span>${cafes(state.locals.length)} · ${t('{rate} a second of rent', { rate: perSecond(E.rent(state)) })} · ${folk(E.people(state) - state.staff)}</span></div>
-      <button type="button" data-cafe-chain>${t('Open')}</button></li>` : '');
-  // The newest first: it is the one that pays most.
+  const placeName = (k) => { const at = E.cafePlace(k); return `${t(CITY.districts[at.district].name)}${at.number > 1 ? ` ${at.number}` : ''}`; };
+  const chainRow = () => `<li class="cafe__row is-card"><div><b>${t('The city')}</b><span>${t('{n} of {all} districts are yours', { n: Math.floor(E.cityHeld(state)), all: CITY.districts.length })}${state.locals.length ? ` · ${cafes(state.locals.length + 1)} · ${t('{rate} a second of rent', { rate: perSecond(E.rent(state)) })}` : ''}</span></div>
+      <button type="button" data-cafe-chain>${t('Map · M')}</button></li>`;
+  // The café played now, then those left behind, the newest first: it is the one that pays most.
   function localRows() {
-    return state.locals.map((x, at) => `<li class="cafe__row${x.lead ? '' : ' is-cafe'}"><div><b>${t('Café {n}', { n: at + 1 })}</b><span>${t('{rate} a second of rent', { rate: perSecond(E.localRent(state, x)) })} · ${folk(x.staff)} · ${x.lead ? t('somebody is in charge') : t('nobody in charge: it pays half')}</span></div>
+    const here = `<li class="cafe__row is-done"><div><b>${placeName(state.locals.length)}</b><span>${t('You are here')} · ${t('{rate} a second', { rate: perSecond(E.stationIncome(state)) })} · ${folk(state.staff)}</span></div><i>●</i></li>`;
+    return here + state.locals.map((x, at) => `<li class="cafe__row${x.lead ? '' : ' is-cafe'}"><div><b>${placeName(at)}</b><span>${t('{rate} a second of rent', { rate: perSecond(E.localRent(state, x)) })} · ${folk(x.staff)} · ${x.lead ? t('{name} is in charge', { name: E.cafePlace(at).lead }) : t('nobody in charge: it pays half')}</span></div>
         ${x.lead ? '<i>✓</i>' : `<button type="button" data-lead="${at}"${state.staff > 0 ? '' : ' disabled'}>${t('Send one of your people')}</button>`}</li>`).reverse().join('');
+  }
+  /* The map: eight districts on a lattice of crooked streets, a river across. A district is
+     warm as far as the market share has taken it. Lights: yours warm (the one played now with
+     a ring), the rival's white and nameless; a red ring where there is trouble. */
+  const LATTICE = [
+    [[0, 0], [104, 0], [196, 0], [306, 0], [400, 0]],
+    [[0, 110], [92, 128], [208, 112], [296, 130], [400, 118]],
+    [[0, 240], [108, 240], [192, 240], [304, 240], [400, 240]],
+  ];
+  const block = (d) => { const r = Math.floor(d / 4), c = d % 4; return [LATTICE[r][c], LATTICE[r][c + 1], LATTICE[r + 1][c + 1], LATTICE[r + 1][c]]; };
+  const middle = (d) => block(d).reduce(([x, y], [px, py]) => [x + px / 4, y + py / 4], [0, 0]);
+  // The n-th light of a district: a loose spiral round its middle.
+  const spot = (d, n, turn = 0) => { const [x, y] = middle(d), a = n * 2.4 + turn, far = 9 + 7 * Math.sqrt(n); return [x + Math.cos(a) * far * 1.5, y + 8 + Math.sin(a) * far]; };
+  function mapSvg() {
+    const held = E.cityHeld(state), all = CITY.districts.length, now = state.locals.length;
+    const trouble = underway(), rentStopped = active('locals');
+    const blocks = CITY.districts.map((d, k) => {
+      const points = block(k).map((p) => p.join(',')).join(' '), mine = Math.max(0, Math.min(1, held - k)), [x, y] = middle(k);
+      return `<polygon class="city__block" points="${points}"/><polygon class="city__mine" points="${points}" style="opacity:${mine.toFixed(2)}"/><text class="city__name" x="${x.toFixed(0)}" y="${(y - 38).toFixed(0)}">${t(d.name)}</text>`;
+    }).join('');
+    // The rival: white lights in the districts not yet yours, the farthest first.
+    const theirs = Math.min(CITY.rivalDots, Math.floor(E.rivalCafes(state))), cold = all - Math.min(all - 1, Math.floor(held));
+    const rival = state.rival.bought ? '' : Array.from({ length: theirs }, (_, n) => { const [x, y] = spot(all - 1 - (n % cold), 2 + Math.floor(n / cold), 1.3); return `<circle class="city__rival" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6"/>`; }).join('');
+    const tower = state.rival.bought ? '' : (() => { const [x, y] = middle(all - 1); return `<rect class="city__tower" x="${(x + 34).toFixed(0)}" y="${(y - 26).toFixed(0)}" width="9" height="26"/><title>${E.rivalName(state)}</title>`; })();
+    const count = new Map();
+    const light = (k, cls, label) => { const d = E.cafePlace(k).district, n = count.get(d) ?? 0; count.set(d, n + 1); const [x, y] = spot(d, n); return `<circle class="city__cafe ${cls}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${cls.includes('is-here') ? 5 : 3.6}"><title>${label}</title></circle>`; };
+    const mine = state.locals.map((x, at) => light(at, `${x.lead ? '' : 'is-alone'}${rentStopped ? ' is-trouble' : ''}`, `${placeName(at)} · ${t('{rate} a second of rent', { rate: perSecond(E.localRent(state, x)) })}`)).join('')
+      + light(now, `is-here${trouble && !rentStopped ? ' is-trouble' : ''}`, `${placeName(now)} · ${t('You are here')}`);
+    return `<svg class="city" viewBox="0 0 400 240" role="img" aria-label="${t('Map of the city')}"><rect class="city__ground" width="400" height="240"/>${blocks}<path class="city__river" d="M0 ${LATTICE[1][0][1]} L${LATTICE[1].slice(1).map((p) => p.join(' ')).join(' L')}"/>${tower}${rival}${mine}</svg>`;
   }
 
   /* ---- The coffee machine --------------------------------------------------------- */
-  const machineRow = () => `<li class="cafe__row"><div><b>${t('Coffee machine')}</b><span>${t(MACHINES[state.machine.model].name)} · ${t('{n} of {all} fittings', { n: state.machine.fittings, all: MACHINE.fittings.length })}</span></div>
+  const machineRow = () => `<li class="cafe__row is-card"><div><b>${t('Coffee machine')}</b><span>${t(MACHINES[state.machine.model].name)} · ${t('{n} of {all} fittings', { n: state.machine.fittings, all: MACHINE.fittings.length })}</span></div>
       <button type="button" data-cafe-bar>${t('Open')}</button></li>`;
   // What a model adds to the one before it, in words.
   function machineGives(k) {
@@ -574,7 +609,7 @@ export function createCafe(root, hooks) {
     hooks.feat?.();
   }
 
-  const taleRow = () => { const n = sceneList().length; return n ? `<li class="cafe__row"><div><b>${t('The story')}</b><span>${t(n === 1 ? '{n} scene to read again' : '{n} scenes to read again', { n })}</span></div>
+  const taleRow = () => { const n = sceneList().length; return n ? `<li class="cafe__row is-card"><div><b>${t('The story')}</b><span>${t(n === 1 ? '{n} scene to read again' : '{n} scenes to read again', { n })}</span></div>
       <button type="button" data-cafe-tales>${t('Open')}</button></li>` : ''; };
 
   function shopRows() {
@@ -632,8 +667,10 @@ export function createCafe(root, hooks) {
     sabotageEl.textContent = line;
     sabotageEl.classList.toggle('is-on', Boolean(state.sabotage) && state.sabotage.warn <= 0);
     if (!chain.hidden) put(chain, `
-      <h2 class="cafe__title">${t('Your cafés')}</h2>
-      <p class="cafe__note">${t('The cafés you left stay open. Each pays a rent, a share of what its stations earned, and keeps its people.')}${active('locals') ? ` ${t('There is trouble there now: no rent comes in.')}` : ''}</p>
+      <h2 class="cafe__title">${t('The city')}</h2>
+      <p class="cafe__note">${t('Market {n} %', { n: share() })} · ${t('{n} of {all} districts are yours', { n: Math.floor(E.cityHeld(state)), all: CITY.districts.length })}. ${state.rival.bought ? t('{name} is yours', { name: E.rivalName(state) }) : t('The white lights are {name}; the warm ones are your cafés.', { name: E.rivalName(state) })}${active('locals') ? ` ${t('There is trouble there now: no rent comes in.')}` : underway() ? ` ${t('The red ring: a sabotage is on at this café.')}` : ''}</p>
+      ${mapSvg()}
+      <p class="cafe__note">${t('The cafés you left stay open. Each pays a rent, a share of what its stations earned, and keeps its people.')}</p>
       <ul class="cafe__rows">${localRows()}</ul>
       <div class="cafe__foot">
         <button class="kitchen__text-btn" type="button" data-cafe-back>${t('Back to the shop')}</button>
@@ -859,6 +896,7 @@ export function createCafe(root, hooks) {
     if (e.code === 'KeyG' && shop.hidden) { e.preventDefault(); takeSpecial(); return; }
     if (e.code === 'KeyB') { e.preventDefault(); openShop(shop.hidden); }
     else if (e.code === 'KeyT' && shop.hidden) { e.preventDefault(); take(tickets.findIndex((x) => x.i !== tickets[0].i)); }
+    else if (e.code === 'KeyM' && shop.hidden) { e.preventDefault(); openShop(true); shop.hidden = true; chain.hidden = false; draw(); }
     else if (e.code === 'KeyV' && shop.hidden) { e.preventDefault(); look(); }
     else if (e.code === 'KeyN' && shop.hidden && looking) { e.preventDefault(); turnAway(); }
     else if (e.code === 'Escape' && !shop.hidden) openShop(false);
@@ -989,6 +1027,7 @@ export function createCafe(root, hooks) {
       sabotage(kind) { const x = E.startSabotage(state, Math.random, kind); draw(); return x; },
       sabotageTick(seconds) { const what = sabotage(seconds); draw(); return what; },
       tellBeto: (kind) => tell(BETO_SAYS[kind], `beto:${kind}`),
+      held: () => E.cityHeld(state),
       newCafe() { startOver(E.newCafe(state)); store(state); return state.locals.length; }, sendLead(at) { const ok = E.sendLead(state, at); draw(); return ok; },
       machine() { const ok = E.buyMachine(state); draw(); return ok; }, fitting() { const ok = E.buyFitting(state); draw(); return ok; },
       answer, logistics(id) { const ok = E.buyLogistics(state, id); draw(); return ok; },

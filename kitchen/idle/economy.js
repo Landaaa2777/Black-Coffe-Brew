@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -375,6 +375,17 @@ export function sendLead(s, at) {
   x.lead = true;
   return true;
 }
+
+/* ---- The city ---------------------------------------------------------------- */
+// Where the café number k (0 the first you had) stands: its district, which of yours it is
+// there (1 the first), and who is left in charge of it.
+export const cafePlace = (k) => ({
+  district: k % CITY.districts.length,
+  number: Math.floor(k / CITY.districts.length) + 1,
+  lead: CITY.leads[k % CITY.leads.length],
+});
+// Districts that are yours, in their order: the market share, drawn. The last can be held in part.
+export const cityHeld = (s) => marketShare(s) * CITY.districts.length;
 
 /* ---- Reputation ---------------------------------------------------------------- */
 // Points to reach level n: REP.step × n × (n + 1) / 2.

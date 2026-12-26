@@ -696,3 +696,25 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 /* Four or five tickets: the rail wraps inside the column of the till instead of pushing it off the screen. */
 .cafe__rail { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .cafe__ticket { min-width: 4.4rem; }
+
+/* The city: the map of the districts over the list of your cafés. */
+.city { display: block; width: 100%; height: auto; border-radius: 6px; margin: var(--space-xs) 0; }
+.city__ground { fill: #2b2420; }
+.city__block { fill: #56606b; stroke: #2b2420; stroke-width: 3; }
+.city__mine { fill: #9a6a2a; stroke: #2b2420; stroke-width: 3; }
+.city__river { fill: none; stroke: #7fa7b8; stroke-width: 5; stroke-linejoin: round; opacity: 0.85; }
+.city__name { fill: #f6efe2; font: 600 9px var(--font-body); text-anchor: middle; paint-order: stroke; stroke: rgba(43, 36, 32, 0.6); stroke-width: 2px; }
+.city__rival { fill: #eef3f6; }
+.city__tower { fill: #14181c; stroke: #eef3f6; stroke-width: 1; }
+.city__cafe { fill: #ffe9a8; stroke: #3a2410; stroke-width: 1.2; filter: drop-shadow(0 0 4px #ffd257); }
+.city__cafe.is-here { stroke: #fff6dc; stroke-width: 2.2; }
+.city__cafe.is-alone { fill: #d9b98a; filter: none; }
+.city__cafe.is-trouble { stroke: #d2301c; stroke-width: 2.6; }
+
+/* The shop: the rows that only open another card (upgrades, the machine, logistics, the city,
+   achievements, the story) sit two by two, so that what is bought most stays in sight. */
+.cafe__rows { grid-template-columns: 1fr 1fr; column-gap: var(--space-md); }
+.cafe__rows > li { grid-column: 1 / -1; }
+.cafe__rows > li.is-card { grid-column: auto; gap: var(--space-xs); padding: var(--space-xs) 0; }
+.cafe__row.is-card b { font-size: var(--text-sm); }
+.cafe__row.is-card button { min-height: 36px; padding: 0 var(--space-sm); }

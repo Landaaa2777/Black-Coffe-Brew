@@ -90,6 +90,23 @@ export const LOCAL = {
   kept: 40,              // cafés listed one by one; older ones are counted together
 };
 
+// The city of the map: its districts, in the order your cafés open in them and your market
+// share takes them, and the names of those left in charge of a café.
+export const CITY = {
+  districts: [
+    { id: 'market', name: 'Old Market' },
+    { id: 'docks', name: 'The Docks' },
+    { id: 'mill', name: 'Mill Hill' },
+    { id: 'station', name: 'Station Row' },
+    { id: 'river', name: 'Riverside' },
+    { id: 'arcades', name: 'The Arcades' },
+    { id: 'glass', name: 'Glass Quarter' },
+    { id: 'yards', name: 'North Yards' },
+  ],
+  leads: ['Rosa', 'Lucho', 'Maribel', 'Tomás', 'Inés', 'Chabuca', 'Wilmer', 'Paola', 'Dante', 'Yolanda', 'Ernesto', 'Milagros'],
+  rivalDots: 36,         // cafés of the rival drawn at most
+};
+
 // People hired for the café. Each one adds to every income; a new café (prestige) lets them go.
 export const STAFF = {
   base: 100,             // coins: the first hire

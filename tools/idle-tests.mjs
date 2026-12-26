@@ -1,7 +1,7 @@
 // Tests of the café economy and its save. No browser needed:
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
-import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS } from '../kitchen/idle/config.js';
+import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY } from '../kitchen/idle/config.js';
 import { STORY, tale, SCENES, callFor, NOTE, BETO_SAYS } from '../kitchen/idle/story.js';
 import * as E from '../kitchen/idle/economy.js';
 import { encode, decode, secondsAway, SAVE_VERSION, exportText, importText } from '../kitchen/idle/save.js';
@@ -934,6 +934,18 @@ test('the infiltrator: its signs, turned away, served, and a person turned away 
   E.refuse(s, null);
   assert.equal(s.rep, E.repFor(2));
   assert.equal(E.repLevel(s), 2);
+});
+
+test('the city: where each café stands, who runs it, how much of it is yours', () => {
+  assert.deepEqual(E.cafePlace(0), { district: 0, number: 1, lead: 'Rosa' });
+  assert.deepEqual(E.cafePlace(9), { district: 1, number: 2, lead: 'Yolanda' });
+  assert.equal(new Set(CITY.districts.map((d) => d.id)).size, 8);
+  const s = E.newState();
+  assert.equal(E.cityHeld(s), 0);
+  s.lifetime = E.rivalWorth(s);
+  near(E.cityHeld(s), 4, 'half the market, half the districts');
+  s.rival.bought = true;
+  assert.equal(E.cityHeld(s), 8);
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

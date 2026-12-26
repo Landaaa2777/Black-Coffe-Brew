@@ -84,7 +84,7 @@ try {
   await p.evaluate(() => document.querySelector('[data-cafe-new]').click());
   await wait(1500);
   const s = await cafe((c) => ({ ...c.state(), open: c.state().methods.filter((m) => m.unlocked).length, n: c.state().methods.reduce((a, m) => a + m.n, 0), tickets: c.tickets() }));
-  check('it asks first, then keeps only the stars', asked.length === 1 && s.stars === 12 && s.coins < 1 && s.open === 1 && s.n === 0, `${asked[0]} · ${s.stars} stars, ${s.open} method`);
+  check('it asks first, then keeps only the stars', asked.length === 1 && s.stars === 12 && s.coins < 60 * s.locals[0].rent && s.open === 1 && s.n === 0, `${asked[0]} · ${s.stars} stars, ${s.open} method`);
   check('the first order of the new café is a full espresso', await text('[data-kitchen-recipe]') === 'Espresso' && await stepCount() === 5 && s.tickets.every((t) => t === 'espresso'));
   check('the shelves are empty again', (await kitchen((d) => d.stations().shown())).length === 0);
   check('the till shows the stars', /12 stars · \+120 % income/.test(await text('[data-cafe-stars]')), await text('[data-cafe-stars]'));

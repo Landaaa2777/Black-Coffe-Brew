@@ -170,11 +170,13 @@ Lo respondido ya se guarda (1 plantarle cara, 2 callar, −1 no descolgar) y cue
 
 ## El mundo alrededor
 
-### El barrio y el mapa **[por confirmar]**
+### El barrio y el mapa **[en código]**
 
 Una pantalla 2D con la ciudad por barrios. Tus cafeterías son puntos con luz cálida y el nombre de quien las lleva; las del rival, puntos blancos y fríos, sin nombre. Al crecer tu cuota, los barrios cambian de color. Es la misma cuota de mercado de ahora, dibujada.
 
 Desde el mapa se ve qué local está bajo sabotaje y cuánto rinde cada uno.
+
+En código (2026-12-26), en [El mapa de la ciudad](docs/features/city/design.md): ocho distritos, tecla M. Cada cafetería toma el nombre de su distrito y su encargada tiene nombre propio. Los distritos son un dibujo fijo y se abren en orden.
 
 ### Las cafeterías que dejas siguen abiertas **[en código]**
 
@@ -396,9 +398,9 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 2. **Robots y Beto en la torre.** **Hecho (2026-12-25).** Textos, megafonía, modelos, gerente general en el piso 5 y el giro del piso 8. Queda del diseño lo que se lista en [La torre](#la-torre).
 3. **Sabotajes y logística.** **Hecho (2026-12-25)**, sin el expediente (por confirmar) y sin el infiltrado (paso 6).
 4. **Reputación y las cinco cafeteras.** **Hecho (2026-12-26).** Falta el modelo 3D de cada máquina.
-5. **Las cafeterías que dejas siguen abiertas.** **Hecho (2026-12-26)**, con simulador. Los locales aún no tienen nombre ni barrio: llega con el mapa.
+5. **Las cafeterías que dejas siguen abiertas.** **Hecho (2026-12-26)**, con simulador. Los locales tienen nombre y barrio desde el paso 7.
 6. **Clientes más difíciles e infiltrados.** **Hecho (2026-12-26).** Sin jugar por una persona.
-7. **El mapa del barrio** y lo que se elija de la lista de ideas.
+7. **El mapa del barrio** y lo que se elija de la lista de ideas. **Hecho el mapa (2026-12-26).** De la lista de ideas no se ha elegido ninguna: sigue por confirmar.
 
 ## Decisiones por confirmar
 

@@ -46,7 +46,7 @@ await wait(1200);
 
 /* ---- Leaving a café ---------------------------------------------------------------- */
 await click('[data-cafe-open]');
-check('with no café left the shop has no row for them', !/Your cafés/.test(await text('.cafe__shop')));
+check('with no café left the shop shows the city alone', /The city ?\d of 8 districts are yours ?Map · M/.test(await text('.cafe__shop')), (await text('.cafe__shop')).slice(-300));
 await p.keyboard.press('Escape');
 const was = await cafe((c) => c.rate());
 await cafe((c) => c.newCafe());
@@ -59,15 +59,24 @@ check('the coins grow with nothing bought here', grew);
 /* ---- Its card, and somebody in charge ------------------------------------------------ */
 await cafe((c) => { c.edit((s) => { s.coins = 1e7; s.locals.push({ rent: 50, staff: 0, lead: false }); s.staff = 1; }); });
 await click('[data-cafe-open]');
-check('the shop has a row for them', /Your cafés ?2 cafés · .* a second of rent · 4 people/.test(await text('.cafe__shop')), (await text('.cafe__shop')).slice(0, 400));
+check('the shop says how many cafés and what rent', /The city ?\d of 8 districts are yours · 3 cafés · .* a second of rent/.test(await text('.cafe__shop')), (await text('.cafe__shop')).slice(-400));
 await click('[data-cafe-chain]');
 const card = await text('.cafe__chain');
-check('the card lists each: its rent, its people, who is in charge', /Café 2.*25\.0 a second of rent · 0 people · nobody in charge: it pays half/.test(card) && /Café 1.*4 people · somebody is in charge/.test(card), card.slice(0, 400));
+check('the card lists each: its rent, its people, who is in charge', /Mill Hill.*You are here/.test(card) && /The Docks ?25\.0 a second of rent · 0 people · nobody in charge: it pays half/.test(card) && /Old Market.*4 people · Rosa is in charge/.test(card), card.slice(0, 400));
 await click('[data-lead="1"]');
 const led = await cafe((c) => ({ x: c.state().locals[1], staff: c.state().staff }));
-check('one of your people sent to take charge: it pays whole', led.x.lead && led.x.staff === 1 && led.staff === 0 && /Café 2.*50\.0 a second of rent · 1 person · somebody is in charge/.test(await text('.cafe__chain')), JSON.stringify(led));
+check('one of your people sent to take charge: it pays whole', led.x.lead && led.x.staff === 1 && led.staff === 0 && /The Docks ?50\.0 a second of rent · 1 person · Lucho is in charge/.test(await text('.cafe__chain')), JSON.stringify(led));
+// The map: eight districts, as many warm as the market share says, a light for each café.
+const map = await p.evaluate(() => { const svg = document.querySelector('.cafe__chain svg.city'); return svg && { blocks: svg.querySelectorAll('.city__block').length, mine: [...svg.querySelectorAll('.city__mine')].map((x) => Number(x.style.opacity)), cafes: svg.querySelectorAll('.city__cafe').length, here: svg.querySelectorAll('.city__cafe.is-here').length, alone: svg.querySelectorAll('.city__cafe.is-alone').length, rival: svg.querySelectorAll('.city__rival').length, names: [...svg.querySelectorAll('.city__name')].map((x) => x.textContent), tips: [...svg.querySelectorAll('.city__cafe title')].map((x) => x.textContent) }; });
+const held = await cafe((c) => c.state().lifetime) && await p.evaluate(() => document.querySelector('[data-kitchen]').cafeDebug.held());
+check('the map draws the eight districts, warm as far as the market share goes', map && map.blocks === 8 && map.names[0] === 'Old Market' && map.names[7] === 'North Yards' && Math.abs(map.mine.reduce((a, b) => a + b, 0) - held) < 0.05 && map.mine[7] === 0, JSON.stringify({ map, held }));
+check('a warm light for each of your cafés, white ones for the rival', map.cafes === 3 && map.here === 1 && map.alone === 0 && map.rival === 5 && /The Docks · 50\.0 a second of rent/.test(map.tips.join('|')) && /Mill Hill · You are here/.test(map.tips.join('|')), JSON.stringify(map.tips));
 await wait(300);
 await p.screenshot({ path: `${outDir}/locals-card.png` });
+await p.keyboard.press('Escape');
+await wait(200);
+await p.keyboard.press('KeyM');
+check('M opens the map from the kitchen', /The city/.test(await text('.cafe__chain')));
 await p.keyboard.press('Escape');
 
 /* ---- Trouble there ------------------------------------------------------------------- */
@@ -76,6 +85,10 @@ await cafe((c) => { c.sabotage('locals'); c.sabotageTick(0.25); });
 check('Beto warns of trouble at the cafés left', /Beto: trouble at the cafés you left, in \d+ s/.test(await text('[data-cafe-sabotage]')), await text('[data-cafe-sabotage]'));
 await cafe((c) => c.sabotageTick(15));
 const stopped = await cafe((c) => c.rate());
+await p.keyboard.press('KeyM');
+const ringed = await p.evaluate(() => ({ trouble: document.querySelectorAll('.cafe__chain .city__cafe.is-trouble').length, here: document.querySelectorAll('.cafe__chain .city__cafe.is-here.is-trouble').length }));
+await p.keyboard.press('Escape');
+check('the map rings in red the cafés with trouble', ringed.trouble === 2 && ringed.here === 0, JSON.stringify(ringed));
 check('while it lasts no rent comes in', stopped === 0 && /no rent comes in · \d+ s · K: send Beto round/.test(await text('[data-cafe-sabotage]')), `${whole} → ${stopped} · ${await text('[data-cafe-sabotage]')}`);
 const coins = await cafe((c) => c.state().coins);
 await click('[data-cafe-sabotage]');
