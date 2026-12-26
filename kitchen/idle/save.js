@@ -6,9 +6,9 @@
    never delete a migration, or saves of that version are stranded.
    ========================================================================== */
 import { newState, methods } from './economy.js';
-import { RIVAL, TECH, FEATS, LOGISTICS } from './config.js';
+import { RIVAL, TECH, FEATS, LOGISTICS, REP, MACHINES, MACHINE } from './config.js';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 const KEY = 'black-coffee-brew.cafe';
 
 // MIGRATIONS[v] turns a save of version v into version v + 1.
@@ -24,6 +24,9 @@ const MIGRATIONS = {
   4: (d) => ({ ...d, v: 5, scenes: d.lifetime > 0 || d.earned > 0 || d.served > 0 ? { opening: 0 } : {} }),
   // 6: Beto's logistics and the proofs of the sabotages answered. An older café has none.
   5: (d) => ({ ...d, v: 6, logistics: {}, proofs: 0 }),
+  // 7: reputation and the coffee machine. An older café has the reputation of the orders it
+  // served and the floors it cleared, and the lever on its bar.
+  6: (d) => ({ ...d, v: 7, rep: (Number(d.served) || 0) * REP.order + (Number(d.rival?.floor) || 0) * REP.floor, machine: {} }),
 };
 const SCENE_ID = /^[\w:]{1,24}$/;   // "opening", "call:3"
 const SCENES_KEPT = 200;
@@ -42,6 +45,7 @@ export function encode(state, now = Date.now()) {
     daily: { day: num(state.daily.day), streak: num(state.daily.streak) },
     scenes: { ...state.scenes },
     logistics: Object.fromEntries(LOGISTICS.lines.map((d) => [d.id, num(state.logistics[d.id])])), proofs: num(state.proofs),
+    rep: num(state.rep), machine: { model: num(state.machine.model), fittings: num(state.machine.fittings), best: num(state.machine.best) },
     rival: {
       age: num(state.rival.age), paid: Boolean(state.rival.paid), floor: num(state.rival.floor), bought: Boolean(state.rival.bought),
       level: num(state.rival.level), perks: [...state.rival.perks],
@@ -87,6 +91,10 @@ export function decode(text) {
   for (const [id, reply] of scenes.slice(0, SCENES_KEPT)) if (SCENE_ID.test(id) && Number.isInteger(reply) && reply >= -1 && reply <= 3) state.scenes[id] = reply;
   for (const d of LOGISTICS.lines) state.logistics[d.id] = Math.min(LOGISTICS.levels, Math.floor(num(data.logistics?.[d.id])));
   state.proofs = Math.floor(num(data.proofs));
+  state.rep = Math.floor(num(data.rep));
+  // The machine: a model of the list, never better than the best one bought, with its fittings.
+  const model = Math.min(MACHINES.length - 1, Math.floor(num(data.machine?.model)));
+  state.machine = { model, fittings: Math.min(MACHINE.fittings.length, Math.floor(num(data.machine?.fittings))), best: Math.min(MACHINES.length - 1, Math.max(model, Math.floor(num(data.machine?.best)))) };
   methods().forEach((d, i) => {
     const m = data.methods?.[d.id];
     if (!m) return;

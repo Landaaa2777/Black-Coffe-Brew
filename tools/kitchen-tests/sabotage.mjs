@@ -118,7 +118,7 @@ check('it passes by itself', await cafe((c) => !c.state().sabotage) && Math.abs(
 /* ---- The save ---------------------------------------------------------------------- */
 await cafe((c) => c.save());
 const kept = await saved();
-check('the logistics and the proofs are saved; the sabotage is not', kept.v === 6 && kept.logistics.routes === 1 && kept.logistics.eyes === 1 && kept.proofs === 0 && !('sabotage' in kept), JSON.stringify({ l: kept.logistics, p: kept.proofs }));
+check('the logistics and the proofs are saved; the sabotage is not', kept.v === 7 && kept.logistics.routes === 1 && kept.logistics.eyes === 1 && kept.proofs === 0 && !('sabotage' in kept), JSON.stringify({ l: kept.logistics, p: kept.proofs }));
 await click('[data-cafe-open]');
 await click('[data-cafe-tales]');
 check('the story card keeps what Beto said', /Beto: the supply cut/.test(await text('.cafe__tales')), (await text('.cafe__tales')).replace(/\s+/g, ' ').slice(0, 200));

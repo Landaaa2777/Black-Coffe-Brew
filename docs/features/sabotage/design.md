@@ -14,10 +14,10 @@ Hasta ahora el [rival](../rival/design.md) no te quitaba nada. Desde su primera 
 7. **Apagón:** durante `blackout.lasts` segundos (menos con Almacén) solo ganan las estaciones de fuego (`blackout.flame`: moka, vaquero, turco, percoladora, cuccumella), y un pedido de esos métodos paga ×`blackout.pay`. Servir uno lo responde; el apagón sigue hasta su hora.
 8. **Inspector comprado:** está `inspector.lasts` segundos y al irse cobra una multa de `inspector.fine` segundos del ingreso total, nunca más de lo que hay en caja. Con K se le enseña una prueba: se va sin multa y la prueba se gasta.
 9. **Guerra de precios:** el reloj del rival corre ×`prices.speed` durante `prices.lasts` segundos. Abrir una sucursal o servir el especial del día la corta. No ocurre con la compra ya pagada.
-10. **Pruebas:** cada sabotaje respondido deja una prueba (una por sabotaje), salvo el inspector, que gasta una. Se conservan para siempre, también al abrir cafetería nueva. Hoy solo sirven contra el inspector.
+10. **Pruebas:** cada sabotaje respondido da reputación y deja una prueba (una por sabotaje), salvo el inspector, que gasta una. Se conservan para siempre, también al abrir cafetería nueva. Hoy solo sirven contra el inspector.
 11. **Qué puede venir:** cada tipo necesita algo que golpear y una forma de responder: sin estaciones no hay corte; sin un método de fuego desbloqueado no hay apagón; sin monedas no hay inspector.
 12. **El favorito de cada empresa:** `SABOTAGE.preferShare` de las veces viene el suyo: MegaBrew corta suministros, Kolossal sube reseñas, Tueste Negro compra inspectores, Bean Empire no tiene favorito.
-13. **Logística:** tres líneas de `LOGISTICS.levels` niveles, compradas con monedas en su tarjeta de la tienda; cada nivel cuesta `LOGISTICS.growth` veces el anterior. **Rutas:** las estaciones ganan `LOGISTICS.routes` más por nivel. **Almacén:** cortes y apagones duran `LOGISTICS.stock` menos por nivel. **Ojos:** `LOGISTICS.eyes` segundos más de aviso por nivel.
+13. **Logística:** tres líneas de `LOGISTICS.levels` niveles, compradas con monedas en su tarjeta de la tienda; cada nivel pide una [reputación](../reputation/design.md) (`LOGISTICS.rep`); cada nivel cuesta `LOGISTICS.growth` veces el anterior. **Rutas:** las estaciones ganan `LOGISTICS.routes` más por nivel. **Almacén:** cortes y apagones duran `LOGISTICS.stock` menos por nivel. **Ojos:** `LOGISTICS.eyes` segundos más de aviso por nivel.
 14. La logística es de la cadena: una cafetería nueva la conserva.
 
 ## Números
@@ -51,10 +51,9 @@ En `kitchen/idle/config.js` (`SABOTAGE`, `LOGISTICS`).
 ## Preguntas abiertas
 - [ASSUMPTION] Ningún número está probado con una persona ni pasado por el simulador (`tools/idle-sim.mjs` no compra logística ni sufre sabotajes). Rutas multiplica todo el ingreso de estaciones hasta ×1.5: revisar con el simulador antes de dar el ritmo por bueno ([D-009](../../GDD.md#decisiones)).
 - [ASSUMPTION] Ojos es la línea más floja: el aviso solo da tiempo a prepararse. Ganará peso con los clientes infiltrados (paso 6).
-- La historia pide que la logística se desbloquee por reputación; la reputación aún no existe (paso 4), así que hoy solo cuesta monedas.
 - Falta el sexto sabotaje, el cliente infiltrado, que llega con los clientes más difíciles (paso 6); mientras tanto el favorito de Kolossal son las reseñas.
 - La «renta de los locales viejos» que Rutas debía subir llega con el paso 5.
-- Las pruebas no dan reputación ni forman un expediente: sigue por confirmar en la historia.
+- Las pruebas no forman todavía un expediente: sigue por confirmar en la historia.
 - Las copias 3D de las estaciones paradas siguen moviéndose en la barra: el corte y el apagón solo se ven en la línea de aviso y en los ingresos. El apagón no oscurece la cocina.
 - Si la persona está en el teléfono (K) mientras prepara, ¿se entiende sin leer la escena? Sin probar.
 

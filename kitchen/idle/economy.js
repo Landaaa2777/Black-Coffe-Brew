@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -34,6 +34,10 @@ export function newState(stars = 0) {
     scenes: {},
     // Beto's logistics: the level of each line (config.js › LOGISTICS). They stay for good.
     logistics: { routes: 0, stock: 0, eyes: 0 },
+    rep: 0,           // reputation points (config.js › REP): they only go up and stay for good
+    // The coffee machine of the bar (config.js › MACHINES): the model in this café, how many of
+    // its fittings are on it, and the best model ever bought (it stays for good).
+    machine: { model: 0, fittings: 0, best: 0 },
     proofs: 0,        // proofs kept from the sabotages answered: they stay for good
     // The sabotage under way, if any, and the seconds of play until the next. Neither is
     // saved: the rival acts only while the café is being played.
@@ -155,6 +159,7 @@ export function takeover(s) {
 export function clearFloor(s, floor) {
   if (!s.rival.paid || s.rival.bought || floor !== s.rival.floor + 1 || floor > RIVAL.floors) return false;
   s.rival.floor = floor;
+  s.rep += REP.floor;
   if (floor === RIVAL.floors) s.rival.bought = true;
   return true;
 }
@@ -171,11 +176,11 @@ function rivalTick(s, seconds) { if (!s.rival.paid) s.rival.age += seconds * (ac
 // Seconds to brew a method (a row of METHODS) by hand: its clicks and what runs after them.
 export const handSeconds = (d) => d.runs + d.steps * ORDERS.secondsPerStep;
 // Seconds a clean brew should take: the tip is full at or under this.
-export const par = (s, i) => (s.methods[i].rig ? ORDERS.rigSeconds : handSeconds(M[i]));
+export const par = (s, i) => (s.methods[i].rig ? ORDERS.rigSeconds : handSeconds(M[i])) * machinePar(s);
 // What a hand-brewed order of method i pays before the tip.
 export function orderPay(s, i) {
   const cycles = ORDERS.manualValue * M[i].value * speed(s.methods[i].n) * mult(s);
-  return Math.max(cycles, ORDERS.incomeFloor * income(s)) * tech(s, 'orders');
+  return Math.max(cycles, ORDERS.incomeFloor * income(s)) * tech(s, 'orders') * MACHINES[s.machine.model].pay;
 }
 // Share of the full tip: 1 at par or faster, 0 at twice par, less 10 % per mistake.
 // The full tip, as a share of the pay.
@@ -189,10 +194,11 @@ export function tipShare(seconds, parSeconds, mistakes = 0) {
 export function serve(s, i, seconds, mistakes = 0, times = 1) {
   if (!s.methods[i].unlocked) return { pay: 0, tip: 0, full: false };
   const pay = orderPay(s, i) * times * flamePay(s, i);
-  const share = tipShare(seconds, par(s, i), mistakes);
+  const share = tipShare(seconds, par(s, i), Math.max(0, mistakes - MACHINES[s.machine.model].forgive));
   const tip = pay * maxTip(s) * share;
   gain(s, pay + tip);
   s.served += 1;
+  s.rep += REP.order + (share === 1 ? REP.full : 0);
   // Orders with the full quality bury the fake reviews; one brewed on a flame answers a blackout.
   if (active(s, 'reviews') && share === 1 && (s.sabotage.done += 1) >= SABOTAGE.reviews.orders) answered(s);
   if (active(s, 'blackout') && onFlame(i)) answered(s, false);
@@ -283,7 +289,56 @@ export function newCafe(s) {
   fresh.scenes = { ...s.scenes };
   fresh.logistics = { ...s.logistics };
   fresh.proofs = s.proofs;
+  fresh.rep = s.rep + REP.cafe;
+  fresh.machine = { model: 0, fittings: 0, best: s.machine.best };
   return fresh;
+}
+
+/* ---- Reputation ---------------------------------------------------------------- */
+// Points to reach level n: REP.step × n × (n + 1) / 2.
+export const repFor = (n) => REP.step * n * (n + 1) / 2;
+export function repLevel(s) {
+  let n = 0;
+  while (s.rep >= repFor(n + 1)) n++;
+  return n;
+}
+// How far the next level is, 0 to 1.
+export function repShare(s) {
+  const n = repLevel(s);
+  return (s.rep - repFor(n)) / (repFor(n + 1) - repFor(n));
+}
+
+/* ---- The coffee machine ---------------------------------------------------------- */
+// How much longer an order may take before its tip falls: the model, and its fittings.
+export const machinePar = (s) => MACHINES[s.machine.model].par * (1 + MACHINE.fitPar * s.machine.fittings);
+// The next model is allowed: the reputation it asks for, and the companies bought.
+export function machineOpen(s) {
+  const d = MACHINES[s.machine.model + 1];
+  return Boolean(d) && repLevel(s) >= d.rep && companies(s) >= (d.companies ?? 0);
+}
+// Its price, or null with no model left: less for one that was bought before, in another café.
+export function machineCost(s) {
+  const next = s.machine.model + 1, d = MACHINES[next];
+  return d ? d.price * (next <= s.machine.best ? MACHINE.again : 1) : null;
+}
+export function buyMachine(s) {
+  if (!machineOpen(s) || !spend(s, machineCost(s))) return false;
+  s.machine.model += 1;
+  s.machine.fittings = 0;
+  s.machine.best = Math.max(s.machine.best, s.machine.model);
+  return true;
+}
+// The price of the next fitting of the machine on the bar, or null when it has them all.
+export function fittingCost(s) {
+  const n = s.machine.fittings;
+  if (n >= MACHINE.fittings.length) return null;
+  return Math.max(MACHINES[s.machine.model].price * MACHINE.fitPrice[n], MACHINE.fitBase * MACHINE.fitGrowth ** n);
+}
+export function buyFitting(s) {
+  const price = fittingCost(s);
+  if (price === null || !spend(s, price)) return false;
+  s.machine.fittings += 1;
+  return true;
 }
 
 /* ---- Beto's logistics ------------------------------------------------------- */
@@ -294,9 +349,11 @@ export function logisticsCost(s, id) {
   const d = line(id), level = logisticsLevel(s, id);
   return d && level < LOGISTICS.levels ? d.base * LOGISTICS.growth ** level : null;
 }
+// The reputation that the next level of a line asks for (none past the last).
+export const logisticsRep = (s, id) => LOGISTICS.rep[logisticsLevel(s, id)] ?? 0;
 export function buyLogistics(s, id) {
   const price = logisticsCost(s, id);
-  if (price === null || !spend(s, price)) return false;
+  if (price === null || repLevel(s) < logisticsRep(s, id) || !spend(s, price)) return false;
   s.logistics[id] += 1;
   return true;
 }
@@ -358,7 +415,7 @@ export function startSabotage(s, rand = Math.random, kind = null) {
 }
 // It was answered: a proof, once. It ends here unless `ends` is false (a blackout runs its time).
 function answered(s, ends = true) {
-  if (!s.sabotage.answered) { s.sabotage.answered = true; s.proofs += 1; }
+  if (!s.sabotage.answered) { s.sabotage.answered = true; s.proofs += 1; s.rep += REP.sabotage; }
   if (ends) s.sabotage.left = 0;
 }
 // What answering it by hand costs: Beto's other road for a supply cut, a proof for the inspector.
@@ -369,6 +426,7 @@ export function answerSabotage(s) {
   if (s.sabotage.kind === 'supply') { spend(s, sabotagePrice(s)); answered(s); return true; }
   // The inspector leaves without his fine. The proof shown is spent, and none is gained.
   s.proofs -= 1;
+  if (!s.sabotage.answered) s.rep += REP.sabotage;
   s.sabotage.answered = true;
   s.sabotage.left = 0;
   return true;

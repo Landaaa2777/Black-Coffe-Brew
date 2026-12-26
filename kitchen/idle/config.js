@@ -101,10 +101,50 @@ export const PHONE = {
   every: 3,              // s between two rings
 };
 
+// Reputation: the experience of the game. It only goes up, is never spent, and a new café
+// keeps it. It comes from what is done by hand, never from the stations.
+export const REP = {
+  step: 25,              // level n is reached at step × n × (n + 1) / 2 points: 25, 75, 150, 250...
+  order: 1,              // points for an order served by hand
+  full: 1,               // ...and these more when it earned the whole tip
+  cafe: 10,              // a new café opened
+  sabotage: 5,           // a sabotage answered
+  floor: 5,              // a floor of a tower cleared
+};
+
+// The coffee machine of the bar: five models, bought in order with coins once the
+// reputation allows. Each one keeps what the ones before it give.
+//   par      how much longer an order may take before its tip starts to fall
+//   pay      what an order brewed by hand pays more
+//   forgive  mistakes that do not take from the tip
+// A new café starts again with the lever; a model already bought once costs MACHINE.again of its price.
+export const MACHINES = [
+  { id: 'lever', name: 'Hand lever', text: 'The one Don Anselmo left. Slow and demanding.', rep: 0, price: 0, par: 1, pay: 1, forgive: 0 },
+  { id: 'semi', name: 'One-group semi-automatic', text: 'It pulls the shot by itself: more time for the rest.', rep: 2, price: 5e5, par: 1.25, pay: 1, forgive: 0 },
+  { id: 'twin', name: 'Two groups, twin boilers', text: 'Two cups at a time, and the steam does not wait.', rep: 4, price: 5e8, par: 1.25, pay: 1.5, forgive: 0 },
+  { id: 'multi', name: 'Multi-boiler with temperature control', text: 'It forgives a mistake.', rep: 7, price: 1e12, par: 1.25, pay: 1.5, forgive: 1 },
+  { id: 'pro', name: 'Competition machine with pressure profiling', text: 'The fastest one. Needs a company bought.', rep: 10, price: 1e15, par: 1.5, pay: 2.5, forgive: 1, companies: 1 },
+];
+// Three fittings for the machine on the bar, the same for every model: each gives a little
+// more time before the tip falls. A new machine starts without them.
+export const MACHINE = {
+  again: 0.5,            // share of its price for a model that was bought before, in another café
+  fittings: [
+    { id: 'grinder', name: 'Fitted grinder' },
+    { id: 'wand', name: 'Second steam wand' },
+    { id: 'preheat', name: 'Preheated cups' },
+  ],
+  fitPar: 0.08,          // share longer that an order may take, for each fitting
+  fitPrice: [0.1, 0.3, 0.9],   // price of each fitting, as a share of the model's price...
+  fitBase: 2e3,          // ...and never less than this (the lever costs nothing)
+  fitGrowth: 3,          // ...times this for each one after the first, on the lever
+};
+
 // Beto's logistics: three lines, bought level by level with coins. They belong to the
 // chain, not to one café: a new café (prestige) keeps them.
 export const LOGISTICS = {
   levels: 5,
+  rep: [0, 1, 3, 5, 8],  // reputation that each level asks for, from the first
   growth: 40,            // price multiplier for each level already bought
   lines: [
     { id: 'routes', name: 'Routes', base: 2e3 },     // the van, then two, then a warehouse

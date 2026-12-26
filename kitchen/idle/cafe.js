@@ -18,9 +18,11 @@
    The sabotages of the rival (economy.js › sabotageTick) show as one line by the coins: Beto
    warns, then what is happening and how to answer it (K). The first of each kind is a scene.
    Beto's logistics (config.js › LOGISTICS) have their own card, opened from the shop.
+   The reputation (economy.js › repLevel) shows under the coins; the coffee machine of the
+   bar (config.js › MACHINES) has its own card, opened from the shop.
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
-import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE } from './config.js';
+import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE } from './config.js';
 import { tale, SCENES, callFor, BETO_SAYS } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
@@ -117,6 +119,7 @@ export function createCafe(root, hooks) {
       <p class="cafe__coins"><b data-cafe-coins>0</b> <span data-cafe-t="coins"></span></p>
       <p class="cafe__rate"><span data-cafe-rate>0</span> <span data-cafe-t="a second"></span></p>
       <p class="cafe__stars" data-cafe-stars hidden></p>
+      <p class="cafe__stars cafe__rep" data-cafe-rep><span data-cafe-rep-text></span><i class="cafe__rep-bar"><i data-cafe-rep-bar></i></i></p>
       <p class="cafe__stars" data-cafe-rival></p>
     </div>
     <ol class="cafe__rail" data-cafe-rail></ol>
@@ -169,7 +172,12 @@ export function createCafe(root, hooks) {
   freight.className = 'cafe__shop cafe__hall cafe__freight';
   freight.hidden = true;
   freight.setAttribute('role', 'dialog');
-  hud.append(box, shop, vault, lab, hall, tales, freight);
+  // The coffee machine of the bar: a card like the tree's.
+  const bar = document.createElement('section');
+  bar.className = 'cafe__shop cafe__hall cafe__bar';
+  bar.hidden = true;
+  bar.setAttribute('role', 'dialog');
+  hud.append(box, shop, vault, lab, hall, tales, freight, bar);
   const talk = createDialogue(hud, { t, click: () => hooks.click?.() });
   const phoneEl = box.querySelector('[data-cafe-phone]');
   const sabotageEl = box.querySelector('[data-cafe-sabotage]'), proofEl = box.querySelector('[data-cafe-proof]');
@@ -181,6 +189,7 @@ export function createCafe(root, hooks) {
   const coinsEl = box.querySelector('[data-cafe-coins]');
   const rateEl = box.querySelector('[data-cafe-rate]');
   const starsEl = box.querySelector('[data-cafe-stars]');
+  const repText = box.querySelector('[data-cafe-rep-text]'), repBar = box.querySelector('[data-cafe-rep-bar]');
   const rivalEl = box.querySelector('[data-cafe-rival]');
   const railEl = box.querySelector('[data-cafe-rail]');
   const awayEl = box.querySelector('[data-cafe-away]');
@@ -197,6 +206,7 @@ export function createCafe(root, hooks) {
     hall.setAttribute('aria-label', t('Achievements'));
     tales.setAttribute('aria-label', t('The story'));
     freight.setAttribute('aria-label', t('Logistics'));
+    bar.setAttribute('aria-label', t('Coffee machine'));
     talk.relabel();
     awayEl.textContent = t('While you were away the stations made {coins} coins.', { coins: E.format(earnedAway) });
     draw();
@@ -344,7 +354,7 @@ export function createCafe(root, hooks) {
   // time it takes, and the stations go on. `id` is saved with the answer; none when read again.
   function tell(scene, id, then) {
     if (talk.open()) return false;
-    shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true;
+    shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true;
     document.exitPointerLock?.();
     const t0 = performance.now();
     talk.play(scene).then((reply) => {
@@ -441,17 +451,59 @@ export function createCafe(root, hooks) {
   })[id]();
   function freightRows() {
     return LOGISTICS.lines.map((d) => {
-      const price = E.logisticsCost(state, d.id);
-      return `<li class="cafe__row"><div><b>${t(d.name)} · ${t('level {n} of {all}', { n: E.logisticsLevel(state, d.id), all: LOGISTICS.levels })}</b><span>${lineGives(d.id)}</span></div>
-        <button type="button" data-freight="${d.id}"${price !== null && state.coins >= price ? '' : ' disabled'}>${price === null ? t('Full') : `${t('Buy')} · ${E.format(price)}`}</button></li>`;
+      const price = E.logisticsCost(state, d.id), need = E.logisticsRep(state, d.id), short = price !== null && E.repLevel(state) < need;
+      return `<li class="cafe__row"><div><b>${t(d.name)} · ${t('level {n} of {all}', { n: E.logisticsLevel(state, d.id), all: LOGISTICS.levels })}</b><span>${lineGives(d.id)}${short ? ` · ${t('needs reputation {n}', { n: need })}` : ''}</span></div>
+        <button type="button" data-freight="${d.id}"${price !== null && !short && state.coins >= price ? '' : ' disabled'}>${price === null ? t('Full') : `${t('Buy')} · ${E.format(price)}`}</button></li>`;
     }).join('');
+  }
+
+  /* ---- The coffee machine --------------------------------------------------------- */
+  const machineRow = () => `<li class="cafe__row"><div><b>${t('Coffee machine')}</b><span>${t(MACHINES[state.machine.model].name)} · ${t('{n} of {all} fittings', { n: state.machine.fittings, all: MACHINE.fittings.length })}</span></div>
+      <button type="button" data-cafe-bar>${t('Open')}</button></li>`;
+  // What a model adds to the one before it, in words.
+  function machineGives(k) {
+    const d = MACHINES[k], was = MACHINES[k - 1] ?? { par: 1, pay: 1, forgive: 0 }, out = [];
+    if (d.par > was.par) out.push(t('{n} % more time before the tip falls', { n: Math.round((d.par - 1) * 100) }));
+    if (d.pay > was.pay) out.push(t('Orders pay ×{x}', { x: d.pay }));
+    if (d.forgive > was.forgive) out.push(t('The full tip allows one mistake'));
+    return out.join(' · ');
+  }
+  function machineRows() {
+    const now = state.machine.model;
+    const models = MACHINES.map((d, k) => {
+      const gives = machineGives(k);
+      const head = `<div><b>${t(d.name)}</b><span>${t(d.text)}${gives ? ` · ${gives}` : ''}</span></div>`;
+      if (k <= now) return `<li class="cafe__row${k === now ? ' is-done' : ' is-locked'}">${head}<i>${k === now ? t('On the bar') : '✓'}</i></li>`;
+      if (k > now + 1) return `<li class="cafe__row is-locked">${head}<i>${t('reputation {n}', { n: d.rep })}</i></li>`;
+      const price = E.machineCost(state), open = E.machineOpen(state);
+      return `<li class="cafe__row">${head}<button type="button" data-machine${open && state.coins >= price ? '' : ' disabled'}>${open ? `${t('Buy')} · ${E.format(price)}` : t('needs reputation {n}', { n: d.rep })}</button></li>`;
+    }).join('');
+    const next = E.fittingCost(state);
+    const fits = MACHINE.fittings.map((d, k) => {
+      const own = k < state.machine.fittings, due = k === state.machine.fittings;
+      return `<li class="cafe__row${own ? ' is-done' : due ? '' : ' is-locked'}"><div><b>${t(d.name)}</b><span>${t('{n} % more time before the tip falls', { n: Math.round(MACHINE.fitPar * 100) })}</span></div>
+        ${own ? '<i>✓</i>' : due ? `<button type="button" data-fitting${state.coins >= next ? '' : ' disabled'}>${t('Buy')} · ${E.format(next)}</button>` : '<i></i>'}</li>`;
+    }).join('');
+    return `${models}<li class="cafe__row is-cafe"><div><b>${t('Fittings of this machine')}</b><span>${t('A new machine comes without them.')}</span></div><i></i></li>${fits}`;
+  }
+  // The reputation went up a level: say it, with what it opens.
+  let repSeen = E.repLevel(state);
+  function reputation() {
+    const n = E.repLevel(state);
+    repText.textContent = t('Reputation {n}', { n });
+    repBar.style.width = `${Math.round(E.repShare(state) * 100)}%`;
+    if (n <= repSeen) { repSeen = n; return; }
+    repSeen = n;
+    const opens = MACHINES.find((d, k) => d.rep === n && k === state.machine.model + 1);
+    say(opens ? `${t('Reputation {n}', { n })} · ${t('a new coffee machine can be bought')}` : t('Reputation {n}', { n }));
+    hooks.feat?.();
   }
 
   const taleRow = () => { const n = sceneList().length; return n ? `<li class="cafe__row"><div><b>${t('The story')}</b><span>${t(n === 1 ? '{n} scene to read again' : '{n} scenes to read again', { n })}</span></div>
       <button type="button" data-cafe-tales>${t('Open')}</button></li>` : ''; };
 
   function shopRows() {
-    const rows = [newCafeRow(), rivalRow(), chainRows(), techRow(), freightRow(), featRow(), taleRow()];
+    const rows = [newCafeRow(), rivalRow(), chainRows(), techRow(), machineRow(), freightRow(), featRow(), taleRow()];
     for (let i = 0; i < METHODS.length; i++) {
       const d = METHODS[i], m = state.methods[i];
       const can = (price) => (state.coins >= price ? '' : ' disabled');
@@ -484,6 +536,7 @@ export function createCafe(root, hooks) {
     rivalEl.textContent = state.rival.bought ? t('{name} is yours', { name: E.rivalName(state) })
       : t('Market {n} % · {name}: {cafes} cafés', { n: share(), name: E.rivalName(state), cafes: E.format(Math.floor(E.rivalCafes(state))) });
     news();
+    reputation();
     put(railEl, tickets.map((i, at) =>
       `<li><button type="button" class="cafe__ticket${at === 0 ? ' is-now' : ''}${at === 0 && special ? ' is-special' : ''}" data-ticket="${at}"${at === 0 ? ' aria-current="true"' : ''}><b>${t(METHODS[i].name)}</b><span>${E.format(E.orderPay(state, i) * times(at === 0 && special) * E.flamePay(state, i))}</span></button></li>`).join(''));
     // The special of the day, until it is in hand or served.
@@ -498,6 +551,13 @@ export function createCafe(root, hooks) {
     sabotageEl.hidden = !line;
     sabotageEl.textContent = line;
     sabotageEl.classList.toggle('is-on', Boolean(state.sabotage) && state.sabotage.warn <= 0);
+    if (!bar.hidden) put(bar, `
+      <h2 class="cafe__title">${t('Coffee machine')}</h2>
+      <p class="cafe__note">${t('Five models, bought in order once your reputation allows. A new café starts again with the lever; a model bought before costs half.')}</p>
+      <ul class="cafe__rows">${machineRows()}</ul>
+      <div class="cafe__foot">
+        <button class="kitchen__text-btn" type="button" data-cafe-back>${t('Back to the shop')}</button>
+      </div>`);
     if (!freight.hidden) put(freight, `
       <h2 class="cafe__title">${t('Logistics')}</h2>
       <p class="cafe__note">${t('Beto runs it. It belongs to the chain: a new café keeps it.')} ${t(state.proofs === 1 ? '{n} proof kept' : '{n} proofs kept', { n: state.proofs })}.</p>
@@ -544,6 +604,7 @@ export function createCafe(root, hooks) {
     hall.hidden = true;
     tales.hidden = true;
     freight.hidden = true;
+    bar.hidden = true;
     if (shop.hidden === !open) return;
     shop.hidden = !open;
     if (open) { document.exitPointerLock?.(); draw(); } else hooks.lock?.();
@@ -609,6 +670,17 @@ export function createCafe(root, hooks) {
     store(state);
     draw();
   });
+  bar.addEventListener('click', (e) => {
+    if (e.target.closest('[data-cafe-back]')) { bar.hidden = true; shop.hidden = false; draw(); return; }
+    const b = e.target.closest('[data-machine], [data-fitting]');
+    if (!b || b.disabled) return;
+    const had = state.coins;
+    if (!(b.matches('[data-machine]') ? E.buyMachine(state) : E.buyFitting(state))) return;
+    hooks.click?.();
+    bought(had);
+    store(state);
+    draw();
+  });
   sabotageEl.addEventListener('click', () => { answer(); hooks.lock?.(); });
   phoneEl.addEventListener('click', pickUp);
   specialEl.addEventListener('click', () => { takeSpecial(); hooks.lock?.(); });
@@ -624,6 +696,7 @@ export function createCafe(root, hooks) {
     if (e.target.closest('[data-cafe-hall]')) { shop.hidden = true; hall.hidden = false; draw(); return; }
     if (e.target.closest('[data-cafe-tales]')) { shop.hidden = true; tales.hidden = false; draw(); return; }
     if (e.target.closest('[data-cafe-freight]')) { shop.hidden = true; freight.hidden = false; draw(); return; }
+    if (e.target.closest('[data-cafe-bar]')) { shop.hidden = true; bar.hidden = false; draw(); return; }
     if (e.target.closest('[data-cafe-next]')) {
       if (!E.nextRival(state)) return;
       hooks.click?.();
@@ -677,13 +750,13 @@ export function createCafe(root, hooks) {
     draw();
   });
   // Clicking back into the kitchen takes the mouse again: the shop closes with it.
-  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; } });
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; } });
   document.addEventListener('keydown', (e) => {
     if (hud.hidden || off || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     // While the save is being typed or pasted, the keys are letters.
     if (!vault.hidden) { if (e.code === 'Escape') openShop(false); return; }
     // The tree closes with the keys that close the shop.
-    if (!lab.hidden || !hall.hidden || !tales.hidden || !freight.hidden) { if (e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; hooks.lock?.(); } return; }
+    if (!lab.hidden || !hall.hidden || !tales.hidden || !freight.hidden || !bar.hidden) { if (e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; hooks.lock?.(); } return; }
     if (e.code === 'KeyP' && ringing > 0) { e.preventDefault(); pickUp(); return; }
     if (e.code === 'KeyK' && E.canAnswer(state)) { e.preventDefault(); answer(); return; }
     if (e.code === 'KeyG' && shop.hidden) { e.preventDefault(); takeSpecial(); return; }
@@ -805,6 +878,7 @@ export function createCafe(root, hooks) {
       sabotage(kind) { const x = E.startSabotage(state, Math.random, kind); draw(); return x; },
       sabotageTick(seconds) { const what = sabotage(seconds); draw(); return what; },
       tellBeto: (kind) => tell(BETO_SAYS[kind], `beto:${kind}`),
+      machine() { const ok = E.buyMachine(state); draw(); return ok; }, fitting() { const ok = E.buyFitting(state); draw(); return ok; },
       answer, logistics(id) { const ok = E.buyLogistics(state, id); draw(); return ok; },
       refill() { fillRail(); draw(); },            // refresh the rail after a purchase made here
       buy(kind, id) { const i = indexOf(id); const ok = kind === 'rig' ? E.buyRig(state, i) : kind === 'unlock' ? E.unlock(state, i) : E.buyStation(state, i); draw(); return ok; },

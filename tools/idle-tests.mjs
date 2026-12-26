@@ -1,7 +1,7 @@
 // Tests of the café economy and its save. No browser needed:
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
-import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES } from '../kitchen/idle/config.js';
+import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE } from '../kitchen/idle/config.js';
 import { STORY, tale, SCENES, callFor, NOTE, BETO_SAYS } from '../kitchen/idle/story.js';
 import * as E from '../kitchen/idle/economy.js';
 import { encode, decode, secondsAway, SAVE_VERSION, exportText, importText } from '../kitchen/idle/save.js';
@@ -514,6 +514,13 @@ test('Beto\'s logistics: five levels a line, each dearer, kept in a new café an
   assert.equal(E.buyLogistics(s, 'routes'), true);
   assert.equal(E.logisticsCost(s, 'routes'), 2e3 * 40);
   assert.equal(E.buyLogistics(s, 'warp'), false);
+  // The second level asks for reputation 1, the fifth for 8.
+  assert.equal(E.logisticsRep(s, 'routes'), 1);
+  assert.equal(E.buyLogistics(s, 'routes'), false, 'not without the reputation');
+  s.rep = E.repFor(7);
+  for (let k = 0; k < 9; k++) E.buyLogistics(s, 'routes');
+  assert.equal(s.logistics.routes, 4);
+  s.rep = E.repFor(8);
   for (let k = 0; k < 9; k++) E.buyLogistics(s, 'routes');
   assert.equal(s.logistics.routes, LOGISTICS.levels, 'no level past the last');
   assert.equal(E.logisticsCost(s, 'routes'), null);
@@ -682,6 +689,97 @@ test('Beto explains each sabotage once: a scene for each kind', () => {
     assert.ok(scene.title && scene.lines.length >= 2 && scene.lines.length <= 4);
     for (const [face, text] of scene.lines) assert.ok(['calm', 'worried', 'angry'].includes(face) && text.length > 3);
   }
+});
+
+test('reputation: from what is done by hand, in levels, never lost', () => {
+  assert.deepEqual([1, 2, 3, 4, 10].map(E.repFor), [25, 75, 150, 250, 1375]);
+  const s = E.newState();
+  assert.equal(E.repLevel(s), 0);
+  E.serve(s, 0, 1);                    // the whole tip: two points
+  E.serve(s, 0, 1e6);                  // no tip: one
+  assert.equal(s.rep, 3);
+  s.methods[0].rig = true; s.methods[0].n = 50;
+  E.tick(s, 1e6);
+  assert.equal(s.rep, 3, 'the stations give none');
+  s.rep = 24; assert.equal(E.repLevel(s), 0);
+  s.rep = 25; assert.equal(E.repLevel(s), 1);
+  s.rep = 50; near(E.repShare(s), 0.5);
+  // A floor of a tower, a sabotage answered, a new café.
+  const t = grown(); t.rival.paid = true;
+  E.clearFloor(t, 1);
+  assert.equal(t.rep, REP.floor);
+  assert.equal(E.clearFloor(t, 1), false);
+  assert.equal(t.rep, REP.floor, 'a floor counts once');
+  const u = grown(); u.staff = 5; u.coins = 1e12;
+  E.startSabotage(u, () => 0, 'prices'); E.sabotageTick(u, 15); E.openBranch(u);
+  assert.equal(u.rep, REP.sabotage);
+  s.lifetime = 1e12;
+  assert.equal(E.newCafe(s).rep, 50 + REP.cafe);
+  assert.equal(decode(encode(s)).state.rep, 50);
+  // A save from before: the reputation of its orders and its floors.
+  const old = decode(JSON.stringify({ v: 6, served: 40, rival: { paid: true, floor: 3 }, methods: {} })).state;
+  assert.equal(old.rep, 40 + 3 * REP.floor);
+  assert.equal(decode(JSON.stringify({ v: SAVE_VERSION, rep: -5, methods: {} })).state.rep, 0);
+});
+
+test('the five coffee machines: in order, by reputation, and what each gives', () => {
+  assert.equal(MACHINES.length, 5);
+  const s = E.newState();
+  s.coins = 1e30;
+  assert.equal(E.machineOpen(s), false);
+  assert.equal(E.buyMachine(s), false, 'not without the reputation');
+  s.rep = E.repFor(2);
+  const par = E.par(s, 0), pay = E.orderPay(s, 0);
+  assert.equal(E.machineCost(s), 5e5);
+  assert.equal(E.buyMachine(s), true);
+  near(E.par(s, 0), par * 1.25, 'the semi-automatic gives time');
+  assert.equal(E.buyMachine(s), false, 'the two groups ask for reputation 4');
+  s.rep = E.repFor(7);
+  E.buyMachine(s);
+  near(E.orderPay(s, 0), pay * 1.5, 'two groups: an order pays half as much again');
+  // One mistake costs a tenth of the tip, until the multi-boiler forgives it.
+  near(E.serve(s, 0, 1, 1).tip, E.orderPay(s, 0) * E.maxTip(s) * 0.9);
+  E.buyMachine(s);
+  assert.equal(s.machine.model, 3);
+  assert.equal(E.serve(s, 0, 1, 1).full, true);
+  assert.equal(E.serve(s, 0, 1, 2).full, false);
+  // The last one also asks for a company bought.
+  s.rep = E.repFor(10);
+  assert.equal(E.buyMachine(s), false);
+  s.rival.paid = true; s.rival.floor = 10; s.rival.bought = true;
+  assert.equal(E.buyMachine(s), true);
+  near(E.orderPay(s, 0) / E.rivalMult(s), pay * 2.5);
+  assert.equal(E.machineCost(s), null);
+  assert.equal(E.buyMachine(s), false);
+  const poor = E.newState(); poor.rep = E.repFor(2);
+  assert.equal(E.buyMachine(poor), false, 'nothing on credit');
+});
+
+test('the fittings of a machine, and what a new café keeps of it', () => {
+  const s = E.newState();
+  s.coins = 1e30; s.rep = E.repFor(4);
+  assert.deepEqual([0, 1, 2].map(() => { const c = E.fittingCost(s); E.buyFitting(s); return c; }), [2e3, 6e3, 18e3]);
+  assert.equal(E.fittingCost(s), null);
+  assert.equal(E.buyFitting(s), false);
+  near(E.machinePar(s), 1.24);
+  E.buyMachine(s);
+  assert.equal(s.machine.fittings, 0, 'a new machine comes bare');
+  near(E.fittingCost(s), 5e5 * 0.1);
+  E.buyFitting(s);
+  near(E.machinePar(s), 1.25 * 1.08);
+  E.buyMachine(s);
+  assert.deepEqual(decode(encode(s)).state.machine, { model: 2, fittings: 0, best: 2 });
+  // A new café: the lever again, and the models bought before at half their price.
+  s.lifetime = 1e12;
+  const next = E.newCafe(s);
+  assert.deepEqual(next.machine, { model: 0, fittings: 0, best: 2 });
+  next.coins = 1e30;
+  assert.equal(E.machineCost(next), 5e5 * MACHINE.again);
+  E.buyMachine(next); E.buyMachine(next);
+  assert.equal(E.machineCost(next), 1e12, 'the one never bought costs its whole price');
+  const bad = decode(JSON.stringify({ v: SAVE_VERSION, machine: { model: 99, fittings: 9, best: -1 }, methods: {} })).state;
+  assert.deepEqual(bad.machine, { model: 4, fittings: 3, best: 4 });
+  assert.deepEqual(decode(JSON.stringify({ v: 6, methods: {} })).state.machine, { model: 0, fittings: 0, best: 0 });
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

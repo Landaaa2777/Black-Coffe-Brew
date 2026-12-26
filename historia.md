@@ -195,7 +195,7 @@ Números de partida **[por confirmar]**, todos por simular antes de tocarlos (la
 | Sin encargada | la mitad | |
 | Personas que se quedan | todas | Cuentan para la salud en la torre |
 
-### Las cinco cafeteras **[diseñado]**
+### Las cinco cafeteras **[en código]**
 
 La máquina principal de la barra tiene cinco modelos. Cada uno prepara más rápido y perdona más errores. Son máquinas que existen: nada de magia.
 
@@ -216,7 +216,9 @@ Reglas:
 5. Los números (cuánto acelera cada modelo, cuánto cuesta) salen del simulador. Las reputaciones de la tabla son un punto de partida.
 6. El árbol de mejoras ya tiene una rama de máquinas (molino, calderas, tostadora). Falta decidir si las cinco cafeteras la sustituyen o conviven con ella **[por confirmar]**.
 
-### Reputación **[diseñado]**
+En código (2026-12-26), con números del simulador en [Reputación y cafeteras](docs/features/reputation/design.md). Lo que se aparta de la tabla: las máquinas no cambian los pasos de la cocina, así que «más rápido» es hoy más margen para la propina, pedidos que pagan más y un error perdonado; los tres accesorios son los mismos en los cinco modelos; el modelo 3D de la barra no cambia todavía. Al mudarte se aplica la regla 4 tal como está escrita, y las cafeteras conviven con el árbol (las dos cosas siguen por confirmar).
+
+### Reputación **[en código]**
 
 Es la experiencia del juego: un número que solo sube y nunca se gasta.
 
@@ -226,6 +228,8 @@ Es la experiencia del juego: un número que solo sube y nunca se gasta.
 - Se muestra como un nivel con su barra, junto a las estrellas.
 
 No sube con las estaciones automáticas. La reputación se gana con las manos (principio 1 del GDD).
+
+En código (2026-12-26): sube con pedidos, cafeterías nuevas, sabotajes respondidos y pisos de torre; abre cafeteras y logística; se muestra bajo las monedas. Falta lo que depende de pasos posteriores: los habituales y los clientes difíciles.
 
 ### Logística: lo que hace Beto **[en código]**
 
@@ -239,7 +243,7 @@ No hay inventario que gestionar: el juego sigue siendo entrar, preparar y pasar 
 
 La logística es de la cadena, no de un local: **no se pierde al abrir cafetería nueva [por confirmar]**. Es lo que hace que crecer en locales tenga sentido.
 
-En código (2026-12-25), con sus números en [Sabotajes y logística](docs/features/sabotage/design.md): las tres líneas se compran con monedas y se conservan al abrir cafetería nueva (así está programado; sigue por confirmar). Rutas da +10 % a las estaciones por nivel; Almacén acorta cortes y apagones; Ojos alarga el aviso. Aún no: el desbloqueo por reputación, la renta de los locales viejos y la marca de los infiltrados, que dependen de pasos posteriores.
+En código (2026-12-25), con sus números en [Sabotajes y logística](docs/features/sabotage/design.md): las tres líneas se compran con monedas y se conservan al abrir cafetería nueva (así está programado; sigue por confirmar). Rutas da +10 % a las estaciones por nivel; Almacén acorta cortes y apagones; Ojos alarga el aviso. Cada nivel pide ya una reputación (0, 1, 3, 5, 8). Aún no: la renta de los locales viejos y la marca de los infiltrados, que dependen de pasos posteriores.
 
 ### Sabotajes **[en código]**
 
@@ -259,7 +263,7 @@ Reglas:
 1. Beto avisa antes con un diálogo, con más margen según su nivel de Ojos. *Hoy:* el diálogo sale la primera vez de cada tipo; después avisa en una línea junto a las monedas, para no cortar el ritmo.
 2. Un sabotaje sin responder cuesta algo temporal. Nunca se pierde nada para siempre.
 3. No hay sabotajes mientras no estás (principio 4 del GDD: irse está bien). El rival actúa cuando puedes contestar.
-4. Cada sabotaje resistido deja una **prueba** y da reputación. *Hoy:* deja la prueba; la reputación llega con el paso 4.
+4. Cada sabotaje resistido deja una **prueba** y da reputación. Deja la prueba y da reputación.
 5. Cada empresa tiene su sabotaje preferido, ligado a su trampa: MegaBrew corta suministros, Kolossal envía infiltrados, Tueste Negro compra inspectores, Bean Empire los usa todos.
 
 En código (2026-12-25) están cinco de los seis: falta el cliente infiltrado, que llega con los clientes más difíciles; mientras tanto el preferido de Kolossal son las reseñas falsas. Se responde con la tecla K donde hay que elegir (pagar a Beto, enseñar una prueba). Reglas exactas y números en [Sabotajes y logística](docs/features/sabotage/design.md).
@@ -387,7 +391,7 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 1. **Diálogos y apertura.** **Hecho (2026-12-25).** El sistema de retratos, la escena de Don Anselmo y las llamadas de Brandt. Faltan los retratos de los habituales, que llegan con sus escenas.
 2. **Robots y Beto en la torre.** **Hecho (2026-12-25).** Textos, megafonía, modelos, gerente general en el piso 5 y el giro del piso 8. Queda del diseño lo que se lista en [La torre](#la-torre).
 3. **Sabotajes y logística.** **Hecho (2026-12-25)**, sin el expediente (por confirmar) y sin el infiltrado (paso 6).
-4. **Reputación y las cinco cafeteras.**
+4. **Reputación y las cinco cafeteras.** **Hecho (2026-12-26).** Falta el modelo 3D de cada máquina.
 5. **Las cafeterías que dejas siguen abiertas.** El cambio más delicado para la economía: va con simulador.
 6. **Clientes más difíciles e infiltrados.**
 7. **El mapa del barrio** y lo que se elija de la lista de ideas.
