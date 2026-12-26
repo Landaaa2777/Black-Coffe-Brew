@@ -35,6 +35,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `tools/kitchen-tests/upgrades.mjs` | El árbol de mejoras en la tienda |
 | `tools/kitchen-tests/extras.mjs` | Clientes, especial del día, hora punta, logros, mejoras a la vista y la siguiente empresa |
 | `tools/kitchen-tests/tower.mjs` | Personal, sucursal y compra del rival en la tienda; la torre hasta el director general |
+| `tools/kitchen-tests/guests.mjs` | Clientes más difíciles: cola, condiciones, crítico, infiltrado, paciencia |
 | `tools/kitchen-tests/locals.mjs` | Las cafeterías que siguen abiertas: renta, tarjeta, encargada, su sabotaje, guardado |
 | `tools/kitchen-tests/reputation.mjs` | Reputación y cafeteras sobre la cocina: nivel, tarjeta, compras, guardado |
 | `tools/kitchen-tests/sabotage.mjs` | Sabotajes y logística sobre la cocina: tarjeta, aviso, escena de Beto, respuestas con K, guardado |

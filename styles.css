@@ -684,3 +684,15 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 .cafe__rep-bar > i { display: block; height: 100%; background: var(--brass-light); }
 /* The card of the coffee machine: what stands where a button would is a word, not a tick. */
 .cafe__bar .cafe__row i { width: auto; min-width: 1.5rem; font-size: var(--text-sm); font-style: normal; white-space: nowrap; }
+
+/* Who orders: the word on a ticket (a condition, the critic) and the card of the customer in front. */
+.cafe__ticket em { font-style: normal; font-size: var(--text-xs, 0.7rem); color: var(--espresso); opacity: 0.8; }
+.cafe__ticket.is-critic { border-top-color: var(--espresso); }
+.cafe__look { max-width: 24rem; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-card); background: var(--espresso); color: var(--cream); font-size: var(--text-sm); display: grid; gap: var(--space-2xs); }
+.cafe__look[hidden] { display: none; }
+.cafe__look b { color: var(--brass-light); }
+.cafe__look ul { margin: 0; padding-left: 1.1rem; }
+.cafe__look span { opacity: 0.8; }
+/* Four or five tickets: the rail wraps inside the column of the till instead of pushing it off the screen. */
+.cafe__rail { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+.cafe__ticket { min-width: 4.4rem; }

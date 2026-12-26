@@ -1,7 +1,7 @@
 // Tests of the café economy and its save. No browser needed:
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
-import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL } from '../kitchen/idle/config.js';
+import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS } from '../kitchen/idle/config.js';
 import { STORY, tale, SCENES, callFor, NOTE, BETO_SAYS } from '../kitchen/idle/story.js';
 import * as E from '../kitchen/idle/economy.js';
 import { encode, decode, secondsAway, SAVE_VERSION, exportText, importText } from '../kitchen/idle/save.js';
@@ -846,6 +846,94 @@ test('trouble at the cafés left: the rent stops until Beto is sent, and it cost
   near(E.income(s), whole);
   assert.equal(s.proofs, 1);
   assert.deepEqual(s.locals, [{ rent: 100, staff: 3, lead: true }], 'a café is never closed or taken');
+});
+
+test('harder customers: a longer queue, patience, conditions', () => {
+  const s = E.newState();
+  s.methods[0].rig = true; s.methods[0].n = 1;
+  assert.equal(E.queueSize(s), 3);
+  assert.equal(E.patience(s), null, 'nobody leaves at first');
+  assert.equal(E.rollGuest(s, () => 0), null, 'and they are all alike');
+  s.rep = E.repFor(3);
+  assert.equal(E.queueSize(s), 4);
+  assert.equal(E.patience(s), 4);
+  s.locals = Array.from({ length: 4 }, () => ({ rent: 0, staff: 0, lead: false }));
+  near(E.patience(s), 3.4, 'shorter with each café left');
+  s.locals = Array.from({ length: 30 }, () => ({ rent: 0, staff: 0, lead: false }));
+  assert.equal(E.patience(s), GUESTS.patience.min);
+  s.locals = [];
+  s.rep = E.repFor(6);
+  assert.equal(E.queueSize(s), 5);
+  // The conditions: what each changes of the par and the pay.
+  const par = E.par(s, 0), plain = E.orderPay(s, 0);
+  const pays = (cond, seconds, mistakes = 0) => { const c = E.newState(); Object.assign(c, JSON.parse(JSON.stringify(s))); return E.serve(c, 0, seconds, mistakes, 1, { kind: 'plain', cond, signs: [] }); };
+  near(E.guestPar(s, 0, { cond: 'togo' }), 0.7 * par);
+  near(E.guestPar(s, 0, null), par);
+  near(pays('double', 1).pay, 1.5 * plain);
+  assert.equal(pays('double', 0.8 * par).full, true);
+  assert.equal(pays('double', par).full, false, 'a double leaves less time');
+  assert.equal(pays('togo', 0.75 * par).full, false);
+  near(pays('togo', 1).pay, 1.2 * plain);
+  assert.equal(pays('perfect', 2 * par).full, true, 'no rush');
+  assert.equal(pays('perfect', 1, 1).tip, 0, 'but perfect');
+  assert.equal(pays(null, 1, 1).tip > 0, true);
+  // One condition at most, and only on plain customers.
+  s.rep = E.repFor(1);
+  for (let k = 0; k < 200; k++) { const g = E.rollGuest(s); assert.equal(g.kind, 'plain'); assert.ok(g.cond === null || GUESTS.conds.some((c) => c.id === g.cond)); }
+  assert.equal(E.rollGuest(s, () => 0.99).cond, null);
+});
+
+test('the critic: a perfect cup gives a lot of reputation, anything less none', () => {
+  const s = E.newState();
+  s.methods[0].rig = true; s.methods[0].n = 1;
+  s.rep = E.repFor(4);
+  const seq = (list) => { let k = 0; return () => list[Math.min(k++, list.length - 1)]; };
+  assert.equal(E.rollGuest(s, seq([0.01, 0.99])).kind, 'critic');
+  s.rep = E.repFor(3);
+  assert.equal(E.rollGuest(s, seq([0.01, 0.99])).kind, 'plain', 'not before reputation 4');
+  const critic = { kind: 'critic', cond: null, signs: [false, false, false] };
+  let had = s.rep;
+  assert.equal(E.serve(s, 0, 1, 0, 1, critic).full, true);
+  assert.equal(s.rep - had, GUESTS.critic.gain);
+  had = s.rep;
+  E.serve(s, 0, 1000, 0, 1, critic);
+  assert.equal(s.rep, had, 'a bad one gives nothing');
+});
+
+test('the infiltrator: its signs, turned away, served, and a person turned away by mistake', () => {
+  const s = grown();
+  s.rep = E.repFor(2);
+  assert.equal(E.spiesOn(s), true);
+  const seq = (list) => { let k = 0; return () => list[Math.min(k++, list.length - 1)]; };
+  const spy = E.rollGuest(s, seq([0.01, 0.5, 0.9]));
+  assert.equal(spy.kind, 'spy');
+  assert.deepEqual(spy.signs, [true, true, true]);
+  assert.deepEqual(E.rollGuest(s, seq([0.01, 0.5, 0.1])).signs, [true, false, true], 'two odd signs at least');
+  for (let k = 0; k < 300; k++) {
+    const g = E.rollGuest(s), odd = g.signs.filter(Boolean).length;
+    assert.equal(odd >= GUESTS.spy.odd, g.kind === 'spy', 'the signs never lie');
+  }
+  // No rival that acts, no infiltrators.
+  const calm = E.newState(); calm.rep = E.repFor(5);
+  assert.equal(E.spiesOn(calm), false);
+  for (let k = 0; k < 100; k++) assert.notEqual(E.rollGuest(calm).kind, 'spy');
+  // Turned away: a proof and reputation.
+  let rep = s.rep;
+  assert.equal(E.refuse(s, spy), 'caught');
+  assert.equal(s.proofs, 1);
+  assert.equal(s.rep - rep, GUESTS.spy.gain);
+  // Served: it is paid like anybody, and the rival gets ahead.
+  const age = s.rival.age;
+  assert.ok(E.serve(s, 0, 1, 0, 1, spy).pay > 0);
+  assert.equal(s.rival.age - age, GUESTS.spy.ahead);
+  // A person turned away costs reputation, never the level reached.
+  s.rep = E.repFor(2) + 25;
+  assert.equal(E.refuse(s, { kind: 'plain', cond: null, signs: [true, false, false] }), 'wrong');
+  assert.equal(s.rep, E.repFor(2) + 15);
+  s.rep = E.repFor(2) + 4;
+  E.refuse(s, null);
+  assert.equal(s.rep, E.repFor(2));
+  assert.equal(E.repLevel(s), 2);
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

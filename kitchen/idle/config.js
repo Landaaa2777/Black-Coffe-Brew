@@ -51,6 +51,26 @@ export const ORDERS = {
   rigSeconds: 15,        // s to brew a method whose rig is bought (pour over, the slowest, takes 13)
 };
 
+// Who orders. With reputation the queue gets harder; the brewing stays the same.
+export const GUESTS = {
+  queue: [3, 6],          // reputation at which the rail holds a fourth and a fifth ticket
+  // A customer leaves without paying after this many pars of the order: fewer with each café left, never under `min`.
+  patience: { rep: 3, pars: 4, perCafe: 0.15, min: 2.5 },
+  // Orders with a condition: one at most. `par` and `pay` multiply the order's; `strict`: a mistake, no tip.
+  condRep: 1, condChance: 0.3,
+  conds: [
+    { id: 'double', name: 'Double', text: 'Pays half as much again; a fifth less time.', par: 0.8, pay: 1.5 },
+    { id: 'togo', name: 'To go', text: 'In a hurry: a third less time, pays a fifth more.', par: 0.7, pay: 1.2 },
+    { id: 'perfect', name: 'No rush, but perfect', text: 'Twice the time; one mistake and there is no tip.', par: 2, pay: 1.2, strict: true },
+  ],
+  // The critic: the full tip gives `gain` reputation, anything less gives none.
+  critic: { rep: 4, chance: 0.06, gain: 15 },
+  // The infiltrator, a robot of the rival: while the rival is not bought. It shows `odd` or more odd
+  // signs of the three; a person shows one at most (`quirk`: how often). Turned away it leaves a proof
+  // and `gain` reputation; served, the rival gets `ahead` seconds; a person turned away costs `wrong`.
+  spy: { rep: 2, chance: 0.07, liked: 0.14, odd: 2, quirk: 0.25, gain: 5, ahead: 120, wrong: 10 },
+};
+
 export const OFFLINE = {
   efficiency: 0.5,       // share of station income earned while away
   capHours: 8,           // no more than this many hours count

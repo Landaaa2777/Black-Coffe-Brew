@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -197,18 +197,61 @@ export function tipShare(seconds, parSeconds, mistakes = 0) {
 }
 // Pays a finished order. `times` is what a rush hour or the special of the day multiply it by.
 // Returns { pay, tip, full } (the tip is on top of the pay; `full` when it was the whole tip).
-export function serve(s, i, seconds, mistakes = 0, times = 1) {
+// `guest` is who ordered (rollGuest), or nothing for a plain customer.
+export function serve(s, i, seconds, mistakes = 0, times = 1, guest = null) {
   if (!s.methods[i].unlocked) return { pay: 0, tip: 0, full: false };
-  const pay = orderPay(s, i) * times * flamePay(s, i);
-  const share = tipShare(seconds, par(s, i), Math.max(0, mistakes - MACHINES[s.machine.model].forgive));
+  const cond = condOf(guest);
+  const pay = orderPay(s, i) * times * flamePay(s, i) * (cond?.pay ?? 1);
+  const counted = Math.max(0, mistakes - MACHINES[s.machine.model].forgive);
+  const share = cond?.strict && counted ? 0 : tipShare(seconds, guestPar(s, i, guest), counted);
   const tip = pay * maxTip(s) * share;
   gain(s, pay + tip);
   s.served += 1;
-  s.rep += REP.order + (share === 1 ? REP.full : 0);
+  // The critic writes about a perfect cup, and about nothing else.
+  if (guest?.kind === 'critic') s.rep += share === 1 ? GUESTS.critic.gain : 0;
+  else s.rep += REP.order + (share === 1 ? REP.full : 0);
+  // An infiltrator served went back with what it saw: the rival is that much nearer.
+  if (guest?.kind === 'spy' && !s.rival.paid && !s.rival.bought) s.rival.age += GUESTS.spy.ahead;
   // Orders with the full quality bury the fake reviews; one brewed on a flame answers a blackout.
   if (active(s, 'reviews') && share === 1 && (s.sabotage.done += 1) >= SABOTAGE.reviews.orders) answered(s);
   if (active(s, 'blackout') && onFlame(i)) answered(s, false);
   return { pay, tip, full: share === 1 };
+}
+
+/* ---- Who orders ------------------------------------------------------------ */
+// Tickets on the rail: more with reputation.
+export const queueSize = (s) => 3 + GUESTS.queue.filter((n) => repLevel(s) >= n).length;
+// Pars of its order a customer waits before leaving without paying; null while nobody leaves.
+export const patience = (s) => (repLevel(s) < GUESTS.patience.rep ? null
+  : Math.max(GUESTS.patience.min, GUESTS.patience.pars - GUESTS.patience.perCafe * s.locals.length));
+const condOf = (guest) => GUESTS.conds.find((c) => c.id === guest?.cond) ?? null;
+// The par of an order for who ordered it.
+export const guestPar = (s, i, guest) => par(s, i) * (condOf(guest)?.par ?? 1);
+// The infiltrators come while there is a rival that acts.
+export const spiesOn = (s) => repLevel(s) >= GUESTS.spy.rep && sabotageOn(s);
+// Who is behind a new ticket: { kind: 'plain' | 'critic' | 'spy', cond: an id of GUESTS.conds or null,
+// signs: three of them, true where something is odd }. Null while the customers are all alike.
+export function rollGuest(s, rand = Math.random) {
+  const level = repLevel(s);
+  if (level < GUESTS.condRep) return null;
+  const likes = SABOTAGE.prefer[s.rival.level % SABOTAGE.prefer.length] === null;
+  let kind = 'plain';
+  if (spiesOn(s) && rand() < (likes ? GUESTS.spy.liked : GUESTS.spy.chance)) kind = 'spy';
+  else if (level >= GUESTS.critic.rep && rand() < GUESTS.critic.chance) kind = 'critic';
+  const cond = kind === 'plain' && rand() < GUESTS.condChance ? GUESTS.conds[Math.min(GUESTS.conds.length - 1, Math.floor(rand() * GUESTS.conds.length))].id : null;
+  // A robot shows two or three odd signs; a person one at most.
+  const signs = [false, false, false];
+  const at = Math.min(2, Math.floor(rand() * 3));
+  if (kind === 'spy') { signs.fill(true); if (rand() < 0.5) signs[at] = false; }
+  else if (rand() < GUESTS.spy.quirk) signs[at] = true;
+  return { kind, cond, signs };
+}
+// The customer in front is turned away. 'caught': it was an infiltrator, a proof is kept.
+// 'wrong': it was a person, and the word gets around (never under the level already reached).
+export function refuse(s, guest) {
+  if (guest?.kind === 'spy') { s.proofs += 1; s.rep += GUESTS.spy.gain; return 'caught'; }
+  s.rep = Math.max(repFor(repLevel(s)), s.rep - GUESTS.spy.wrong);
+  return 'wrong';
 }
 
 /* ---- The special of the day ------------------------------------------------ */

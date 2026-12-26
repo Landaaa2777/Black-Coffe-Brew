@@ -21,10 +21,13 @@
    The reputation (economy.js › repLevel) shows under the coins; the coffee machine of the
    bar (config.js › MACHINES) has its own card, opened from the shop.
    The cafés left behind (economy.js › rent) have a card too: what each pays, and who runs it.
+   Who orders (economy.js › rollGuest) rides on each ticket: a condition, a critic, an
+   infiltrator. V looks at the customer in front, N turns them away; with reputation the
+   customers leave unpaid when they wait too long (hooks.gone()).
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
-import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL } from './config.js';
-import { tale, SCENES, callFor, BETO_SAYS } from './story.js';
+import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS } from './config.js';
+import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
 import { restore, store, erase, secondsAway, exportText, importText } from './save.js';
@@ -32,7 +35,6 @@ import { restore, store, erase, secondsAway, exportText, importText } from './sa
 const { t } = window.I18N;    // languages (i18n/i18n.js)
 
 const TOWER_PAGE = 'tower.html';
-const RAIL = 3;             // tickets on the rail
 const SAVE_EVERY = 10;      // seconds
 const AWAY_AFTER = 5;       // a gap this long between two ticks is time away (a sleeping tab)
 const FEAT_SHOWN = 7;       // seconds an achievement stays on the screen
@@ -58,8 +60,8 @@ export function createCafe(root, hooks) {
   let state = saved?.state ?? E.newState();
   const earnedAway = saved ? E.away(state, secondsAway(saved.savedAt)) : 0;
 
-  let tickets = [];           // method indices, the first is the order in hand
-  let order = null;           // { i, t0, mistakes } while a paid order is being brewed
+  let tickets = [];           // { i: a method, g: who ordered (economy.js › rollGuest) }, the first is the order in hand
+  let order = null;           // { i, t0, mistakes, g } while a paid order is being brewed
   let waiting = false;        // an order was served: Enter starts the next
   let off = false;            // free play: no orders, no shop
   let restart = false;        // the café started over: begin its first order when the hands are free
@@ -77,10 +79,12 @@ export function createCafe(root, hooks) {
   }
   // Keep the rail full, with at least one ticket for the newest method.
   function fillRail() {
-    tickets = tickets.filter((i) => state.methods[i].unlocked);
-    if (tickets.length > RAIL + (special ? 1 : 0)) tickets.length = RAIL + (special ? 1 : 0);
-    while (tickets.length < RAIL) tickets.push(tickets.includes(newest()) ? anyUnlocked() : newest());
-    if (!tickets.includes(newest())) tickets[RAIL - 1] = newest();       // just unlocked: the rail was full
+    const rail = E.queueSize(state), has = (i) => tickets.some((x) => x.i === i);
+    const ticket = (i) => ({ i, g: E.rollGuest(state) });
+    tickets = tickets.filter((x) => state.methods[x.i].unlocked);
+    if (tickets.length > rail + (special ? 1 : 0)) tickets.length = rail + (special ? 1 : 0);
+    while (tickets.length < rail) tickets.push(ticket(has(newest()) ? anyUnlocked() : newest()));
+    if (!has(newest())) tickets[rail - 1] = ticket(newest());       // just unlocked: the rail was full
   }
   // Take the ticket at `at`: the one in hand goes back to the rail, unpaid.
   function take(at) {
@@ -89,7 +93,7 @@ export function createCafe(root, hooks) {
     // The special in hand goes back to its own button: it is not one of the rail.
     if (special) { tickets = tickets.slice(1); at -= 1; special = false; }
     tickets = [tickets[at], ...tickets.filter((_, n) => n !== at)];
-    if (hooks.next?.(METHODS[tickets[0]].id) === false) { tickets = before; special = was; }
+    if (hooks.next?.(METHODS[tickets[0].i].id) === false) { tickets = before; special = was; }
     draw();
   }
   // Take the special of the day: an extra ticket, in front of the rail.
@@ -97,9 +101,9 @@ export function createCafe(root, hooks) {
     const day = today();
     if (special || off || !E.dailyOpen(state, day)) return;
     const before = tickets;
-    tickets = [E.dailyMethod(state, day), ...tickets];
+    tickets = [{ i: E.dailyMethod(state, day), g: null }, ...tickets];
     special = true;
-    if (hooks.next?.(METHODS[tickets[0]].id) === false) { tickets = before; special = false; }
+    if (hooks.next?.(METHODS[tickets[0].i].id) === false) { tickets = before; special = false; }
     draw();
   }
   // A fresh café (a new one, or the save erased): new rail, and the brew in hand is dropped.
@@ -107,8 +111,31 @@ export function createCafe(root, hooks) {
     state = fresh;
     tickets = []; order = null; waiting = false; special = false;
     fillRail();
-    restart = hooks.next?.(METHODS[tickets[0]].id) === false;
+    restart = hooks.next?.(METHODS[tickets[0].i].id) === false;
     draw();
+  }
+  // The customer in front goes without the order: tired of waiting, or turned away. The next steps up.
+  function gone() {
+    order = null; waiting = false; special = false; looking = false;
+    tickets.shift();
+    fillRail();
+    hooks.gone?.();
+    restart = hooks.next?.(METHODS[tickets[0].i].id) === false;
+    draw();
+  }
+  // V: look at the customer in front. N, while looking: turn them away.
+  let looking = false;
+  const front = () => (special ? null : tickets[0]?.g ?? null);
+  function look(on = !looking) { looking = on && Boolean(front()) && E.spiesOn(state); draw(); }
+  function turnAway() {
+    const g = front();
+    if (!looking || !g) return null;
+    const what = E.refuse(state, g);
+    hooks.click?.();
+    gone();
+    say(what === 'caught' ? t('An infiltrator of {name}: Beto keeps the proof.', { name: E.rivalName(state) }) : t('That was a real customer. The word gets around: reputation lost.'));
+    store(state);
+    return what;
   }
   fillRail();
 
@@ -132,6 +159,8 @@ export function createCafe(root, hooks) {
     <button class="cafe__away cafe__phone" type="button" data-cafe-phone hidden></button>
     <button class="cafe__away cafe__sabotage" type="button" data-cafe-sabotage hidden></button>
     <p class="cafe__away cafe__feat" data-cafe-proof role="status" hidden></p>
+    <p class="cafe__away cafe__feat" data-cafe-look-hint hidden></p>
+    <div class="cafe__look" data-cafe-look role="status" hidden></div>
     <p class="cafe__away" data-cafe-away hidden></p>`;
   const shop = document.createElement('section');
   shop.className = 'cafe__shop';
@@ -187,6 +216,7 @@ export function createCafe(root, hooks) {
   const talk = createDialogue(hud, { t, click: () => hooks.click?.() });
   const phoneEl = box.querySelector('[data-cafe-phone]');
   const sabotageEl = box.querySelector('[data-cafe-sabotage]'), proofEl = box.querySelector('[data-cafe-proof]');
+  const lookEl = box.querySelector('[data-cafe-look]'), lookHint = box.querySelector('[data-cafe-look-hint]');
   const specialEl = box.querySelector('[data-cafe-special]');
   const rushEl = box.querySelector('[data-cafe-rush]');
   const featEl = box.querySelector('[data-cafe-feat]');
@@ -354,7 +384,7 @@ export function createCafe(root, hooks) {
   function sceneList() {
     const list = [{ id: 'opening', scene: SCENES.opening, title: t(SCENES.opening.title) }];
     for (let level = 0; level <= state.rival.level; level++) list.push({ id: E.callId(state, level), scene: callFor(level), title: t('A call from {name}', { name: E.rivalName(state, level) }) });
-    for (const [kind, scene] of Object.entries(BETO_SAYS)) list.push({ id: `beto:${kind}`, scene, title: t(scene.title) });
+    for (const [kind, scene] of Object.entries({ ...BETO_SAYS, ...GUEST_SAYS })) list.push({ id: `beto:${kind}`, scene, title: t(scene.title) });
     return list.filter((x) => E.sawScene(state, x.id));
   }
   // Play a scene over the kitchen. The mouse is freed, the order in hand does not count the
@@ -467,6 +497,30 @@ export function createCafe(root, hooks) {
     }).join('');
   }
 
+  /* ---- Who orders ------------------------------------------------------------------ */
+  const cond = (g) => GUESTS.conds.find((c) => c.id === g?.cond) ?? null;
+  // What a ticket says of who ordered: the critic shows, the condition shows, the infiltrator does not.
+  const tag = (g) => (g?.kind === 'critic' ? t('Critic') : cond(g) ? t(cond(g).name) : '');
+  // The three things to see in a customer: [as a person does it, as a robot does it].
+  const signs = () => [
+    [t('Blinks. Looks at the pastries.'), t('Has not blinked once.')],
+    [t('Asks for the usual, not too hot.'), t('Asks for exactly 36 millilitres.')],
+    [t('Looks for coins after hearing the price.'), t('Holds the exact coins before hearing the price.')],
+  ];
+  function lookText() {
+    const g = front();
+    if (!looking || !g) return '';
+    return `<b>${t('The customer in front')}</b><ul>${signs().map((pair, k) => `<li>${pair[g.signs[k] ? 1 : 0]}</li>`).join('')}</ul><span>${t('Two odd things: it is not a person.')} · ${t('N: turn away · V: close')}</span>`;
+  }
+  // Tired of waiting: the customer in hand leaves without paying.
+  function patience(now) {
+    const pars = E.patience(state);
+    if (!order || pars === null || talk.open()) return;
+    if ((now - order.t0) / 1000 <= pars * E.guestPar(state, order.i, order.g)) return;
+    gone();
+    say(t('The customer got tired of waiting and left without paying.'));
+  }
+
   /* ---- The cafés left behind ------------------------------------------------------ */
   const cafes = (n) => t(n === 1 ? '{n} café' : '{n} cafés', { n });
   const folk = (n) => t(n === 1 ? '{n} person' : '{n} people', { n });
@@ -558,8 +612,13 @@ export function createCafe(root, hooks) {
       : t('Market {n} % · {name}: {cafes} cafés', { n: share(), name: E.rivalName(state), cafes: E.format(Math.floor(E.rivalCafes(state))) });
     news();
     reputation();
-    put(railEl, tickets.map((i, at) =>
-      `<li><button type="button" class="cafe__ticket${at === 0 ? ' is-now' : ''}${at === 0 && special ? ' is-special' : ''}" data-ticket="${at}"${at === 0 ? ' aria-current="true"' : ''}><b>${t(METHODS[i].name)}</b><span>${E.format(E.orderPay(state, i) * times(at === 0 && special) * E.flamePay(state, i))}</span></button></li>`).join(''));
+    if (looking && (!front() || !E.spiesOn(state))) looking = false;
+    lookEl.hidden = !looking;
+    if (looking) put(lookEl, lookText());
+    lookHint.hidden = looking || !front() || !E.spiesOn(state);
+    lookHint.textContent = t('V: look at the customer in front');
+    put(railEl, tickets.map(({ i, g }, at) =>
+      `<li><button type="button" class="cafe__ticket${at === 0 ? ' is-now' : ''}${at === 0 && special ? ' is-special' : ''}${g?.kind === 'critic' ? ' is-critic' : ''}" data-ticket="${at}"${at === 0 ? ' aria-current="true"' : ''}${cond(g) ? ` title="${t(cond(g).text)}"` : ''}><b>${t(METHODS[i].name)}</b>${tag(g) ? `<em>${tag(g)}</em>` : ''}<span>${E.format(E.orderPay(state, i) * times(at === 0 && special) * E.flamePay(state, i) * (cond(g)?.pay ?? 1))}</span></button></li>`).join(''));
     // The special of the day, until it is in hand or served.
     const day = today(), open = E.dailyOpen(state, day) && !special;
     specialEl.hidden = !open;
@@ -799,7 +858,9 @@ export function createCafe(root, hooks) {
     if (e.code === 'KeyK' && E.canAnswer(state)) { e.preventDefault(); answer(); return; }
     if (e.code === 'KeyG' && shop.hidden) { e.preventDefault(); takeSpecial(); return; }
     if (e.code === 'KeyB') { e.preventDefault(); openShop(shop.hidden); }
-    else if (e.code === 'KeyT' && shop.hidden) { e.preventDefault(); take(tickets.findIndex((i) => i !== tickets[0])); }
+    else if (e.code === 'KeyT' && shop.hidden) { e.preventDefault(); take(tickets.findIndex((x) => x.i !== tickets[0].i)); }
+    else if (e.code === 'KeyV' && shop.hidden) { e.preventDefault(); look(); }
+    else if (e.code === 'KeyN' && shop.hidden && looking) { e.preventDefault(); turnAway(); }
     else if (e.code === 'Escape' && !shop.hidden) openShop(false);
     else if (e.code === 'Enter' && waiting && shop.hidden) { e.preventDefault(); hooks.next?.(); }
   });
@@ -824,8 +885,11 @@ export function createCafe(root, hooks) {
     }
     // The rival acts only while the café is played and nobody is talking. The tests start theirs by hand.
     if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !SCENES_OFF) sabotage(dt);
+    // Beto says once how to tell an infiltrator, as soon as they can come.
+    if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !SCENES_OFF && E.spiesOn(state) && !E.sawScene(state, 'beto:spy')) tell(GUEST_SAYS.spy, 'beto:spy');
+    if (dt <= AWAY_AFTER && !hud.hidden && !off) patience(now);
     feats();
-    if (restart && !hud.hidden && !off) restart = hooks.next?.(METHODS[tickets[0]].id) === false;
+    if (restart && !hud.hidden && !off) restart = hooks.next?.(METHODS[tickets[0].i].id) === false;
     sinceSave += dt;
     if (sinceSave >= SAVE_EVERY) { sinceSave = 0; store(state); }
     if (!hud.hidden) draw();
@@ -847,8 +911,8 @@ export function createCafe(root, hooks) {
       order = null;
       if (i < 0 || !state.methods[i].unlocked) { special = false; draw(); return; }
       // Another method than the ticket in hand: it is no longer the special.
-      if (tickets[0] !== i) { tickets[0] = i; special = false; }
-      order = { i, t0: performance.now(), mistakes: 0, special };
+      if (tickets[0].i !== i) { tickets[0] = { i, g: null }; special = false; }
+      order = { i, t0: performance.now(), mistakes: 0, special, g: special ? null : tickets[0].g };
       draw();
     },
     mistake() { if (order) order.mistakes += 1; },
@@ -860,7 +924,8 @@ export function createCafe(root, hooks) {
       if (!order) return null;
       const seconds = (performance.now() - order.t0) / 1000;
       const day = today(), wasRush = rush > 0;
-      const { pay, tip, full } = E.serve(state, order.i, seconds, order.mistakes, times(order.special));
+      const { pay, tip, full } = E.serve(state, order.i, seconds, order.mistakes, times(order.special), order.g);
+      const who = order.g?.kind;
       if (order.special) E.serveDaily(state, day);
       if (order.i === 0 && full && !order.mistakes && E.grant(state, 'perfect')) cheer('perfect');
       if (wasRush && E.grant(state, 'rush')) cheer('rush');
@@ -872,7 +937,10 @@ export function createCafe(root, hooks) {
       hooks.paid?.(pay + tip, pay > 0 ? tip / pay / E.maxTip(state) : 0);
       order = null;
       waiting = true;
+      looking = false;
       tickets.shift();
+      if (who === 'spy') say(t('You served an infiltrator of {name}: it left with what it came for.', { name: E.rivalName(state) }));
+      else if (who === 'critic') say(full ? t('The critic writes about a perfect cup: reputation +{n}', { n: GUESTS.critic.gain }) : t('The critic leaves without writing a word.'));
       fillRail();
       store(state);
       draw();
@@ -887,19 +955,23 @@ export function createCafe(root, hooks) {
       return true;
     },
     // How long the order in hand has waited, as a share of its par: 0 with none, 1 at par, 2 when the tip is gone.
-    mood: () => (order ? (performance.now() - order.t0) / 1000 / E.par(state, order.i) : 0),
+    mood: () => (order ? (performance.now() - order.t0) / 1000 / E.guestPar(state, order.i, order.g) : 0),
     rail: () => tickets.length,
     // There is a café to show: the game is on and it is not free play.
     open: () => !hud.hidden && !off,
     tech: () => state.tech,
     next(id) {
       const i = indexOf(id);
-      return i >= 0 && !state.methods[i].unlocked ? id : METHODS[tickets[0]].id;
+      return i >= 0 && !state.methods[i].unlocked ? id : METHODS[tickets[0].i].id;
     },
   };
   if (import.meta.env?.DEV) {
     root.cafeDebug = {
-      state: () => state, tickets: () => tickets.map((i) => METHODS[i].id),
+      state: () => state, tickets: () => tickets.map((x) => METHODS[x.i].id), guests: () => tickets.map((x) => x.g),
+      // Who is in front: put one there by hand, look, turn away, run the clock of the patience.
+      guest(g) { tickets[0].g = g; if (order) order.g = g; draw(); }, look, looking: () => looking, turnAway,
+      tired(seconds) { if (order) order.t0 -= seconds * 1000; patience(performance.now()); },
+      tellGuest: () => tell(GUEST_SAYS.spy, 'beto:spy'),
       give(coins) { state.coins += coins; draw(); },
       edit(fn) { fn(state, E); draw(); },          // change the state by hand (people, the rival)
       rate: () => E.income(state), save: () => store(state), erase,
@@ -907,7 +979,8 @@ export function createCafe(root, hooks) {
       rush(seconds = RUSH.lasts) { rush = seconds; if (seconds > 0) hooks.rush?.(true); draw(); return rush; },
       rushing: () => rush, special: () => special, takeSpecial, today, feats,
       serve: () => cafe.served()?.() ?? null,                    // the order in hand is served now
-      waited(seconds) { if (order) order.t0 -= seconds * 1000; },   // ...or has waited this much longer
+      waited(seconds) { if (order) order.t0 -= seconds * 1000; },
+      justTaken() { if (order) order.t0 = performance.now(); },   // ...or has waited this much longer
       mood: () => cafe.mood(),
       // The scenes: what is on the screen, play one by hand, the phone.
       talk, tell: (id) => tell(id === 'opening' ? SCENES.opening : callFor(Number(id)), null), ringing: () => ringing, pickUp,

@@ -195,6 +195,19 @@ export const SCENES = {
    how it is answered. After that he only warns, in one line by the coins (cafe.js).
    Only texts go in quotes inside BETO_SAYS. */
 const BETO = 'beto';
+// Beto on the infiltrators, once, when they can start to come (cafe.js).
+export const GUEST_SAYS = {
+  spy: {
+    who: BETO, title: 'Beto: not everybody in the queue is a person',
+    lines: [
+      [WORRIED, 'Listen. They are sending robots to queue here. They order, they watch, they go back and tell.'],
+      [CALM, 'You can tell them. They do not blink. They ask for the coffee in millilitres. They hold the exact coins before you say the price.'],
+      [CALM, 'Anybody can have one odd habit. Two odd things, and it is not a person: look with V, turn it away with N, and I keep the proof.'],
+      [WORRIED, 'Serve one, and the rival gets ahead. Turn away a real customer, and the street hears of it.'],
+    ],
+  },
+};
+
 export const BETO_SAYS = {
   reviews: {
     who: BETO, title: 'Beto: the fake reviews',

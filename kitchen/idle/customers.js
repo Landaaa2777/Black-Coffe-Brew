@@ -1,6 +1,6 @@
 /* ==========================================================================
    BLACK COFFEE BREW · THE CUSTOMERS
-   The people behind the tickets of the rail: three of them queue between the
+   The people behind the tickets of the rail: three to five of them queue between the
    island and the door. The first one waits for the order in hand, and it shows
    how long they have waited: calm, then tapping a foot, then cross. When the
    order is paid they leave by the door and the next one steps up.
@@ -16,7 +16,7 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const DYNAMIC_LAYER = 1;      // render.js: the layer of what moves
 // Where the queue stands, the first place first, and the door they come in and leave by.
-const QUEUE = [[1.1, 1.42], [1.62, 1.5], [1.36, 1.84]];
+const QUEUE = [[1.1, 1.42], [1.62, 1.5], [1.36, 1.84], [1.86, 1.86], [1.1, 2.0]];   // three at first, up to five with reputation
 const DOOR = [1.6, 2.1];
 const WALK = 1.3;             // m/s
 const MOOD = { tap: 1, cross: 2 };   // the wait, in pars of the order: when the foot starts, when the arms cross
@@ -151,10 +151,10 @@ export function createCustomers(k) {
   return {
     group,
     // wait: how long the order in hand has waited, in pars (cafe.js › mood). open: there are orders (not free play).
-    update(dt, wait, open) {
+    update(dt, wait, open, count = 3) {
       group.visible = open;
       if (!model || !open) return;
-      while (people.length < QUEUE.length) people.push(person());
+      while (people.length < Math.min(QUEUE.length, count)) people.push(person());
       people.forEach((p, at) => {
         const [x, z] = QUEUE[at];
         const there = walk(p, x, z, dt);

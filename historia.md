@@ -268,7 +268,7 @@ Reglas:
 4. Cada sabotaje resistido deja una **prueba** y da reputación. Deja la prueba y da reputación.
 5. Cada empresa tiene su sabotaje preferido, ligado a su trampa: MegaBrew corta suministros, Kolossal envía infiltrados, Tueste Negro compra inspectores, Bean Empire los usa todos.
 
-En código (2026-12-25) están cinco de los seis: falta el cliente infiltrado, que llega con los clientes más difíciles; mientras tanto el preferido de Kolossal son las reseñas falsas. Se responde con la tecla K donde hay que elegir (pagar a Beto, enseñar una prueba). Reglas exactas y números en [Sabotajes y logística](docs/features/sabotage/design.md).
+En código están los seis: el infiltrado llegó con los [clientes más difíciles](docs/features/guests/design.md) (2026-12-26). Se responde con la tecla K donde hay que elegir (pagar a Beto, enseñar una prueba). Reglas exactas y números en [Sabotajes y logística](docs/features/sabotage/design.md).
 
 ### El expediente **[por confirmar]**
 
@@ -277,7 +277,7 @@ Un tablero de corcho en la pared de la cocina. Ahí se clavan las pruebas de los
 - Releer la historia que se pasó sin leer en plena pelea (riesgo ya apuntado en el GDD).
 - Dar ventaja: cada cinco pruebas de una empresa rebajan su precio de compra o dan una ventaja de torre al entrar.
 
-### Clientes más difíciles **[diseñado]**
+### Clientes más difíciles **[en código]**
 
 Preparar sigue igual de sencillo. Lo que sube es la cola. Cambia la decisión D-018 del GDD, que dejaba a los clientes como imagen.
 
@@ -290,6 +290,8 @@ Con la reputación y el número de cafeterías aparecen:
 5. **El infiltrado.** Un robot del rival. Se le reconoce por señales fijas: no parpadea, pide en mililitros exactos, no le sale vaho en la cola de invierno, paga con el importe justo antes de saber el precio. Se le mira con una tecla antes de coger su ticket. Negarle el pedido da una prueba; servirle acelera al rival un rato; echar a un cliente de verdad cuesta reputación.
 
 El infiltrado es el punto donde la cocina se parece a la torre: empiezas a desconfiar de quién tienes delante.
+
+En código (2026-12-26), con reglas y números en [Clientes más difíciles](docs/features/guests/design.md). Se mira con V y se echa con N. Tres señales (parpadeo, cómo pide, cómo paga): dos raras, no es una persona. Lo que se aparta: no hay vaho de invierno; las señales salen en una tarjeta, no en el modelo 3D; las condiciones cambian margen y pago, no la receta. Nadie lo ha jugado: los números son de partida.
 
 ## La torre
 
@@ -395,7 +397,7 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 3. **Sabotajes y logística.** **Hecho (2026-12-25)**, sin el expediente (por confirmar) y sin el infiltrado (paso 6).
 4. **Reputación y las cinco cafeteras.** **Hecho (2026-12-26).** Falta el modelo 3D de cada máquina.
 5. **Las cafeterías que dejas siguen abiertas.** **Hecho (2026-12-26)**, con simulador. Los locales aún no tienen nombre ni barrio: llega con el mapa.
-6. **Clientes más difíciles e infiltrados.**
+6. **Clientes más difíciles e infiltrados.** **Hecho (2026-12-26).** Sin jugar por una persona.
 7. **El mapa del barrio** y lo que se elija de la lista de ideas.
 
 ## Decisiones por confirmar
@@ -404,7 +406,7 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 2. ¿La logística de Beto se conserva al abrir cafetería nueva?
 3. ¿Las cinco cafeteras sustituyen a la rama de máquinas del árbol de mejoras, o conviven?
 4. ¿Los nombres Don Anselmo y Beto se quedan?
-5. ¿El cliente que se cansa se va sin pagar, o solo se pierde la propina como ahora?
+5. ¿El cliente que se cansa se va sin pagar, o solo se pierde la propina como ahora? *Programado: se va sin pagar, desde la reputación 3.*
 6. ¿El modo sin fin se explica con el programa que sigue solo?
 7. ¿Cuáles de las siete ideas para elegir entran?
 

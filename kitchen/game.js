@@ -2027,6 +2027,8 @@ export function initKitchen(root) {
     click: () => sound.click(),
     // An order paid: the till rings, and the better the brew the more coins jump from it.
     paid: (coins, share) => { sound.till(); till?.pay(3 + Math.round(share * 9)); customers?.served(share); },
+    // The customer in front left without the order.
+    gone: () => customers?.served(0),
     spent: () => sound.coin(),
     // A rush hour starts, or an achievement is reached: the bell of the till.
     rush: (on) => { if (on) sound.till(); },
@@ -2204,7 +2206,7 @@ export function initKitchen(root) {
     lab.update(dt);
     stations.update(dt, cafe.stations());
     till?.update(dt);
-    customers?.update(dt, cafe.mood(), cafe.open());
+    customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail());
     upgrades?.update(dt, cafe.tech(), cafe.open());
     glassware.update(dt,pouring.state().into,pouring.ml);
     fire.update(dt,pouring.ml);

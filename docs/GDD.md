@@ -1,6 +1,6 @@
 # Black Coffee Brew: Café Tycoon — Documento de diseño
 
-**Versión:** 0.17 · **Actualizado:** 2026-12-26 · [Funciones](#índice-de-funciones) · [Decisiones](#decisiones) · [Historial](#historial-de-cambios) · [Arquitectura](ARCHITECTURE.md)
+**Versión:** 0.18 · **Actualizado:** 2026-12-26 · [Funciones](#índice-de-funciones) · [Decisiones](#decisiones) · [Historial](#historial-de-cambios) · [Arquitectura](ARCHITECTURE.md)
 
 ## Resumen
 Diriges una barra de café de especialidad desde su cocina 3D en primera persona. Los pedidos llegan como tickets; los preparas a mano con las herramientas reales de la encimera y cobras, con propina si lo haces rápido y sin errores. Con las monedas compras métodos nuevos, máquinas pro que reducen un método a un solo paso y estaciones que preparan solas, incluso cuando no estás. Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas de cero con estrellas que suben todos los ingresos y llegas a los métodos siguientes. Mientras tanto contratas personal y abres sucursales, y le ganas terreno a MegaBrew Corp., la cadena rival, que hace trampa con su café: las noticias de lo que esconde llegan a la cocina según creces. Con la mitad del mercado sus accionistas te la venden, pero su directiva no la entrega: para quedártela subes los diez pisos de su torre peleando a tazazos hasta su director general, Hugo Brandt. Detrás hay tres empresas más y el mismo hombre en todas ([historia](../historia.md)).
@@ -60,6 +60,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | Diálogos | in progress | MVP | Escenas en 2D sobre la cocina: un retrato, una línea escrita letra a letra y, a veces, una respuesta. La apertura (Don Anselmo vende la barra) y una llamada de Brandt por empresa, que suena tras la segunda noticia | [historia](../historia.md#los-diálogos) |
 | Sabotajes y logística | in progress | MVP | Desde su primera noticia el rival sabotea la cafetería mientras juegas (reseñas falsas, corte de suministro, apagón, inspector, guerra de precios); Beto avisa antes y lleva tres líneas de mejora: rutas, almacén y ojos | [diseño](features/sabotage/design.md) |
 | Reputación y cafeteras | in progress | MVP | La reputación sube con lo que se hace a mano y nunca se pierde; abre cinco cafeteras para la barra, con tres accesorios cada una, y los niveles de la logística | [diseño](features/reputation/design.md) |
+| Clientes más difíciles | in progress | MVP | Con la reputación la cola crece, los pedidos traen condición, el cliente se cansa y se va, llega un crítico y el rival manda infiltrados que hay que reconocer | [diseño](features/guests/design.md) |
 | Monetización | idea | después | Por diseñar ([D-002](#decisiones)) | — |
 
 ## Etapas
@@ -98,6 +99,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | D-023 | 2026-12-25 | El rival sabotea la cafetería: uno a la vez, solo mientras se juega, con aviso de Beto y siempre con una respuesta; nada se pierde para siempre. La logística de Beto son tres líneas de cinco niveles que se conservan al abrir cafetería nueva | sabotajes también en ausencia; inventario que gestionar; un diálogo que pausa en cada sabotaje | Paso 3 de [historia](../historia.md). Irse tiene que seguir estando bien (principio 4) y preparar tiene que seguir siendo sencillo. Sin simular: los números son de partida | Sabotajes y logística |
 | D-024 | 2026-12-26 | La reputación es la experiencia del juego: solo sube, sale de lo que se hace a mano y abre las cinco cafeteras y la logística. Las cafeteras dan margen para la propina, pago y un error perdonado; no cambian los pasos de la cocina | que las cafeteras acorten la receta en la cocina; desbloquear con monedas | Paso 4 de [historia](../historia.md). Tocar las recetas de quince métodos era otro trabajo y otro riesgo; así el efecto está en la economía, donde el simulador lo mide: la primera empresa pasa de 5 h 30 a 4 h 43 | Reputación y cafeteras |
 | D-025 | 2026-12-26 | La cafetería que dejas sigue abierta: paga de renta el 1 % de lo que ganaban sus estaciones y conserva a su gente; sin encargada paga la mitad | renta del 5 %; cerrar el local como hasta ahora | Paso 5 de [historia](../historia.md). Con 5 % el simulador compraba la primera empresa a las 3 h 36 en vez de 4 h 43; con 1 %, a las 4 h 15 | Nueva cafetería, Sabotajes y logística, La torre |
+| D-026 | 2026-12-26 | Los clientes dejan de ser solo imagen: se cansan y se van sin pagar, traen condiciones, y entre ellos hay críticos e infiltrados. Cambia D-018 | dejarlos como imagen; cambiar la receta según el cliente | Paso 6 de [historia](../historia.md): la dificultad sube en la cola, no en la preparación. Todo entra por reputación, para que el principio siga siendo el de antes | Clientes más difíciles, Vida de la cafetería |
 
 ## Preguntas abiertas
 - **Supuestos por confirmar:** cada `[ASSUMPTION]` de las notas de funciones; el orden de métodos en [Progresión](features/progression/design.md); 4 sesiones de 30 min al día como jugador objetivo.
@@ -147,3 +149,5 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 **0.16 (2026-12-26):** [reputación y cafeteras](features/reputation/design.md) (D-024): nivel de reputación bajo las monedas, cinco cafeteras con accesorios y logística que pide reputación. Guardado versión 7. El simulador compra cafeteras y rutas.
 
 **0.17 (2026-12-26):** las [cafeterías que dejas](features/new-cafe/design.md) siguen abiertas (D-025): renta, personal que se queda, encargada y un sexto sabotaje. Guardado versión 8.
+
+**0.18 (2026-12-26):** [clientes más difíciles](features/guests/design.md) (D-026, cambia D-018): cola de hasta cinco, condiciones, paciencia, crítico e infiltrado.
