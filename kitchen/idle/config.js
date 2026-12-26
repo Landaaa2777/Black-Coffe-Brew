@@ -85,7 +85,7 @@ export const PRESTIGE = {
 // The cafés left behind (a new café, prestige) stay open: each pays a rent, a share of what
 // its stations earned a second when it was left, and keeps its people.
 export const LOCAL = {
-  rent: 0.01,            // share of the café's station income a second, as it was left (0.05 bought the first company an hour sooner)
+  rent: 0.01,            // share of the café's station income a second, as it was left (0.05 bought the first company an hour sooner in the simulator)
   noLead: 0.5,           // share of its rent that a café with nobody in charge pays
   kept: 40,              // cafés listed one by one; older ones are counted together
 };

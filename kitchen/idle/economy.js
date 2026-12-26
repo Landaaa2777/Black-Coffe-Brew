@@ -186,7 +186,8 @@ export const par = (s, i) => (s.methods[i].rig ? ORDERS.rigSeconds : handSeconds
 // What a hand-brewed order of method i pays before the tip.
 export function orderPay(s, i) {
   const cycles = ORDERS.manualValue * M[i].value * speed(s.methods[i].n) * mult(s);
-  return Math.max(cycles, ORDERS.incomeFloor * income(s)) * tech(s, 'orders') * MACHINES[s.machine.model].pay;
+  // The stations of this café: the rent of the cafés left behind does not make an order worth more.
+  return Math.max(cycles, ORDERS.incomeFloor * stationIncome(s)) * tech(s, 'orders') * MACHINES[s.machine.model].pay;
 }
 // Share of the full tip: 1 at par or faster, 0 at twice par, less 10 % per mistake.
 // The full tip, as a share of the pay.

@@ -105,7 +105,7 @@ try {
   for (let i = 0; i < 160 && await stepCount() !== 5; i++) await wait(250);
   await wait(500);
   const again = await cafe((c) => ({ stars: c.state().stars, coins: c.state().coins }));
-  check('a new café opened in mid-brew drops that order and starts a new one', busy && again.stars === 20 && again.coins === 0 && await stepCount() === 5 && (await kitchen((d) => d.state())).step === 0, `busy ${busy}, ${again.stars} stars, ${again.coins} coins`);
+  check('a new café opened in mid-brew drops that order and starts a new one', busy && again.stars === 20 && again.coins < 1e-3 * (await cafe((c) => c.state().lifetime)) && await stepCount() === 5 && (await kitchen((d) => d.state())).step === 0, `busy ${busy}, ${again.stars} stars, ${again.coins} coins`);
 } catch (err) { check('the test ran to the end', false, String(err.message)); }
 
 console.log(JSON.stringify({ log, end: { ok, passed }, errors }, null, 1));

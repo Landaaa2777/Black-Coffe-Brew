@@ -793,6 +793,7 @@ test('the cafés left behind stay open: a rent, their people, somebody in charge
   assert.deepEqual(next.locals, [{ rent: LOCAL.rent * was, staff: 4, lead: true }]);
   near(E.income(next), LOCAL.rent * was, 'the rent comes in from the first second');
   assert.equal(E.stationIncome(next), 0);
+  near(E.orderPay(next, 0), E.orderPay(Object.assign(E.newState(), { stars: next.stars }), 0), 'the rent does not make an order worth more');
   assert.equal(E.people(next), 4, 'they still work for the chain');
   const before = next.coins;
   E.tick(next, 10);

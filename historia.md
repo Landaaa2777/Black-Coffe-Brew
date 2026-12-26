@@ -258,7 +258,7 @@ Empiezan con la primera noticia de cada empresa (10 % del mercado) y son más fr
 | **Reseñas falsas** | Las propinas caen a cero un rato | Servir tres pedidos con propina completa las tapa |
 | **Corte de suministro** | Las estaciones de un método se paran | Beto busca otra ruta: pagar, o esperar según el nivel de Almacén |
 | **Apagón** | Se apaga la máquina y las estaciones eléctricas | Preparar a fuego: moka, café de vaquero, turco, percoladora, cuccumella. Pagan el doble mientras dure |
-| **Cliente infiltrado** | Un robot con ropa de calle pide café para copiar la receta | Reconocerlo y negarle el pedido ([más abajo](#clientes-más-difíciles-diseñado)) |
+| **Cliente infiltrado** | Un robot con ropa de calle pide café para copiar la receta | Reconocerlo y negarle el pedido ([más abajo](#clientes-más-difíciles-en-código)) |
 | **Inspector comprado** | Una multa | Enseñar una prueba guardada la anula |
 | **Guerra de precios** | El rival abre cafeterías más rápido un rato | Abrir una sucursal o servir el especial del día lo corta |
 
@@ -414,17 +414,11 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 
 ## Lo que falta
 
-De la lista anterior, esto ya tiene respuesta en esta versión, pero sigue sin estar en código:
+Los siete pasos del [orden propuesto](#orden-propuesto) están en código (2026-12-26). Queda:
 
-- Brandt no hablaba en la torre: ahora habla por teléfono (en código) y por megafonía (pendiente).
-- Los clientes de la cola no decían nada: ahora están los habituales.
-- El rival no te quitaba nada: ahora están los sabotajes.
-- El modo sin fin no tenía texto: hay una propuesta.
-
-Sigue pendiente:
-
-- Los disfraces (bigote, sombrero) están en el texto, no en el modelo del director general.
-- Ningún número nuevo de este documento ha pasado por el simulador.
+- **Probarlo una persona.** Los números de sabotajes, clientes y reputación son de partida; solo la renta y las cafeteras pasaron por el simulador, con un jugador que no falla.
+- **Por decidir:** las [decisiones por confirmar](#decisiones-por-confirmar), los habituales, el expediente y las ideas para elegir.
+- **Diseñado y sin programar:** Don Anselmo como cliente, los hitos de cuota con un habitual, el resto de la ambientación de la torre, el modelo 3D de cada cafetera y los disfraces del director general.
 - Nadie ha jugado la torre ni leído la historia jugando (riesgos ya apuntados en el GDD).
 
 ## La idea original
@@ -436,12 +430,12 @@ Sigue pendiente:
 Resumen de lo que pidió el dueño y dónde quedó en este documento:
 
 - Un motivo más grande para enfrentar al jefe → [Por qué importa ganar](#por-qué-importa-ganar-diseñado).
-- Mantener al personal y que las cafeterías sigan dando dinero → [Las cafeterías que dejas siguen abiertas](#las-cafeterías-que-dejas-siguen-abiertas-diseñado).
-- Jugabilidad sencilla, con clientes cada vez más difíciles → [Clientes más difíciles](#clientes-más-difíciles-diseñado).
-- Cinco cafeteras que se desbloquean con experiencia → [Las cinco cafeteras](#las-cinco-cafeteras-diseñado) y [Reputación](#reputación-diseñado).
-- El de logística, con mejoras, como los ojos que todo lo ven → [Beto](#beto-logística-diseñado) y [Logística](#logística-lo-que-hace-beto-diseñado).
+- Mantener al personal y que las cafeterías sigan dando dinero → [Las cafeterías que dejas siguen abiertas](#las-cafeterías-que-dejas-siguen-abiertas-en-código).
+- Jugabilidad sencilla, con clientes cada vez más difíciles → [Clientes más difíciles](#clientes-más-difíciles-en-código).
+- Cinco cafeteras que se desbloquean con experiencia → [Las cinco cafeteras](#las-cinco-cafeteras-en-código) y [Reputación](#reputación-en-código).
+- El de logística, con mejoras, como los ojos que todo lo ven → [Beto](#beto-logística-en-código-en-la-torre-diseñado-en-la-cocina) y [Logística](#logística-lo-que-hace-beto-en-código).
 - Diálogos 2D, empezando por el dueño anterior que vende → [Los diálogos](#los-diálogos-en-código).
 - El de logística aparece en el piso 8 y sube contigo → [Beto en el piso 8](#beto-en-el-piso-8-en-código).
-- Sabotajes del rival → [Sabotajes](#sabotajes-diseñado).
-- Una torre abandonada, de ultratumba → [Un edificio donde ya no trabaja nadie](#un-edificio-donde-ya-no-trabaja-nadie-diseñado).
-- El rival funciona con robots y los humanos son los mini jefes → [Los robots](#los-robots-diseñado) y [Los enemigos](#los-enemigos-diseñado).
+- Sabotajes del rival → [Sabotajes](#sabotajes-en-código).
+- Una torre abandonada, de ultratumba → [Un edificio donde ya no trabaja nadie](#un-edificio-donde-ya-no-trabaja-nadie-en-código-en-parte).
+- El rival funciona con robots y los humanos son los mini jefes → [Los robots](#los-robots-en-código) y [Los enemigos](#los-enemigos-en-código).

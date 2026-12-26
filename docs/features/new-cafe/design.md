@@ -25,7 +25,7 @@ En `PRESTIGE` y `LOCAL`, `kitchen/idle/config.js`.
 | `starScale` | 5 × 10^7 | monedas | La primera cafetería nueva, tras 1 h de juego |
 | `bonusPerStar` | 0.1 | parte de los ingresos por estrella | |
 | `minStars` | 5 | estrellas | Que la primera vez se note: +50 % |
-| `LOCAL.rent` | 0.01 | parte de los ingresos de las estaciones | Simulador: primera empresa a las 4 h 15 (sin renta, 4 h 43) |
+| `LOCAL.rent` | 0.01 | parte de los ingresos de las estaciones | Simulador: primera empresa a las 4 h 00 (sin renta, 4 h 43) |
 | `LOCAL.noLead` | 0.5 | parte de la renta | |
 | `LOCAL.kept` | 40 | locales en la lista | |
 | `SABOTAGE.locals.lasts` | 240 | s | |
@@ -37,11 +37,12 @@ El jugador simulado espera a doblar sus estrellas; el juego no lo exige.
 - "Start over" borra también las estrellas; lo avisa antes.
 
 - Abrir sin nadie contratado: el local queda sin encargada.
+- La renta no cuenta para lo que paga un pedido a mano: ese pago mira solo las estaciones de la cafetería actual.
 - Abrir durante un apagón o un corte: la renta se calcula como si no lo hubiera.
 - Un guardado anterior (versión 7) no tiene locales: los que dejó ya estaban cerrados.
 
 ## Preguntas abiertas
-- [ASSUMPTION] La historia proponía 5 % de renta. Con 5 % el simulador compraba la primera empresa a las 3 h 36 (más de una hora antes) y al tercer día iba por la cafetería 26 en vez de la 10; con 1 % va por la 14. Sigue siendo un jugador que no falla: falta probar con una persona.
+- [ASSUMPTION] La historia proponía 5 % de renta. Con 5 % el simulador compraba la primera empresa a las 3 h 36 (más de una hora antes) y al tercer día iba por la cafetería 26 en vez de la 10; con 1 % va por la 13. Sigue siendo un jugador que no falla: falta probar con una persona.
 - La encargada no se elige ni tiene cara: es una de las contratadas. Su nombre y el del local salen del [mapa](../city/design.md).
 - El sabotaje de los locales para la renta de todos a la vez, no la de uno.
 - El final se dispara: desde la cafetería 10 más o menos, las estrellas se doblan con cada una. Ver los riesgos del [GDD](../../GDD.md#preguntas-abiertas).
