@@ -524,7 +524,7 @@ export function initKitchen(root) {
     extinguisher=k.fx.extinguisher=createSuppression(k,fire);
     buildColliders();
     // After the colliders: nobody bumps into the customers or into what the upgrades add.
-    customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:()=>applyLook()});
+    customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:()=>applyLook(),thud:()=>sound.hit('wood',1)});
     // The rest of the café comes in while the game is already on: what it blocks, and the ways round it.
     k.loadLater().then(()=>{moreColliders();customers?.reroute();});upgrades=createUpgrades(k);
     placePlayer();

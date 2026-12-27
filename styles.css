@@ -657,6 +657,12 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 /* A film (kitchen/idle/world.js): the camera is not the player's; only the picture, two bars and what is said. */
 .kitchen.is-film > :not(canvas, .film) { visibility: hidden; }
 .kitchen.is-film .talk { visibility: visible; }
+.ending { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: #000; color: #f3ead9; text-align: center; }
+.ending[hidden] { display: none; }
+.ending__card { display: grid; gap: var(--space-md); max-width: 34rem; padding: var(--space-lg); justify-items: center; }
+.ending__card h2 { margin: 0; font-size: clamp(2rem, 6vw, 3.5rem); letter-spacing: 0.08em; }
+.ending__card button { color: #f3ead9; border: 1px solid color-mix(in oklab, #f3ead9 55%, transparent); padding: var(--space-xs) var(--space-md); border-radius: 4px; }
+.ending__card p { margin: 0; color: color-mix(in oklab, #f3ead9 70%, transparent); }
 .film { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-rows: 9vh 1fr 9vh; pointer-events: none; }
 .film__bar--low { grid-row: 3; }
 .film__bar { background: #000; display: flex; align-items: center; justify-content: flex-end; padding-inline: var(--space-md); color: color-mix(in oklab, var(--crema) 55%, transparent); font-size: var(--step--1, 0.8rem); }

@@ -73,6 +73,14 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 42. Don Anselmo vuelve como habitual cuando el salón está despejado del todo.
 43. En una partida anterior a esto, todos están donde estaban, sin película.
 
+### La cita en la torre y el contrato
+44. Con 8 cafeterías (contando la que se juega) la torre cita al jugador: una película por el vestíbulo, donde no hay nadie y una pantalla dice que lo esperan, hasta la sala de reuniones del piso 40. Hugo Brandt aparece en una pantalla: no se mueve.
+45. La escena termina en una elección: firmar o rechazar. Salir sin responder cuenta como rechazar.
+46. Rechazar: Brandt amenaza y el jugador vuelve a su cafetería. Nada cambia en los números.
+47. Firmar no se puede deshacer. Todo ingreso se duplica (`PACT.income`). Cada 3 pedidos servidos (`PACT.every`) el contrato se lleva algo: primero Tomás (máquinas atienden las mesas y la bici ya no está), después Rosa y Beto, después Don Lucho y Doña Carmen; el mar se oscurece en cada paso.
+48. Después del tercer paso, a los 3 pedidos, citan otra vez al jugador: la sala con la pantalla apagada, un golpe, todo negro. No se ve nada más. Sigue una película de la cafetería llena, con alguien detrás de la barra que se parece al jugador.
+49. Tras ella queda una tarjeta de fin con un solo botón: empezar otra vez desde el primer día, que borra la partida. Si se recarga la página, vuelve la tarjeta.
+
 ## Fuera de alcance
 
 - Que el mar sucio quite clientes o reputación: por ahora solo se ve.

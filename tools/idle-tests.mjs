@@ -950,5 +950,21 @@ test('the city: where each café stands, who runs it, how much of it is yours', 
   assert.equal(E.cityHeld(s), 8);
 });
 
+test('the contract: signed in the tower, every income doubles; refused, nothing changes', () => {
+  const s = E.newState();
+  s.methods[0] = { unlocked: true, rig: true, n: 3 };
+  s.locals.push({ rent: 5, staff: 1, lead: true });
+  const before = E.income(s);
+  E.seeScene(s, 'summons', 2);
+  assert.equal(E.pact(s), false);
+  near(E.income(s), before, 'refused');
+  const t = E.newState();
+  t.methods[0] = { unlocked: true, rig: true, n: 3 };
+  t.locals.push({ rent: 5, staff: 1, lead: true });
+  E.seeScene(t, 'summons', 1);
+  assert.equal(E.pact(t), true);
+  near(E.income(t), before * 2, 'signed');
+});
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

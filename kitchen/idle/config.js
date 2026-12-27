@@ -286,6 +286,12 @@ export const TECH = [
   { id: 'safe', name: 'Bigger safe', needs: 'night', price: 4e6, gives: ['hours', 2] },
 ];
 
+// The summons to the tower: with this many cafés (counting the one in play) the rival offers a contract.
+export const SUMMONS = { at: 8 };
+// The contract, signed: what every income is multiplied by, and the orders served between one
+// thing it takes away and the next.
+export const PACT = { income: 2, every: 3 };
+
 // One row per method, derived from TIER (a function so the simulator can try other values).
 export function methodsFrom(t) {
   return METHOD_ORDER.map(([id, name, steps, runs], i) => {

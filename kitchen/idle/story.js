@@ -163,6 +163,50 @@ export const SCENES = {
       [CALM, 'Give me the bar. I have not pulled a real shot in a long time.'],
     ],
   },
+  // Eight cafés: the tower sends for the player. Nobody in the lobby; a screen in the meeting room.
+  summons: {
+    who: BRANDT, title: 'The meeting room, floor 40',
+    lines: [
+      [NOTE, 'The screen comes on. A man in a grey suit, sitting very straight. He does not blink.'],
+      [CALM, 'Good evening. Thank you for coming. Thank you for coming.'],
+      [CALM, 'Eight cafés. Nobody in this city has done that since we arrived. We have measured it.'],
+      [CALM, 'I propose an alliance. Your name stays on the door. We supply the coffee, the machines and the hours.'],
+      [CALM, 'Your income doubles from the first day. It is a good contract. It is the only one we offer.'],
+      [NOTE, 'A sheet of paper slides out of a slot in the table. There is a pen beside it.'],
+    ],
+    replies: ['Sign. It cannot be undone', 'Refuse'], quiet: 2,
+    after: [
+      [[CALM, 'Correct. A contract with us is not broken. You will see that it does not need to be.'], [NOTE, 'The screen goes dark before you have put the pen down.']],
+      [[CALM, 'I see.'],
+        [CALM, 'The closed cafés you drove past. The ones with paper on the windows. Each of their owners sat in that chair.'],
+        [CALM, 'I know your suppliers. I know your landlord. I know who inspects the kitchens of this city. Good evening.'],
+        [NOTE, 'The lift is already open when you turn round.']],
+    ],
+  },
+  // The contract, signed: what it takes away, one thing at a time (cafe.js › pactStep).
+  pact: [
+    { title: 'A crate at the door', lines: [
+      [NOTE, 'The money has doubled, as promised. This morning a crate came with it.'],
+      [NOTE, 'Inside, a machine that carries cups. It does not greet anybody. It does not drop anything.'],
+      [NOTE, 'Tomás reads the letter twice. He hangs up the apron, takes his bicycle and does not look back.'],
+    ] },
+    { title: 'Two more crates', lines: [
+      [NOTE, 'One machine for the bar. Rosa watches it pull a shot, counts two pumps of something, and leaves her keys on the counter.'],
+      [NOTE, 'One machine for the storeroom. The man in the cap is gone before it is unpacked. The sacks are in perfect order.'],
+    ] },
+    { title: 'An empty stool', lines: [
+      [NOTE, 'Don Lucho has not come in for a week. Doña Carmen crossed the street yesterday so as not to pass the door.'],
+      [NOTE, 'The café is full all the same. They queue before it opens. Their hands shake until the first cup.'],
+      [NOTE, 'From the window, the water is darker than it has ever been.'],
+    ] },
+  ],
+  replaced: {
+    title: 'Every screen in the café',
+    lines: [
+      [NOTE, 'Every screen in the café shows the same line: "Mr. Brandt will see you at the tower. Now."'],
+      [NOTE, 'The car is already outside. Nobody is driving it.'],
+    ],
+  },
   // The shutters of the room are opened for the first time (idle/world.js › the window).
   window: {
     who: BETO,

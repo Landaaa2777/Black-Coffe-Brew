@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, PACT } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -74,7 +74,9 @@ export const companies = (s) => s.rival.level + (s.rival.bought ? 1 : 0);
 export const rivalMult = (s) => RIVAL.bonus ** companies(s);
 export const featMult = (s) => 1 + s.feats.length * FEAT.bonus;
 // Everything that multiplies every income: stars, people, branches, companies bought and achievements.
-export const mult = (s) => starMult(s) * staffMult(s) * branchMult(s) * rivalMult(s) * featMult(s);
+// The contract with the rival, signed in its tower (story.js › summons): it cannot be undone.
+export const pact = (s) => s.scenes.summons === 1;
+export const mult = (s) => starMult(s) * staffMult(s) * branchMult(s) * rivalMult(s) * featMult(s) * (pact(s) ? PACT.income : 1);
 // Each milestone reached halves the method's cycle time.
 export const speed = (n) => 2 ** MILESTONES.filter((x) => n >= x).length;
 export const nextMilestone = (n) => MILESTONES.find((x) => x > n) ?? null;
@@ -364,7 +366,7 @@ function plainStations(s) {
 // What one of them pays a second: less with nobody in charge, more with Beto's routes.
 export const localRent = (s, x) => x.rent * (x.lead ? 1 : LOCAL.noLead) * routesMult(s);
 // The rent of them all. Trouble at the cafés (a sabotage) stops it.
-export const rent = (s) => (active(s, 'locals') ? 0 : s.locals.reduce((sum, x) => sum + localRent(s, x), 0));
+export const rent = (s) => (active(s, 'locals') ? 0 : s.locals.reduce((sum, x) => sum + localRent(s, x), 0) * (pact(s) ? PACT.income : 1));
 // Everybody who works for the chain: those hired here and those who stayed in the cafés left.
 export const people = (s) => s.staff + s.locals.reduce((n, x) => n + x.staff, 0);
 // One of the people hired here goes to take charge of a café that has nobody.

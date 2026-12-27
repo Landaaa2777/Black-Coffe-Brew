@@ -183,6 +183,8 @@ export function createCustomers(k) {
   const crew = [];              // everybody who waits the tables
   let barista = null;           // behind the bar of the room, once somebody is hired for it
   let hired = -1;
+  let wasMachines = 0;
+  let machines = 0;             // the contract: 1, robots wait the tables; 2, a robot at the bar too
   let home = false;             // the first waiter is back with the café (idle/world.js › back)
   let hushed = false;           // a film wants the room empty for a moment
   const jobs = [];            // what the waiter has to do, in order
@@ -274,11 +276,17 @@ export function createCustomers(k) {
   // The people hired show: a barista at the bar of the room, then a second and a third waiter.
   function staff(n) {
     // Done again only when the number hired changes, or the first waiter comes or goes.
-    const key = home ? n : -2 - n;
+    const key = `${home ? 1 : 0}:${machines}:${n}`;
     if (!model || key === hired) return;
+    // Other people altogether: everybody goes, and who is wanted now comes.
+    if (machines !== wasMachines) {
+      wasMachines = machines;
+      while (crew.length) { const w = crew.pop(); if (w.job) jobs.unshift(w.job); group.remove(w.holder, w.tray); }
+      if (barista) { group.remove(barista.holder); barista = null; }
+    }
     hired = key;
     const want = home ? 1 + (n >= 4 ? 1 : 0) + (n >= 9 ? 1 : 0) : 0;
-    while (crew.length < want) serve(LOOKS[crew.length === 0 ? 'waiter' : crew.length === 1 ? 'waiter2' : 'waiter3'], crew.length);
+    while (crew.length < want) serve(LOOKS[machines ? 'robot' : crew.length === 0 ? 'waiter' : crew.length === 1 ? 'waiter2' : 'waiter3'], crew.length);
     while (crew.length > want) { const w = crew.pop(); if (w.job) jobs.unshift(w.job); group.remove(w.holder, w.tray); }
     waiter = crew[0] ?? null;
     if (n >= 2 && !barista) {
@@ -286,7 +294,7 @@ export function createCustomers(k) {
       if (stools.length) {
         const x = stools.reduce((a, s) => a + s.x, 0) / stools.length, z = stools.reduce((a, s) => a + s.z, 0) / stools.length;
         const s0 = stools[0];
-        barista = makePerson(model, LOOKS.barista);
+        barista = makePerson(model, machines > 1 ? LOOKS.robot : LOOKS.barista);
         barista.x = x; barista.z = z + s0.fz * 1.25; barista.x += s0.fx * 1.25;
         barista.yaw = Math.atan2(-s0.fx, -s0.fz);
         group.add(barista.holder);
@@ -453,7 +461,7 @@ export function createCustomers(k) {
     },
     hush(on) { hushed = on; },
     // The first waiter is back, or not yet: with nobody, orders are heard from the kitchen.
-    back(on) { home = Boolean(on); },
+    back(on, robots = 0) { home = Boolean(on); machines = robots; },
     // More of the café came in (render.js › loadLater): the ways through it are found again.
     reroute() { if (model) routes = createRoutes(k.scene); },
     // Seats inside these boxes are not to be sat on (something lies over them: idle/world.js).
@@ -476,7 +484,7 @@ export function createCustomers(k) {
     list: () => queue.map((p) => ({ x: p.x, z: p.z, look: p.look, state: p.state, seat: p.seat?.name })),
     others: () => others.map((p) => ({ x: p.x, z: p.z, state: p.state, seat: p.seat?.name, cup: Boolean(p.cup) })),
     leaving: () => others.filter((p) => p.state === 'up' || p.state === 'out').length,
-    seats: () => seats.map((s) => ({ name: s.name, x: s.x, z: s.z, taken: Boolean(s.by) })),
+    seats: () => seats.map((s) => ({ name: s.name, x: s.x, z: s.z, fx: s.fx, fz: s.fz, bar: Boolean(s.bar), taken: Boolean(s.by) })),
     waiter: () => waiter && { x: waiter.x, z: waiter.z, state: waiter.state, jobs: jobs.length },
     routes: () => routes,
     loaded: () => Boolean(model),

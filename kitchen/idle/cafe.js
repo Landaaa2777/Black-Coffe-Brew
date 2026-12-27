@@ -28,7 +28,7 @@
    customers leave unpaid when they wait too long (hooks.gone()).
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
-import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY } from './config.js';
+import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY, SUMMONS, PACT } from './config.js';
 import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS, BETO_HELLO, GOSSIP, REGULARS } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
@@ -417,8 +417,39 @@ export function createCafe(root, hooks) {
     if (!hooks.film) { tell(scene, id); return; }
     filming = true;
     shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; chain.hidden = true;
-    Promise.resolve(hooks.film(name, () => new Promise((done) => { if (!tell(scene, id, done)) done(); }))).finally(() => { filming = false; hooks.lock?.(); });
+    Promise.resolve(hooks.film(name, () => new Promise((done) => { if (!tell(scene, id, done)) done(); }))).finally(() => { filming = false; if (E.sawScene(state, 'pact:end')) theEnd(); else hooks.lock?.(); });
   }
+  // The contract, signed: every few orders served it takes something else away, and then the player.
+  let pactOrders = 0;
+  const pactStage = () => (E.pact(state) ? [1, 2, 3].filter((n) => E.sawScene(state, `pact:${n}`)).length : 0);
+  function pactStep() {
+    if (E.sawScene(state, 'pact:end')) { theEnd(); return; }
+    if (pactOrders < PACT.every) return;
+    const n = pactStage();
+    pactOrders = 0;
+    if (n < SCENES.pact.length) tell(SCENES.pact[n], `pact:${n + 1}`);
+    else film('replaced', SCENES.replaced, 'pact:end');
+  }
+  // The last card: the café goes on without the player. All that is left is to start again.
+  const endEl = document.createElement('div');
+  endEl.className = 'ending';
+  endEl.hidden = true;
+  root.append(endEl);
+  function theEnd() {
+    if (!endEl.hidden) return;
+    endEl.innerHTML = `<div class="ending__card"><h2>${t('The end')}</h2><p>${t('You signed. The café is still open. It does not need you.')}</p><button class="kitchen__text-btn" type="button" data-cafe-again>${t('Start again from the first day')}</button></div>`;
+    endEl.hidden = false;
+    document.exitPointerLock?.();
+    endEl.querySelector('button').focus();
+  }
+  endEl.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-cafe-again]')) return;
+    endEl.hidden = true;
+    pactOrders = 0;
+    erase();
+    startOver(E.newState());
+    hooks.lock?.();
+  });
   // The player walks up to somebody and talks (game.js › use).
   function talkTo(who) {
     if (talk.open() || filming) return false;
@@ -975,6 +1006,9 @@ export function createCafe(root, hooks) {
       else if (!E.sawScene(state, 'beto:back') && state.served >= BACK.beto[0] && tidied().length >= BACK.beto[1]) film('beto', SCENES.betoBack, 'beto:back');
       else if (!E.sawScene(state, 'rosa:back') && state.staff >= 2) film('rosa', SCENES.rosa, 'rosa:back');
       else if (!E.sawScene(state, 'envoy') && state.locals.length + 1 >= ENVOY_AT) film('envoy', SCENES.envoy, 'envoy');
+      // Eight cafés: the tower sends for the player, and offers its contract.
+      else if (!E.sawScene(state, 'summons') && state.locals.length + 1 >= SUMMONS.at) film('summons', SCENES.summons, 'summons');
+      else if (E.pact(state)) pactStep();
       else phone(dt);
     }
     // The rival acts only while the café is played and nobody is talking. The tests start theirs by hand.
@@ -1019,6 +1053,7 @@ export function createCafe(root, hooks) {
       const seconds = (performance.now() - order.t0) / 1000;
       const day = today(), wasRush = rush > 0;
       const { pay, tip, full } = E.serve(state, order.i, seconds, order.mistakes, times(order.special), order.g);
+      pactOrders += 1;
       const who = order.g?.kind;
       if (order.special) E.serveDaily(state, day);
       if (order.i === 0 && full && !order.mistakes && E.grant(state, 'perfect')) cheer('perfect');
@@ -1055,8 +1090,9 @@ export function createCafe(root, hooks) {
     staff: () => state.staff,
     // `sea`: how much of the market is the rival's, which is how far its plant stains the water.
     world: () => (settled(), { tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip,
-      sea: state.rival.bought ? 0 : 1 - E.marketShare(state), window: E.sawScene(state, 'window'), regulars: E.sawScene(state, 'opening'),
-      back: { tomas: E.sawScene(state, 'tomas:back'), beto: E.sawScene(state, 'beto:back') } }),
+      sea: E.pact(state) ? Math.min(1, 0.7 + pactStage() * 0.1) : state.rival.bought ? 0 : 1 - E.marketShare(state), window: E.sawScene(state, 'window'),
+      regulars: E.sawScene(state, 'opening') && pactStage() < 3, robots: Math.min(2, pactStage()),
+      back: { tomas: E.sawScene(state, 'tomas:back'), beto: E.sawScene(state, 'beto:back') && pactStage() < 2 } }),
     talkTo, tidy, openWindow,
     // There is a café to show: the game is on and it is not free play.
     open: () => !hud.hidden && !off,
@@ -1074,6 +1110,7 @@ export function createCafe(root, hooks) {
       tired(seconds) { if (order) order.t0 -= seconds * 1000; patience(performance.now()); },
       tellGuest: () => tell(GUEST_SAYS.spy, 'beto:spy'),
       give(coins) { state.coins += coins; draw(); },
+      pactOrders(n) { pactOrders = n; }, ended: () => !endEl.hidden,
       edit(fn) { fn(state, E); draw(); },          // change the state by hand (people, the rival)
       rate: () => E.income(state), save: () => store(state), erase,
       tech(id) { const ok = E.buyTech(state, id); draw(); return ok; },

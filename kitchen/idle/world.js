@@ -25,7 +25,7 @@ const DIM = 0.2;              // the room's light with all the mess still there 
 const ease = (u) => u * u * (3 - 2 * u);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export function createWorld(k, { t, customers, root, restore }) {
+export function createWorld(k, { t, customers, root, restore, thud }) {
   const scene = k.scene, camera = k.camera;
   const group = new THREE.Group();
   group.name = 'Cafe_Cast';
@@ -99,10 +99,11 @@ export function createWorld(k, { t, customers, root, restore }) {
     group.add(bike);
   }
   const back = { beto: false, tomas: false };
-  function runBack(who) {
+  function runBack(who, robots = 0) {
     for (const id of ['beto', 'tomas']) back[id] = Boolean(who[id]);
-    customers.back?.(back.tomas);
-    bike.visible = back.tomas || arriving === 'tomas';
+    // The contract sends machines in the place of the people (cafe.js › pact).
+    customers.back?.(back.tomas || robots > 0, robots);
+    bike.visible = (back.tomas && !robots) || arriving === 'tomas';
     if (film) return;
     if (back.beto && !people.has('beto')) cast('beto', LOOKS.beto, betoAt.x, betoAt.z, betoYaw).talks = true;
     else if (!back.beto && people.has('beto')) drop('beto');
@@ -225,7 +226,154 @@ export function createWorld(k, { t, customers, root, restore }) {
     end();
   }
 
+  /* ---- The tower, from the inside ---------------------------------------- */
+  // Two rooms far below the café, where nothing else is: the lobby, with nobody in it, and the
+  // meeting room with its screen. Built the first time a film goes there; flat colours, no lights.
+  const TOWER_Y = -300;
+  let tower = null;
+  function buildTower() {
+    if (tower) return tower;
+    const set = new THREE.Group();
+    set.name = 'Tower_Inside';
+    set.position.y = TOWER_Y;
+    const flat = (color, more = {}) => new THREE.MeshBasicMaterial({ color, fog: false, ...more });
+    const box = (w, h, d, x, y, z, color, more) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof color === 'number' ? flat(color, more) : color); m.position.set(x, y, z); set.add(m); return m; };
+    const write = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return map; };
+    // Walls that are darker near the floor, as if lit from above.
+    const wall = flat(0xffffff, { map: write(8, 128, (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#8b97a8'); l.addColorStop(0.5, '#5d6877'); l.addColorStop(1, '#2c333d'); g.fillStyle = l; g.fillRect(0, 0, w, h); }) });
+    const room = (cx, w, h, d, floor) => {
+      box(w, 0.1, d, cx, -0.05, -d / 2, floor); box(w, 0.1, d, cx, h + 0.05, -d / 2, 0x1d2128);
+      box(0.1, h, d, cx - w / 2, h / 2, -d / 2, wall); box(0.1, h, d, cx + w / 2, h / 2, -d / 2, wall);
+      box(w, h, 0.1, cx, h / 2, 0.05, wall); box(w, h, 0.1, cx, h / 2, -d - 0.05, wall);
+      for (let z = -2; z > -d; z -= 4) { box(0.35, 0.03, 2.6, cx, h - 0.02, z, 0xe6eeff, { toneMapped: false }); box(0.5, 0.004, 2.8, cx, 0.003, z, 0x596574); }
+    };
+    // The lobby: a desk with nobody at it, gates that open by themselves, a screen on the far wall.
+    room(0, 10, 4.6, 24, 0x2a303a);
+    box(3.4, 1.05, 0.8, -2.7, 0.525, -9, 0x4a5362); box(3.5, 0.04, 0.9, -2.7, 1.07, -9, 0x97a3b3);
+    box(0.5, 0.34, 0.03, -2.7, 1.3, -9, 0x9fd0ff, { toneMapped: false });
+    for (const x of [-1.5, -0.5, 0.5, 1.5]) { box(0.16, 1, 1.2, x, 0.5, -14.5, 0x97a3b3); box(0.06, 0.06, 0.06, x, 1.04, -13.95, 0x39ff7a, { toneMapped: false }); }
+    for (const x of [3.1, 4.0]) box(0.85, 2.3, 0.06, x, 1.15, -23.9, 0xa9b4c2);
+    const greet = box(4.4, 2.4, 0.04, -0.6, 2.2, -23.9, 0x101820);
+    box(4.6, 2.6, 0.02, -0.6, 2.2, -23.95, 0x050608);
+    // The meeting room: a long table, every chair pushed in exactly, a hole in the wall for the screen.
+    const X = 40;
+    room(X, 7, 3.4, 14, 0x2e333c);
+    box(1.5, 0.07, 8, X, 0.74, -6.5, 0x6a4326); box(1.2, 0.7, 7.4, X, 0.35, -6.5, 0x2e1d11);
+    const chair = (x, z, turn) => { const c = new THREE.Group(); const part = (w, h, d, y, zz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), flat(0x1b1d23)); m.position.set(0, y, zz); c.add(m); }; part(0.5, 0.07, 0.5, 0.47, 0); part(0.5, 0.62, 0.06, 0.8, 0.24); part(0.08, 0.44, 0.08, 0.22, 0); c.position.set(x, 0, z); c.rotation.y = turn; set.add(c); };
+    for (let z = -3.5; z >= -9.5; z -= 2) { chair(X - 1.1, z, -Math.PI / 2); chair(X + 1.1, z, Math.PI / 2); }
+    chair(X, -1.7, 0);
+    const paper = new THREE.Group();
+    { const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.004, 0.3), flat(0xf1ece0)); const pen = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.14), flat(0x101114)); pen.position.set(0.16, 0.006, 0); paper.add(sheet, pen); }
+    paper.position.set(X, 0.78, -3.05); paper.visible = false; set.add(paper);
+    // The front of the screen: four pieces round the hole. He stands behind it, larger than life.
+    const zf = -12.6, sw = 3.4, sh = 1.9, sy = 1.8;
+    box(7, sy - sh / 2, 0.2, X, (sy - sh / 2) / 2, zf, wall); box(7, 3.4 - sy - sh / 2, 0.2, X, 3.4 - (3.4 - sy - sh / 2) / 2, zf, wall);
+    box((7 - sw) / 2, sh, 0.2, X - sw / 2 - (7 - sw) / 4, sy, zf, wall); box((7 - sw) / 2, sh, 0.2, X + sw / 2 + (7 - sw) / 4, sy, zf, wall);
+    for (const [w, h, x, y] of [[sw + 0.16, 0.08, 0, sh / 2], [sw + 0.16, 0.08, 0, -sh / 2], [0.08, sh, -sw / 2, 0], [0.08, sh, sw / 2, 0]]) box(w, h, 0.24, X + x, sy + y, zf, 0x050608);
+    const backdrop = box(sw + 0.4, sh + 0.4, 0.02, X, sy, -13.9, flat(0xffffff, { map: write(8, 128, (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#b9c6d6'); l.addColorStop(1, '#6f7c8d'); g.fillStyle = l; g.fillRect(0, 0, w, h); }) }));
+    const lines = write(4, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(120,170,255,0.07)'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.22)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1.5); });
+    const glass = box(sw, sh, 0.01, X, sy, zf + 0.09, flat(0xffffff, { map: lines, transparent: true, depthWrite: false }));
+    const dark = box(sw, sh, 0.01, X, sy, zf + 0.1, 0x030405); dark.visible = false;
+    // Hugo Brandt, as the screen shows him: flat as a picture, and he never moves.
+    const man = makePerson(model, LOOKS.brandt);
+    pose(man, 0.016, {});
+    man.holder.scale.multiplyScalar(3.1);
+    man.holder.position.set(X, sy + 0.2 - 1.62 * 3.1, -13.35);
+    man.holder.traverse((o) => { if (o.isMesh) { const from = o.material; o.material = new THREE.MeshBasicMaterial({ color: from.color.clone().multiplyScalar(1.5).addScalar(0.03), map: from.map ?? null, fog: false }); o.castShadow = false; } });
+    set.add(man.holder);
+    set.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; o.frustumCulled = o.isSkinnedMesh ? false : o.frustumCulled; });
+    set.visible = false;
+    group.add(set);
+    // What the screen in the lobby says, in the language of the moment.
+    const welcome = () => {
+      greet.material.map?.dispose();
+      greet.material = flat(0xffffff, { toneMapped: false, map: write(1024, 560, (g, w, h) => {
+        g.fillStyle = '#0c1620'; g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#7fd0ff'; g.lineWidth = 6; g.beginPath(); g.arc(w / 2, 120, 54, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#dff2ff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        const fit = (text, y, size, weight = 700) => { do { g.font = `${weight} ${size}px sans-serif`; size -= 4; } while (g.measureText(text).width > w - 120 && size > 24); g.fillText(text, w / 2, y); };
+        fit(t('WELCOME'), 260, 96, 800); fit(t('YOU ARE EXPECTED'), 370, 72); g.fillStyle = '#7fd0ff'; fit(t('FLOOR 40 · THE LIFT IS WAITING'), 470, 44, 500);
+      }) });
+    };
+    tower = { set, paper, man, glass, dark, backdrop, welcome, X, at: (x, y, z) => v3(x, TOWER_Y + y, z) };
+    return tower;
+  }
+  // Into the tower: the lobby, then the meeting room. Leaves the camera sitting at the table.
+  async function toTower(first) {
+    const T = buildTower();
+    await fade(1, 0.8);
+    T.welcome();
+    T.set.visible = true; T.paper.visible = false;
+    T.man.holder.visible = first; T.glass.visible = first; T.dark.visible = !first;
+    camera.position.copy(T.at(0, 1.62, -1.5));
+    film.run = () => camera.lookAt(T.at(-0.6, 2.1, -24));
+    captionEl.textContent = first ? t('A car from MegaBrew was waiting outside. Nobody was driving it.') : '';
+    await fade(0, 0.8);
+    await wait(first ? 2.6 : 0.6);
+    captionEl.textContent = first ? t('The lobby of the tower. Nobody at the desk. Nobody anywhere.') : t('The same lobby. The gates open before you reach them.');
+    await fly(T.at(0, 1.62, -12.5), () => T.at(-0.6, 2.1, -24), first ? 6 : 3.5);
+    captionEl.textContent = '';
+    await fly(T.at(-0.4, 1.7, -19.6), () => T.at(-0.6, 2.2, -24), first ? 3.2 : 1.6);
+    await wait(first ? 2.2 : 0.4);
+    await fade(1, 0.6);
+    camera.position.copy(T.at(T.X, 1.5, -0.9));
+    const screen = () => T.at(T.X, 1.75, -12.6);
+    film.run = () => camera.lookAt(screen());
+    captionEl.textContent = first ? t('Floor 40. A long table. Every chair pushed in exactly.') : t('The same room. The screen is off.');
+    await fade(0, 0.6);
+    await fly(T.at(T.X, 1.32, first ? -2.2 : -7.5), screen, first ? 4.5 : 3);
+    captionEl.textContent = '';
+    return T;
+  }
+
   const FILMS = {
+    // Eight cafés: the tower sends for the player (cafe.js). The scene ends in the choice.
+    async summons(talk) {
+      begin('');
+      const T = await toTower(true);
+      await fly(T.at(T.X, 1.35, -8.6), () => T.at(T.X, 1.8, -12.6), 3.5);
+      T.paper.visible = true;
+      await talk();
+      await fade(1, 0.8);
+      T.set.visible = false;
+      end();
+    },
+    // The contract, at its end: the tower again, a blow, and the café that goes on without the player.
+    async replaced(talk) {
+      begin('');
+      await talk();
+      const T = await toTower(false);
+      await wait(2);
+      captionEl.textContent = t('A door opens behind you.');
+      await wait(1.6);
+      // The blow: nothing is seen. Everything goes black, and stays black.
+      captionEl.textContent = '';
+      fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
+      thud?.();
+      await wait(4);
+      T.set.visible = false;
+      // The café, some morning after.
+      const stools = customers.seats().filter((s) => s.bar);
+      const bar = stools.length ? v3(stools.reduce((a, s) => a + s.x + s.fx * 1.25, 0) / stools.length, 0, stools.reduce((a, s) => a + s.z + s.fz * 1.25, 0) / stools.length) : v3(door.x, 0, door.z - 5);
+      const face = stools.length ? Math.atan2(-stools[0].fx, -stools[0].fz) : 0;
+      const double = cast('double', LOOKS.double, bar.x - 0.7, bar.z, face);
+      const head = () => headOf(double);
+      camera.position.set(door.x - 2.4, 2.1, door.z - 1.2);
+      film.run = () => camera.lookAt(bar.x, 1.3, bar.z);
+      captionEl.textContent = t('The café opens at six. It has never been so full.');
+      await fade(0, 2.5);
+      await fly(v3(door.x - 1.2, 1.7, door.z - 4.2), () => v3(bar.x, 1.3, bar.z), 6);
+      captionEl.textContent = t('Nobody waits. Nobody talks. Every cup is the same.');
+      await fly(v3(bar.x - 0.7 + Math.sin(face) * 2.6, 1.6, bar.z + Math.cos(face) * 2.6), head, 6);
+      captionEl.textContent = t('Behind the bar there is somebody who looks like you.');
+      await fly(v3(bar.x - 0.7 + Math.sin(face) * 1.25, 1.6, bar.z + Math.cos(face) * 1.25), head, 5);
+      captionEl.textContent = t('It is not you.');
+      await wait(4.5);
+      await fade(1, 2.5);
+      captionEl.textContent = '';
+      drop('double');
+      end();
+    },
     // The first day: the café from the sea side, its sign, and the man who is selling it at the door.
     async opening(talk) {
       begin(t('A café on the cliff, above the sea. It has seen better years.'));
@@ -467,12 +615,12 @@ export function createWorld(k, { t, customers, root, restore }) {
   }
 
   return {
-    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true } } = {}) {
+    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0 } = {}) {
       dt = Math.min(dt, 0.1);
       for (let i = timers.length - 1; i >= 0; i -= 1) if ((timers[i].left -= dt) <= 0) timers.splice(i, 1)[0].done();
       setTidy(open ? tidy : mess.map((m) => m.name), dt);     // free play: a clean room
       tv.rival = rival; tv.onAd = onAd;
-      if (model) runBack(open ? who : { beto: true, tomas: true });      // free play: everybody is there
+      if (model) runBack(open ? who : { beto: true, tomas: true }, open ? robots : 0);      // free play: everybody is there
       if (model && !film) runRegulars(dt, open && regulars, tidy.length);
       if (model) runCast(dt);
       runTv(dt);
