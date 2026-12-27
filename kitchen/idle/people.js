@@ -1,0 +1,147 @@
+/* ==========================================================================
+   BLACK COFFEE BREW · PEOPLE
+   Everybody in the café is the same body (models/person.glb, built by
+   tools/blender/people_build.py): parts that hang from their joints, recoloured
+   by material name, with hair and clothes shown or hidden. A person is posed
+   with a few turns of those joints: standing, walking, sitting, sipping.
+   Nothing here knows about orders or money: customers.js and staff use it.
+   ========================================================================== */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const DYNAMIC_LAYER = 1;      // render.js: the layer of what moves
+const JOINTS = ['hips', 'torso', 'head', 'arm_l', 'arm_r', 'fore_l', 'fore_r', 'leg_l', 'leg_r', 'shin_l', 'shin_r', 'brow_l', 'brow_r'];
+const HAIR = ['hair_short', 'hair_long', 'hair_bun', 'hair_side', 'hair_bald', 'hair_curly', 'hair_cap'];
+const SKINS = [0xe0b08c, 0xc98f68, 0xa9714b, 0x7d5033, 0xecc7a6, 0x5e3b26];
+const HAIRS = [0x1c120c, 0x0c0c0c, 0x4a2c17, 0x7a4a22, 0x9a9288, 0x5c1f12, 0xb48a4a];
+const TOPS = [0x8f3a2a, 0x2f4d6e, 0x4f6b45, 0xb8923a, 0x5d4168, 0xd6cfc0, 0x27302f, 0xa85a20, 0x7b8f9c, 0xc47d6d, 0x1f1f24];
+const BOTTOMS = [0x1c2230, 0x2a2a2a, 0x4a3b2a, 0x39424e, 0x6b5d49, 0x1f2f2a];
+const SHOES = [0x14100c, 0x3a2414, 0xd8d2c4, 0x22252b];
+
+// The people with a name: how each one looks. Anything left out falls to chance, fixed by `seed`.
+export const LOOKS = {
+  waiter: { seed: 11, top: 0xe6e1d6, long: true, bottom: 0x15161a, shoes: 0x0c0c0c, opts: ['opt_apron'], apron: 0x1a1512, hair: 'hair_side', hairColor: 0x1c120c, skin: 0xc98f68 },
+  anselmo: { seed: 23, top: 0x6b5d49, long: true, bottom: 0x39424e, shoes: 0x3a2414, opts: ['opt_open', 'opt_moustache', 'opt_glasses'], accent: 0x4a3b2a, hair: 'hair_bald', hairColor: 0xb9b2a6, skin: 0xc98f68, scale: 0.96, stoop: 0.1 },
+  beto: { seed: 37, top: 0x5a5a4c, long: false, bottom: 0x4a4436, shoes: 0x2a2018, opts: ['opt_beard', 'opt_apron'], apron: 0x4b4032, accent: 0x55503f, hair: 'hair_cap', hairColor: 0x2a1c12, skin: 0xa9714b, scale: 0.98, stoop: 0.22 },
+  envoy: { seed: 41, top: 0x121317, long: true, bottom: 0x121317, shoes: 0x08080a, opts: ['opt_suit', 'opt_shades'], accent: 0x6e1414, hair: 'hair_side', hairColor: 0x0c0c0c, skin: 0xe0b08c, scale: 1.04 },
+};
+
+let loading = null;
+export function loadPeople() {
+  loading ??= new GLTFLoader().loadAsync(new URL('models/person.glb', document.baseURI).href).then((g) => {
+    g.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      o.layers.set(DYNAMIC_LAYER);
+      o.raycast = () => {};       // a click goes through people
+      if (o.material) { o.material.envMapIntensity = 0.5; }
+    });
+    return g.scene;
+  });
+  return loading;
+}
+
+// A small repeatable chance: the same seed gives the same person.
+function chance(seed) {
+  let s = (seed * 2654435761) >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+export function makePerson(model, look = {}) {
+  const rand = chance(look.seed ?? Math.floor(Math.random() * 1e6));
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const skin = look.skin ?? pick(SKINS), top = look.top ?? pick(TOPS);
+  const long = look.long ?? rand() < 0.5;
+  const colors = {
+    skin, top, sleeve: long ? top : skin, bottom: look.bottom ?? pick(BOTTOMS), shoes: look.shoes ?? pick(SHOES),
+    hair: look.hairColor ?? pick(HAIRS), accent: look.accent ?? pick(TOPS), apron: look.apron ?? 0x1a1512,
+    stubble: new THREE.Color(skin).multiplyScalar(0.55).getHex(),
+  };
+  const hair = look.hair ?? pick(HAIR.slice(0, 6));
+  const chosen = look.opts ?? [rand() < 0.22 ? 'opt_glasses' : '', rand() < 0.14 ? 'opt_moustache' : '', rand() < 0.1 ? 'opt_beard' : '', rand() < 0.16 ? 'opt_open' : '', rand() < 0.12 ? 'opt_bag' : ''];
+  const body = model.clone(true);
+  const own = new Map();
+  const j = {};
+  body.traverse((o) => {
+    if (o.name.startsWith('hair_')) o.visible = o.name === hair;
+    if (o.name.startsWith('opt_')) o.visible = chosen.includes(o.name);
+    if (JOINTS.includes(o.name)) j[o.name] = o;
+    if (!o.isMesh) return;
+    const recolour = (m) => {
+      if (!own.has(m)) {
+        const c = m.clone();
+        if (colors[m.name] !== undefined) c.color.setHex(colors[m.name]);
+        own.set(m, c);
+      }
+      return own.get(m);
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(recolour) : recolour(o.material);
+  });
+  const holder = new THREE.Group();
+  holder.add(body);
+  const size = (look.scale ?? 0.95 + rand() * 0.1);
+  body.scale.setScalar(size);
+  const rest = j.hips.position.y;
+  return { holder, body, j, look, size, rest, colors, t: rand() * 10, step: rand() * 6, sit: 0, sip: 0, stoop: look.stoop ?? 0, x: 0, z: 0 };
+}
+
+const ease = (t) => t * t * (3 - 2 * t);
+const mix = (a, b, t) => a + (b - a) * t;
+
+/* Poses the body. `p.sit` (0 standing, 1 seated) and `p.sip` (0 to 1, a hand to the mouth) blend
+   in; `moving` swings arms and legs; `mood`: calm, tap, cross. `seat` is the height sat at. */
+export function pose(p, dt, { moving = false, mood = 'calm', seat = 0.49, carry = false, talk = false } = {}) {
+  const j = p.j, s = ease(p.sit), walk = moving ? Math.sin(p.step) : 0, walk2 = moving ? Math.cos(p.step) : 0;
+  p.t += dt;
+  if (moving) p.step += dt * 8.5;
+  // Legs: a stride, or thighs forward and shins down when seated (bent back a little on a high stool).
+  const high = seat > 0.6 ? 0.35 : 0;
+  j.leg_l.rotation.x = mix(walk * 0.55, -Math.PI / 2 + 0.06, s);
+  j.leg_r.rotation.x = mix(-walk * 0.55, -Math.PI / 2 + 0.06, s);
+  j.shin_l.rotation.x = mix(Math.max(0, -walk2) * 0.7 * (moving ? 1 : 0), Math.PI / 2 + high, s);
+  j.shin_r.rotation.x = mix(Math.max(0, walk2) * 0.7 * (moving ? 1 : 0), Math.PI / 2 + high, s);
+  j.leg_l.rotation.z = j.leg_r.rotation.z = 0;
+  // Arms.
+  let al = -walk * 0.45, ar = walk * 0.45, fl = moving ? -0.25 : -0.08, fr = moving ? -0.25 : -0.08, zl = 0.05, zr = -0.05, turn = 0, nod = 0, lean = p.stoop * 0.5;
+  if (carry) { ar = -0.35; fr = -1.25; }
+  if (s > 0) {
+    // Seated: forearms on the table.
+    al = mix(al, -0.42, s); ar = mix(ar, -0.42, s); fl = mix(fl, -1.0, s); fr = mix(fr, -1.0, s);
+    lean = mix(lean, 0.06 + p.stoop * 0.4, s);
+  }
+  if (!moving) {
+    if (mood === 'tap') {
+      if (s < 0.5) j.shin_r.rotation.x = Math.max(0, Math.sin(p.t * 9)) * 0.16;
+      else fl = -1.0 + Math.max(0, Math.sin(p.t * 9)) * 0.12;           // fingers drum on the table
+      turn = Math.sin(p.t * 1.3) * 0.3;
+    } else if (mood === 'cross') {
+      al = -0.5; ar = -0.5; fl = -1.75; fr = -1.75; zl = -0.5; zr = 0.5;
+      turn = Math.sin(p.t * 4.5) * 0.3;
+    } else {
+      turn = Math.sin(p.t * 0.4) * 0.22;
+      nod = Math.sin(p.t * 0.7) * 0.04;
+    }
+    if (talk) { nod += Math.sin(p.t * 6) * 0.05; al = mix(al, -0.6, 0.5 + 0.5 * Math.sin(p.t * 2.2)); fl = mix(fl, -1.4, 0.5 + 0.5 * Math.sin(p.t * 2.2)); }
+  }
+  // A sip: the right hand comes up to the mouth and the head tips back.
+  const sp = Math.sin(Math.min(1, p.sip) * Math.PI);
+  if (sp > 0) { ar = mix(ar, -1.0, sp); fr = mix(fr, -2.05, sp); zr = mix(zr, 0.12, sp); nod = mix(nod, -0.16, sp); turn = mix(turn, 0, sp); }
+  j.arm_l.rotation.set(al, 0, zl); j.arm_r.rotation.set(ar, 0, zr);
+  j.fore_l.rotation.x = fl; j.fore_r.rotation.x = fr;
+  j.torso.rotation.x = lean + (moving ? 0.03 : Math.sin(p.t * 1.1) * 0.008);
+  j.torso.rotation.y = moving ? walk * 0.06 : 0;
+  j.head.rotation.set(p.stoop * 0.5 + nod, turn, 0);
+  const frown = mood === 'cross' ? 0.35 : mood === 'tap' ? 0.15 : 0;
+  if (j.brow_l) { j.brow_l.rotation.y = -frown; j.brow_r.rotation.y = frown; }
+  // Height: standing on the floor, or the hips on the seat.
+  const bob = moving ? Math.abs(walk2) * 0.012 : 0;
+  j.hips.position.y = mix(p.rest + bob, (seat + 0.075) / p.size, s);
+  j.hips.position.z = mix(0, -0.06, s);
+}
+
+// Where a hand is, in the world: to put a cup in it.
+const tmp = new THREE.Vector3();
+export function handAt(p, side = 'r') {
+  p.holder.updateMatrixWorld(true);
+  return p.j[`fore_${side}`].localToWorld(tmp.set(0, -0.3, 0.05)).clone();
+}

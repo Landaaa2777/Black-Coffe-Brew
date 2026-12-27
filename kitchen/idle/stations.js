@@ -25,13 +25,15 @@ const PUFF = { life: 1.7, rise: 0.16, from: 0.05, to: 0.15, opacity: 0.3 };   //
 // the node that holds it, with the column's radius, base height and full height in metres.
 // `card` is where its count card stands, [right, front] of the station's middle.
 const PLACES = {
-  espresso: { nodes: ['Espresso'], z: 1.8, yaw: Math.PI, card: [0, 0.2], fill: { in: 'Cup', r: 0.027, y: 0.018, h: 0.034 } },
+  espresso: { nodes: ['Espresso'], z: 2.08, yaw: Math.PI, card: [0, 0.2], fill: { in: 'Cup', r: 0.027, y: 0.018, h: 0.034 } },
   pourover: { nodes: ['Scale'], yaw: Math.PI, card: [0.12, 0.1], fill: { in: 'V60_Server', r: 0.038, y: 0.008, h: 0.045 } },
   frenchpress: { nodes: ['FrenchPress'], yaw: Math.PI, card: [0.1, 0.06], fill: { in: 'FrenchPress', r: 0.041, y: 0.02, h: 0.11 } },
   moka: { nodes: ['MokaPot'], yaw: Math.PI, card: [0.1, 0.06], fill: null },
 };
-// The shelves: on the wall at z = 2, seen from the island (+x is on the player's left there).
-const SHELF = { z: 1.84, depth: 0.31, from: -2.36, to: 1.0, thick: 0.03, heights: [1.08, 1.62] };
+// Where they stand, seen from the island (+x is on the player's left there): the lower row on the
+// counter that divides the kitchen from the room (models/cafe.glb), the upper one on a board
+// that hangs over it from the beam, above the eyes: the room is seen between the two.
+const SHELF = { z: 2.12, depth: 0.31, from: -2.36, to: 1.0, thick: 0.03, heights: [1.09, 1.93], beam: 2.37 };
 // Unlock order reads left to right, the lower shelf first. The tall kits stand above.
 const ROWS = [
   { ids: ['espresso', 'pourover', 'frenchpress', 'moka', 'electric', 'switch', 'cowboy', 'turkish'], x: 0.78, gap: 0.42 },
@@ -198,20 +200,16 @@ export function createStations(k, M) {
     return stand(id, body, coffee, { x, y, z: SHELF.z, yaw: Math.PI, card: kit.cup ? [-0.06, 0.118] : [0.13, 0.1] });
   }
 
-  // The boards and their brackets. They hang from the start: empty places are goals.
+  // The hanging board and its rods. It hangs from the start: empty places are goals.
   function buildShelves() {
     const shelves = new THREE.Group();
     const length = SHELF.to - SHELF.from, middle = (SHELF.to + SHELF.from) / 2;
     const wood = new THREE.MeshStandardMaterial({ color: 0x3a2114, roughness: 0.55, name: 'Station shelf' });
-    for (const y of SHELF.heights) {
-      box(shelves, wood, length, SHELF.thick, SHELF.depth, middle, y - SHELF.thick / 2, SHELF.z, 0.004);
-      for (const at of [0.06, 0.35, 0.65, 0.94]) {
-        const x = SHELF.from + length * at, under = y - SHELF.thick;
-        box(shelves, M.brass, 0.018, 0.15, 0.008, x, under - 0.075, 1.993);
-        box(shelves, M.brass, 0.018, 0.008, SHELF.depth - 0.05, x, under - 0.004, SHELF.z + 0.02);
-      }
-      // A soft shadow on the wall under the board.
-      shade(shelves, length * 1.25, 0.3, middle, y - 0.1, 1.996).rotation.set(0, Math.PI, 0);
+    const y = SHELF.heights[1];
+    box(shelves, wood, length, SHELF.thick, SHELF.depth, middle, y - SHELF.thick / 2, SHELF.z, 0.004);
+    for (const at of [0.03, 0.34, 0.66, 0.97]) {
+      const x = SHELF.from + length * at;
+      for (const z of [SHELF.z - SHELF.depth / 2 + 0.02, SHELF.z + SHELF.depth / 2 - 0.02]) box(shelves, M.brass, 0.012, SHELF.beam - y, 0.012, x, (SHELF.beam + y) / 2, z);
     }
     shelves.traverse((o) => { o.raycast = () => {}; });
     shelves.updateMatrixWorld(true);

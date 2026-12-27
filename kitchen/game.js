@@ -294,7 +294,7 @@ export function initKitchen(root) {
   let pourer=null;              // the vessel picked up for a pouring step: it goes back by itself
   let aimedMesh=null;           // the mesh under the crosshair
   let stations=null;            // idle/stations.js: the café's stations, scenery on the counter and shelves
-  let customers=null;           // idle/customers.js: who waits for the orders, between the island and the door
+  let customers=null;           // idle/customers.js: who sits in the room and waits for the orders
   let upgrades=null;            // idle/upgrades.js: the upgrades bought, in the kitchen
   let till=null;                // idle/till.js: the cash register on the island; a click on it opens the shop
   const graphics = root.querySelector('[data-kitchen-graphics]');
@@ -558,7 +558,7 @@ export function initKitchen(root) {
   /* ---- Player: look with the mouse (or a finger), walk with WASD -------- */
   const look = { yaw: 0, pitch: 0 };
   const keys = new Set();
-  let bounds = null;
+  let bounds = null, rooms = [];
   const blocks = [];
   const stools = ['Kitchen_BarStool_1','Kitchen_BarStool_2'];
   const stoolBox = new THREE.Box3();
@@ -598,8 +598,15 @@ export function initKitchen(root) {
     k.scene.updateMatrixWorld(true);          // the fridge door has only just been hung
     const floor = new THREE.Box3().setFromObject(k.nodes.Kitchen_Floor ?? k.scene), edge = RADIUS + 0.05;
     bounds = { minX: floor.min.x + edge, maxX: floor.max.x - edge, minZ: floor.min.z + edge, maxZ: floor.max.z - edge };
+    // The rest of the café (models/cafe.glb): more floor to walk on, as rectangles that overlap
+    // (`walk_*`, in Blender's x and y), and boxes that block the way (`col_*`).
+    rooms = [bounds];
     const box = new THREE.Box3();
     k.scene.traverse((o) => {
+      const r = o.userData.rect;
+      if (o.name.startsWith('walk_') && r) rooms.push({ minX: r[0], maxX: r[2], minZ: -r[3], maxZ: -r[1] });
+      if (o.isMesh && o.name.startsWith('col_')) { box.setFromObject(o); blocks.push(padded(o.name, box)); return; }
+      if (o.userData.cafe) return;
       if (!o.isMesh || o.userData.backdrop || !shown(o)) return;
       for(let p=o;p;p=p.parent)if(p.name.startsWith('Kitchen_BarStool_'))return;
       box.setFromObject(o);
@@ -620,7 +627,7 @@ export function initKitchen(root) {
   }
   // How far inside a box a point is, and how far outside the room: 0 when it is clear.
   const depth = (b, x, z) => Math.max(0, Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z));
-  const outside = (x, z) => Math.max(0, bounds.minX - x, x - bounds.maxX, bounds.minZ - z, z - bounds.maxZ);
+  const outside = (x, z) => Math.min(...rooms.map((r) => Math.max(0, r.minX - x, x - r.maxX, r.minZ - z, z - r.maxZ)));
   const free = (x, z, solid = solids()) => !outside(x, z) && !solid.some((b) => depth(b, x, z));
   // A step may not go into anything, nor deeper into what already surrounds the player: with a
   // stool set down at their feet, they can still walk away from it.
@@ -2026,9 +2033,9 @@ export function initKitchen(root) {
     lock: () => { if (running) lockPointer(); },
     click: () => sound.click(),
     // An order paid: the till rings, and the better the brew the more coins jump from it.
-    paid: (coins, share) => { sound.till(); till?.pay(3 + Math.round(share * 9)); customers?.served(share); },
+    paid: (coins, share) => { sound.till(); till?.pay(3 + Math.round(share * 9)); customers?.served(share, true); },
     // The customer in front left without the order.
-    gone: () => customers?.served(0),
+    gone: () => customers?.served(0, false),
     spent: () => sound.coin(),
     // A rush hour starts, or an achievement is reached: the bell of the till.
     rush: (on) => { if (on) sound.till(); },
@@ -2510,6 +2517,8 @@ export function initKitchen(root) {
         applyLook();
         k.scene.updateMatrixWorld(true);
       },
+      // Stand somewhere (x and z of the floor) and look at a point: for pictures of the rooms.
+      standAt(x, z, lx, ly, lz) { k.camera.position.x = x; k.camera.position.z = z; if (lx !== undefined) this.aimAtPoint(lx, ly, lz); },
       phys: () => phys, grab: (name) => grab(name), throwIt: (p = 1) => throwHeld(p), setDown: () => setDown(),
       solids: () => solids(), free: (x, z) => free(x, z),
       tilt: (on) => { tilting = on; },

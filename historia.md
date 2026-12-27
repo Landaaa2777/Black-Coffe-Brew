@@ -421,6 +421,48 @@ Los siete pasos del [orden propuesto](#orden-propuesto) están en código (2026-
 - **Diseñado y sin programar:** Don Anselmo como cliente, los hitos de cuota con un habitual, el resto de la ambientación de la torre, el modelo 3D de cada cafetera y los disfraces del director general.
 - Nadie ha jugado la torre ni leído la historia jugando (riesgos ya apuntados en el GDD).
 
+## La tercera tanda (2026-12-26): la cafetería entera
+
+Lo que pidió el dueño, tal como manda a partir de aquí. Todo **[en curso]** por fases; `main` solo al final.
+
+**Un solo estilo.** Todo el juego se ve como la cocina: mismos materiales, misma luz horneada, mismo cuidado. Nada de dos estilos. Si pesa más, se asume. Los modelos nuevos se hacen en Blender (`tools/blender/`), con los materiales de `kitchen.glb`.
+
+**El salón.** Fuera de la cocina hay una cafetería de verdad: una barra en el medio donde sentarse, mesas de dos pegadas a la pared, mesas de cuatro en el medio y una zona grande para seis. Los clientes entran por la puerta principal, se sientan y piden. La cocina se ve a medias: la separa una barra divisoria grande y una media puerta de vaivén. Los clientes no entran a la cocina. Los NPCs que estaban parados en la cocina sin hacer nada se quitan.
+
+**Pedidos.** El cliente se sienta, pide, y el pedido llega a la cocina. La cantidad de pedidos va medida, porque preparar lleva tiempo.
+
+**Televisor.** En el salón. Pone cosas al azar y de pronto un anuncio del dueño de la competencia. Algunos clientes comentan sobre esa marca que está causando problemas.
+
+**Una ventana cerrada.** Está en el salón; su interacción llega después.
+
+**El lugar.** Inspirado en una cafetería del malecón de Miraflores, en Lima: encima del barranco, con vista a la playa, la Costa Verde y la arena. Con calidad. El jugador no se puede caer; puede explorar un poco alrededor, algo puntual.
+
+**Preparar más corto.** Como mucho cuatro pasos por café, cinco ya es el límite. El utensilio que toca coger parpadea con un borde blanco.
+
+**Un comienzo menos brusco.** Una cinemática: la cámara apunta a la cafetería, se acerca, hay un cartel de «en venta». Llega nuestro personaje y la compra. Nos recibe Don Anselmo y lo cuenta poco a poco: cada vez vino menos gente, la competencia ganaba, el COVID fue fuerte, «te vendo todo y te dejo todos mis sueños». Nombra a la empresa.
+
+**El almacén y Beto.** Hay un almacén con sacos de café. Ahí está Beto, con aspecto descuidado. Que el jugador piense que es alguien sin importancia: **eso no se dice ni se escribe en el juego.** Saluda: está ahí para ayudar.
+
+**El mozo.** Uno se queda desde el principio y ayuda. Después se contratan más mozos, más baristas y máquinas que hacen el café solas.
+
+**De la bancarrota a la vida.** Al principio la cafetería está descuidada, sucia, casi abandonada. Con el juego se limpia y se llena de empleados y de clientes; la reputación sube.
+
+**El enviado.** Con tres cafeterías (contando la primera) llega un enviado del jefe rival. Cinemática: la cámara apunta a la puerta, lo sigue, se sienta y pide hablar con el jefe. Nos amenaza: o lo dejamos o habrá consecuencias.
+
+**Diálogos.** El personaje está ahí, y delante sale la pantalla con su retrato y su texto. Sin animaciones caras.
+
+### Fases
+
+1. **El salón y la barra divisoria.** Construido en Blender con los materiales de la cocina y luz horneada.
+2. **Clientes que entran, se sientan y piden; el mozo.** Fuera los NPCs parados.
+3. **El exterior:** el barranco, la Costa Verde, el mar.
+4. **Recetas de cuatro o cinco pasos** y el utensilio que parpadea.
+5. **El almacén, Beto y el personal** (mozos, baristas).
+6. **Cinemática de apertura** y la nueva escena de Don Anselmo; **el enviado** a las tres cafeterías.
+7. **El televisor** y los clientes que comentan.
+8. **De cafetería en bancarrota a cafetería viva.**
+9. **La torre y sus personajes** al estilo de la cocina.
+
 ## La idea original
 
 > para hacerlo más incremenetal permite que se pueda ir contratando gente y después comprar más cafeterías y así para que se vaya haciendo más fácil podemos pensar en crearle una competencia al jugador donde un bot o ncp tenga una cafetería vaya contratando gente y tmb comprando pero la idea es que el cliente sea más rápido, le empiece a ganar terreno, compre su empresa y para comprarla tiene que ir a una torre de la empresa donde irá subiendo 10 pisos donde se enfrenta a los corporativos que resultaba eran corruptos y hacían café que producía cáncer o algo así. Y se irá peleando lanzando tazas de café, podría tener un suministro de café en la espalda que va lanzando en chorritos hasta que en la última torre se enfrenta al CEO un señor muy obeso y gordo que tiene los ojos rojos furia de tanto café y es muy rápido por tanta cafeina

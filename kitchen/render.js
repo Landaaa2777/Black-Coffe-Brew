@@ -45,6 +45,8 @@ const LIGHTMAP_INTENSITY_K = 0.68;
 const LIGHTMAP_METAL_INTENSITY_K = 0.30;
 
 const DYNAMIC_ROOT_NAMES = new Set([
+  'Cafe_SwingDoor_0',
+  'Cafe_SwingDoor_1',
   'BeanJar',
   'Portafilter',
   'Portafilter_Grounds',
@@ -957,6 +959,9 @@ export async function createKitchen(
     hdrUrl = './kitchen/assets/hdri/kitchen_probe.hdr',
     lightmapsUrl = './models/kitchen_lightmaps.json',
     irradianceUrl = './models/kitchen_irradiance.json',
+    // The rest of the café, built round the kitchen (tools/blender/cafe_build.py): each has its
+    // geometry and its own lightmaps; its materials are the kitchen's, taken by name.
+    extras = [{ glbUrl: './models/cafe.glb', lightmapsUrl: './models/cafe_lightmaps.json' }],
     quality = 'high',
   } = {}
 ) {
@@ -993,7 +998,7 @@ export async function createKitchen(
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#EADCC6');
 
-  const camera = new THREE.PerspectiveCamera(58, initWidth / initHeight, 0.05, 50);
+  const camera = new THREE.PerspectiveCamera(58, initWidth / initHeight, 0.05, 900);   // far enough for the sea
   camera.position.set(0, 1.65, -0.18);
   camera.layers.enable(STATIC_LAYER);
   camera.layers.enable(DYNAMIC_LAYER);
@@ -1069,6 +1074,52 @@ export async function createKitchen(
   const gltfLoader = new GLTFLoader();
   const gltf = await gltfLoader.loadAsync(glbUrl);
   scene.add(gltf.scene);
+
+  // 5b. The rest of the café. Its files carry no textures: a material named like one of the
+  // kitchen's (before `__LM_`) becomes a copy of it, so that every room is made of the same things.
+  const extraManifests = [];
+  {
+    const byBase = new Map();
+    gltf.scene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      for (const m of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+        if (!m) continue;
+        const base = baseMatName(m.name);
+        // The plain one first; else any of its lightmapped twins.
+        if (!byBase.has(base) || m.name === base) byBase.set(base, m);
+      }
+    });
+    const loaded = await Promise.all(extras.map(async (x) => {
+      try { return { x, extra: await gltfLoader.loadAsync(x.glbUrl) }; }
+      catch (err) { console.warn('[kitchen/render] Not loaded:', x.glbUrl, err); return null; }
+    }));
+    for (const item of loaded) {
+      if (!item) continue;
+      const made = new Map();
+      item.extra.scene.traverse((obj) => {
+        obj.userData.cafe = true;
+        if (obj.name.startsWith('col_')) { obj.visible = false; return; }
+        if (!obj.isMesh) return;
+        const own = obj.material;
+        if (!made.has(own)) {
+          const src = byBase.get(baseMatName(own.name));
+          let m = own;
+          if (src) { m = src.clone(); m.name = own.name; m.userData = { ...src.userData, warmed: false, lightmapApplied: false }; m.lightMap = null; }
+          made.set(own, m);
+        }
+        obj.material = made.get(own);
+      });
+      gltf.scene.add(item.extra.scene);
+      if (item.x.lightmapsUrl) extraManifests.push(item.x.lightmapsUrl);
+      // The kitchen's front wall and its door give way to the divider and the half door.
+      if (item.extra.scene.getObjectByName('col_divider')) {
+        for (const name of ['Kitchen_Wall_Front', 'Kitchen_DoorLeaf', 'Kitchen_DoorHandle', 'Kitchen_Baseboard_FrontL']) {
+          const o = gltf.scene.getObjectByName(name);
+          if (o) o.visible = false;
+        }
+      }
+    }
+  }
   gltf.scene.updateMatrixWorld(true);
 
   const nodes = {};
@@ -1143,7 +1194,7 @@ export async function createKitchen(
 
   // 6. Load Baked Cycles Lightmaps (kitchen_lightmaps.json) with Fallback
   let lightmapsLoaded = false;
-  const loadLightmapsPromise = (async () => {
+  const applyLightmaps = async (lightmapsUrl) => {
     if (!lightmapsUrl) throw new Error('No lightmapsUrl provided');
     const resp = await fetch(lightmapsUrl);
     if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${lightmapsUrl}`);
@@ -1200,7 +1251,12 @@ export async function createKitchen(
       }
     });
 
+  };
+  const loadLightmapsPromise = (async () => {
+    await applyLightmaps(lightmapsUrl);
     lightmapsLoaded = true;
+    // The other rooms: without theirs they are only darker, the kitchen stays as it is.
+    await Promise.all(extraManifests.map((url) => applyLightmaps(url).catch((err) => console.warn('[kitchen/render] No lightmaps for', url, err))));
   })().catch((err) => {
     console.warn('[kitchen/render] Lightmap load failed, activating studio fallback lighting:', err);
     fallbackStaticFill.visible = true;

@@ -1,0 +1,34 @@
+{
+ "version": 4.1,
+ "channel": 1,
+ "colorSpace": "srgb",
+ "encoding": "linear_scaled_srgb",
+ "atlases": {
+  "LM_Salon": {
+   "file": "cafe_lightmaps/LM_Salon.webp",
+   "resolution": 2048,
+   "intensity": 1.7932,
+   "stats": {
+    "p90": 0.3709,
+    "p997": 1.7932,
+    "max": 30.1185
+   }
+  }
+ },
+ "materials": {
+  "HerringboneParquet__LM_Salon": "LM_Salon",
+  "ClayPlaster__LM_Salon": "LM_Salon",
+  "WalnutVeneer__LM_Salon": "LM_Salon",
+  "KitchenWood__LM_Salon": "LM_Salon",
+  "EspressoDark__LM_Salon": "LM_Salon",
+  "MarbleCounter__LM_Salon": "LM_Salon",
+  "Brass__LM_Salon": "LM_Salon",
+  "BlackIron__LM_Salon": "LM_Salon",
+  "SeatFabric__LM_Salon": "LM_Salon",
+  "Crema3__LM_Salon": "LM_Salon",
+  "SeatFabricOlive__LM_Salon": "LM_Salon",
+  "Bar Chair__LM_Salon": "LM_Salon",
+  "Chalkboard__LM_Salon": "LM_Salon",
+  "TerraceStone__LM_Salon": "LM_Salon"
+ }
+}
