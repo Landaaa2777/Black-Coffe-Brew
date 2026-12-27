@@ -54,13 +54,20 @@ const pour = async (file) => {
   await p.waitForFunction(() => window.pouredNow !== null, { timeout: 60000 });
   log.push('poured ' + await p.evaluate(() => window.pouredNow));
 };
-const steps = [['Kettle', 3600], ['BeanJar', 900], ['Grinder', 2800], ['DosingCup', 900], ['Grinder', 1500], ['Grinder_Button', 5200],
-  ['MokaPot', 3300, 'open'], ['Kettle', 900], ['', 100, 'water'], ['', 900],
-  ['DosingCup', 900], ['MokaPot', 3300, 'grounds'], ['MokaPot', 3000, 'closed'], ['MokaPot', 900], ['Hob', 1300, 'onhob'],
-  ['Hob_Button', 4200, 'rise'], ['', 2700, 'blonde'], ['', 2600, 'sputter'], ['MokaPot', 1200], ['', 100, 'serve'], ['', 1500]];
+// The water is hot, the beans are in and the cup is under the chute (game.js › prepare); the pot
+// opens, goes to the hob and the hob lights by themselves.
+const steps = [['Grinder_Button', 5200],
+  ['', 3300, 'open'], ['Kettle', 900], ['', 100, 'water'], ['', 900],
+  ['DosingCup', 900], ['MokaPot', 3300, 'grounds'], ['MokaPot', 3000, 'closed'], ['', 2600, 'onhob'],
+  ['', 4200, 'rise'], ['', 2700, 'blonde'], ['', 2600, 'sputter'], ['MokaPot', 1200], ['', 100, 'serve'], ['', 1500]];
 for (const [name, ms, tag] of steps) {
+  if (name) await p.waitForFunction(() => !document.querySelector('[data-kitchen]').kitchenDebug.state().busy, { timeout: 120000 });
   if (name) { const r = await use(name); const st = await state(); log.push(`${name} -> ${r} step ${st.step} holding ${st.holding}`); if (r !== name) log.push('  hits: ' + JSON.stringify(await p.evaluate(() => document.querySelector('[data-kitchen]').kitchenDebug.hits()))); }
   await wait(ms);
+  // What the game does by itself takes as long as it needs: the grind, the pot opened, the pot on the hob.
+  if (name === 'Grinder_Button') await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.state().id !== 'grind-cup', { timeout: 120000 });
+  if (tag === 'open') await p.waitForFunction(() => { const s = document.querySelector('[data-kitchen]').kitchenDebug.state(); return s.id === 'moka-water' && !s.busy; }, { timeout: 120000 });
+  if (tag === 'onhob') await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.state().id === 'hob-on', { timeout: 120000 });
   if (tag === 'open') await shot('MokaPot', [-0.2, 0.32, 0.36, 0.0], 'mk_open.jpg');
   if (tag === 'water') await pour('mk_water.jpg');
   if (tag === 'grounds') await shot('MokaPot', [0.0, 0.3, 0.22, 0.0], 'mk_grounds.jpg');

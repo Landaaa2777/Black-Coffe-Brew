@@ -50,7 +50,8 @@ const pour = async (pictures) => {
   await p.waitForFunction(() => window.pouredNow !== null, { timeout: 60000 });
   log.push('poured ' + await p.evaluate(() => window.pouredNow));
 };
-const steps = [['Kettle', 3600], ['BeanJar', 900], ['Grinder', 2800], ['DosingCup', 900], ['Grinder', 1500], ['Grinder_Button', 5200], ['DosingCup', 900], ['FrenchPress', 3600], ['Kettle', 900], ['', 900, 'pour'], ['FrenchPress', 6000], ['FrenchPress', 1300, 'plunge'], ['', 2000], ['FrenchPress', 900], ['', 900, 'serve'], ['', 1500]];
+// The water is hot, the beans are in and the cup is under the chute (game.js › prepare); the plunger goes down by itself.
+const steps = [['Grinder_Button', 5200], ['DosingCup', 900], ['FrenchPress', 3600], ['Kettle', 900], ['', 900, 'pour'], ['FrenchPress', 6000], ['', 2600, 'plunge'], ['', 2000], ['FrenchPress', 900], ['', 900, 'serve'], ['', 1500]];
 const P = [0.0, 0.16, 0.42, 0.06];
 for (const [name, ms, tag] of steps) {
   if (name) { const r = await use(name); const st = await state(); log.push(`${name} -> ${r} step ${st.step} holding ${st.holding}`); }
