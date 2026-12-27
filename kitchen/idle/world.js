@@ -38,7 +38,7 @@ export function createWorld(k, { t, customers, root, restore }) {
   const door = at('anc_door_main', v3(1.1, 0, 10.6));
 
   let model = null;
-  const ready = loadPeople().then((m) => { model = m; cast('beto', LOOKS.beto, betoAt.x, betoAt.z, betoYaw).talks = true; }).catch(() => {});
+  const ready = loadPeople().then((m) => { model = m; }).catch(() => {});
 
   /* ---- The cast ---------------------------------------------------------- */
   const people = new Map();
@@ -81,10 +81,38 @@ export function createWorld(k, { t, customers, root, restore }) {
   const walkTo = (p, to, then) => { const r = customers.routes(); p.path = r ? r.path([p.x, p.z], to) : [to]; p.state = 'walk'; p.then = then; };
   const headOf = (p) => v3(p.x, (p.sit > 0.5 && p.seat ? p.seat.top + 0.62 : 1.56 * (p.holder.scale.y || 1)), p.z);
 
+  /* ---- Who is back ------------------------------------------------------- */
+  // The café's people come back one by one (cafe.js): Beto to the storeroom, Tomás to the tables.
+  // Tomás leaves his bicycle by the door.
+  const bike = new THREE.Group();
+  {
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.6 }), red = new THREE.MeshStandardMaterial({ color: 0xb4431f, roughness: 0.5 });
+    const bar = (a, b, mat = red, r = 0.016) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 8), mat); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(v3(0, 1, 0), b.clone().sub(a).normalize()); bike.add(m); };
+    for (const x of [-0.52, 0.52]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.022, 8, 28), dark); w.position.set(x, 0.35, 0); bike.add(w); }
+    const seat = v3(-0.2, 0.86, 0), head = v3(0.36, 0.86, 0), crank = v3(-0.04, 0.33, 0);
+    bar(v3(-0.52, 0.35, 0), seat); bar(seat, head); bar(seat, crank); bar(crank, head); bar(v3(-0.52, 0.35, 0), crank); bar(head, v3(0.52, 0.35, 0)); bar(head, v3(0.36, 1.0, 0), dark); bar(v3(0.36, 1.0, -0.22), v3(0.36, 1.0, 0.22), dark);
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.12), dark); saddle.position.set(-0.22, 0.9, 0); bike.add(saddle);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.34), new THREE.MeshStandardMaterial({ color: 0xd9541e, roughness: 0.7 })); box.position.set(-0.5, 0.9, 0); bike.add(box);
+    bike.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; });
+    bike.position.set(door.x + 2.3, 0, door.z + 0.9); bike.rotation.set(0, 0.5, -0.13);
+    bike.name = 'Cafe_Bicycle'; bike.visible = false;
+    group.add(bike);
+  }
+  const back = { beto: false, tomas: false };
+  function runBack(who) {
+    for (const id of ['beto', 'tomas']) back[id] = Boolean(who[id]);
+    customers.back?.(back.tomas);
+    bike.visible = back.tomas || arriving === 'tomas';
+    if (film) return;
+    if (back.beto && !people.has('beto')) cast('beto', LOOKS.beto, betoAt.x, betoAt.z, betoYaw).talks = true;
+    else if (!back.beto && people.has('beto')) drop('beto');
+  }
+  let arriving = '';
+
   /* ---- The regulars ------------------------------------------------------ */
   // Don Lucho takes a stool at the bar; Doña Carmen a table by the wall, once the room is half
   // cleared. They sit as long as the café is open, and can be talked to (cafe.js › talkTo).
-  const REGULARS = [{ id: 'lucho', want: /Stool/, from: 0 }, { id: 'carmen', want: /T2/, from: 4 }];
+  const REGULARS = [{ id: 'lucho', want: /Stool/, from: 0 }, { id: 'carmen', want: /T2/, from: 4 }, { id: 'anselmo', want: /T4/, from: 7 }];
   let seating = 0;
   function runRegulars(dt, on, tidied) {
     if ((seating -= dt) > 0) return;
@@ -178,6 +206,25 @@ export function createWorld(k, { t, customers, root, restore }) {
     restore?.();
   }
 
+  async function arrive(talk, id, look, caption) {
+    begin(caption);
+    arriving = id;
+    if (id === 'tomas') bike.visible = true;
+    drop(id);
+    const e = cast(`${id}:in`, look, door.x, door.z + 2.6, Math.PI);
+    const head = () => headOf(e);
+    await fly(v3(door.x - 2.2, 1.7, door.z - 4.4), head, 1.6);
+    await new Promise((done) => { film.run = () => camera.lookAt(head()); walkTo(e, [door.x, door.z - 1.6], done); });
+    captionEl.textContent = '';
+    e.speaks = true;
+    await fly(v3(e.x - 0.5, 1.55, e.z - 1.5), head, 1.4);
+    await talk();
+    await fade(1);
+    drop(`${id}:in`);
+    arriving = '';
+    end();
+  }
+
   const FILMS = {
     // The first day: the café from the sea side, its sign, and the man who is selling it at the door.
     async opening(talk) {
@@ -200,6 +247,10 @@ export function createWorld(k, { t, customers, root, restore }) {
       drop('anselmo');
       end();
     },
+    // Somebody who worked here comes back: in at the door, a word, and they are part of the café.
+    tomas: (talk) => arrive(talk, 'tomas', LOOKS.tomas, t('Somebody has stopped outside.')),
+    beto: (talk) => arrive(talk, 'beto', LOOKS.beto, t('Somebody is at the door.')),
+    rosa: (talk) => arrive(talk, 'rosa', LOOKS.rosa, t('Somebody is at the door.')),
     // The window is opened for the first time: out over the park, to the plant on the shore.
     async window(talk) {
       begin('');
@@ -416,11 +467,12 @@ export function createWorld(k, { t, customers, root, restore }) {
   }
 
   return {
-    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false } = {}) {
+    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true } } = {}) {
       dt = Math.min(dt, 0.1);
       for (let i = timers.length - 1; i >= 0; i -= 1) if ((timers[i].left -= dt) <= 0) timers.splice(i, 1)[0].done();
       setTidy(open ? tidy : mess.map((m) => m.name), dt);     // free play: a clean room
       tv.rival = rival; tv.onAd = onAd;
+      if (model) runBack(open ? who : { beto: true, tomas: true });      // free play: everybody is there
       if (model && !film) runRegulars(dt, open && regulars, tidy.length);
       if (model) runCast(dt);
       runTv(dt);

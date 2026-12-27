@@ -108,8 +108,8 @@ Lo que importa al final se muestra antes dos veces sin explicarlo. La lista de C
 
 ### Fases para programarlo
 
-1. **Los textos que contradicen.** Apertura con quién eres y una sola versión de Anselmo; adicción en vez de cáncer; la lista de Carmen.
-2. **Empezar solo y que vuelva la gente.** Tomás, Beto, Rosa y Anselmo llegan con su escena. Más cosas que arreglar: la puerta, los focos, la suciedad.
+1. **Los textos que contradicen.** [en código] Apertura con quién eres y una sola versión de Anselmo; adicción en vez de cáncer; la lista de Carmen.
+2. **Empezar solo y que vuelva la gente.** [en código] Tomás, Beto y Rosa llegan con su escena; Anselmo vuelve como habitual. Falta: más cosas que arreglar (la puerta, los focos, la suciedad).
 3. **La cita en la torre** con la elección, y **el camino del contrato** con su final.
 4. **El tramo de 8 a 10:** sabotajes por niveles, expediente, clientes desenganchados, reportaje, cooperativa y requisitos de compra.
 5. **El laboratorio** y la película del aditivo; las pistas de Brandt en cada torre; Vidal que vuelve.

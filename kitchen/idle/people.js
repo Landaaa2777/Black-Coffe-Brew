@@ -27,6 +27,9 @@ export const LOOKS = {
   waiter3: { seed: 67, top: 0xe6e1d6, long: true, bottom: 0x15161a, shoes: 0x0c0c0c, opts: ['opt_apron', 'opt_glasses'], apron: 0x1a1512, hair: 'hair_curly', hairColor: 0x3a2414, skin: 0xe0b08c },
   barista: { seed: 71, top: 0x2f3b33, long: false, bottom: 0x1c1d21, shoes: 0x0c0c0c, opts: ['opt_apron'], apron: 0x6b4a2a, hair: 'hair_short', hairColor: 0x1c120c, skin: 0x8a5a3c, scale: 1.0 },
   brandt: { seed: 53, top: 0x1b1d24, long: true, bottom: 0x1b1d24, shoes: 0x0a0a0a, opts: ['opt_suit'], accent: 0x8a1010, hair: 'hair_side', hairColor: 0xd8d4cc, skin: 0xd9a988, scale: 1.02 },
+  // Tomás on the day he rides past with somebody else's cups (the waiter, before he is one again).
+  tomas: { seed: 11, top: 0xd9541e, long: true, bottom: 0x23252b, shoes: 0x1a1a1a, opts: ['opt_bag'], accent: 0x2b2b2b, hair: 'hair_side', hairColor: 0x1c120c, skin: 0xc98f68 },
+  rosa: { seed: 71, top: 0x5b6e8a, long: true, bottom: 0x1c1d21, shoes: 0x0c0c0c, opts: ['opt_bag'], accent: 0x2a2f3a, hair: 'hair_short', hairColor: 0x1c120c, skin: 0x8a5a3c, scale: 1.0 },
   // The regulars (idle/world.js): an old fisherman and a retired teacher.
   lucho: { seed: 83, top: 0x2e4a63, long: true, bottom: 0x3b3a34, shoes: 0x2a2018, opts: ['opt_beard', 'opt_open'], accent: 0x8a8272, hair: 'hair_cap', hairColor: 0xbdb7ab, skin: 0x8a5a3c, scale: 0.97, stoop: 0.05 },
   carmen: { seed: 89, top: 0x7a3f4a, long: true, bottom: 0x2f2b33, shoes: 0x1a1414, opts: ['opt_glasses', 'opt_bag'], accent: 0xc9b89a, hair: 'hair_bun', hairColor: 0xcfcac2, skin: 0xc98f68, scale: 0.9, stoop: 0.04 },

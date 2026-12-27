@@ -21,11 +21,11 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 ### Los clientes y el personal
 9. Los clientes entran por la puerta principal, van a un asiento libre (prefieren una mesa para ellos solos), se sientan y piden.
 10. El mozo va a la mesa a tomar el pedido y lleva la taza cuando se cobra. El cliente se queda un rato tomándola y se va.
-11. Un mozo está desde el primer día. Con 2 personas contratadas hay un barista en la barra del salón; con 4, un segundo mozo; con 9, un tercero.
+11. El primer mozo es Tomás, desde que vuelve (regla 41). Con 2 personas contratadas hay un barista en la barra del salón; con 4, un segundo mozo; con 9, un tercero.
 12. La gente es solo imagen de lo que ya cuenta `cafe.js`: no cambia cuánto se cobra.
 
 ### Beto
-13. Beto está en el almacén. Con E se le habla: la primera vez se presenta; después dice una frase corta cada vez.
+13. Beto está en el almacén desde el día en que vuelve (regla 41). Con E se le habla: la primera vez se presenta; después dice una frase corta cada vez.
 14. Su aspecto es descuidado. El juego nunca dice qué tan importante es: eso lo juzga el jugador.
 
 ### Las películas
@@ -66,6 +66,12 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 37. Con E se les habla. La primera vez cuentan quiénes son; queda en la partida.
 38. Después dicen una frase cada vez, según el agua: sucia (menos del 25 % del mercado es del jugador), mejorando (del 25 al 60 %), limpia (más del 60 %) o con la planta parada (la empresa rival comprada).
 39. No piden ni pagan: su asiento no cuenta para los pedidos.
+
+### La gente vuelve
+40. El primer día no hay nadie más que el jugador: sin mozo, los pedidos se oyen desde la cocina.
+41. La gente de Don Anselmo vuelve de a uno, cada quien con una película corta en la puerta: Tomás (3 pedidos servidos y 1 cosa despejada) frena su bicicleta de reparto y se queda de mozo, con la bici junto a la puerta; Beto (8 pedidos y 3 cosas) entra sin decir su nombre y se va al almacén; Rosa llega cuando hay dos personas contratadas y toma la barra.
+42. Don Anselmo vuelve como habitual cuando el salón está despejado del todo.
+43. En una partida anterior a esto, todos están donde estaban, sin película.
 
 ## Fuera de alcance
 

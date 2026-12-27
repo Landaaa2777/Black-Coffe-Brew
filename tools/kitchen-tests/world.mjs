@@ -75,7 +75,9 @@ await dbg((k) => k.standAt(1.1, 9.3, -1.5, 1.0, 3.0));
 await wait(2000);
 await shot('w5-room-clean');
 
-// 3. Beto, in the storeroom.
+// 3. Beto, in the storeroom. (He comes back on a day of his own: tools/kitchen-tests/back.mjs. Here he is back already.)
+await dbg((k, c) => c.edit((s) => { s.scenes['tomas:back'] = 0; s.scenes['beto:back'] = 0; }));
+await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world().cast().some((x) => x.id === 'beto'), { timeout: 120000 }).catch(() => {});
 await dbg((k) => k.standAt(3.2, -0.2, 3.55, 1.4, 0.5));
 await wait(2500);
 await shot('w6-storeroom');

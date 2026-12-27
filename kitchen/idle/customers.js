@@ -182,9 +182,11 @@ export function createCustomers(k) {
   let waiter = null;            // the first of the crew: the one who stayed with the café
   const crew = [];              // everybody who waits the tables
   let barista = null;           // behind the bar of the room, once somebody is hired for it
-  let hired = 0;
+  let hired = -1;
+  let home = false;             // the first waiter is back with the café (idle/world.js › back)
   let hushed = false;           // a film wants the room empty for a moment
   const jobs = [];            // what the waiter has to do, in order
+  let alone = 0;
   let born = 0;
 
   // A cup on the table, in the kitchen's own china if it is there.
@@ -256,7 +258,6 @@ export function createCustomers(k) {
   loadPeople().then((scene) => {
     model = scene;
     routes = createRoutes(k.scene);
-    waiter = serve(LOOKS.waiter, 0);
   }).catch(() => { /* no customers: the rail still says who waits */ });
 
   // One more to wait the tables: each has a place of their own along the pass.
@@ -272,11 +273,14 @@ export function createCustomers(k) {
   }
   // The people hired show: a barista at the bar of the room, then a second and a third waiter.
   function staff(n) {
-    if (!model || n === hired) return;
-    hired = n;
-    const want = 1 + (n >= 4 ? 1 : 0) + (n >= 9 ? 1 : 0);
-    while (crew.length < want) serve(LOOKS[crew.length === 1 ? 'waiter2' : 'waiter3'], crew.length);
+    // Done again only when the number hired changes, or the first waiter comes or goes.
+    const key = home ? n : -2 - n;
+    if (!model || key === hired) return;
+    hired = key;
+    const want = home ? 1 + (n >= 4 ? 1 : 0) + (n >= 9 ? 1 : 0) : 0;
+    while (crew.length < want) serve(LOOKS[crew.length === 0 ? 'waiter' : crew.length === 1 ? 'waiter2' : 'waiter3'], crew.length);
     while (crew.length > want) { const w = crew.pop(); if (w.job) jobs.unshift(w.job); group.remove(w.holder, w.tray); }
+    waiter = crew[0] ?? null;
     if (n >= 2 && !barista) {
       const stools = seats.filter((s) => s.bar);
       if (stools.length) {
@@ -402,6 +406,8 @@ export function createCustomers(k) {
       }
       others = others.filter((p) => !p.gone);
       for (const w of crew) runWaiter(w, dt);
+      // Nobody to wait the tables yet: the owner hears the order from the kitchen, after a moment.
+      if (!crew.length && jobs.length && (alone += dt) > 1.8) { alone = 0; const job = jobs.shift(); if (job.p.state !== 'up' && job.p.state !== 'out') job.done(); }
       if (barista) { pose(barista, dt, { talk: Math.sin(barista.t * 0.23) > 0.6 }); barista.holder.position.set(barista.x, 0, barista.z); barista.holder.rotation.y = barista.yaw; }
       if (talk) {
         talk.left -= dt;
@@ -446,6 +452,8 @@ export function createCustomers(k) {
       return best && { name: best.name, x: best.x, z: best.z, top: best.top, fx: best.fx, fz: best.fz };
     },
     hush(on) { hushed = on; },
+    // The first waiter is back, or not yet: with nobody, orders are heard from the kitchen.
+    back(on) { home = Boolean(on); },
     // More of the café came in (render.js › loadLater): the ways through it are found again.
     reroute() { if (model) routes = createRoutes(k.scene); },
     // Seats inside these boxes are not to be sat on (something lies over them: idle/world.js).

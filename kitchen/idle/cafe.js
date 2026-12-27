@@ -45,6 +45,8 @@ const NEWS_SHOWN = 12;      // seconds a piece of news about the rival stays on 
 // The tests of the kitchen turn the scenes off (tools/kitchen-tests/keep-mouse.mjs): none starts by itself.
 // The market share from which the regulars speak of the water as getting better, and as clean.
 const SEA_MID = 0.25, SEA_CLEAN = 0.6;
+// When the café's people come back: [orders served, things cleared away].
+const BACK = { tomas: [3, 1], beto: [8, 3] };
 const ENVOY_AT = 3;          // cafés, counting the one in play, when the rival sends somebody
 const SCENES_OFF = (() => { try { return localStorage.getItem('black-coffee-brew.scenes') === 'off'; } catch { return false; } })();
 // Today as a whole number of days, in local time: the special of the day changes at midnight.
@@ -440,6 +442,11 @@ export function createCafe(root, hooks) {
     say(t('Cleared away. The room breathes a little.'));
     return true;
   }
+  // A game from before the café's people came back one by one: they are there, as they were.
+  const settled = () => {
+    if (!(E.sawScene(state, 'beto:hello') || state.locals.length) || E.sawScene(state, 'beto:back')) return;
+    E.seeScene(state, 'tomas:back'); E.seeScene(state, 'beto:back'); E.seeScene(state, 'rosa:back');
+  };
   // The shutters of the room's window are opened, once and for good: a film of what is outside.
   function openWindow() {
     if (filming || talk.open() || E.sawScene(state, 'window')) return false;
@@ -963,6 +970,10 @@ export function createCafe(root, hooks) {
     // The scenes start only while the café is being played, and one at a time.
     if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !filming && !SCENES_OFF) {
       if (!E.sawScene(state, 'opening') && !state.lifetime) film('opening', SCENES.opening, 'opening');
+      // The café's people come back as it comes back to life: Tomás, then Beto; Rosa with the bar.
+      else if (!E.sawScene(state, 'tomas:back') && state.served >= BACK.tomas[0] && tidied().length >= BACK.tomas[1]) film('tomas', SCENES.tomas, 'tomas:back');
+      else if (!E.sawScene(state, 'beto:back') && state.served >= BACK.beto[0] && tidied().length >= BACK.beto[1]) film('beto', SCENES.betoBack, 'beto:back');
+      else if (!E.sawScene(state, 'rosa:back') && state.staff >= 2) film('rosa', SCENES.rosa, 'rosa:back');
       else if (!E.sawScene(state, 'envoy') && state.locals.length + 1 >= ENVOY_AT) film('envoy', SCENES.envoy, 'envoy');
       else phone(dt);
     }
@@ -1043,8 +1054,9 @@ export function createCafe(root, hooks) {
     // What the room shows of the save (idle/world.js): the people hired, what was cleared, who the rival is.
     staff: () => state.staff,
     // `sea`: how much of the market is the rival's, which is how far its plant stains the water.
-    world: () => ({ tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip,
-      sea: state.rival.bought ? 0 : 1 - E.marketShare(state), window: E.sawScene(state, 'window'), regulars: E.sawScene(state, 'opening') }),
+    world: () => (settled(), { tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip,
+      sea: state.rival.bought ? 0 : 1 - E.marketShare(state), window: E.sawScene(state, 'window'), regulars: E.sawScene(state, 'opening'),
+      back: { tomas: E.sawScene(state, 'tomas:back'), beto: E.sawScene(state, 'beto:back') } }),
     talkTo, tidy, openWindow,
     // There is a café to show: the game is on and it is not free play.
     open: () => !hud.hidden && !off,

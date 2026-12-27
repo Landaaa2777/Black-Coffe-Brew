@@ -118,7 +118,7 @@ export const tale = (level) => STORY[level % STORY.length];
 export const ANSELMO = 'anselmo', BRANDT = 'brandt', ENVOY = 'envoy';
 export const CALM = 'calm', WORRIED = 'worried', ANGRY = 'angry', NOTE = 'note';
 const MOUSTACHE = 'moustache', HAT = 'hat';
-const BETO = 'beto';
+const BETO = 'beto', TOMAS = 'tomas', ROSA = 'rosa';
 export const SCENES = {
   opening: {
     who: ANSELMO,
@@ -136,6 +136,33 @@ export const SCENES = {
     ],
   },
   // The third café: Hugo Brandt sends somebody to sit down in it.
+  // The café's people come back one by one, as it comes back to life (idle/world.js › FILMS.arrive).
+  tomas: {
+    who: TOMAS, title: 'A bicycle stops at the door',
+    lines: [
+      [NOTE, 'A delivery rider brakes outside, one foot on the kerb. He looks at the lights for a long moment.'],
+      [CALM, 'It is open. It is really open. I waited these tables for six years.'],
+      [WORRIED, 'Now I carry their cups up and down the hill. Forty a day. I do not drink it: I have seen the ones who do.'],
+      [CALM, 'If you need hands, mine know where everything is. I will leave the bicycle outside.'],
+    ],
+  },
+  betoBack: {
+    who: BETO, title: 'Somebody at the door',
+    lines: [
+      [NOTE, 'A man in a worn cap comes in without quite looking at anything. He goes to the storeroom door as if it were his.'],
+      [CALM, 'The sacks are in the wrong order. No matter. I will see to it.'],
+      [NOTE, 'He does not say his name. He does not ask for anything.'],
+    ],
+  },
+  rosa: {
+    who: ROSA, title: 'A barista asks for work',
+    lines: [
+      [CALM, 'They say you make it by hand here. Is that true? Show me your hands. Good.'],
+      [WORRIED, 'Three years I ran a MegaBrew counter. Then they sent a machine and I trained it. That was my last week.'],
+      [WORRIED, 'I know what the machine puts in each cup. Two pumps of something. Nobody ever told me what.'],
+      [CALM, 'Give me the bar. I have not pulled a real shot in a long time.'],
+    ],
+  },
   // The shutters of the room are opened for the first time (idle/world.js › the window).
   window: {
     who: BETO,
@@ -286,6 +313,33 @@ export const REGULARS = {
     won: [
       one(LUCHO, 'Don Lucho, at the bar', CALM, 'The stacks are cold. I rowed past to make sure.'),
       one(LUCHO, 'Don Lucho, at the bar', CALM, 'My grandson wants to learn the nets. I told him to ask the sea first.'),
+    ],
+  },
+  anselmo: {
+    first: {
+      who: ANSELMO, title: 'Don Anselmo, at his old table',
+      lines: [
+        [CALM, 'Do not get up. I am a customer now. I always wanted to know what that felt like.'],
+        [CALM, 'You cleaned it. Even the corner by the television. I never got to that corner.'],
+        [WORRIED, 'I shut that window the year the plant went up. I could not serve coffee with that in front of me.'],
+        [CALM, 'Whatever you do next, somebody will tell you it cannot be done. They told me too.'],
+      ],
+    },
+    dirty: [
+      one(ANSELMO, 'Don Anselmo, at his old table', WORRIED, 'They called me too, at the start. A very polite voice. Too polite.'),
+      one(ANSELMO, 'Don Anselmo, at his old table', CALM, 'When they offer you a good price, ask yourself what they are buying.'),
+    ],
+    mid: [
+      one(ANSELMO, 'Don Anselmo, at his old table', CALM, 'The room sounds right again. Cups, chairs, somebody laughing.'),
+      one(ANSELMO, 'Don Anselmo, at his old table', CALM, 'Tomás says you count the till every night. Good. I never did.'),
+    ],
+    clean: [
+      one(ANSELMO, 'Don Anselmo, at his old table', CALM, 'I walked the cliff this morning. I had not done that in years.'),
+      one(ANSELMO, 'Don Anselmo, at his old table', CALM, 'You have more cafés than I ever had chairs.'),
+    ],
+    won: [
+      one(ANSELMO, 'Don Anselmo, at his old table', CALM, 'I would like to see that plant dark. Walk me to the terrace.'),
+      one(ANSELMO, 'Don Anselmo, at his old table', CALM, 'Thirty years. It was worth keeping the door.'),
     ],
   },
   carmen: {
