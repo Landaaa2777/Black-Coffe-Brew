@@ -2,11 +2,119 @@
 
 Los textos del juego viven en [kitchen/idle/story.js](kitchen/idle/story.js) (en inglés) y sus traducciones en [i18n/](i18n/). Este documento manda: si cambia la historia, cambia primero aquí. Las reglas y los números están en el [GDD](docs/GDD.md).
 
-**Versión 2 (2026-12-25).** Esta versión amplía la historia y los sistemas que la sostienen. Cada apartado lleva una marca:
+**Versión 3 (2026-12-27).** La historia completa, de principio a fin y sin huecos, está en [La historia completa](#la-historia-completa-versión-3). **Donde un apartado más viejo la contradiga, manda la versión 3.** Cada apartado lleva una marca:
 
 - **[en código]**: ya está en el juego.
 - **[diseñado]**: decidido aquí, falta programarlo.
 - **[por confirmar]**: propuesta; el dueño decide antes de programar.
+
+## La historia completa (versión 3)
+
+Acordada con el dueño el 2026-12-27. Lo que no lleve marca está **[diseñado]**: decidido, falta programarlo.
+
+### Una sola causa
+
+Todo lo malo de la ciudad sale del mismo sitio. La planta del mar es de MegaBrew y ahí se fabrica **el aditivo**. El aditivo no mejora el café: **engancha**. Quien lo toma no puede pasar un día sin su vaso, duerme mal y tiembla. Por eso la gente sigue comprando un café malo, y por eso MegaBrew no quiebra sola. Lo que la planta bota al mar es el residuo del aditivo.
+
+Para hacer eso sin que nadie lo cuente hacen falta robots: un obrero habría hablado. Eso es **Cero Manos**. Y el que lo dirige tampoco es una persona.
+
+### Antes de que llegues
+
+| Cuándo | Qué pasó |
+|---|---|
+| Hace 30 años | Don Anselmo abre la cafetería sobre el barranco. |
+| Hace unos 10 | Hugo Brandt, el de verdad, empieza a cambiar personas por máquinas. «Las manos se equivocan.» |
+| Hace unos 8 | Se levanta la planta en el mar. Anselmo cierra la ventana del salón. Brandt deja de aparecer en público: desde entonces solo sale en pantallas. |
+| Hace unos 5 | Los camiones se manejan solos. Beto pierde su ruta de reparto y Anselmo lo recibe. |
+| La pandemia | La cafetería cierra. MegaBrew abre con robots en cada esquina y la ciudad se engancha. Las otras cafeterías van cerrando una por una. |
+| Después | Anselmo intenta reabrir: le cortan los proveedores, le llenan la puerta de reseñas falsas, encuentra una oferta sin firma en la persiana. Su gente se va a buscarse la vida. Pone el cartel de «se vende». |
+| Hoy | Llegas tú. |
+
+### Quién eres
+
+Eras barista. MegaBrew compró la cafetería donde trabajabas y puso robots. Te quedaste sin trabajo, con una liquidación y con lo único que sabes hacer: preparar café a mano. Con la liquidación compras la de Anselmo. No tienes nombre.
+
+### Los personajes
+
+| Quién | Qué quiere | Qué sabe o guarda | Cómo entra |
+|---|---|---|---|
+| **Don Anselmo** | Que la cafetería no acabe en manos de MegaBrew | Por qué cerró la ventana | Te recibe en la puerta el primer día. Vuelve como habitual cuando el salón está limpio y explica cada cosa nueva con una frase |
+| **Tomás**, el repartidor | Dejar la bici y volver a su trabajo | Fue el último mozo de Anselmo | Pasa en bici haciendo delivery, frena al ver luz: «Yo trabajaba aquí». Es tu primer mozo |
+| **Beto**, logística | Nada, parece. Contar sacos | Repartió veinte años para MegaBrew: conoce los muelles, los montacargas y qué lotes salen de la planta y no del puerto | Pasa un día, desaliñado, casi sin mirar. Se queda en el almacén. El juego nunca dice que importa |
+| **Rosa**, la barista | Volver a hacer café con las manos | Trabajó en un local de MegaBrew hasta que la cambiaron por un robot: vio cómo se dosifica el aditivo | Llega cuando hay barra que atender |
+| **Don Lucho**, pescador | Volver a pescar | Cómo era el mar antes de la planta | Entra por costumbre, como si nunca hubiera cerrado |
+| **Doña Carmen**, maestra jubilada | Que alguien lea su lista | Lleva una lista de vecinos enganchados: quién no duerme, quién tiembla, quién no puede dejarlo | Ve las luces desde el otro lado del parque, con el salón medio limpio |
+| **Vidal**, el enviado | Seguir vivo y cobrando | Lleva años trabajando para un jefe al que nunca ha visto comer ni dormir | Con 3 cafeterías. Vuelve asustado y termina entregando papeles |
+| **La periodista** | Una historia que se pueda probar | — | Publica cuando el expediente está completo |
+| **Hugo Brandt** | Crecer. Es la única orden que le quedó | Es un robot. El hombre murió hace ocho años | Primero en el televisor, luego al teléfono, luego en una pantalla de su torre, al final en persona |
+
+Brandt, en detalle. El Hugo Brandt de verdad fundó la empresa y lo primero que automatizó fue a sí mismo. Murió y la máquina siguió. En pantalla se ve humano, pero demasiado quieto, y habla raro: repite frases de sus anuncios. Las pistas están desde el principio y no se explican: no duerme, toma «café» todo el día (es su combustible), nunca hace nada en persona, y en cada torre su disfraz es peor porque se le va cayendo la cara. Donde cae no queda sangre: queda una mancha oscura que huele a café quemado.
+
+### Los actos
+
+**0. El camino.** Película. Vas en tu carro por la ciudad: edificios, y cafetería tras cafetería cerrada, con la persiana abajo, cada una de otro color. Llegas al barranco. El cartel de «se vende».
+
+**1. La llegada.** Don Anselmo te recibe en la puerta, te cuenta por qué vende y te da las llaves. La cafetería está triste y abandonada: sucia, la puerta descuadrada, la ventana trabada, focos quemados, sábanas sobre los muebles. Estás solo.
+
+**2. Resurgir.** Arreglas y limpias con tus manos. A medida que la cafetería revive vuelve su gente, cada uno un día distinto y con una escena corta en la puerta: Tomás, Beto, Rosa, Lucho, Carmen, Anselmo. En el televisor, Brandt sonríe siempre igual. Los primeros clientes que vienen de MegaBrew dicen que tu café «no pega».
+
+**3. Te notan (3 cafeterías).** Entra Vidal, pregunta por el dueño y deja una advertencia. Desde aquí hay sabotajes suaves.
+
+**4. La cita (8 cafeterías).** Te citan en la torre. No hay pelea. Película: el lobby está vacío y todo funciona solo; te recibe una pantalla, «lo están esperando». En la sala de reuniones, otra pantalla: ahí ves a Brandt por primera vez. Te propone aliarte. **Eliges.**
+
+- **Rechazas.** Te amenaza: las cafeterías cerradas que viste al llegar a la ciudad fueron obra suya, y tiene contactos. Sigue el acto 5.
+- **Aceptas.** Sigue [el camino del contrato](#el-camino-del-contrato).
+
+**5. La presión (de 8 a 10).** Sabotajes duros; cada uno que resistes deja una prueba. Llegan clientes de MegaBrew que quieren dejarlo: temblorosos, sin dormir. Carmen lleva su lista, Beto cuenta sus sacos, Vidal vuelve asustado. Todo va al **expediente**, el tablero de corcho de la cocina.
+
+**6. El escándalo (10 cafeterías).** Con el expediente completo la periodista publica y sale en el televisor del salón. MegaBrew no quiebra, porque sus clientes siguen enganchados, pero sus accionistas, que sí son personas, ven venir los juicios y quieren salirse. Ningún inversionista serio compra eso. Compra una **cooperativa**: tú, la gente que contrataste, los vecinos y los caficultores a los que MegaBrew dejó de pagar. Y no compra la corporación entera: compra la operación de MegaBrew en tu ciudad.
+
+Para comprar hace falta: 10 cafeterías, la mitad del mercado, el expediente completo, cierta cantidad de clientes desenganchados y la plata.
+
+**7. La primera torre.** La directiva no entrega el edificio. Subes. En el piso 8 aparece Beto. Arriba, el laboratorio y otra película: se ve qué es el aditivo, que lo hacían a propósito y que el residuo va al mar. Brandt cae y escapa. Queda la mancha oscura.
+
+**8. Las otras empresas.** Kolossal Kaffee (café sin café) y Grupo Tueste Negro (cosechas robadas). En cada una Brandt deja algo atrás: el bigote, el sombrero. Vidal entrega sus papeles. La mancha del mar baja con cada empresa comprada.
+
+**9. Bean Empire.** El piso 9 son sillas vacías: no hay directiva. Arriba, Brandt. Primera parte: peleas como en las otras torres, se le acaba la vida y cae. Segunda parte: se levanta, se le abre la cara y debajo hay metal. Habla con la voz de los anuncios. Al vencerlo repite frases del televisor, pide una taza y se apaga.
+
+**10. El final.** No hay a quién juzgar: el hombre murió hace ocho años. El expediente, con la lista de Carmen, los conteos de Beto y los papeles de Vidal, va a la periodista y de ahí a los accionistas, que sí responden. La planta se para, el mar se limpia, Lucho pesca. El programa sigue copiándose en otras ciudades: por eso el juego puede seguir (modo sin fin).
+
+### El camino del contrato
+
+Aceptar no se puede deshacer.
+
+1. La plata sube rápido: Brandt te pasa su café y sus máquinas.
+2. Uno por uno, los robots reemplazan a tu gente. Tomás vuelve a la bici. Rosa se va. Beto se va sin decir nada.
+3. Lucho y Carmen dejan de venir. Anselmo no vuelve. El mar empeora. Tus clientes llegan temblando.
+4. Te citan otra vez en la torre. Entras a la sala. Un golpe; todo se pone negro. No se ve sangre ni nada más.
+5. Película final: la cafetería, llena y funcionando sola. Detrás de la barra hay alguien que parece ser tú, y no lo es. Fin.
+
+### Regla para no abrir huecos
+
+Lo que importa al final se muestra antes dos veces sin explicarlo. La lista de Carmen, los conteos de Beto y los papeles de Vidal acaban clavados en el expediente. Lo que Brandt es se ve en su quietud, en su «café» y en la mancha, mucho antes de que se le abra la cara.
+
+### Lo que esta versión cambia de lo ya hecho
+
+| Antes | Ahora |
+|---|---|
+| El aditivo causa cáncer | El aditivo engancha |
+| Mozo y Beto están desde el primer día | Empiezas solo; vuelven de a uno |
+| El enviado aparece una vez | Vidal vuelve y cambia de bando |
+| Sabotajes desde temprano | Suaves desde las 3 cafeterías, duros desde que rechazas (8) |
+| Se compra la empresa con la mitad del mercado | Hacen falta además 10 cafeterías, el expediente y los desenganchados; compra una cooperativa |
+| Brandt es un hombre que acaba en el juzgado | Brandt es un robot; el final es el de arriba |
+| La lista de Carmen es de niños que tosen | Es de vecinos enganchados |
+| La mancha del mar sigue al mercado | Baja además con cada empresa comprada y desaparece con la cuarta |
+
+### Fases para programarlo
+
+1. **Los textos que contradicen.** Apertura con quién eres y una sola versión de Anselmo; adicción en vez de cáncer; la lista de Carmen.
+2. **Empezar solo y que vuelva la gente.** Tomás, Beto, Rosa y Anselmo llegan con su escena. Más cosas que arreglar: la puerta, los focos, la suciedad.
+3. **La cita en la torre** con la elección, y **el camino del contrato** con su final.
+4. **El tramo de 8 a 10:** sabotajes por niveles, expediente, clientes desenganchados, reportaje, cooperativa y requisitos de compra.
+5. **El laboratorio** y la película del aditivo; las pistas de Brandt en cada torre; Vidal que vuelve.
+6. **El jefe final en dos partes** y el final nuevo.
+7. **El camino en carro** por la ciudad cerrada.
 
 ## En una frase
 
@@ -90,7 +198,7 @@ Cada una tiene su propia trampa. En las cuatro la historia se cuenta igual: tres
 
 | # | Empresa | La trampa | Brandt | Cómo acaba |
 |---|---|---|---|---|
-| 1 | MegaBrew Corp. | Granos baratos y un aditivo que lo disimula. El aditivo causa cáncer y lo sabían | Director general, sin disfraz | El aditivo sale de los estantes. Brandt escapa por el montacargas por el que subió Beto |
+| 1 | MegaBrew Corp. | Granos baratos y un aditivo que lo disimula. El aditivo engancha y lo sabían | Director general, sin disfraz | El aditivo sale de los estantes. Brandt escapa por el montacargas por el que subió Beto |
 | 2 | Kolossal Kaffee AG | Su café no lleva café: cáscaras, cebada y colorante vendidos como arábica pura | «El nuevo director general», con bigote | Sirven café hecho de café. El bigote se queda en el suelo |
 | 3 | Grupo Tueste Negro | Se lleva las cosechas, paga con deudas y tuesta todo negro para tapar el moho | «Don Hugo, el fundador», con sombrero | Las fincas vuelven a los caficultores. Te quedas el sombrero |
 | 4 | Bean Empire Ltd. | Era la dueña de las otras tres: una sola firma en todos los papeles | Él mismo. No le queda adónde huir | Beto dejó la furgoneta cruzada en la salida de servicio. Brandt acaba en el juzgado, pidiendo un café |
