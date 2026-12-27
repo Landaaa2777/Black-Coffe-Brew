@@ -1,0 +1,70 @@
+// A phone held sideways: the stick walks, a drag looks, E uses, and the card folds.
+// Usage: node tools/kitchen-tests/touch.mjs [shot.png]   (dev server on 5180)
+import puppeteer from 'puppeteer-core';
+const args = process.env.CHROME_ARGS?.split(' ') ?? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'];
+const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: 'new', args: [...args, '--lang=en-US'] });
+const p = await b.newPage();
+const errors = [], checks = [];
+const check = (name, ok, note = '') => checks.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${note ? ` (${note})` : ''}`);
+p.on('pageerror', (e) => errors.push(String(e.message)));
+await p.emulate({ viewport: process.env.PORTRAIT ? { width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true } : { width: 844, height: 390, deviceScaleFactor: 1, isMobile: true, hasTouch: true, isLandscape: true }, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36' });
+p.setDefaultNavigationTimeout(240000); p.setDefaultTimeout(240000);
+await p.goto('http://localhost:5180/tools/kitchen-tests/blank.html', { waitUntil: 'domcontentloaded' });
+await p.evaluate(() => { localStorage.setItem('black-coffee-brew.scenes', 'off'); localStorage.setItem('black-coffee-brew.cafe', JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 100, scenes: { opening: 0 }, methods: { espresso: { unlocked: true } } })); });
+await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'domcontentloaded' });
+await p.waitForFunction(() => document.querySelector('[data-method=espresso]') && document.querySelector('[data-kitchen]')?.kitchenDebug?.phys());
+await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
+await p.waitForFunction(() => !document.querySelector('[data-kitchen-hud]').hidden);
+await new Promise((r) => setTimeout(r, 3000));
+const eye = () => p.evaluate(() => { const c = document.querySelector('[data-kitchen]').kitchenDebug.kitchen().camera; return { x: c.position.x, z: c.position.z, yaw: c.rotation.y }; });
+const box = (sel) => p.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; }, sel);
+check('the game knows it is a touch screen', await p.evaluate(() => document.querySelector('[data-kitchen]').classList.contains('is-touch')));
+const stick = await box('[data-kitchen-stick]');
+check('the stick is on the screen', stick.w > 60 && stick.x < 200 && stick.y > 200, `${Math.round(stick.x)}, ${Math.round(stick.y)}`);
+const cdp = await p.createCDPSession();
+const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
+const FX = process.env.PORTRAIT ? 200 : 520, FY = process.env.PORTRAIT ? 520 : 200;
+// Walk: the stick pushed up, then to the right.
+const a = await eye();
+await touch('touchStart', [[stick.x, stick.y, 1]]);
+await touch('touchMove', [[stick.x, stick.y - 50, 1]]);
+await new Promise((r) => setTimeout(r, 2500));
+const mid = await eye();
+await touch('touchMove', [[stick.x + 50, stick.y, 1]]);
+await new Promise((r) => setTimeout(r, 2500));
+// Look with another finger while the first still walks.
+await touch('touchMove', [[stick.x + 50, stick.y, 1], [FX, FY, 2]]).catch(() => {});
+await touch('touchStart', [[stick.x + 50, stick.y, 1], [FX, FY, 2]]).catch(() => {});
+for (let i = 1; i <= 6; i += 1) await touch('touchMove', [[stick.x + 50, stick.y, 1], [FX + i * 12, FY, 2]]);
+const turned = await eye();
+await touch('touchEnd', [[stick.x + 50, stick.y, 1]]);
+await touch('touchEnd', []);
+await new Promise((r) => setTimeout(r, 600));
+const still = await eye();
+await new Promise((r) => setTimeout(r, 800));
+const after = await eye();
+check('the stick pushed up walks forward', Math.hypot(mid.x - a.x, mid.z - a.z) > 0.15, `${Math.hypot(mid.x - a.x, mid.z - a.z).toFixed(2)} m`);
+check('pushed aside it walks aside', Math.hypot(turned.x - mid.x, turned.z - mid.z) > 0.1, `${Math.hypot(turned.x - mid.x, turned.z - mid.z).toFixed(2)} m`);
+check('a second finger looks round', Math.abs(turned.yaw - mid.yaw) > 0.15, `${(turned.yaw - mid.yaw).toFixed(2)} rad`);
+check('let go, the player stands still', Math.hypot(after.x - still.x, after.z - still.z) < 0.01);
+// The card: folded to the step in hand, a tap on its title opens it.
+const folded = await p.evaluate(() => getComputedStyle(document.querySelector('[data-kitchen-facts]')).display === 'none');
+await p.evaluate(() => document.querySelector('[data-kitchen-recipe]').click());
+const opened = await p.evaluate(() => getComputedStyle(document.querySelector('[data-kitchen-facts]')).display !== 'none');
+await p.evaluate(() => document.querySelector('[data-kitchen-recipe]').click());
+check('the recipe card is folded, and a tap opens it', folded && opened);
+const use = await box('[data-kitchen-use]');
+check('the E key is on the screen', use.w > 50 && use.x > (process.env.PORTRAIT ? 280 : 700), `${Math.round(use.x)}, ${Math.round(use.y)}`);
+// E on what the step wants: aim at it, press the key.
+await p.evaluate((a) => { const d = document.querySelector('[data-kitchen]').kitchenDebug; d.standAt(a.x, a.z); d.aimAt('Portafilter', 'origin'); }, a);
+await new Promise((r) => setTimeout(r, 500));
+await touch('touchStart', [[use.x, use.y, 5]]); await touch('touchEnd', []);
+await p.waitForFunction(() => document.querySelector('[data-kitchen]').classList.contains('is-carrying'), { timeout: 60000 }).catch(() => {});
+check('E picks up what is aimed at', await p.evaluate(() => document.querySelector('[data-kitchen]').classList.contains('is-carrying')));
+const keysShown = await p.evaluate(() => getComputedStyle(document.querySelector('[data-kitchen-drop]')).display !== 'none');
+check('with something in hand, X and R show', keysShown);
+if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
+check('no errors on the page', !errors.length, errors.slice(0, 2).join(' | '));
+console.log(checks.join('\n'));
+console.log(checks.some((c) => c.startsWith('FAIL')) ? 'FAILED' : `all ${checks.length} passed`);
+await b.close();

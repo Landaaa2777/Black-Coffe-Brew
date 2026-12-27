@@ -474,7 +474,11 @@ export function initKitchen(root) {
   }
   async function build() {
     setStatus('Loading the kitchen…');
-    k = await createKitchen(canvas, { glbUrl: GLB, hdrUrl: HDR, lightmapsUrl: LIGHTMAPS, quality: quality.tier });
+    // A new game opens on a film of the café from outside: then all of it is loaded at once.
+    // Otherwise the far view waits until the game is on (render.js › loadLater).
+    let seen = false;
+    try { seen = Object.hasOwn(JSON.parse(localStorage.getItem('black-coffee-brew.cafe') ?? '{}').scenes ?? {}, 'opening') || localStorage.getItem('black-coffee-brew.scenes') === 'off'; } catch { /* a new game */ }
+    k = await createKitchen(canvas, { glbUrl: GLB, hdrUrl: HDR, lightmapsUrl: LIGHTMAPS, quality: quality.tier, defer: seen });
     if (!k.camera.parent) k.scene.add(k.camera);
     if (k.fx?.liquid?.setFill) FILLS = ['V60_Slurry'];
     // The beans, the grounds and the coffee grow from their base: give each a pivot there.
@@ -517,7 +521,9 @@ export function initKitchen(root) {
       onLit:()=>flash(t('Fire! Wood and paper burn. Pour water on it to put it out.'),4200)});
     buildColliders();
     // After the colliders: nobody bumps into the customers or into what the upgrades add.
-    customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:()=>applyLook()});upgrades=createUpgrades(k);
+    customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:()=>applyLook()});
+    // The rest of the café comes in while the game is already on: what it blocks, and the ways round it.
+    k.loadLater().then(()=>{moreColliders();customers?.reroute();});upgrades=createUpgrades(k);
     placePlayer();
     await initPhysics();
     fire.prepare(phys);
@@ -626,6 +632,12 @@ export function initKitchen(root) {
       if (floorStanding && Math.min(w, d) > 0.12) blocks.push(padded(o.name, box));      // the walls are thin
     });
   }
+  // Boxes that block the way in a part of the café that came in later.
+  function moreColliders() {
+    const box = new THREE.Box3();
+    k.scene.updateMatrixWorld(true);
+    k.scene.traverse((o) => { if (o.isMesh && o.name.startsWith('col_') && !blocks.some((b) => b.name === o.name)) { box.setFromObject(o); blocks.push(padded(o.name, box)); } });
+  }
   // What blocks the way right now: the furniture, and the stools wherever they are.
   function solids() {
     const list = [...blocks];
@@ -643,7 +655,9 @@ export function initKitchen(root) {
   // A step may not go into anything, nor deeper into what already surrounds the player: with a
   // stool set down at their feet, they can still walk away from it.
   const canStep = (solid, x0, z0, x, z) => outside(x, z) <= outside(x0, z0) && solid.every((b) => depth(b, x, z) <= depth(b, x0, z0));
-  const moving = () => ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some((c) => keys.has(c));
+  // The stick of a touch screen (below): how far it is pushed, -1 to 1 each way.
+  const pad = { x: 0, y: 0 };
+  const moving = () => Math.hypot(pad.x, pad.y) > 0.3 || ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some((c) => keys.has(c));
   /* ---- The white edge on what the step needs --------------------------------
      A shell just outside the thing, drawn from behind, that fades in and out: it shows through
      nothing and costs a few draw calls. */
@@ -729,11 +743,11 @@ export function initKitchen(root) {
 
   function walk(dt) {
     if (sitting) { if (moving()) standUp(); return; }
-    const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-    const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - pad.y;
+    const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + pad.x;
     if (!f && !s) return;
     const sin = Math.sin(look.yaw), cos = Math.cos(look.yaw);
-    const len = Math.hypot(f, s);
+    const len = Math.max(1, Math.hypot(f, s));      // the stick can ask for less than a full step
     const dx = ((-sin * f) + (cos * s)) / len * SPEED * dt;
     const dz = ((-cos * f) - (sin * s)) / len * SPEED * dt;
     const p = k.camera.position, solid = solids();
@@ -751,7 +765,7 @@ export function initKitchen(root) {
     aimedMesh = null;
     ray.setFromCamera(centre, k.camera);
     ray.camera = k.camera;
-    const hits = ray.intersectObjects(k.scene.children, true);
+    const hits = ray.intersectObjects(within(ray.ray.origin, REACH), false);
     for (const h of hits) {
       const o0 = h.object;
       if (!o0.isMesh || !shown(o0)) continue;        // hidden parts and effect sprites have no body
@@ -775,6 +789,22 @@ export function initKitchen(root) {
       return null;                                  // the first solid thing hides the rest
     }
     return null;
+  }
+
+  // The meshes a hand could reach from `from`: the ray is tried against these only. (three.js
+  // tests every triangle of whatever the ray's line crosses, however far away it is.)
+  const nearby = [], ball = new THREE.Sphere();
+  function within(from, reach) {
+    nearby.length = 0;
+    k.scene.traverseVisible((o) => {
+      if (!o.isMesh || o.userData.cafe || o.userData.backdrop) return;
+      if (o.isInstancedMesh || o.isSkinnedMesh) { nearby.push(o); return; }
+      const g = o.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+      if (ball.center.distanceTo(from) - ball.radius <= reach) nearby.push(o);
+    });
+    return nearby;
   }
 
   function seeThrough(o) {
@@ -2360,6 +2390,7 @@ export function initKitchen(root) {
     k.update(dt);
     k.keepPace?.(took, performance.now() - began);
     // Fold the card only for a real action, not the half-second of setting something down.
+    if (!!holding !== root.classList.contains('is-carrying')) root.classList.toggle('is-carrying', !!holding);
     working = busy ? working + dt : 0;
     if ((working > .5) !== card.classList.contains('is-working')) card.classList.toggle('is-working', working > .5);
     const locked = !dialOpen || working > .5;
@@ -2509,7 +2540,7 @@ export function initKitchen(root) {
   // The window has lost the keyboard and the mouse (Alt+Tab, another tab, Esc): no release will
   // arrive, so nothing is held down any more. In another tab the sound waits too.
   function letGo() {
-    keys.clear(); fingers.clear(); touch = null;
+    keys.clear(); fingers.clear(); touch = null; rest();
     tilting = touchTilt = charge.on = false;
   }
   window.addEventListener('blur', letGo);
@@ -2567,6 +2598,39 @@ export function initKitchen(root) {
     if(threw) charge.swallowClick=true;
     touch = null;
   });
+
+  /* ---- Touch screens: a stick to walk with, and the keys as buttons ------------- */
+  const stick = root.querySelector('[data-kitchen-stick]'), knob = stick?.firstElementChild;
+  const touchy = (on = true) => root.classList.toggle('is-touch', on);
+  if (matchMedia('(pointer: coarse)').matches) touchy();
+  window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') touchy(); }, { capture: true, passive: true });
+  function push(e) {
+    const r = stick.getBoundingClientRect(), half = r.width / 2;
+    let x = (e.clientX - r.left - half) / (half * 0.7), y = (e.clientY - r.top - half) / (half * 0.7);
+    const far = Math.hypot(x, y);
+    if (far > 1) { x /= far; y /= far; }
+    pad.x = Math.abs(x) < 0.12 ? 0 : x; pad.y = Math.abs(y) < 0.12 ? 0 : y;
+    knob.style.transform = `translate(${x * half * 0.7}px, ${y * half * 0.7}px)`;
+  }
+  function rest() { pad.x = pad.y = 0; if (knob) knob.style.transform = ''; stickId = null; }
+  let stickId = null;
+  if (stick) {
+    stick.addEventListener('pointerdown', (e) => { e.preventDefault(); stickId = e.pointerId; try { stick.setPointerCapture(e.pointerId); } catch { /* gone already */ } stroll = null; push(e); });
+    stick.addEventListener('pointermove', (e) => { if (e.pointerId === stickId) push(e); });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(type, (e) => { if (e.pointerId === stickId) rest(); });
+    // A key held: E uses on a short press and throws on a long one, R tilts while it is held.
+    const key = (sel, down, up) => {
+      const el = root.querySelector(sel);
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.add('is-down'); if (running) down(); });
+      for (const type of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(type, () => { if (!el.classList.contains('is-down')) return; el.classList.remove('is-down'); if (running) up?.(type === 'pointerup'); });
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+    };
+    key('[data-kitchen-use]', () => { if (!startCharge('pad')) use(); }, (done) => { if (charge.on && charge.from === 'pad' && !endCharge() && done) use(); });
+    key('[data-kitchen-drop]', () => { if (carrying) { tilting = false; clearGrip(); } });
+    key('[data-kitchen-tilt]', () => { tilting = true; }, () => { tilting = false; });
+    // The recipe card folds to the step in hand; a tap on its title opens it.
+    root.querySelector('[data-kitchen-recipe]').addEventListener('click', () => { if (root.classList.contains('is-touch')) card.classList.toggle('is-open'); });
+  }
 
   const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyE', 'Space', 'KeyR', 'KeyF', 'KeyX'];
   document.addEventListener('keydown', (e) => {

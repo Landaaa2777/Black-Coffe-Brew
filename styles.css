@@ -730,3 +730,33 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 .cafe__rows > li.is-card { grid-column: auto; gap: var(--space-xs); padding: var(--space-xs) 0; }
 .cafe__row.is-card b { font-size: var(--text-sm); }
 .cafe__row.is-card button { min-height: 36px; padding: 0 var(--space-sm); }
+
+/* ---- Touch screens: the stick and the keys (kitchen/game.js) ---------------- */
+.pad { display: none; }
+.kitchen.is-touch.is-playing .pad { display: block; }
+.kitchen.is-film .pad, .kitchen:has(.talk:not([hidden])) .pad { display: none !important; }
+.pad__stick, .pad__key { position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.pad__stick { left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom)); width: 7.5rem; height: 7.5rem; border-radius: 50%; background: rgb(20 14 10 / 0.28); border: 2px solid rgb(255 255 255 / 0.45); }
+.pad__knob { position: absolute; left: 50%; top: 50%; width: 3.2rem; height: 3.2rem; margin: -1.6rem 0 0 -1.6rem; border-radius: 50%; background: rgb(255 255 255 / 0.8); box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); }
+.pad__keys { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); width: 9.5rem; height: 9.5rem; }
+.pad__key { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; padding: 0; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.55); background: rgb(20 14 10 / 0.42); color: #fff; font: 700 1.05rem/1 var(--font-body, system-ui, sans-serif); }
+.pad__key:active, .pad__key.is-down { background: rgb(255 255 255 / 0.85); color: #23160e; }
+.pad__key--main { right: 0; bottom: 0; width: 4.6rem; height: 4.6rem; font-size: 1.4rem; }
+.pad__key[data-kitchen-drop] { right: 5.2rem; bottom: 0.3rem; }
+.pad__key[data-kitchen-tilt] { right: 9.2rem; bottom: 0.3rem; }
+.pad__key--carry { display: none; }
+.kitchen.is-carrying .pad__key--carry { display: grid; }
+/* On touch the recipe card goes to the top and shows the step in hand; a tap on its title opens it. */
+.kitchen.is-touch .kitchen__card { top: var(--space-sm); bottom: auto; left: var(--space-sm); width: min(17rem, 62%); max-height: 62%; padding: var(--space-sm) var(--space-md); }
+.kitchen.is-touch .kitchen__card:not(.is-open) .kitchen__facts, .kitchen.is-touch .kitchen__card:not(.is-open) .kitchen__actions, .kitchen.is-touch .kitchen__card:not(.is-open) .kitchen__about, .kitchen.is-touch .kitchen__card:not(.is-open) .kitchen__steps li:not(.is-now) { display: none; }
+.kitchen.is-touch .kitchen__recipe { font-size: var(--text-lg, 1.15rem); cursor: pointer; }
+.kitchen.is-touch .kitchen__recipe::after { content: " ▾"; font-size: 0.7em; opacity: 0.6; }
+.kitchen.is-touch .kitchen__card.is-open .kitchen__recipe::after { content: " ▴"; }
+.kitchen.is-touch .kitchen__hint { bottom: auto; top: var(--space-sm); left: auto; right: var(--space-sm); transform: none; max-width: 46%; }
+/* A phone held upright: the café's panel goes under the folded card, and both are smaller. */
+@media (max-width: 36rem) {
+  .kitchen.is-touch .kitchen__card { width: calc(100% - 2 * var(--space-sm)); max-height: 50%; }
+  .kitchen.is-touch .cafe { top: 7.6rem; right: var(--space-sm); font-size: 0.9em; }
+  .kitchen.is-touch .kitchen__card.is-open ~ .cafe, .kitchen.is-touch:has(.kitchen__card.is-open) .cafe { display: none; }
+  .kitchen.is-touch .kitchen__hint { top: auto; bottom: 10rem; right: auto; left: 50%; transform: translateX(-50%); max-width: calc(100% - 2 * var(--space-md)); }
+}

@@ -446,6 +446,8 @@ export function createCustomers(k) {
       return best && { name: best.name, x: best.x, z: best.z, top: best.top, fx: best.fx, fz: best.fz };
     },
     hush(on) { hushed = on; },
+    // More of the café came in (render.js › loadLater): the ways through it are found again.
+    reroute() { if (model) routes = createRoutes(k.scene); },
     // Seats inside these boxes are not to be sat on (something lies over them: idle/world.js).
     cover(boxes) { for (const s of seats) s.covered = boxes.some((b) => s.x >= b.minX && s.x <= b.maxX && s.z >= b.minZ && s.z <= b.maxZ); },
     seat(name) { return seats.find((o) => o.name === name) ?? null; },

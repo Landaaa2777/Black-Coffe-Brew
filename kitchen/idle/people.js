@@ -30,12 +30,28 @@ export const LOOKS = {
   envoy: { seed: 41, top: 0x121317, long: true, bottom: 0x121317, shoes: 0x08080a, opts: ['opt_suit', 'opt_shades'], accent: 0x6e1414, hair: 'hair_side', hairColor: 0x0c0c0c, skin: 0xe0b08c, scale: 1.04 },
 };
 
+// The shadow at somebody's feet: one soft disc, the same for everybody.
+const BLOB_GEO = new THREE.CircleGeometry(0.34, 20);
+let blobMat = null;
+function blobMaterial() {
+  if (blobMat) return blobMat;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d'), fade = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  fade.addColorStop(0, 'rgba(0,0,0,0.42)'); fade.addColorStop(0.6, 'rgba(0,0,0,0.2)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fade; g.fillRect(0, 0, 64, 64);
+  blobMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false, fog: false });
+  return blobMat;
+}
+
 let loading = null;
 export function loadPeople() {
   loading ??= new GLTFLoader().loadAsync(new URL('models/person.glb', document.baseURI).href).then((g) => {
     g.scene.traverse((o) => {
       if (!o.isMesh) return;
-      o.castShadow = true; o.receiveShadow = true;
+      // No shadow map for people: they never stand still, and one of them moving made the whole
+      // room's shadows be drawn again every frame. A soft dark disc at the feet instead (makePerson).
+      o.castShadow = false; o.receiveShadow = true;
       o.layers.set(DYNAMIC_LAYER);
       o.raycast = () => {};       // a click goes through people
       if (o.material) { o.material.envMapIntensity = 0.5; }
@@ -83,6 +99,13 @@ export function makePerson(model, look = {}) {
   });
   const holder = new THREE.Group();
   holder.add(body);
+  const blob = new THREE.Mesh(BLOB_GEO, blobMaterial());
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.012;
+  blob.layers.set(DYNAMIC_LAYER);
+  blob.raycast = () => {};
+  blob.renderOrder = 1;
+  holder.add(blob);
   const size = (look.scale ?? 0.95 + rand() * 0.1);
   body.scale.setScalar(size);
   const rest = j.hips.position.y;

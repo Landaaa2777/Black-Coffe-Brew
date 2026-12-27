@@ -87,6 +87,15 @@
         </div>
       </aside>
       <p class="kitchen__hint" data-kitchen-hint aria-live="polite"></p>
+      <!-- Touch screens: a stick to walk with, and the keys as buttons (kitchen/game.js). -->
+      <div class="pad" data-kitchen-pad>
+        <div class="pad__stick" data-kitchen-stick aria-label="Walk"><span class="pad__knob"></span></div>
+        <div class="pad__keys">
+          <button class="pad__key pad__key--carry" type="button" data-kitchen-tilt aria-label="Tilt">R</button>
+          <button class="pad__key pad__key--carry" type="button" data-kitchen-drop aria-label="Let go">X</button>
+          <button class="pad__key pad__key--main" type="button" data-kitchen-use aria-label="Use">E</button>
+        </div>
+      </div>
     </div>
   </main>
 

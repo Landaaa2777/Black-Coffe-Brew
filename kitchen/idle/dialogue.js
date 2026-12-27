@@ -61,7 +61,7 @@ export function createDialogue(host, { t, click, photo }) {
   function write() {
     const full = text();
     textEl.textContent = full.slice(0, shown);
-    hintEl.textContent = asking ? t('1, 2: answer') : written() ? t('Click or Enter: go on') : '';
+    hintEl.textContent = asking ? (matchMedia('(pointer: coarse)').matches ? '' : t('1, 2: answer')) : written() ? (matchMedia('(pointer: coarse)').matches ? t('Tap: go on') : t('Click or Enter: go on')) : '';
   }
   function type() {
     clearTimeout(timer);

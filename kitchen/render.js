@@ -1003,7 +1003,9 @@ export async function createKitchen(
     // The rest of the café, built round the kitchen (tools/blender/cafe_build.py): each has its
     // geometry and its own lightmaps; its materials are the kitchen's, taken by name.
     extras = [{ glbUrl: './models/cafe.glb', lightmapsUrl: './models/cafe_lightmaps.json' },
-      { glbUrl: './models/vista.glb', lightmapsUrl: './models/vista_lightmaps.json' }],
+      { glbUrl: './models/vista.glb', lightmapsUrl: './models/vista_lightmaps.json', later: true }],
+    // Extras marked `later` wait for loadLater(), so that the game starts sooner. False: all at once.
+    defer = true,
     quality = 'high',
   } = {}
 ) {
@@ -1123,8 +1125,8 @@ export async function createKitchen(
   // kitchen's (before `__LM_`) becomes a copy of it, so that every room is made of the same things.
   const extraManifests = [];
   const vista = [];             // what moves in the far view: the sea, its foam, the gliders
+  const byBase = new Map();
   {
-    const byBase = new Map();
     gltf.scene.traverse((obj) => {
       if (!obj.isMesh) return;
       for (const m of Array.isArray(obj.material) ? obj.material : [obj.material]) {
@@ -1134,12 +1136,16 @@ export async function createKitchen(
         if (!byBase.has(base) || m.name === base) byBase.set(base, m);
       }
     });
-    const loaded = await Promise.all(extras.map(async (x) => {
+    const loaded = await Promise.all(extras.filter((x) => !(x.later && defer)).map(async (x) => {
       try { return { x, extra: await gltfLoader.loadAsync(x.glbUrl) }; }
       catch (err) { console.warn('[kitchen/render] Not loaded:', x.glbUrl, err); return null; }
     }));
-    for (const item of loaded) {
-      if (!item) continue;
+    for (const item of loaded) if (item) mountExtra(item);
+    // Until the far view is in (it can come later), the sky is already there.
+    if (!scene.background) scene.background = paintSky(new THREE.Vector3(-0.3, 0.37, 0.88).normalize());
+  }
+  function mountExtra(item) {
+    {
       const made = new Map();
       item.extra.scene.traverse((obj) => {
         obj.userData.cafe = true;
@@ -1195,7 +1201,7 @@ export async function createKitchen(
   const nodes = {};
   const calibratedMaterials = new Set();
 
-  gltf.scene.traverse((obj) => {
+  const setup = (obj) => {
     if (obj.name) {
       nodes[obj.name] = obj;
     }
@@ -1219,7 +1225,8 @@ export async function createKitchen(
         if (obj.material) calibratedMaterials.add(obj.material);
       }
     }
-  });
+  };
+  gltf.scene.traverse(setup);
 
   const initAnisotropy = Math.min(preset.maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
   for (const mat of calibratedMaterials) applyMaterialAnisotropy(mat, initAnisotropy);
@@ -1934,7 +1941,33 @@ export async function createKitchen(
     setOpticsQuality(w);
   }
 
+  // The parts of the café that can wait (extras with `later`): loaded once the game is on, mounted
+  // hidden, lit, their shaders compiled off the frame, then shown. One promise for all of them.
+  let later = null;
+  function loadLater() {
+    later ??= (async () => {
+      for (const x of extras.filter((e) => e.later && defer)) {
+        try {
+          const item = { x, extra: await gltfLoader.loadAsync(x.glbUrl) };
+          const root = item.extra.scene;
+          mountExtra(item);
+          root.visible = false;
+          root.updateMatrixWorld(true);
+          root.traverse(setup);
+          const aniso = Math.min(preset.maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
+          root.traverse((o) => { for (const m of o.isMesh ? [o.material].flat() : []) if (m) applyMaterialAnisotropy(m, aniso); });
+          if (x.lightmapsUrl) await applyLightmaps(x.lightmapsUrl).catch((err) => console.warn('[kitchen/render] No lightmaps for', x.lightmapsUrl, err));
+          root.visible = true;
+          try { await renderer.compileAsync?.(scene, camera); } catch { /* compiled as it comes into view */ }
+          renderer.shadowMap.needsUpdate = true;
+        } catch (err) { console.warn('[kitchen/render] Not loaded:', x.glbUrl, err); }
+      }
+    })();
+    return later;
+  }
+
   return {
+    loadLater,
     renderer,
     scene,
     camera,

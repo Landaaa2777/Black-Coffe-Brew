@@ -1062,4 +1062,8 @@
   "Why pay more for a coffee?": "¿Para qué pagar más por un café?",
   "Cheaper. Faster. On every corner.": "Más barato. Más rápido. En cada esquina.",
   "Soon, the only coffee you will need.": "Pronto, el único café que vas a necesitar.",
+  'Tap: skip': 'Toca: saltar',
+  'Tap: go on': 'Toca: seguir',
+  'Tilt': 'Inclinar',
+  'Let go': 'Soltar',
 };

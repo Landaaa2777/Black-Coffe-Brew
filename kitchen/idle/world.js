@@ -91,8 +91,11 @@ export function createWorld(k, { t, customers, root, restore }) {
   root.append(veil);
   const captionEl = veil.querySelector('[data-film-caption]'), fadeEl = veil.querySelector('[data-film-fade]'), skipEl = veil.querySelector('[data-film-skip]');
   let film = null;            // { pos, look, run(dt) } while the camera is not the player's
-  const sign = ['Cafe_ForSale', 'Cafe_ForSale_Board'].map((n) => scene.getObjectByName(n)).filter(Boolean);
+  // The sign stands outside, in the part of the café that may come in later (render.js › loadLater).
+  let sign = [];
+  const findSign = () => { if (!sign.length) sign = ['Cafe_ForSale', 'Cafe_ForSale_Board'].map((n) => scene.getObjectByName(n)).filter(Boolean); return sign; };
   function forSale(on) {
+    findSign();
     for (const o of sign) o.visible = on;
     const board = sign.find((o) => o.name === 'Cafe_ForSale_Board');
     if (!on || !board || board.userData.painted) return;
@@ -137,7 +140,7 @@ export function createWorld(k, { t, customers, root, restore }) {
     veil.hidden = false;
     root.classList.add('is-film');
     captionEl.textContent = caption;
-    skipEl.textContent = t('Enter: skip');
+    skipEl.textContent = matchMedia('(pointer: coarse)').matches ? t('Tap: skip') : t('Enter: skip');
     document.exitPointerLock?.();
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onKey);
@@ -208,7 +211,7 @@ export function createWorld(k, { t, customers, root, restore }) {
   };
   let queue = Promise.resolve();
   // One film at a time; `talk` returns a promise that ends with what is said in it.
-  const play = (name, talk) => (queue = queue.then(() => ready).then(() => (model && FILMS[name] ? FILMS[name](talk) : talk())).catch(() => { customers.hush(false); if (film) end(); }));
+  const play = (name, talk) => (queue = queue.then(() => ready).then(() => k.loadLater?.()).then(() => (model && FILMS[name] ? FILMS[name](talk) : talk())).catch(() => { customers.hush(false); if (film) end(); }));
 
   /* ---- The television ---------------------------------------------------- */
   const tv = { canvas: document.createElement('canvas'), at: 0, show: 0, shown: -1, ad: false, since: 0, tick: 0, rival: '', onAd: null, face: null };
