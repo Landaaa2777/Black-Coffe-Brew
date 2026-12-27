@@ -7,11 +7,11 @@
   "LM_Salon": {
    "file": "cafe_lightmaps/LM_Salon.webp",
    "resolution": 2048,
-   "intensity": 1.9242,
+   "intensity": 1.9156,
    "stats": {
-    "p90": 0.9209,
-    "p997": 1.9242,
-    "max": 36.192
+    "p90": 0.9286,
+    "p997": 1.9156,
+    "max": 37.6962
    }
   },
   "LM_Store": {

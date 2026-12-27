@@ -429,6 +429,12 @@ export function createCafe(root, hooks) {
     say(t('Cleared away. The room breathes a little.'));
     return true;
   }
+  // The shutters of the room's window are opened, once and for good: a film of what is outside.
+  function openWindow() {
+    if (filming || talk.open() || E.sawScene(state, 'window')) return false;
+    film('window', SCENES.window, 'window');
+    return true;
+  }
   // After the rival's word on the television, somebody at a table has something to say about it.
   const gossip = () => hooks.gossip?.(t(GOSSIP[Math.floor(Math.random() * GOSSIP.length)], { name: E.rivalName(state) }));
   // The phone of the bar: Hugo Brandt calls once the news of PHONE.news has come. It rings
@@ -1025,8 +1031,10 @@ export function createCafe(root, hooks) {
     rail: () => tickets.length,
     // What the room shows of the save (idle/world.js): the people hired, what was cleared, who the rival is.
     staff: () => state.staff,
-    world: () => ({ tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip }),
-    talkTo, tidy,
+    // `sea`: how much of the market is the rival's, which is how far its plant stains the water.
+    world: () => ({ tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip,
+      sea: state.rival.bought ? 0 : 1 - E.marketShare(state), window: E.sawScene(state, 'window') }),
+    talkTo, tidy, openWindow,
     // There is a café to show: the game is on and it is not free play.
     open: () => !hud.hidden && !off,
     tech: () => state.tech,

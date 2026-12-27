@@ -463,7 +463,13 @@ Lo que pidió el dueño, tal como manda a partir de aquí. Hecho por fases; el e
 8. **De cafetería en bancarrota a cafetería viva.** [en código] El salón empieza en penumbra, con sábanas sobre los muebles, cajas y periódicos en los vidrios. Cada cosa se despeja con E y queda en la partida; al despejar, el salón recupera su luz.
 9. **La torre y sus personajes** al estilo de la cocina. [en código] Los robots, el guardia, el gerente, Brandt y Beto son el mismo cuerpo que la gente de la cafetería (`tower/people.js`).
 
-**Por confirmar** [por confirmar]: qué hace la ventana cerrada; si despejar el salón debe dar reputación; más cosas que comprar para el salón.
+10. **Más ligero.** [en código] La vista lejana se carga con el juego ya en marcha; la gente ya no obliga a redibujar las sombras; la mira solo prueba lo que está al alcance.
+11. **El celular.** [en código] Palanca para caminar, teclas E, X y R en pantalla, tarjeta de receta plegada, pantalla ordenada en vertical y en horizontal.
+12. **La planta del rival en el mar y la ventana.** [en código] A lo lejos, a la izquierda de la terraza, la planta bota desperdicios al mar; la mancha y el humo crecen con la parte del mercado que tiene el rival. La ventana del salón se abre con E: película, y Beto cuenta que su padre pescaba ahí.
+
+**Por confirmar** [por confirmar]: si despejar el salón debe dar reputación; más cosas que comprar para el salón; si el mar sucio debe quitar clientes.
+
+**Ideas para darle más fondo** [por confirmar], habladas el 2026-12-27 y aún sin hacer: clientes habituales con nombre (un pescador, una vecina) que cuentan la historia a pedazos; decisiones con consecuencia (qué se le responde al enviado, aceptar granos baratos del rival); los conteos de Beto como prueba contra la empresa; el día con mañana, tarde, noche y cierre de caja.
 
 ## La idea original
 

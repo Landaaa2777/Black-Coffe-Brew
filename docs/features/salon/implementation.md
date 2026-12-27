@@ -13,6 +13,9 @@
 | Vestir y mover a una persona | `kitchen/idle/people.js` |
 | Clientes, mozos, barista, lo que dicen | `kitchen/idle/customers.js` |
 | Reparto, películas, fotos, televisor, despejar | `kitchen/idle/world.js` |
+| La planta del rival, su humo y la mancha en el mar | `kitchen/idle/shore.js` (hecha en código, sin Blender) |
+| La ventana que se abre y su película | `kitchen/idle/world.js` (`setWindow`, `FILMS.window`), piezas sueltas `Cafe_Window_Leaf_0/1` y `Cafe_Window_Back` en `cafe.glb` |
+| Palanca y teclas táctiles | `kitchen.html` (`.pad`), `kitchen/game.js` (`pad`, `push`), `styles.css` (`.is-touch`) |
 | Textos de las escenas | `kitchen/idle/story.js` (`SCENES.opening`, `SCENES.envoy`, `BETO_HELLO`, `GOSSIP`) |
 | Cuándo empieza cada escena, qué se guarda | `kitchen/idle/cafe.js` (`film`, `talkTo`, `tidy`) |
 | Sentarse, hablar, despejar con E; borde blanco; pasos solos | `kitchen/game.js` |
@@ -41,6 +44,11 @@ python tools/blender/vista_build.py --lm 2048 --samples 64
 Nada cambia de versión. Lo despejado se guarda entre las escenas vistas, como `tidy:<nombre>`; el saludo de Beto como `beto:hello`; el enviado como `envoy`.
 
 ## Rendimiento
+
+- La vista lejana (`vista.glb`: terraza, barranco, mar, ciudad) se carga con el juego ya en marcha (`render.js › loadLater`): se monta oculta, recibe su luz, compila sus sombreadores y recién entonces se muestra. En una partida nueva se carga todo de una vez, porque la película de apertura empieza afuera.
+- La gente no entra en el mapa de sombras: una sola persona caminando hacía redibujar las sombras de toda la cocina en cada cuadro. Llevan un disco oscuro a los pies (`people.js › blobMaterial`).
+- El rayo de la mira se prueba solo contra las mallas al alcance de la mano (`game.js › within`), no contra toda la escena.
+- Para medir: `node tools/kitchen-tests/perf.mjs` da las llamadas de dibujo y los triángulos de un cuadro desde cinco lugares.
 
 - El exterior lejano no proyecta ni recibe sombras y el cielo es el fondo de la escena.
 - El hollín y el fuego solo miran la cocina (`fx/burn.js` salta lo que viene de `cafe.glb` y `vista.glb`).

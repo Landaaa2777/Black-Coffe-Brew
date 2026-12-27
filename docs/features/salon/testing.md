@@ -9,6 +9,9 @@
 | `node tools/idle-tests.mjs` | Las escenas están bien formadas (la apertura puede tener hasta nueve líneas). |
 | `node tools/i18n-tests.mjs` | Todos los textos nuevos tienen español y portugués. |
 | `node tools/kitchen-tests/world.mjs <carpeta>` | La película de apertura y su escena, las siete cosas que se despejan con E y la luz que vuelve, Beto, el anuncio del televisor y el comentario, el enviado, el personal que se ve. |
+| `node tools/kitchen-tests/shore.mjs <carpeta>` | La vista lejana llega después y la planta está en la orilla; la ventana se abre con E, corre su película, Beto habla, queda abierta y se guarda. |
+| `node tools/kitchen-tests/touch.mjs [foto]` | Teléfono emulado: la palanca camina, un segundo dedo mira, E toma lo que se apunta, salen X y R, la tarjeta se pliega. Con `PORTRAIT=1`, en vertical. |
+| `node tools/kitchen-tests/perf.mjs [foto]` | Cuánto se dibuja por cuadro desde cinco lugares, y que el exterior llega después. |
 | `node tools/kitchen-tests/methods.mjs <carpeta>` | Los métodos de la isla se completan con los pasos acortados. |
 | `node tools/kitchen-tests/look-around.mjs <carpeta> <vistas>` | Fotos desde puntos elegidos, para mirar. |
 
@@ -19,3 +22,5 @@
 3. Sentarse en una silla, un taburete y un sillón. Levantarse con E y con un paso.
 4. Despejar todo y comparar la luz del salón antes y después.
 5. Mirar el mar y la costa desde la terraza en una máquina modesta: que no baje el ritmo.
+6. En un celular de verdad: caminar con la palanca hasta la terraza, mirar con el otro dedo, preparar un espresso entero, abrir la ventana.
+7. En una computadora potente y en una modesta: que no baje el ritmo con el salón lleno de clientes.

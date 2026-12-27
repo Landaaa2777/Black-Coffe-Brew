@@ -118,6 +118,7 @@ export const tale = (level) => STORY[level % STORY.length];
 export const ANSELMO = 'anselmo', BRANDT = 'brandt', ENVOY = 'envoy';
 export const CALM = 'calm', WORRIED = 'worried', ANGRY = 'angry', NOTE = 'note';
 const MOUSTACHE = 'moustache', HAT = 'hat';
+const BETO = 'beto';
 export const SCENES = {
   opening: {
     who: ANSELMO,
@@ -135,6 +136,17 @@ export const SCENES = {
     ],
   },
   // The third café: Hugo Brandt sends somebody to sit down in it.
+  // The shutters of the room are opened for the first time (idle/world.js › the window).
+  window: {
+    who: BETO,
+    title: 'The window on the shore',
+    lines: [
+      [NOTE, 'Beto has come out of the storeroom. He looks at the open window for a while.'],
+      [CALM, 'Don Anselmo shut it the year that plant went up. He said the view put people off their coffee.'],
+      [WORRIED, 'My old man fished off that beach. The nets come up brown now.'],
+      [CALM, 'Anyway. The sacks will not count themselves.'],
+    ],
+  },
   envoy: {
     who: ENVOY,
     title: 'A visit from the tower',
@@ -210,7 +222,6 @@ export const SCENES = {
 /* Beto, the first time each kind of sabotage comes (config.js › SABOTAGES): what it is and
    how it is answered. After that he only warns, in one line by the coins (cafe.js).
    Only texts go in quotes inside BETO_SAYS. */
-const BETO = 'beto';
 // Beto on the infiltrators, once, when they can start to come (cafe.js).
 export const GUEST_SAYS = {
   spy: {

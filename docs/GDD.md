@@ -1,6 +1,6 @@
 # Black Coffee Brew: Café Tycoon — Documento de diseño
 
-**Versión:** 0.19 · **Actualizado:** 2026-12-26 · [Funciones](#índice-de-funciones) · [Decisiones](#decisiones) · [Historial](#historial-de-cambios) · [Arquitectura](ARCHITECTURE.md)
+**Versión:** 0.20 · **Actualizado:** 2026-12-26 · [Funciones](#índice-de-funciones) · [Decisiones](#decisiones) · [Historial](#historial-de-cambios) · [Arquitectura](ARCHITECTURE.md)
 
 ## Resumen
 Diriges una barra de café de especialidad desde su cocina 3D en primera persona. Los pedidos llegan como tickets; los preparas a mano con las herramientas reales de la encimera y cobras, con propina si lo haces rápido y sin errores. Con las monedas compras métodos nuevos, máquinas pro que reducen un método a un solo paso y estaciones que preparan solas, incluso cuando no estás. Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas de cero con estrellas que suben todos los ingresos y llegas a los métodos siguientes. Mientras tanto contratas personal y abres sucursales, y le ganas terreno a MegaBrew Corp., la cadena rival, que hace trampa con su café: las noticias de lo que esconde llegan a la cocina según creces. Con la mitad del mercado sus accionistas te la venden, pero su directiva no la entrega: para quedártela subes los diez pisos de su torre peleando a tazazos hasta su director general, Hugo Brandt. Detrás hay tres empresas más y el mismo hombre en todas ([historia](../historia.md)).
@@ -154,6 +154,8 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 **0.17 (2026-12-26):** las [cafeterías que dejas](features/new-cafe/design.md) siguen abiertas (D-025): renta, personal que se queda, encargada y un sexto sabotaje. Guardado versión 8.
 
 **0.18 (2026-12-26):** [clientes más difíciles](features/guests/design.md) (D-026, cambia D-018): cola de hasta cinco, condiciones, paciencia, crítico e infiltrado.
+
+**0.20 (2026-12-27):** más ligero y jugable en el celular (la vista lejana se carga después, la gente no redibuja las sombras, palanca y teclas táctiles); la planta del rival en el mar, con la mancha que crece con su parte del mercado, y la ventana del salón que se abre. Ver [el salón](features/salon/design.md), reglas 27 a 35.
 
 **0.19 (2026-12-27):** [el salón, el malecón y su gente](features/salon/design.md): un solo aspecto para todo el juego. Salón con barra, mesas y sillones; almacén; terraza y vista al mar; gente nueva (clientes, mozos, barista, Beto, Don Anselmo, el enviado); películas; televisor; salón abandonado que se despeja; recetas más cortas con borde blanco. La gente de la torre usa el mismo cuerpo.
 

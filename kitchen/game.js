@@ -736,8 +736,8 @@ export function initKitchen(root) {
     }
     p.y += (EYE - p.y) * a;
     const near = thingAhead(), seat = near ? null : seatAhead();
-    const told = near ? near.talk ?? near.tidy : seat?.name ?? '';
-    if (told && seatTold !== told && !hint.textContent) flash(near?.talk ? t('E: talk') : near ? t('E: clear this away') : t('E: sit down'), 1800);
+    const told = near ? near.talk ?? near.tidy ?? 'window' : seat?.name ?? '';
+    if (told && seatTold !== told && !hint.textContent) flash(near?.talk ? t('E: talk') : near?.window ? t('E: open the shutters') : near ? t('E: clear this away') : t('E: sit down'), 1800);
     seatTold = told;
   }
 
@@ -911,6 +911,7 @@ export function initKitchen(root) {
       const near = thingAhead();
       if (near?.talk) { cafe.talkTo(near.talk); return; }
       if (near?.tidy) { if (cafe.tidy(near.tidy)) sound.click(); return; }
+      if (near?.window) { if (cafe.openWindow()) sound.click(); return; }
       const seat = seatAhead();
       if (seat && sitDown(seat)) return;
     }

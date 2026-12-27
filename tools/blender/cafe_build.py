@@ -96,14 +96,17 @@ def main():
     box(C, 'Cafe_Shutter_Frame_B', (X0 - 0.02, WY0 - 0.08, WZ0 - 0.05), (X0 + 0.09, WY1 + 0.08, WZ0), walnut)
     for k, y in enumerate([WY0 - 0.05, WY1 - 0.01]):
         box(C, f'Cafe_Shutter_Frame_S{k}', (X0 - 0.02, y, WZ0), (X0 + 0.05, y + 0.06, WZ1), walnut)
+    # The two leaves and the board behind them are loose pieces: the game swings the leaves open
+    # and takes the board away (kitchen/idle/world.js). They stay shut while the light is baked.
     for leaf, (ya, yb) in enumerate([(WY0 + 0.01, (WY0 + WY1) / 2 - 0.005), ((WY0 + WY1) / 2 + 0.005, WY1 - 0.01)]):
-        box(C, f'Cafe_Shutter_{leaf}_stileA', (X0 + 0.0, ya, WZ0), (X0 + 0.035, ya + 0.06, WZ1), wood)
-        box(C, f'Cafe_Shutter_{leaf}_stileB', (X0 + 0.0, yb - 0.06, WZ0), (X0 + 0.035, yb, WZ1), wood)
+        parts = [box(S, f'Cafe_Shutter_{leaf}_stileA', (X0 + 0.0, ya, WZ0), (X0 + 0.035, ya + 0.06, WZ1), wood),
+                 box(S, f'Cafe_Shutter_{leaf}_stileB', (X0 + 0.0, yb - 0.06, WZ0), (X0 + 0.035, yb, WZ1), wood)]
         n = 16
         for s in range(n):
             z = WZ0 + 0.03 + s * (WZ1 - WZ0 - 0.06) / n
-            box(C, f'Cafe_Shutter_{leaf}_slat{s}', (X0 + 0.004, ya + 0.06, z), (X0 + 0.03, yb - 0.06, z + 0.06), wood, bevel=0.003)
-    box(C, 'Cafe_Shutter_Back', (X0 - 0.15, WY0, WZ0), (X0 - 0.10, WY1, WZ1), dark, bevel=0)
+            parts.append(box(S, f'Cafe_Shutter_{leaf}_slat{s}', (X0 + 0.004, ya + 0.06, z), (X0 + 0.03, yb - 0.06, z + 0.06), wood, bevel=0.003))
+        lib.join(parts, f'Cafe_Window_Leaf_{leaf}')
+    box(S, 'Cafe_Window_Back', (X0 - 0.15, WY0, WZ0), (X0 - 0.10, WY1, WZ1), dark, bevel=0)
 
     # ---- The divider between the kitchen and the room ------------------------------
     DX0, DX1 = -2.5, 1.11
@@ -470,7 +473,7 @@ def finish(C, S, N):
     # hundreds, and every face still has its own lightmap texel.
     joined = []
     for o in loose:
-        o.hide_render = True          # glass would shade the room; bulbs are lit by their lamps
+        o.hide_render = not o.name.startswith('Cafe_Window')      # glass would shade the room; bulbs are lit by their lamps
     for tag, objs, scale in groups:
         by_mat = {}
         for o in objs:

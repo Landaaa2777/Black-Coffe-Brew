@@ -14,6 +14,7 @@
    It keeps nothing: cafe.js says what has been cleared and who is hired.
    ========================================================================== */
 import * as THREE from 'three';
+import { createShore } from './shore.js';
 import { loadPeople, makePerson, pose, snap, LOOKS } from './people.js';
 import { follow } from './customers.js';
 
@@ -178,6 +179,23 @@ export function createWorld(k, { t, customers, root, restore }) {
       drop('anselmo');
       end();
     },
+    // The window is opened for the first time: out over the park, to the plant on the shore.
+    async window(talk) {
+      begin('');
+      const from = v3(win.at.x + 2.2, 1.62, win.at.z), out = v3(win.at.x - 1, 1.7, win.at.z);
+      await fly(from, () => out, 1.2);
+      setWindow(true);
+      await wait(1.9);
+      captionEl.textContent = t('The shutters had not been opened in years.');
+      const high = v3(win.at.x - 60, 26, win.at.z + 24);
+      await fly(high, (u) => v3(0, 0, 0).lerpVectors(out, shore.tower, ease(u)), 6.5);
+      captionEl.textContent = t('That plant was not there when the café opened. The water was another colour too.');
+      await wait(4.5);
+      captionEl.textContent = '';
+      await talk();
+      await fade(1);
+      end();
+    },
     // The third café: a man in a suit comes in, sits down and asks for the owner.
     async envoy(talk) {
       begin('');
@@ -303,6 +321,40 @@ export function createWorld(k, { t, customers, root, restore }) {
     tvMap.needsUpdate = true;
   }
 
+  /* ---- The shuttered window, and what it looks out on --------------------- */
+  // Two leaves hinged at the sides and a board behind them (tools/blender/cafe_build.py). Open,
+  // the leaves lie back against the wall and the board is gone: the shore, and the rival's plant.
+  const shore = createShore(k);
+  const win = { leaves: [], back: scene.getObjectByName('Cafe_Window_Back'), open: false, u: 0, at: null };
+  for (const n of [0, 1]) {
+    const leaf = scene.getObjectByName(`Cafe_Window_Leaf_${n}`);
+    if (!leaf) continue;
+    const b = new THREE.Box3().setFromObject(leaf), mid = b.getCenter(v3(0, 0, 0));
+    win.at = win.at ? win.at.add(mid).multiplyScalar(0.5) : mid.clone();
+    // The first leaf hangs from the side nearer the sea, the second from the other.
+    const hinge = new THREE.Group();
+    hinge.name = `Cafe_Window_Hinge_${n}`;
+    hinge.position.set(b.max.x, 0, n === 0 ? b.max.z : b.min.z);
+    leaf.parent.add(hinge);
+    hinge.attach(leaf);
+    win.leaves.push({ hinge, turn: n === 0 ? -1 : 1 });
+  }
+  function setWindow(open, now = false) {
+    win.open = open;
+    if (now) win.u = open ? 1 : 0;
+    swing();
+  }
+  function swing() {
+    for (const l of win.leaves) l.hinge.rotation.y = l.turn * ease(win.u) * 2.9;
+    if (win.back) win.back.visible = win.u < 0.02;
+  }
+  function runWindow(dt) {
+    const to = win.open ? 1 : 0;
+    if (win.u === to) return;
+    win.u = to > win.u ? Math.min(1, win.u + dt / 1.6) : Math.max(0, win.u - dt / 1.6);
+    swing();
+  }
+
   /* ---- The mess ---------------------------------------------------------- */
   const mess = [];
   scene.traverse((o) => { if (/^Cafe_Mess_\d+_/.test(o.name) && !mess.some((m) => m.node === o.parent)) mess.push({ node: o, name: o.name, mid: new THREE.Box3().setFromObject(o).getCenter(v3(0, 0, 0)) }); });
@@ -338,17 +390,21 @@ export function createWorld(k, { t, customers, root, restore }) {
     };
     for (const p of people.values()) if (p.talks) see(p.x, p.z, { talk: p.id });
     for (const m of mess) if (m.node.visible) see(m.mid.x, m.mid.z, { tidy: m.name });
+    if (win.at && !win.open && win.leaves.length) see(win.at.x, win.at.z, { window: true });
     return best;
   }
 
   return {
-    update(dt, { tidy = [], rival = '', open = true, onAd = null } = {}) {
+    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false } = {}) {
       dt = Math.min(dt, 0.1);
       for (let i = timers.length - 1; i >= 0; i -= 1) if ((timers[i].left -= dt) <= 0) timers.splice(i, 1)[0].done();
       setTidy(open ? tidy : mess.map((m) => m.name), dt);     // free play: a clean room
       tv.rival = rival; tv.onAd = onAd;
       if (model) runCast(dt);
       runTv(dt);
+      if (opened && !win.open && !film) setWindow(true, true);       // opened on another day
+      runWindow(dt);
+      shore.update(dt, open ? sea : 0.5, rival);
       film?.run?.(dt);
     },
     filming: () => Boolean(film),
@@ -361,5 +417,7 @@ export function createWorld(k, { t, customers, root, restore }) {
     tv: () => ({ ad: tv.ad, show: tv.show, screen: Boolean(screen) }),
     airAd: () => { tv.show = TV.after - 1; tv.since = TV.each; },
     loaded: () => Boolean(model),
+    window: () => ({ open: win.open, u: win.u, there: win.leaves.length, x: win.at?.x, z: win.at?.z }),
+    shore: () => ({ there: shore.there(), x: shore.tower.x, y: shore.tower.y, z: shore.tower.z }),
   };
 }

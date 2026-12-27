@@ -1066,4 +1066,12 @@
   'Tap: go on': 'Toca: seguir',
   'Tilt': 'Inclinar',
   'Let go': 'Soltar',
+  'E: open the shutters': 'E: abrir las persianas',
+  'The shutters had not been opened in years.': 'Las persianas llevaban años sin abrirse.',
+  'That plant was not there when the café opened. The water was another colour too.': 'Esa planta no estaba cuando abrió la cafetería. El agua también era de otro color.',
+  'The window on the shore': 'La ventana a la orilla',
+  'Beto has come out of the storeroom. He looks at the open window for a while.': 'Beto ha salido del almacén. Mira un rato la ventana abierta.',
+  'Don Anselmo shut it the year that plant went up. He said the view put people off their coffee.': 'Don Anselmo la cerró el año que levantaron esa planta. Decía que la vista le quitaba a la gente las ganas de café.',
+  'My old man fished off that beach. The nets come up brown now.': 'Mi viejo pescaba en esa playa. Ahora las redes salen marrones.',
+  'Anyway. The sacks will not count themselves.': 'En fin. Los sacos no se cuentan solos.',
 };

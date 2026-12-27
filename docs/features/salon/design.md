@@ -9,7 +9,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 ### El lugar
 1. La cocina da al salón por una barra divisoria muy larga y una media puerta de vaivén. Solo el personal pasa a la cocina.
 2. El salón tiene una barra en el medio con taburetes, mesas de dos contra las paredes, dos mesas de cuatro y una zona para seis: dos sillones cara a cara con una mesa baja y larga.
-3. Hay un televisor en la pared del fondo y una ventana con las contraventanas cerradas.
+3. Hay un televisor en la pared del fondo y una ventana con las contraventanas cerradas (ver «La ventana y la planta»).
 4. La puerta principal da a una terraza con mesas y sombrillas, sobre el barranco. Detrás: el parque del malecón, la bajada, la Costa Verde, la playa y el mar.
 5. El jugador camina por la cocina, el salón, el almacén y la terraza. No puede salir de ahí ni caerse.
 6. Junto a la cocina hay un almacén con sacos de café, estantes y el rincón de Beto. Se entra desde el salón.
@@ -48,8 +48,21 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 25. Un café pide como mucho cinco pasos. Lo que antes era preparación (granos en la tolva, vasito bajo el molino) viene hecho, y los pasos que no deciden nada se hacen solos.
 26. Lo que toca usar en el paso actual lleva un borde blanco que late.
 
+### La ventana y la planta
+27. A la izquierda de la terraza, sobre una plataforma en el mar, está la planta de la empresa rival: naves, tanques, dos chimeneas y una torre con las iniciales de la empresa.
+28. La planta bota sus desperdicios al mar. La mancha en el agua y el humo son tan grandes como la parte del mercado que tiene el rival: con el mercado ganado, la mancha casi no se ve.
+29. Con la empresa rival comprada la planta está parada: sin humo, sin vertido, el agua limpia.
+30. La ventana del salón se abre con E, una sola vez y para siempre. La primera vez hay una película: las contraventanas se abren, la cámara sale y mira la planta, y Beto dice unas palabras.
+31. Abierta, la ventana queda abierta en la partida y en las cafeterías siguientes.
+
+### En el celular
+32. En pantalla táctil hay una palanca abajo a la izquierda para caminar; se mira arrastrando el dedo por la pantalla.
+33. Abajo a la derecha está la tecla E (usar; con algo en la mano, mantener para lanzar). Con algo en la mano salen también X (soltar) y R (inclinar).
+34. La tarjeta de la receta muestra solo el paso actual; un toque en su título la abre entera.
+35. Las películas y las charlas siguen con un toque.
+
 ## Fuera de alcance
 
-- Qué hace la ventana cerrada.
+- Que el mar sucio quite clientes o reputación: por ahora solo se ve.
 - Que los clientes ocupen la terraza.
 - Que despejar el salón dé reputación o monedas.
