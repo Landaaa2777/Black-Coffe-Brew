@@ -19,12 +19,14 @@
 //  13 the torch marks what the crosshair points at, whatever it is made of, once it has been held
 //     there for a second; going by, or a short touch, leaves nothing
 //  14 paper is alight at once and burns away; it is back when the mode restarts
+//  15 pick up the extinguisher, miss, spray a fire, release, empty it, put it down and restart
+//  16 water poured by hand onto a burning loose board cools it and costs water
 // The clock is driven by hand, so no frame rate is reported.
 // Usage: node fire.mjs <outDir> [w h] [part ...]. Prints { end: { ok, passed, total }, errors, log }.
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
 
-const [out = '.', w = '1600', h = '900', ...parts] = process.argv.slice(2), TOTAL = 14;
+const [out = '.', w = '1600', h = '900', ...parts] = process.argv.slice(2), TOTAL = 16;
 const launch = () => puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', protocolTimeout: 300000,
   args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [], log = [], checks = [];
@@ -326,12 +328,71 @@ async function marks() {
   }
   } finally { await end(); }
 }
+async function suppression() {
+  const { D, shot, end } = await kitchen();
+  try {
+    await D(() => free());
+    if (on(15)) {
+      const seen = await D(() => {
+        const x = k.fx.extinguisher;
+        eye(-1.11, 1.62, -.7, -1.8, 1.2, -1.51);
+        const aimed = d.aimAt('Extinguisher');
+        d.use(); run(1.5);
+        const held = d.state().holding;
+        eye(.1, 1.65, -.85, .7, .92, .35);
+        F.light(new V(.1, .915, .35), .045); run(2);
+        const start = x.ml;
+        document.querySelector('[data-kitchen-canvas]').dispatchEvent(new MouseEvent('mousedown', {button:2}));
+        run(.6);
+        const miss = F.stats().burning;
+        d.aimAtPoint(.1, .92, .35); run(.3);
+        return {aimed, held, start, miss, spraying:x.firing, up:x.node.matrixWorld.elements[5]};
+      });
+      await shot('15-foam');
+      const r = await D(() => {
+        const x = k.fx.extinguisher;
+        run(1); document.dispatchEvent(new MouseEvent('mouseup', {button:2})); run(.1);
+        const left = x.ml; run(4);
+        const stopped = !x.firing && left === x.ml, burning = F.stats().burning;
+        d.tilt(true); run(15);
+        const empty = !x.firing && !x.ml;
+        d.tilt(false); d.aimAtPoint(.1, 0, -.37); run(.8); d.setDown(); run(1);
+        const free = !d.state().holding;
+        const again = d.aimAt('Extinguisher');
+        d.use(); run(1);
+        const picked = d.state().holding === 'Extinguisher' && !x.ml;
+        document.querySelector('[data-kitchen-restart]').click(); run(1);
+        return {left, stopped, burning, empty, free, again, picked, refill:x.ml};
+      });
+      check('15 extinguisher only smothers where aimed and uses its charge',
+        seen.aimed === 'Extinguisher' && seen.held === seen.aimed && seen.miss > 0 && seen.spraying && seen.up > .94 &&
+        r.left > 0 && r.left < seen.start && r.stopped && !r.burning && r.empty && r.free && r.picked && r.refill === seen.start, {...seen, ...r});
+    }
+    if (on(16)) {
+      const r = await D(() => {
+        const board = 'Kitchen_CuttingBoard', water = 'WaterCarafe';
+        const n = k.nodes[board]; d.phys().follow(board, true);
+        k.scene.attach(n); n.position.set(.1, .04, -.42); n.rotation.set(0, 0, 0);
+        d.phys().release(board); run(2);
+        eye(.1, 1.6, -1, 1.4, 1.5, -.4); d.grab(water); run(1);
+        const c = F.burn.grid(board).at.clone();
+        F.light(c, .035); run(1.5); d.aimAtPoint(c.x, c.y, c.z); run(.5);
+        const before = F.state(board).burning, had = d.pouring().ml(water);
+        d.tilt(true); const seconds = until(() => !F.state(board).burning, 5);
+        d.tilt(false); run(3);
+        return {before, seconds, used:Math.round(had - d.pouring().ml(water)), after:F.state(board).burning};
+      });
+      check('16 water on a loose board goes through the hand and the stream', r.before > 0 && r.seconds !== null && r.used > 0 && !r.after, r);
+    }
+  } finally { await end(); }
+}
 try {
   const go = [];
   if ([1, 2, 3, 4, 5, 11, 12].some(on)) go.push((async () => { if ([1, 2, 3, 4, 5].some(on)) await siphon(); if ([11, 12].some(on)) await cupboards(); })());
   // The spill waits for the slow fires: no more than two kitchens are open at once. So do the cupboards for the siphon.
   if ([6, 7, 8, 9, 10, 13, 14].some(on)) go.push((async () => { if ([6, 7, 8].some(on)) await wood(); if ([9, 10].some(on)) await spill(); if ([13, 14].some(on)) await marks(); })());
   for (const r of await Promise.allSettled(go)) if (r.reason) errors.push(String(r.reason.message).slice(0, 500));
+  if ([15, 16].some(on)) await suppression();
 } catch (e) { errors.push(e.message.slice(0, 500)); }
 log.sort((x, y) => parseInt(x.slice(7)) - parseInt(y.slice(7)));
 const passed = checks.filter(Boolean).length;

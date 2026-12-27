@@ -319,6 +319,7 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
     else spill.tip(name,dt,velocity);
   };
   shatter.stream=spill.stream;
+  shatter.setFoam=spill.setFoam;
   shatter.films=spill.films;           // what runs over the rim of a full vessel (film.js)
   shatter.puddles=spill.puddles;shatter.aloft=spill.aloft;
   // Spilled alcohol and the drops in the air: fire.js burns them.

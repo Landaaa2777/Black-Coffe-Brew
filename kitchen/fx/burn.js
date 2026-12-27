@@ -15,6 +15,7 @@ export const IGNITES=330;
 // Heat to warm the skin of each kind by one degree, J/(m²·K). Wood is the outer two millimetres;
 // metal 1.2 mm of steel; glass 2 mm; paper a fifth of a millimetre.
 const CAPACITY=[0,1050,4600,3900,9000,260];
+const EVAPORATE=2.4e6;                             // J/kg to heat and evaporate water on the surface
 const CREEP=7.2e3;                                 // W/m² that a burning cell gives to the one beside it: two of them light it
 const POOL_FEED=30e3;                              // W/m² that a flame gives back to the wood under it
 
@@ -434,7 +435,7 @@ export function createBurn(k){
       // Fire creeps from cell to cell: fast the way the flame points, slowly against it.
       for(let n=0,count=list.length;n<count;n++){
         const s=list[n];if(state[s]!==1)continue;
-        burning++;if(++done%160===0)yield;
+        if(++done%160===0)yield;
         const c=cells[s],i=c%nx,r=(c-i)/nx,j=r%ny,l=(r-j)/ny,power=Math.min(1,fuel[s]*2.2);
         for(const [a,b,e,d] of NEAR){
           const x=i+a,y=j+b,z=l+e;if(x<0||y<0||z<0||x>=nx||y>=ny||z>=nz)continue;
@@ -448,20 +449,22 @@ export function createBurn(k){
         const s=list[n],type=kind[s],q=Q[s];let t=T[s];Q[s]=0;
         const hot=t+273,loss=SIGMA*.9*(hot*hot*hot*hot-7.5e9)+11*(t-AMBIENT);
         if(type===WOOD||type===PAPER){
-          const paper=type===PAPER;
-          if(wet[s]>0){
-            // Wet wood stays under 100 °C until the water has boiled away (2.26 MJ/kg).
-            if(state[s]===1&&wet[s]>.12){state[s]=char[s]>.85?2:0;}
-            wet[s]=Math.max(0,wet[s]-Math.max(0,q+Math.max(0,t-90)*900)*dt/2.4e6-2e-4*dt);
-            t=Math.min(t,Math.max(94,t-900*dt));if(state[s]===2&&wet[s]>.05)state[s]=3;
-          }
+          const paper=type===PAPER,capacity=CAPACITY[type]*g.temper[s],damp=wet[s]>0;
           const feed=state[s]===1?POOL_FEED+q*.35:q;
-          t+=(feed-loss)*dt/(CAPACITY[type]*g.temper[s]);
+          t+=(feed-loss)*dt/capacity;
+          if(damp){
+            // Pay for the heat already in the surface AND the incoming flux. A small dose
+            // boils away; what survives keeps the surface cool against the next flame.
+            const used=Math.min(wet[s],Math.max(0,t-94)*capacity/EVAPORATE);
+            t-=used*EVAPORATE/capacity;
+            wet[s]=Math.max(0,wet[s]-used-.012*dt);
+            if((state[s]===1||state[s]===2)&&t<(paper?230:IGNITES))state[s]=fuel[s]>.06?0:3;
+          }
           if(state[s]===0&&fuel[s]>.06&&(paper?t>230&&q>1500:t>IGNITES&&q>9e3)&&wet[s]<=.02){state[s]=1;events?.lit(g,s);}
           if(paper){
             // A sheet is gone in two or three seconds, a carton in some seven.
             if(state[s]===1||state[s]===2){
-              fuel[s]-=dt/(g.lasts*g.temper[s])*Math.min(1.6,.7+q/6e4);t=Math.min(Math.max(t,430),state[s]===1?720:560);
+              fuel[s]-=dt/(g.lasts*g.temper[s])*Math.min(1.6,.7+q/6e4);t=Math.min(damp?t:Math.max(t,430),state[s]===1?720:560);
               state[s]=fuel[s]<=0?3:fuel[s]<.2?2:1;if(state[s]===3)fuel[s]=0;
               char[s]=Math.max(char[s],1-fuel[s]);
             }else if(t>170&&char[s]<.3)char[s]=Math.min(.3,char[s]+(t-170)*dt*.02);
@@ -469,7 +472,7 @@ export function createBurn(k){
             // About a minute and a half of flame for furniture, half of that for a spoon.
             fuel[s]-=dt/((g.node?46:84)*g.temper[s])*(.7+q/6e4);
             char[s]=Math.max(char[s],Math.min(1,(1-fuel[s])*2.4));
-            t=Math.min(Math.max(t,430),760);
+            t=Math.min(damp?t:Math.max(t,430),760);
             if(fuel[s]<.24){state[s]=2;}
           }else if(state[s]===2){
             fuel[s]-=dt/(70*g.temper[s]);t+=((fuel[s]>0?610+170*Math.random():40)-t)*Math.min(1,dt*.35);char[s]=1+Math.max(0,.24-Math.max(0,fuel[s]))*3.6;
@@ -490,6 +493,7 @@ export function createBurn(k){
             char[s]=Math.max(char[s],(t-AMBIENT)/1200);
           }
         }
+        if(state[s]===1)burning++;
         T[s]=t=Math.min(1250,Math.max(AMBIENT,t));
         if(t>peak&&type===GLASS){peak=t;worst=s;}
         paint(g,s);
@@ -501,14 +505,18 @@ export function createBurn(k){
     }
   }
   // Water on a surface: litres per square metre are kilograms per square metre.
+  const impact=new THREE.Vector3();
   function wetAt(p,r,kg){
     let cooled=0;
     near(p,r,g=>{
-      const q=local(g,p,new THREE.Vector3());
+      if(!g.wood&&!g.paper&&!g.hot.length)return;
+      const q=local(g,p,impact);
       within(g,q.x-r,q.y-r,q.z-r,q.x+r,q.y+r,q.z+r,s=>{
-        const d=Math.hypot(g.pos[s*3]-q.x,g.pos[s*3+1]-q.y,g.pos[s*3+2]-q.z);if(d>r)return;
+        if(!g.awake[s]&&g.kind[s]!==WOOD&&g.kind[s]!==PAPER)return;
+        const i=s*3,d2=(g.pos[i]-q.x)**2+(g.pos[i+1]-q.y)**2+(g.pos[i+2]-q.z)**2;
+        if(d2>=r*r)return;
         if(g.awake[s]&&g.T[s]>120)cooled++;
-        g.wet[s]=Math.min(1.2,g.wet[s]+kg*(1-.6*d/r));if(g.kind[s]===WOOD||g.awake[s])wake(g,s);
+        g.wet[s]=Math.min(1.2,g.wet[s]+kg*(1-d2/(r*r)));wake(g,s);
       });
     });
     return cooled;

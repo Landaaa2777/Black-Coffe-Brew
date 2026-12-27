@@ -11,7 +11,7 @@
 //   collisions   every loose thing dropped twice and thrown once: nothing sinks, all rest
 //   colour       coffee looks like coffee, and water changes colour as coffee or milk mixes in
 //   fire         the siphon's lamp in the wind and thrown lit, the torch: a black mark on everything,
-//                then wood burns, glass breaks and paper burns away; water puts it out
+//                then wood burns, glass breaks and paper burns away; water and a foam extinguisher
 //   ice          the glass of the dispenser, its ice, and what runs over the rim of every vessel
 //   walking      all fifteen methods on foot, with the keys alone; then what a player can do to
 //                upset a recipe: leave half-way, take a piece away, Alt+Tab, a stool at their feet
@@ -38,7 +38,7 @@ const [w = '1600', h = '900', ...only] = process.argv.slice(2);
 const chosen = (tests) => Object.entries(tests).filter(([name]) => !only.length || only.includes(name));
 const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' };
 const timed = { espresso: 5, pourover: 8, frenchpress: 9, moka: 11, physics: 7 };
-const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, collisions: 339, colour: 7, fire: 14, ice: 15, walking: 38,
+const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, collisions: 342, colour: 7, fire: 16, ice: 15, walking: 38,
   cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15, tower: 46 };
 const checks = new Set(['physics', 'methods', 'breakage', 'free', 'pouring', 'vessels', 'collisions', 'colour', 'fire', 'ice', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages', 'tower']);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
