@@ -14,6 +14,7 @@
 | `PART=1 node tools/kitchen-tests/summons.mjs <carpeta>` (y `PART=2`, `PART=3`) | La cita en la torre: rechazar (1); firmar, el ingreso se duplica y los tres pasos del contrato (2); el final y empezar otra vez (3). |
 | `node tools/kitchen-tests/file.mjs <carpeta>` | El expediente: Beto lo abre, Vidal vuelve, Beto y Carmen dan lo suyo, la tienda lo muestra, y el reportaje sale solo cuando está completo. |
 | `node tools/kitchen-tests/tower-truth.mjs <carpeta>` | La última torre: Brandt cae, se levanta, nada lo hiere mientras tanto, habla y vuelve a pelear; la segunda vez se apaga. En las otras cae una vez. |
+| `PART=1 node tools/kitchen-tests/films.mjs <carpeta>` (y `PART=2`) | El recorrido por la avenida que abre la partida (1) y la película del aditivo al volver del piso 7 (2): sus frases, y que siguen a su escena. |
 | `node tools/kitchen-tests/back.mjs <carpeta>` | El primer día no hay nadie; Tomás y Beto vuelven con su película y se quedan; una partida anterior los conserva. |
 | `node tools/kitchen-tests/touch.mjs [foto]` | Teléfono emulado: la palanca camina, un segundo dedo mira, E toma lo que se apunta, salen X y R, la tarjeta se pliega. Con `PORTRAIT=1`, en vertical. |
 | `node tools/kitchen-tests/perf.mjs [foto]` | Cuánto se dibuja por cuadro desde cinco lugares, y que el exterior llega después. |

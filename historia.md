@@ -114,7 +114,7 @@ Lo que importa al final se muestra antes dos veces sin explicarlo. La lista de C
 4. **El tramo de 8 a 10:** sabotajes por niveles, expediente, clientes desenganchados, reportaje, cooperativa y requisitos de compra. [en código] Falta el tablero de corcho en 3D: hoy el expediente se ve en la tienda.
 5. **El laboratorio** y la película del aditivo; las pistas de Brandt en cada torre; Vidal que vuelve. [en código]
 6. **El jefe final en dos partes** y el final nuevo. [en código]
-7. **El camino en carro** por la ciudad cerrada.
+7. **El camino en carro** por la ciudad cerrada. [en código]
 
 ## En una frase
 

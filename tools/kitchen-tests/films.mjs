@@ -1,0 +1,66 @@
+// Two films of the story (idle/world.js): the drive down the avenue of the closed cafés that opens
+// the game (PART=1), and what the laboratory of the first tower held (PART=2).
+// Usage: PART=1|2 node tools/kitchen-tests/films.mjs <outDir>   (dev server on 5180)
+import puppeteer from 'puppeteer-core';
+import { keepMouse } from './keep-mouse.mjs';
+const [outDir] = process.argv.slice(2);
+const part = Number(process.env.PART) || 1;
+const args = process.env.CHROME_ARGS?.split(' ') ?? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'];
+const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: 'new', args: [...args, '--lang=en-US'] });
+const p = await b.newPage();
+await keepMouse(p);
+await p.evaluateOnNewDocument(() => { try { localStorage.removeItem('black-coffee-brew.scenes'); } catch { /* about:blank */ } });
+const errors = [], log = [];
+let passed = 0, total = 0;
+const check = (name, ok, more = '') => { total += 1; if (ok) passed += 1; log.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${more ? `: ${more}` : ''}`); };
+p.on('pageerror', (e) => errors.push(String(e.message)));
+await p.setViewport({ width: 1280, height: 720 });
+p.setDefaultNavigationTimeout(240000); p.setDefaultTimeout(240000);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const dbg = (fn, ...a) => p.evaluate(`(${fn})(document.querySelector('[data-kitchen]').kitchenDebug, document.querySelector('[data-kitchen]').cafeDebug, ...${JSON.stringify(a)})`);
+const talking = () => dbg((k, c) => c.talk.peek());
+const caption = () => p.evaluate(() => document.querySelector('[data-film-caption]')?.textContent ?? '');
+const start = async (save) => {
+  await p.goto('http://localhost:5180/tools/kitchen-tests/blank.html', { waitUntil: 'domcontentloaded' });
+  await p.evaluate((s) => { localStorage.clear(); if (s) localStorage.setItem('black-coffee-brew.cafe', s); }, save);
+  await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => document.querySelector('[data-method=espresso]') && document.querySelector('[data-kitchen]')?.kitchenDebug?.phys());
+  await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
+  await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world()?.filming(), { timeout: 200000 });
+};
+// Watches the film without touching it: the captions it shows, a picture now and then.
+const watch = async (name, until, most = 60) => {
+  const seen = [];
+  for (let i = 0; i < most && !(await until()); i += 1) {
+    const c = await caption();
+    if (c && !seen.includes(c)) { seen.push(c); if (outDir) await p.screenshot({ path: `${outDir}/${name}-${seen.length}.png` }); }
+    await wait(2500);
+  }
+  return seen;
+};
+if (part === 1) {
+  await start(null);
+  const city = () => dbg((k) => Boolean(k.kitchen().scene.getObjectByName('City_Drive')));
+  check('a new game opens on the avenue', await city());
+  const seen = await watch('d', async () => !(await city()));
+  check('the drive says its four lines', seen.length === 4 && /apron/.test(seen[0]) && /by the sea/.test(seen[3]), seen.join(' | '));
+  check('the avenue is thrown away after it', !(await city()));
+  for (let i = 0; i < 150 && !(await talking()); i += 1) { await dbg((k) => k.world().skip()); await wait(2000); }
+  const t = await talking();
+  check('and the film goes on to Don Anselmo at his door', t?.name === 'Don Anselmo', JSON.stringify(t).slice(0, 90));
+}
+if (part === 2) {
+  await start(JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 1.2e9, served: 60, staff: 2,
+    scenes: { opening: 0, envoy: 0, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, summons: 2, file: 0, 'vidal:papers': 0, window: 0 },
+    rival: { paid: true, floor: 7, level: 0, age: 0, perks: [] }, locals: Array(9).fill({ rent: 1, staff: 1, lead: true }), methods: { espresso: { unlocked: true, rig: true, n: 3 } } }));
+  const seen = await watch('l', async () => Boolean(await talking()), 120);
+  check('back from floor 7: four captions over the plant', seen.length === 4 && /laboratory/.test(seen[0]) && /into the sea/.test(seen[3]), seen.join(' | ').slice(0, 200));
+  const t = await talking();
+  check('Rosa closes it', t?.name === 'Rosa', JSON.stringify(t).slice(0, 90));
+  for (let i = 0; i < 40 && await talking(); i += 1) { await p.keyboard.press('Enter'); await wait(200); }
+  await wait(3000);
+  check('it is kept', 'lab' in (await p.evaluate(() => JSON.parse(localStorage.getItem('black-coffee-brew.cafe')).scenes)));
+}
+check('nothing went wrong on the page', !errors.length, errors.slice(0, 2).join(' | '));
+console.log(JSON.stringify({ end: { ok: passed === total, passed, total }, errors: errors.slice(0, 5), log }, null, 1));
+await b.close();

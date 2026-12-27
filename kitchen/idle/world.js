@@ -226,6 +226,95 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
     end();
   }
 
+  /* ---- The drive ---------------------------------------------------------- */
+  // An avenue far below the café, for the first film: every café on it closed, each a different
+  // colour, and the rival's kiosk on every corner. Built once, flat colours, thrown away after.
+  const CITY_Y = -300, CITY_X = -160, CITY_LONG = 118;
+  function buildCity() {
+    const set = new THREE.Group();
+    set.name = 'City_Drive';
+    set.position.set(CITY_X, CITY_Y, 0);
+    const flat = (color, more = {}) => new THREE.MeshBasicMaterial({ color, fog: false, ...more });
+    const box = (w, h, d, x, y, z, color, more) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof color === 'number' ? flat(color, more) : color); m.position.set(x, y, z); set.add(m); return m; };
+    const write = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return map; };
+    const label = (text, ink, paper, w = 256, h = 64) => flat(0xffffff, { map: write(w, h, (g) => { g.fillStyle = paper; g.fillRect(0, 0, w, h); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; let size = h * 0.62; do { g.font = `700 ${size}px sans-serif`; size -= 2; } while (g.measureText(text).width > w - 24 && size > 10); g.fillText(text, w / 2, h / 2 + 2); }) });
+    // An overcast evening, the road, the pavements.
+    const sky = 0xc3cedb, deep = CITY_LONG + 80, mid = -CITY_LONG / 2;
+    box(90, 1, deep, 0, 54, mid, sky); box(90, 60, 1, 0, 24, mid - deep / 2, sky); box(90, 60, 1, 0, 24, mid + deep / 2, sky);
+    for (const side of [-1, 1]) box(1, 60, deep, side * 45, 24, mid, sky);
+    box(90, 0.1, deep, 0, -0.06, mid, 0x545a61); box(9, 0.1, CITY_LONG + 60, 0, -0.05, -CITY_LONG / 2, 0x3d4148);
+    for (let z = 6; z > -CITY_LONG - 20; z -= 6) box(0.16, 0.01, 2.6, 0, 0.005, z, 0xb9b39f);
+    for (const side of [-1, 1]) box(5, 0.22, CITY_LONG + 60, side * 7, 0.06, -CITY_LONG / 2, 0x9ba1a8);
+    const closed = label(t('CLOSED'), '#7a1d12', '#efe7d6'), rent = label(t('FOR RENT'), '#1c1c1c', '#f1d35a');
+    const NAMES_OF = ['Café Luna', 'El Tostador', 'La Taza', 'Café Sol', 'Aroma', 'Dos Granos', 'Café Central', 'La Esquina', 'Café Mar', 'El Molino', 'La Molienda', 'Café Norte'];
+    const PAINT = [0xe3a585, 0x9dbcad, 0xe8cc85, 0xa4b0d6, 0xd595a8, 0xbccf96, 0xe0bda3, 0x8cb9c8, 0xe9a977, 0xc2a8d6, 0xadcdbb, 0xd6bd8a];
+    const kiosk = flat(0xffffff, { toneMapped: false, map: write(256, 64, (g, w, h) => { g.fillStyle = '#0d1a14'; g.fillRect(0, 0, w, h); g.fillStyle = '#58e08a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 40px sans-serif'; g.fillText('MegaBrew', w / 2, h / 2 + 2); }) });
+    let n = 0;
+    for (const side of [-1, 1]) {
+      for (let z = -4; z > -CITY_LONG - 6; z -= 9, n += 1) {
+        const x = side * 11.2, face = side * 9.45, turn = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        const sign = (mat, w, h, y, dz, tilt = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(face - side * 0.02, y, z + dz); m.rotation.set(0, turn, 0); m.rotateZ(tilt); set.add(m); };
+        if (n % 4 === 2) {
+          // The rival's kiosk: lit, a machine behind the counter, a queue that does not move.
+          box(3.4, 3.4, 8.6, x, 1.7, z, 0xe9efe9, { toneMapped: false });
+          sign(kiosk, 5.2, 1.1, 2.75, 0);
+          box(0.3, 1.1, 5, face - side * 0.5, 0.55, z, 0x1f3a2c);
+          if (model) {
+            const stand = (look, px, pz, yaw) => { const m = makePerson(model, look); pose(m, 0.016, {}); m.holder.position.set(px, 0.17, pz); m.holder.rotation.y = yaw; m.holder.traverse((o) => { if (o.isMesh) { const from = o.material; o.material = new THREE.MeshBasicMaterial({ color: from.color.clone().multiplyScalar(1.25), map: from.map ?? null, fog: false }); o.castShadow = false; } }); set.add(m.holder); };
+            stand(LOOKS.robot, face - side * 0.1, z, side > 0 ? -Math.PI / 2 : Math.PI / 2);
+            for (let q = 0; q < 4; q += 1) stand({ seed: 400 + n * 7 + q }, face - side * 1.3, z + 1.6 + q * 0.85, Math.PI);
+          }
+          continue;
+        }
+        // A café that was: its colour, its name, the shutter down, a paper on it.
+        const tall = 4.2 + (n * 37 % 5) * 0.5;
+        box(3.4, tall, 8.6, x, tall / 2, z, PAINT[n % PAINT.length]);
+        box(0.1, 2.5, 5.6, face, 1.35, z, 0xa2a8af);
+        for (let y = 0.3; y < 2.6; y += 0.3) box(0.12, 0.03, 5.6, face - side * 0.01, y, z, 0x7d838a);
+        box(0.9, 0.12, 6.4, face - side * 0.4, 2.95, z, [0x8a2f24, 0x2f5a47, 0x34506e, 0x8a6a24][n % 4]);
+        sign(label(NAMES_OF[n % NAMES_OF.length], '#f3ead9', '#2a211b'), 5.6, 0.9, 3.6, 0);
+        sign(n % 3 ? closed : rent, 1.5, 0.42, 1.55, (n % 2 ? 0.9 : -0.7), (n % 5 - 2) * 0.05);
+      }
+    }
+    // The bonnet of the car, in front of whoever drives.
+    const hood = box(1.9, 0.5, 2.2, 0, 0, 0, 0x7a3a2c);
+    set.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; if (o.isSkinnedMesh) o.frustumCulled = false; });
+    group.add(set);
+    return { set, hood };
+  }
+  // Drives down it once. A key cuts it short.
+  async function drive() {
+    const city = buildCity();
+    const lane = CITY_X + 2.1, says = [
+      t('Two years since they gave your apron to a machine.'),
+      t('Every café on the avenue, closed. One after another.'),
+      t('And on every corner, the same cup.'),
+      t('One address left on the list. An old café, by the sea.'),
+    ];
+    fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
+    camera.position.set(lane, CITY_Y + 1.3, 0);
+    camera.lookAt(lane, CITY_Y + 1.4, -20);
+    await wait(0.4);
+    fade(0, 1.5);
+    await new Promise((done) => {
+      let z = 0;
+      film.skip = () => { z = -CITY_LONG; };
+      film.run = (dt) => {
+        z = Math.max(-CITY_LONG, z - dt * 8.5);
+        const sway = Math.sin(z * 0.045);
+        camera.position.set(lane, CITY_Y + 1.3, z);
+        camera.lookAt(lane + sway * 5.5, CITY_Y + 1.7, z - 12);
+        city.hood.position.set(lane - CITY_X, 0.55, z - 2.1);
+        captionEl.textContent = says[Math.min(says.length - 1, Math.floor(-z / CITY_LONG * says.length))];
+        if (z <= -CITY_LONG) { film.skip = null; film.run = null; done(); }
+      };
+    });
+    await fade(1, 0.8);
+    captionEl.textContent = '';
+    group.remove(city.set);
+    city.set.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } });
+  }
+
   /* ---- The tower, from the inside ---------------------------------------- */
   // Two rooms far below the café, where nothing else is: the lobby, with nobody in it, and the
   // meeting room with its screen. Built the first time a film goes there; flat colours, no lights.
@@ -376,13 +465,18 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
     },
     // The first day: the café from the sea side, its sign, and the man who is selling it at the door.
     async opening(talk) {
-      begin(t('A café on the cliff, above the sea. It has seen better years.'));
+      begin('');
       customers.hush(true);         // nobody comes to a café that is for sale
+      // First, the way here: the avenue of the closed cafés.
+      await drive();
+      captionEl.textContent = t('A café on the cliff, above the sea. It has seen better years.');
       forSale(true);
       const a = cast('anselmo', LOOKS.anselmo, door.x, door.z - 1.3, 0);
       a.speaks = true;
       const board = sign.length ? new THREE.Box3().setFromObject(sign[0]).getCenter(v3(0, 0, 0)) : v3(door.x, 2.2, door.z);
       camera.position.set(door.x + 16, 10.5, door.z + 30);
+      camera.lookAt(door.x, 2.6, door.z);
+      fade(0, 1.2);
       const face = headOf(a);
       await fly(v3(board.x + 1.2, 1.9, board.z + 5.2), (u) => v3(0, 0, 0).lerpVectors(v3(door.x, 2.6, door.z), board, ease(Math.min(1, u * 1.4))), 9);
       await wait(1.6);

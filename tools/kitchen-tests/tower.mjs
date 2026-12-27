@@ -63,7 +63,14 @@ check('the branch opens with its five people', await click('[data-cafe-branch]')
 check('the second branch asks for ten people', /needs 10 people/.test(await text('.cafe__shop')) && !(await click('[data-cafe-branch]')));
 check('the rival cannot be bought under half the market', !(await click('[data-cafe-takeover]')));
 await cafe((c) => c.edit((s, E) => { s.lifetime = E.rivalWorth(s) * 1.5; }));
-check('at half the market the takeover is bought', await click('[data-cafe-takeover]') && await cafe((c) => c.state().rival.paid));
+check('half the market is not enough for the first company', !(await click('[data-cafe-takeover]')));
+// The story's side of it (tools/kitchen-tests/file.mjs): ten cafés, the file complete, the news out.
+await cafe((c) => c.edit((s) => {
+  Object.assign(s.scenes, { summons: 2, file: 0, 'carmen:list': 0, 'beto:count': 0, 'vidal:papers': 0, scandal: 0 });
+  s.proofs = 3; s.quit = 12;
+  while (s.locals.length < 9) s.locals.push({ rent: 0, staff: 0, lead: true });
+}));
+check('with the file and ten cafés the takeover is bought', await click('[data-cafe-takeover]') && await cafe((c) => c.state().rival.paid));
 check('the shop then offers the tower', /The MegaBrew Corp\. tower/.test(await text('.cafe__shop')));
 await p.screenshot({ path: `${outDir}/tower-shop.png` });
 await Promise.all([p.waitForNavigation({ waitUntil: 'domcontentloaded' }), click('[data-cafe-tower]')]);

@@ -94,6 +94,9 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 57. En las tres primeras torres Brandt cae una vez y deja una mancha oscura que huele a café quemado. En la última cae, se levanta con la cara abierta (acero y ojos rojos), habla con la voz de los anuncios, vuelve a pelear con el 60 % de su vida y, al caer otra vez, pide una taza y se apaga.
 58. El texto final dice lo que era: Hugo Brandt murió hace ocho años y la máquina siguió firmando. El expediente va a los accionistas.
 
+### El recorrido
+59. Una partida nueva abre con el jugador manejando por una avenida: todas las cafeterías cerradas, cada una de un color y con su nombre, la persiana abajo y un papel de «cerrado» o «se alquila»; en cada esquina, un quiosco de MegaBrew con una máquina y una cola que no se mueve. Cuatro frases; una tecla lo salta. Después sigue la llegada a la cafetería, como antes.
+
 ## Fuera de alcance
 
 - Que el mar sucio quite clientes o reputación: por ahora solo se ve.

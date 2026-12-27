@@ -1229,4 +1229,10 @@
   'Compound 7 does nothing for the taste. It makes the body ask for the next cup, sooner each time.': 'O composto 7 não faz nada pelo sabor. Faz o corpo pedir a próxima xícara, cada vez mais cedo.',
   'Without it: no sleep, shaking hands, a headache that only one thing cures. They measured it. They called it loyalty.': 'Sem ele: não se dorme, as mãos tremem, uma dor de cabeça que só uma coisa cura. Eles mediram. Chamaram de fidelidade.',
   'It is made here, by the tonne. What is left over goes into the sea.': 'É fabricado aqui, às toneladas. O que sobra vai para o mar.',
+  'CLOSED': 'FECHADO',
+  'FOR RENT': 'ALUGA-SE',
+  'Two years since they gave your apron to a machine.': 'Dois anos desde que deram o seu avental a uma máquina.',
+  'Every café on the avenue, closed. One after another.': 'Todos os cafés da avenida, fechados. Um atrás do outro.',
+  'And on every corner, the same cup.': 'E em cada esquina, o mesmo copo.',
+  'One address left on the list. An old café, by the sea.': 'Resta um endereço na lista. Um café antigo, à beira-mar.',
 };
