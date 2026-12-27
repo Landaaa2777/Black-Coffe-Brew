@@ -8,6 +8,35 @@ Los textos del juego viven en [kitchen/idle/story.js](kitchen/idle/story.js) (en
 - **[diseñado]**: decidido aquí, falta programarlo.
 - **[por confirmar]**: propuesta; el dueño decide antes de programar.
 
+## Lo nuevo (diciembre de 2026)
+
+Lo que ya se puede jugar de la versión 3. Ojo: cuenta parte de la historia.
+
+**El comienzo**
+- La partida abre contigo manejando por una avenida donde todas las cafeterías están cerradas, cada una de un color, y en cada esquina hay un quiosco de MegaBrew con una cola que no se mueve.
+- Empiezas solo. La gente de Don Anselmo vuelve de a uno mientras levantas la cafetería: Tomás frena su bici de reparto y se queda de mozo, un hombre de gorra entra y se va al almacén sin decir su nombre, Rosa pide la barra, y Don Anselmo regresa como cliente.
+
+**El salón y el mar**
+- Dos habituales, Don Lucho y Doña Carmen, que dicen cosas distintas según cómo va la ciudad.
+- La ventana del salón se abre: afuera se ve la planta del rival echando desechos al mar. El mar se limpia por cuartos, uno por cada empresa que compras.
+
+**La cita en la torre**
+- Con 8 cafeterías te citan en la torre. No hay nadie: un vestíbulo automático, una pantalla que dice que te esperan y una sala de reuniones. Hugo Brandt aparece en pantalla y propone una alianza.
+- Puedes **firmar** o **rechazar**.
+- Si firmas, no hay vuelta atrás. La plata se duplica, pero el contrato se va llevando a tu gente. Tiene su propio final.
+- Si rechazas, el rival deja de ser educado: llegan los sabotajes duros.
+
+**El expediente**
+- Tras rechazar, armas un expediente con cinco partes: pruebas de los sabotajes, la lista de Doña Carmen, los conteos de Beto, los papeles del señor Vidal y los clientes que dejan el café del rival por el tuyo.
+- Con 10 cafeterías y el expediente completo sale el reportaje en la tele. Recién entonces se puede comprar MegaBrew, junto con una cooperativa de baristas despedidos.
+
+**El aditivo y el final**
+- Una película cuenta qué es el aditivo: no cambia el sabor, engancha.
+- El jefe final ahora tiene dos partes, y en la segunda se descubre qué es Hugo Brandt.
+
+**Además**
+- Controles táctiles para jugar en el celular y un juego más ligero: lo lejano se carga después.
+
 ## La historia completa (versión 3)
 
 Acordada con el dueño el 2026-12-27. Lo que no lleve marca está **[diseñado]**: decidido, falta programarlo.
