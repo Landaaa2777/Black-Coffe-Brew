@@ -16,6 +16,7 @@ const TICK=.1;                                     // s between two steps of hea
 const ETHANOL={burn:.0185e-3,energy:21.2};         // m/s of depth that burns away; kJ per ml
 const DRY=1.7e-4;                                  // metres: a thinner film of alcohol no longer keeps the wood under it cool
 const BURNS=.45;                                   // with less alcohol than this in it, the liquid does not burn
+const WATER_RADIUS=.115,FOAM_RADIUS=.18;           // m, from actual contact, not the crosshair
 const GROUPS=110,BEADS=64;                         // flames of things that lie or stand, and of drops in the air
 const LIFE=.36,PUSH=9;                             // s that the gas of a flame one metre tall burns; how hard it leaves the wood
 const LAMP='Kit_Siphon_Lamp',STAND='Kit_Siphon_Pot';
@@ -63,8 +64,10 @@ export function createFire(k,{lab,M,sound,onLit}){
   // Burning cells side by side make one flame. Each keeps its name between two steps, so it grows
   // and dies instead of blinking.
   const cells={grid:[],s:[],fire:[]};                // every burning cell and the flame it is part of
+  const looseFires=[];
   function gather(){
     cells.grid.length=cells.s.length=cells.fire.length=0;
+    looseFires.length=0;
     for(const f of fires.values()){f.Q=0;f.n=0;f.sum.set(0,0,0);f.dir.set(0,0,0);f.blue=0;f.fed=0;}
     const take=(g,key,x,y,z,nx,ny,nz,Q,area,blue)=>{
       let f=fires.get(key);
@@ -73,6 +76,7 @@ export function createFire(k,{lab,M,sound,onLit}){
     };
     for(const g of burn.grids){
       if(!g.burning)continue;
+      if(g.node)looseFires.push(g);
       const size=g.node?.12:bucket;
       for(const s of g.hot){
         if(g.state[s]!==1)continue;
@@ -245,25 +249,41 @@ export function createFire(k,{lab,M,sound,onLit}){
   // Spilled, it is a liquid like the others: spill.js throws its drops and puddle.js spreads it and
   // lets it run over the edges. Here it catches fire, in the air and on the ground, and burns away.
   const alcohol=()=>k.fx.shatter?.alcohol;
+  // A blanket stays at the impact, even as the alcohol flows into neighbouring cells.
+  // The cells themselves are new snapshots every tick. Never add foam to their liquid.
+  const blankets=[];
+  function covered(c){
+    for(const b of blankets){
+      const d2=(b.x-c.x)**2+(b.y-c.y)**2+(b.z-c.z)**2;
+      if(d2<FOAM_RADIUS**2&&(b.until-clock)*(1-d2/FOAM_RADIUS**2)>.15)return true;
+    }
+    return false;
+  }
   function stepPools(dt){
+    for(let i=blankets.length-1;i>=0;i--)if(blankets[i].until<=clock)blankets.splice(i,1);
     const A=alcohol();pools=A?.any?A.cells():[];if(!pools.length)return;
-    const lights=[...fires.values()].filter(f=>f.power>.2);
+    const lights=[...fires.values()].filter(f=>f.Q>0&&f.power>.2);
     let burning=false;
     for(const c of pools){
       const ml=A.area*1e6;
-      if(c.lit&&c.share<BURNS)A.light(c,false);      // too much water in it
+      c.covered=covered(c);
+      if(c.lit&&(c.share<BURNS||c.covered))A.light(c,false);
       if(c.lit){
         burning=true;
         // The last of a film goes at once.
         A.take(c,c.deep<3e-5?c.ml:ETHANOL.burn*ml*dt*(.75+.25*Math.min(1,c.deep*3e3)));
       }else{
         A.take(c,c.deep<1.2e-5?c.ml:2.2e-6*ml*dt);    // it also dries
-        if(c.share>BURNS)for(const f of lights)if(Math.hypot(f.pos.x-c.x,f.pos.y-c.y,f.pos.z-c.z)<.05+f.wide*.6){A.light(c);break;}
+        if(!c.covered&&c.share>BURNS)for(const f of lights)if(Math.hypot(f.pos.x-c.x,f.pos.y-c.y,f.pos.z-c.z)<.05+f.wide*.6){A.light(c);break;}
       }
     }
     if(!burning)return;
     // Two cells in each step: the front runs over the film at some 45 cm/s.
-    A.creep(pools,BURNS);A.creep(pools,BURNS);
+    for(let i=0;i<2;i++){
+      A.creep(pools,BURNS);
+      // A covered cell cannot carry the flame on to the next one.
+      if(blankets.length)for(const c of pools)if(c.covered&&c.lit)A.light(c,false);
+    }
     // The wood under it only starts to burn when the film is nearly gone.
     for(const c of pools)if(c.lit&&c.deep<DRY)around(c,(g,s)=>burn.heat(g,s,5.5e4,6e4));
   }
@@ -353,7 +373,7 @@ export function createFire(k,{lab,M,sound,onLit}){
     if(tick){
       const lean=tmp.set(lamp.lean.x*lamp.tall,0,lamp.lean.y*lamp.tall).clone();
       scorch(lamp.at,lean,lamp.tall*1.1,.011,{clean:.8,plume:1.9,skip:g=>g.name===LAMP||(seated&&/^Kit_Siphon_/.test(g.name))});
-      for(const c of pools)if(!c.lit&&c.share>BURNS&&Math.hypot(c.x-lamp.at.x,c.y-lamp.at.y,c.z-lamp.at.z)<.05)alcohol().light(c);
+      for(const c of pools)if(!c.lit&&!c.covered&&c.share>BURNS&&Math.hypot(c.x-lamp.at.x,c.y-lamp.at.y,c.z-lamp.at.z)<.05)alcohol().light(c);
     }
   }
 
@@ -380,7 +400,7 @@ export function createFire(k,{lab,M,sound,onLit}){
     const w=wick();
     const near=(x,y,z,r)=>{p.set(x,y,z).sub(jet.at);const s=clamp(p.dot(jet.dir),0,Math.min(jet.far+.02,TORCH.reach));return p.addScaledVector(jet.dir,-s).length()<r;};
     if(w&&w.tank.ml>.1&&!phys?.entry(LAMP)?.broken&&!w.flame.visible){w.flame.getWorldPosition(q);if(near(q.x,q.y,q.z,.022))w.flame.visible=true;}
-    for(const c of pools)if(!c.lit&&c.share>BURNS&&near(c.x,c.y,c.z,.03))alcohol().light(c);
+    for(const c of pools)if(!c.lit&&!c.covered&&c.share>BURNS&&near(c.x,c.y,c.z,.03))alcohol().light(c);
     if(jet.far<TORCH.reach+.07)blast(jet.hit,jet.far);
   }
   function blast(at,far){
@@ -445,11 +465,29 @@ export function createFire(k,{lab,M,sound,onLit}){
   }
   let ml=null;
 
-  /* ---- Water puts it out --------------------------------------------------------------- */
+  /* ---- Water and foam --------------------------------------------------------------- */
   let steamDue=0;
+  // The radial weight in burn.wetAt integrates to half a disk. A fixed footprint
+  // makes the dose independent of how many parcels (or frames) carry those ml.
+  function cool(at,ml,r){
+    const cooled=burn.wetAt(at,r,ml*.001/(.5*Math.PI*r*r));
+    const w=wick();if(w?.flame.visible&&lamp.lit&&lamp.at.distanceTo(at)<.05)w.flame.visible=lamp.lit=false;
+    log.doused+=cooled;
+    return cooled;
+  }
+  // World-space impact and ml delivered this frame. Only a thermal equivalent
+  // goes on the solid. No water is spawned, and no alcohol is removed.
+  function foam(at,ml){
+    if(!at||!Number.isFinite(ml)||ml<=0||!Number.isFinite(at.x+at.y+at.z))return;
+    burnt=true;
+    let b=blankets.find(o=>(o.x-at.x)**2+(o.y-at.y)**2+(o.z-at.z)**2<.03**2);
+    if(!b){b={x:at.x,y:at.y,z:at.z,until:clock};blankets.push(b);}
+    b.until=Math.min(clock+6,Math.max(clock,b.until)+ml*.08);
+    cool(at,ml,FOAM_RADIUS);
+  }
   // The puddle itself takes care of burning alcohol: mixed with enough water it goes out.
   function wet(at,volume,mix,lit){
-    if(!burnt)return;
+    if(!burnt||!Number.isFinite(volume)||volume<=0)return;
     if(mix?.alcohol>BURNS){
       // Burning, it singes what it runs down.
       if(!lit)return;
@@ -457,15 +495,36 @@ export function createFire(k,{lab,M,sound,onLit}){
       burn.near(p.copy(at),.03,g=>{burn.local(g,p,q);burn.within(g,q.x-.02,q.y-.02,q.z-.02,q.x+.02,q.y+.02,q.z+.02,s=>burn.heat(g,s,3e4,4.4e4));});
       return;
     }
-    const amount=volume*1e3,r=clamp(.028+Math.cbrt(volume)*1.6,.03,.075),cooled=burn.wetAt(at,r,amount/(Math.PI*r*r*.45));
-    const w=wick();if(w?.flame.visible&&lamp.lit&&lamp.at.distanceTo(at)<.05)w.flame.visible=false;
+    const ml=volume*1e6*(1-clamp(mix?.alcohol??0,0,1)),cooled=cool(at,ml,WATER_RADIUS);
     if(cooled){
-      log.doused+=cooled;steamDue+=Math.min(2,cooled*.2);sound?.sizzle?.(Math.min(1,.25+cooled*.06));
+      steamDue+=Math.min(2,cooled*.2,ml*.5);sound?.sizzle?.(Math.min(1,.25+cooled*.06));
       while(steamDue>=1){steamDue--;puff(at,.07,.20,1,.5);}
     }
+    return cooled>0;
   }
   let burnt=false;                                  // nothing has been lit yet: water has nothing to do
   splashes.land=wet;
+  // Sweep the parcel across burning cells of loose objects that do not deflect
+  // the stream. Cool at the first crossing, never at the intended target.
+  const start=V(),delta=V(),crossing=V();
+  splashes.cross=(from,to,drop)=>{
+    if(!looseFires.length||drop.mix.alcohol>BURNS)return false;
+    let first=Infinity;
+    for(const g of looseFires){
+      if(g.owner?.broken||!g.node.visible||drop.source===g.name)continue;
+      burn.local(g,from,start);burn.local(g,to,delta).sub(start);
+      const {x,y,z}=start,r=Math.min(.022,g.cell*.85+.003),length2=delta.lengthSq()||1;
+      const dx=delta.x,dy=delta.y,dz=delta.z;
+      burn.within(g,x+Math.min(0,dx)-r,y+Math.min(0,dy)-r,z+Math.min(0,dz)-r,
+        x+Math.max(0,dx)+r,y+Math.max(0,dy)+r,z+Math.max(0,dz)+r,s=>{
+          if(g.state[s]!==1)return;
+          const i=s*3,a=g.pos[i]-x,b=g.pos[i+1]-y,c=g.pos[i+2]-z;
+          const u=clamp((a*dx+b*dy+c*dz)/length2,0,1);
+          if(u<first&&(a-u*dx)**2+(b-u*dy)**2+(c-u*dz)**2<=r*r)first=u;
+        });
+    }
+    return first<=1&&wet(crossing.lerpVectors(from,to,first),drop.vol,drop.mix,false);
+  };
 
   /* ---- Sparks and smoke ------------------------------------------------------------------ */
   function spark(at,speed,life,normal){
@@ -639,10 +698,10 @@ export function createFire(k,{lab,M,sound,onLit}){
     get lit(){return lamp.lit;},
     fire(on){if(on&&!jet.on)sound?.torch?.(true);if(!on&&jet.on)sound?.torch?.(false);jet.on=!!on;},
     get firing(){return jet.on;},
-    sight:(from,dir,length)=>sight.ray(from,dir,length,'Torch'),
+    sight:(from,dir,length,skip='Torch')=>sight.ray(from,dir,length,skip),
     aim(p){jet.want=p?(jet.want??V()).copy(p):null;},
     jet:()=>({on:jet.on,power:jet.power,at:jet.at.clone(),dir:jet.dir.clone(),hit:jet.hit?.clone()??null,far:jet.far,entry:jet.entry?.name??null}),
-    wet,
+    wet,foam,
     // Sets a thing alight at a point of the world: for the tests.
     light(at,r=.04){burnt=true;let n=0;burn.locate();burn.near(at,r,g=>{burn.local(g,at,q);const x=q.x,y=q.y,z=q.z;burn.within(g,x-r,y-r,z-r,x+r,y+r,z+r,s=>{if((g.kind[s]!==WOOD&&g.kind[s]!==PAPER)||g.fuel[s]<.1)return;g.T[s]=480;g.state[s]=1;n++;burn.wake(g,s);});});return n;},
     list:()=>drawn.map(f=>({x:f.x,y:f.y,z:f.z,tall:f.tall,wide:f.wide,power:f.power,clean:f.clean,seed:f.seed})),sim,

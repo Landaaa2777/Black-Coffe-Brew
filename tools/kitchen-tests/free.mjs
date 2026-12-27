@@ -128,7 +128,7 @@ try {
     for (let i = 0; i < 20 && d.state().step < n; i++) { const s = d.state(); d.focus(); if (s.pour && s.holding === s.pour.source) await pourNow(async () => step()); else d.use(); calm(); run(.3); }
     return { step: d.state().step, of: n, cafe: getComputedStyle(document.querySelector('.cafe')).display !== 'none', missed };
   });
-  check('9 then a recipe, with its steps and its orders', after.of === 5 && after.step === 5 && after.cafe, after);
+  check('9 then a recipe, with its steps and its orders', after.of === 4 && after.step === 4 && after.cafe, after);
 } catch (e) {
   errors.push(String(e?.message || e));
 } finally { await b.close(); }

@@ -186,6 +186,7 @@ try {
     const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen(),phys=d.phys(),fx=k.fx.grind;
     const V=k.camera.position.constructor, jar=k.nodes.BeanJar,pf=k.nodes.Portafilter;
     const tick=()=>{phys.step(1/60);k.update(1/60);};
+    fx.reset(true);              // the recipe starts with beans in the hopper (game.js › prepare)
     const count=fx.stats().jar,mouth=k.nodes.Grinder.localToWorld(new V(0,.425,0));
     k.scene.attach(jar);jar.rotation.set(0,0,-2.35);
     jar.position.copy(mouth).sub(new V(.048,.168,0).applyQuaternion(jar.quaternion));
@@ -216,7 +217,7 @@ try {
     coffee.ground.bins.Portafilter>1e-7 && coffee.ground.hopper<coffee.fed.hopper &&
     coffee.spilled.deposited>coffee.ground.deposited && coffee.spilled.bins.Portafilter<coffee.ground.bins.Portafilter &&
     coffee.rest && coffee.broken.jar===0 && coffee.broken.loose>=coffee.fed.jar && coffee.broken.sleeping>0 &&
-    coffee.clean.jar===coffee.count && coffee.clean.deposited>0 && coffee.clean.loose>0;
+    coffee.clean.jar+coffee.clean.hopper===coffee.count && coffee.clean.deposited>0 && coffee.clean.loose>0;
   // The bean jar held for step 1 of the recipe can be thrown too: it breaks on the
   // floor, its beans stay there, and it is gone until the player restarts: then it is back, full.
   const jarThrow=await D(async()=>{
@@ -471,9 +472,10 @@ try {
       await wait(300);
     }
     for(let j=0;j<200 && d.state().busy;j++)await wait(50);
-    // The recipe wants the kettle: picking it up puts the siphon in order first.
+    // The water is in from the start (game.js › prepare): the siphon is in order again by the time
+    // its pot is in hand to serve.
     const hit=d.focus();d.use();
-    for(let j=0;j<100 && d.state().holding!=='Kettle';j++)await wait(50);
+    for(let j=0;j<100 && d.state().holding!=='Kit_Siphon_Pot';j++)await wait(50);
     return {away,hit,holding:d.state().holding};
   });
   const kitPaddle=await piece('Kit_Siphon_Spoon');
@@ -495,9 +497,10 @@ try {
   log.push('brewing kits: '+JSON.stringify(kits));
   const kitsOk=!kits.rest.overlaps.length && !kits.rest.floating.length && kits.rest.tanks===23 && !kits.rest.leaks.length && kits.all && kits.held==='Kit_Cold_Pot' && kits.held2==='Kit_Siphon_Upper' && kits.upperBroke &&
     kits.jar.broken && !kits.jar.visible && kits.upper.broken && !kits.upper.visible && kits.back.every(q=>!q.broken && q.visible && q.off<.002) &&
-    kits.away && kits.hit==='Kettle' && kits.holding==='Kettle' && kits.paddle.same && kits.paddle.off<.002 && kits.paddle.mode==='follow' &&
+    kits.away && kits.holding==='Kit_Siphon_Pot' && kits.paddle.same && kits.paddle.off<.002 && kits.paddle.mode==='follow' &&
     !kits.again && !kits.mended.broken && kits.mended.visible && kits.mended.off<.002;
   const checks=[cupBroke,appleOk,setOk && handlingOk,carafeOk && spillOk && jarOk,resetOk && coffeeOk,handOk,kitsOk];
+  log.push('checks: '+JSON.stringify({cupBroke,appleOk,setOk,handlingOk,carafeOk,spillOk,jarOk,resetOk,coffeeOk,handOk,kitsOk}));
   const ok=checks.every(Boolean),passed=checks.filter(Boolean).length;
   console.log(JSON.stringify({ fps, log, end: { ok, passed, total: checks.length }, errors }, null, 1));
 } finally {

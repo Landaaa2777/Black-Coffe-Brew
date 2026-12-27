@@ -92,7 +92,7 @@ try {
   const before = await kitchen((d) => d.state());
   await kitchen((d) => { d.focus(); });
   await wait(400);
-  check('the brew runs in es', before.step === 1 && await text('[data-kitchen-recipe]') === 'Prensa francesa' && await text('[data-kitchen-target]') === 'Frasco de granos: tomar', `step ${before.step} · ${await text('[data-kitchen-target]')}`);
+  check('the brew runs in es', before.step === 1 && await text('[data-kitchen-recipe]') === 'Prensa francesa' && await text('[data-kitchen-target]') === 'Vaso dosificador: tomar', `step ${before.step} · ${await text('[data-kitchen-target]')}`);
   await p.keyboard.press('KeyB');
   await wait(500);
   left = await english(); wide = await overflow();
@@ -103,7 +103,7 @@ try {
   await wait(800);
   const after = await kitchen((d) => d.state());
   left = await english(); wide = await overflow();
-  check('changing language keeps the brew', after.step === before.step && await p.evaluate(() => document.querySelectorAll('[data-kitchen-steps] .is-done').length) === 1 && await text('[data-kitchen-target]') === 'Pote de grãos: pegar', `step ${after.step} · ${await text('[data-kitchen-target]')}`);
+  check('changing language keeps the brew', after.step === before.step && await p.evaluate(() => document.querySelectorAll('[data-kitchen-steps] .is-done').length) === 1 && await text('[data-kitchen-target]') === 'Copo dosador: pegar', `step ${after.step} · ${await text('[data-kitchen-target]')}`);
   check('card, tickets and shop in pt', !left.length && !wide.length, [...left, ...wide].join(' | '));
   await shot('game_pt');
 

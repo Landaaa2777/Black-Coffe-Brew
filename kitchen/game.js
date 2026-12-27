@@ -11,6 +11,7 @@ import { createLab } from './fx/brew-lab.js';
 import { createGlassware } from './fx/glassware.js';
 import { createCooler } from './fx/cooler.js';
 import { createFire } from './fx/fire.js';
+import { createSuppression } from './fx/suppression.js';
 import { palette } from './fx/wares.js';
 import { createSound } from './sound.js';
 import { createPhysics, propLabel } from './physics.js';
@@ -254,6 +255,7 @@ const PARTS = {
   Hob: { label: 'Induction hob', verb: 'Use' },
   Hob_Button: { label: 'Hob button', verb: 'Press' },
   Torch: { label: 'Kitchen torch', verb: 'Pick up' },
+  Extinguisher: { label: 'Fire extinguisher', verb: 'Pick up' },
 };
 
 // Liquids: render.js (fx.liquid) cuts each volume at a level and keeps the surface flat
@@ -298,7 +300,7 @@ export function initKitchen(root) {
   let running = false;
   let carrying = false;         // holding something for its own sake, not for a step
   const sound = createSound();
-  let cold,lab,glassware,normalFov;
+  let cold,lab,glassware,normalFov,extinguisher;
   let fire=null;                // fx/fire.js: flames, the torch, what burns and what goes black
   let pouring=null;             // pouring.js: the player tips what is in hand over something
   let pourer=null;              // the vessel picked up for a pouring step: it goes back by itself
@@ -518,7 +520,8 @@ export function initKitchen(root) {
     stations=createStations(k,M);stations.prepare();
     till=createTill(k,REACH);till.label(t('Shop'));
     fire=k.fx.fire=createFire(k,{lab,M,sound,
-      onLit:()=>flash(t('Fire! Wood and paper burn. Pour water on it to put it out.'),4200)});
+      onLit:()=>flash(t('Fire! Use the extinguisher by the torch or pour water on burning wood and paper.'),4200)});
+    extinguisher=k.fx.extinguisher=createSuppression(k,fire);
     buildColliders();
     // After the colliders: nobody bumps into the customers or into what the upgrades add.
     customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:()=>applyLook()});
@@ -538,7 +541,7 @@ export function initKitchen(root) {
 
   // Without Rapier the props are just decor.
   function initPhysics() {
-    return createPhysics(k, { sound, onBreak: broke, onSettle: settled, extra: [...lab.bodies(), { name: 'Torch', mat: 'metal', mass: .23, push: true },
+    return createPhysics(k, { sound, onBreak: broke, onSettle: settled, extra: [...lab.bodies(), extinguisher.body, { name: 'Torch', mat: 'metal', mass: .23, push: true },
       { name: 'IceGlass', mat: 'glass', mass: .3, push: true, rise: .055, load: () => { const s = cold.stats(); return (s.ml + s.grams) / 1000; } }],
       isAnimating: node => tweens.some(t => t.obj === node) || lab.animating(node) || cold.animating(node) })
       .then((p) => { phys = p; })
@@ -849,6 +852,12 @@ export function initKitchen(root) {
   // "Label: what to do", both translated.
   const doing = (name, what) => `${labelOf(name)}: ${low(what)}`;
   function describe(name) {
+    if (carrying && holding === 'Extinguisher') {
+      if (!extinguisher.ml) return t('Extinguisher empty · Restart to refill');
+      const level = Math.ceil(extinguisher.remaining * 100) + '%';
+      return extinguisher.firing ? '' : t('{thing}: hold the {button} to put the fire out',
+        {thing:labelOf(holding) + ' · ' + level, button:t(BUTTON)});
+    }
     if (carrying && holding === 'Torch') return fire.firing ? '' : t('{thing}: hold the {button} to light it', { thing: labelOf('Torch'), button: t(BUTTON) });
     const work = carrying && !pouring.engaged && freeUse(name);
     if (work) return doing(name, work.verb);
@@ -915,7 +924,7 @@ export function initKitchen(root) {
       const seat = seatAhead();
       if (seat && sitDown(seat)) return;
     }
-    if (busy || !recipe || fire?.firing) return;
+    if (busy || !recipe || fire?.firing || extinguisher?.firing) return;
     sound.unlock();
     if (pouring.engaged && tilting) return;               // both hands on the pour
     // The till, when nothing stands between it and the eye: the shop.
@@ -1634,7 +1643,7 @@ export function initKitchen(root) {
   let vessel=false;
   // What holds a drink or grounds is carried level, wherever the player looks: only the heading of
   // the camera turns it. Anything else follows the view.
-  const STEADY=new Set(['DosingCup','BeanJar','MokaPot','Kitchen_CinnamonJar']);
+  const STEADY=new Set(['DosingCup','BeanJar','MokaPot','Kitchen_CinnamonJar','Extinguisher']);
   const loaded=()=>vessel?pouring.loaded():STEADY.has(holding);
   const handFrame=new THREE.Quaternion(), cameraBack=new THREE.Quaternion(), bearing=new THREE.Euler();
   // The hand's own axes, seen from the camera.
@@ -1663,11 +1672,13 @@ export function initKitchen(root) {
     reachGoal=THREE.MathUtils.clamp(reachGoal+amount,nearReach,Math.max(1.26,normalReach+.35));
   }
   function stepHand(dt) {
-    const n=holding && k.nodes[holding], torch=holding==='Torch' && carrying, pressed=tilting && carrying && !busy && !torch;
+    const n=holding && k.nodes[holding], torch=holding==='Torch' && carrying, hose=holding==='Extinguisher' && carrying;
+    const pressed=tilting && carrying && !busy && !torch && !hose;
     tiltAmt+=((pressed && !pouring.engaged?1:0)-tiltAmt)*(1-Math.exp(-dt*7));
     if(!torch){fire?.fire(false);phys?.ghost('Torch',false);}
     if(!n || n.parent!==k.camera || !(phys?.has(holding) || carrying))return;
     const lifting=tweens.some(t=>t.obj===n);
+    if(hose)extinguisher.press(tilting && !lifting && !busy && !charge.on);
     frameHand();
     if(!lifting){
       // The hand has its own pose: what is drawn may lag behind it when the
@@ -1699,10 +1710,12 @@ export function initKitchen(root) {
       worldRotation.copy(cameraRotation).multiply(handFrame).multiply(handGoal.quat);
       if(torch)pointTorch(dt);
     }
+    const rinse = vessel && !lifting && extinguisher.rinsePose(dt,holding,worldGrip,
+      pressed && !pouring.engaged && extinguisher.hasFoam && pouring.loaded() && pouring.source(holding)?.kind()==='water');
     phys?.limitGrip(holding,eye,worldGrip,worldRotation);
     // Over another vessel with the right button held: it pours instead of staying in the hand.
-    const flames=carrying && !torch && fire?.power>.02 ? fire.aimed(eye,k.camera.getWorldDirection(view)) : null;
-    if(carrying && !lifting && pouring.hold(dt,{name:holding,pressed,spec:pourStep(),mesh:aimedMesh,pos:worldGrip,quat:worldRotation,flames})){
+    const flames=carrying && !torch && !hose && fire?.power>.02 ? fire.aimed(eye,k.camera.getWorldDirection(view)) : null;
+    if(carrying && !lifting && pouring.hold(dt,{name:holding,pressed,spec:pourStep(),mesh:aimedMesh,pos:worldGrip,quat:worldRotation,flames:flames||rinse})){
       n.position.copy(worldGrip);k.camera.worldToLocal(n.position);
       n.quaternion.copy(k.camera.getWorldQuaternion(cameraRotation)).invert().multiply(worldRotation);
       trackingGrip=false;lastHand.copy(worldGrip);lastRotation.copy(worldRotation);
@@ -1819,12 +1832,17 @@ export function initKitchen(root) {
     const size=bounds.getSize(new THREE.Vector3()).length()*.5;
     nearReach=Math.max(.27,size*Math.hypot(1,1/v)*1.06);
     normalReach=Math.max(.55,.36+(e?.radius??.14)*1.7,nearReach+.12);
-    handPos.set(.24,-.27,-normalReach);
+    if(name==='Extinguisher')handPos.set(.38,-.30,-normalReach);
+    else handPos.set(.24,-.27,-normalReach);
     clearGrip();frameHand();
     n.getWorldPosition(lastHand);
     sound.pickup(e?.matName ?? CARRY[name] ?? 'glass', name, e?.radius);
     tween(n, { pos: handTarget().clone(), quat: gripBase.clone().premultiply(handFrame) }, .30/handling(name));
     const touchControls=matchMedia('(pointer: coarse)').matches;
+    if(name==='Extinguisher'){
+      flash(t('Aim at the base of the flames. Hold the {button} and sweep from side to side.',{button:t(BUTTON)}),4600);
+      refresh();return;
+    }
     if(name==='Kitchen_CinnamonJar'){
       flash(t(touchControls?'Tilt the jar over coffee with two fingers to sprinkle cinnamon.':'Hold R or the right mouse button over coffee to sprinkle cinnamon.'),4800);
       refresh();return;
@@ -1906,7 +1924,7 @@ export function initKitchen(root) {
   }
   const power = () => THREE.MathUtils.clamp((performance.now() - charge.t0 - 150) / 1100, 0.06, 1);
   function startCharge(from) {
-    if (!holding || busy || !phys?.has(holding) || pouring.engaged || fire?.firing) return false;
+    if (!holding || busy || !phys?.has(holding) || pouring.engaged || fire?.firing || extinguisher?.firing) return false;
     charge.on = true; charge.t0 = performance.now(); charge.from = from;
     return true;
   }
@@ -2180,7 +2198,10 @@ export function initKitchen(root) {
   // A step that does itself, as soon as its turn comes and nothing else is going on.
   function autoStep() {
     const stage = recipe?.steps[step];
-    if (!stage?.auto || busy || holding || carrying || recipe.free || !running || lost()) return;
+    if (!stage?.auto || busy || recipe.free || !running || lost()) return;
+    // What the last step poured from goes back by itself; anything else the player has to put down.
+    if (carrying && holding === pourer && !tilting && tiltAmt < .02) { sendHome(); return; }
+    if (holding || carrying) return;
     if (stage.id !== 'work') { gather(() => ACTS[stage.id]?.()); return; }
     const { action } = stage;
     if (action === 'ColdWater' || action === 'CubedIce') { gather(() => { busy = true; cold.run(action, () => { busy = false; next(); }, recipe.water); }); return; }
@@ -2292,6 +2313,8 @@ export function initKitchen(root) {
     tweens.length=0;
     k.fx.steam.reset();
     fire.reset();
+    extinguisher.reset();
+    phys?.putHome('Extinguisher');
     sound.stopAll();
     animations.length = 0;
     if (hasLiquids()) {
@@ -2387,6 +2410,8 @@ export function initKitchen(root) {
     world?.update(dt, cafe.world());
     upgrades?.update(dt, cafe.tech(), cafe.open());
     glassware.update(dt,pouring.state().into,pouring.ml);
+    extinguisher.update(dt);
+    sound.extinguisher(extinguisher.firing, extinguisher.remaining, extinguisher.audio, k.camera);
     fire.update(dt,pouring.ml);
     k.update(dt);
     k.keepPace?.(took, performance.now() - began);
@@ -2543,6 +2568,7 @@ export function initKitchen(root) {
   function letGo() {
     keys.clear(); fingers.clear(); touch = null; rest();
     tilting = touchTilt = charge.on = false;
+    sound.extinguisher(false);
   }
   window.addEventListener('blur', letGo);
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) letGo(); });

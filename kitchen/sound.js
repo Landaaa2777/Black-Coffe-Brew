@@ -6,8 +6,9 @@
 // first click starts the audio context (browsers only allow audio after a gesture).
 // Loops are baked with a crossfade and padded on both ends, so they repeat between
 // PAD and PAD + length without a seam. `muted` silences everything. Burning wood is two field
-// recordings: the crackle of a campfire and the breath of the flames of a log fire. Only torch,
-// whoosh and sizzle are filtered noise (see README_INTERNO.md).
+// recordings: the crackle of a campfire and the breath of the flames of a log fire.
+// The extinguisher, bubbles and rinse are CC0 field recordings, edited
+// in codex/v47/prepare.py. The torch, whoosh and sizzle use filtered noise.
 
 const SFX_V = 3;
 // From the page's address, like the model and the textures in render.js: in the built site
@@ -18,12 +19,14 @@ const PAD = 0.12;
 const LOOPS = {
   grinder: 6.5, pump: 8, kettle: 8, pour_water: 5, pour_coffee: 3.2,
   hob_hum: 8, moka_flow: 4.5, moka_sputter: 12, crackle: 30, flames: 14, torch: 4,
+  extinguisher: 4.8, foam_impact: 4, foam_bubbles: 9.3, foam_wash: 5.2,
 };
 // One-shots; several takes of the same sound are picked at random.
 const SHOTS = {
   click: 1, beep: 1, pickup: 1, beans: 1, unscrew: 1, plunger: 1,
   place_ceramic: 2, place_glass: 4, place_metal: 2, drop: 5,
   shatter_glass: 3, shatter_ceramic: 3, hit_wood: 2, hit_soft: 3, whoosh: 1, sizzle: 1,
+  valve_open: 1, valve_close: 1,
 };
 const FILES = [
   ...Object.keys(LOOPS),
@@ -32,6 +35,41 @@ const FILES = [
 const FIRE = ['flames', 'crackle', 'crackle_deep']; // what a fire sounds of, see fire()
 const PLUNGER_LEN = 2.83;
 const rand = (a, b) => a + Math.random() * (b - a);
+
+// Sources are expressed in the camera's own frame: Web Audio's default
+// listener faces -Z, exactly like the camera. Each voice retains its own
+// location, distance rolloff and high-frequency loss as the player moves.
+function spatialVoice(ctx, master) {
+  const lowpass = ctx.createBiquadFilter(), pan = ctx.createPanner();
+  lowpass.type = 'lowpass';
+  lowpass.Q.value = -.9;
+  pan.panningModel = 'HRTF';
+  pan.distanceModel = 'inverse';
+  pan.refDistance = .78;
+  pan.rolloffFactor = 1.08;
+  lowpass.connect(pan).connect(master);
+  let next = -1;
+  return {
+    input: lowpass,
+    place(point, camera, snap) {
+      const t = ctx.currentTime;
+      if (!snap && t < next) return;
+      next = t + .024;
+      const {x,y,z} = point, m = camera.matrixWorldInverse.elements;
+      const a = x*m[0]+y*m[4]+z*m[8]+m[12];
+      const b = x*m[1]+y*m[5]+z*m[9]+m[13];
+      const c = x*m[2]+y*m[6]+z*m[10]+m[14];
+      const distance = Math.hypot(a,b,c);
+      const cutoff = 17800/(1+.13*distance+.62*Math.max(0,c)/Math.max(.1,distance));
+      function set(param,value) {
+        if (snap) { param.cancelScheduledValues(t); param.setValueAtTime(value,t); }
+        else param.setTargetAtTime(value,t,.024);
+      }
+      set(pan.positionX,a); set(pan.positionY,b); set(pan.positionZ,c);
+      set(lowpass.frequency,cutoff);
+    }
+  };
+}
 
 // Short attacks from the existing recordings. Stop before the second contact
 // in the table/pan takes, which would sound like putting the object back down.
@@ -55,6 +93,7 @@ export function createSound() {
   let muted = false;
   let paused = false;      // the tab is hidden
   const loops = new Map(); // name -> { stop(fadeSecs) }
+  const voices = {};
   const lastGrip = new Map();
   const bufs = new Map(); // file -> AudioBuffer
   const decoding = new Map(); // file -> Promise<AudioBuffer|null>
@@ -74,6 +113,7 @@ export function createSound() {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 4;
     master.connect(comp).connect(ctx.destination);
+    for (const key of ['nozzle','impact','fizz','wash']) voices[key] = spatialVoice(ctx,master);
     for (const f of FILES) buffer(f);
     return ctx;
   }
@@ -90,7 +130,7 @@ export function createSound() {
 
   // A one-shot. If the file is still decoding it plays when ready, unless that is more
   // than `late` seconds after it was asked for (a late click would sound wrong).
-  function play(name, { gain = 1, rate = 1, offset = 0, duration, fadeIn = 0, fadeOut = 0.03, late = 0.35 } = {}) {
+  function play(name, { gain = 1, rate = 1, offset = 0, duration, fadeIn = 0, fadeOut = 0.03, late = 0.35, bus } = {}) {
     if (paused || !ensure()) return;
     const file = take(name), asked = ctx.currentTime;
     const go = (b) => {
@@ -102,7 +142,7 @@ export function createSound() {
       if (fadeIn) g.gain.linearRampToValueAtTime(gain, t + fadeIn);
       g.gain.setValueAtTime(gain, t + Math.max(fadeIn, len - fadeOut));
       g.gain.linearRampToValueAtTime(0, t + len);
-      s.connect(g).connect(master);
+      s.connect(g).connect(bus ?? master);
       s.start(t, offset, len * rate + 0.01);
     };
     const b = bufs.get(file);
@@ -111,23 +151,24 @@ export function createSound() {
 
   // A looping recording with a fade in, stopped by name (fades out). `tweak(src, out)`
   // may adjust the source (rate, filters) and return a function run on stop.
-  function loop(name, file, { gain = 1, rate = 1, fadeIn = 0.15, tweak } = {}) {
+  function loop(name, file, { gain = 1, rate = 1, fadeIn = 0.15, tweak, bus } = {}) {
     if (!ensure()) return;
     stop(name, 0.05);
     const out = ctx.createGain();
     out.gain.value = 0;
-    out.connect(master);
+    out.connect(bus ?? master);
     let src = null, onStop = null, stopped = false;
     const start = (b) => {
       if (!b || stopped) return;
       src = ctx.createBufferSource();
       src.buffer = b; src.loop = true;
-      src.loopStart = PAD; src.loopEnd = PAD + LOOPS[file];
+      const length = LOOPS[file];
+      src.loopStart = PAD; src.loopEnd = PAD + length;
       src.playbackRate.value = rate;
       src.connect(out);
       onStop = tweak?.(src, out) || null;
       const t = ctx.currentTime;
-      src.start(t, PAD + Math.random() * LOOPS[file] * 0.8);
+      src.start(t, PAD + Math.random() * length * 0.8);
       out.gain.setValueAtTime(0, t);
       out.gain.linearRampToValueAtTime(gain, t + fadeIn);
     };
@@ -152,6 +193,25 @@ export function createSound() {
     if (!l) return;
     loops.delete(name);
     l.stop(fade);
+  }
+
+  // Only four sustained sources, even when a jet scatters over many props.
+  // Separate thresholds keep a trickle from repeatedly opening the same loop.
+  function spatialLoop(name, voice, at, camera, gain, rate, attack, release) {
+    const running = loops.get(name);
+    if (gain < (running ? .004 : .012)) {
+      if (running) stop(name,release);
+      return;
+    }
+    voice.place(at,camera,!running);
+    if (!running) {
+      loop(name,name,{gain,rate,fadeIn:attack,bus:voice.input});
+      voice.adjust = ctx.currentTime + attack;
+    } else if (ctx.currentTime>=voice.adjust && running.src()) {
+      voice.adjust = ctx.currentTime+.045;
+      running.out.gain.setTargetAtTime(gain,ctx.currentTime,.054);
+      running.src().playbackRate.setTargetAtTime(rate,ctx.currentTime,.11);
+    }
   }
 
   const api = {
@@ -314,6 +374,43 @@ export function createSound() {
       });
       // A big fire is deeper than a small one.
       loops.get('flames')?.src()?.playbackRate.setTargetAtTime(1.14 - .3 * level, now, .4);
+    },
+// Lever and pressure at the nozzle. Wet impact, bubbles and water
+    // follow their own world positions, including after the player lets go.
+    extinguisher(on, remaining = 1, fx, camera) {
+      const jet = loops.has('extinguisher');
+      if (paused || !fx || !camera) {
+        if (jet) stop('extinguisher',.065);
+        for (const key of ['foam_impact','foam_bubbles','foam_wash']) stop(key,.08);
+        return;
+      }
+      if (!on && !jet && !fx.impact.level && !fx.fizz.level && !fx.wash.level &&
+          !loops.has('foam_impact') && !loops.has('foam_bubbles') && !loops.has('foam_wash')) return;
+      if (!ctx && !ensure()) return;
+      camera.updateWorldMatrix(true,false);
+      const pressure = Math.sqrt(remaining);
+      const nozzle = voices.nozzle, t = ctx.currentTime;
+      if (on && !jet) {
+        nozzle.variation = rand(.965,1.035);
+        if (t >= (nozzle.ready ?? 0)) {
+          play('valve_open',{gain:.65,rate:nozzle.variation,late:.07,bus:nozzle.input});
+          nozzle.ready = t+.12;
+        }
+      }
+      if (jet && !on && t >= (nozzle.released ?? 0)) {
+        play('valve_close',{gain:.36+.34*pressure,rate:rand(.9,1.03),late:.06,bus:nozzle.input});
+        nozzle.released = t+.18;
+      }
+      if (on || jet) {
+        spatialLoop('extinguisher',nozzle,fx.nozzle,camera,on ? .43+.55*pressure : 0,
+          nozzle.variation*(.77+.23*pressure),.065,.09);
+      }
+      const impact = Math.min(1,fx.impact.level);
+      spatialLoop('foam_impact',voices.impact,fx.impact.at,camera,.55*impact,.9+.15*pressure,.035,.11);
+      const rinse = Math.min(1,fx.wash.level);
+      spatialLoop('foam_wash',voices.wash,fx.wash.at,camera,.86*Math.sqrt(rinse),.9+.2*rinse,.035,.16);
+      const fizz = fx.fizz.level;
+      spatialLoop('foam_bubbles',voices.fizz,fx.fizz.at,camera,.44*fizz,1.02+.23*fizz,.18,.31);
     },
     // The gas torch while its flame is on, with the click of its spark.
     torch(on) {

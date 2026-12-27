@@ -414,6 +414,13 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
           const lip=[],a=i*Math.PI/6;
           for(let j=0;j<all.length;j+=3)if(all[j+1]>.042 && Math.hypot(all[j],all[j+2])>.082 && Math.cos(Math.atan2(all[j+2],all[j])-a)>.96)lip.push(all[j],all[j+1],all[j+2]);
           if(lip.length>=12)convex(outermost(lip));
+          // Below the rim it bulges up to nine millimetres on that side: it went into the floor by as much.
+          const side=[];
+          for(let j=0;j<all.length;j+=3){
+            const y=all[j+1]*1000,r=y<21?72+18*(y-10.4)/10.6:90+14*(y-21)/27;
+            if(y>12 && y<46 && Math.hypot(all[j],all[j+2])*1000>r-7 && Math.cos(Math.atan2(all[j+2],all[j])-a)>.96)side.push(all[j],all[j+1],all[j+2]);
+          }
+          if(side.length>=12)convex(outermost(side));
         }
       } else if(stool){
         // The seat, each leg where it meets the floor, and the footrest, with open air between.

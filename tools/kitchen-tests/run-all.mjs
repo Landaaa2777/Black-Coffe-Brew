@@ -11,7 +11,7 @@
 //   collisions   every loose thing dropped twice and thrown once: nothing sinks, all rest
 //   colour       coffee looks like coffee, and water changes colour as coffee or milk mixes in
 //   fire         the siphon's lamp in the wind and thrown lit, the torch: a black mark on everything,
-//                then wood burns, glass breaks and paper burns away; water puts it out
+//                then wood burns, glass breaks and paper burns away; water and a foam extinguisher
 //   ice          the glass of the dispenser, its ice, and what runs over the rim of every vessel
 //   walking      all fifteen methods on foot, with the keys alone; then what a player can do to
 //                upset a recipe: leave half-way, take a piece away, Alt+Tab, a stool at their feet
@@ -24,6 +24,13 @@
 //   extras       customers, the special of the day, rush hour, achievements, upgrades in the kitchen, the next company
 //   upgrades     the upgrade tree: bought in order, what it gives, saved, on a narrow screen
 //   tower        people, a branch and the takeover in the shop; the rival's tower: furniture, chairs, security, its CEO
+//   dialogue     the 2D scenes: the opening and the rival's calls
+//   guests       difficult customers and the rival's infiltrators
+//   locals       the cafés left behind stay open, and the map of the city
+//   reputation   the reputation of the café and the five machines
+//   sabotage     the rival's sabotage and the deliveries
+//   world        the room beyond the kitchen: the people, the films, the mess to clear, the staff
+//   tower-story  the tower's story: robots, announcements, the manager
 // The first five are timed, so they run one after the other with nothing else going on. The
 // rest run on a hand-driven clock, report no frame rate, and run side by side, four at a
 // time: all of them at once are a dozen kitchens, and on a busy graphics card some never finish loading.
@@ -41,16 +48,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const [w = '1600', h = '900', ...only] = process.argv.slice(2);
 const chosen = (tests) => Object.entries(tests).filter(([name]) => !only.length || only.includes(name));
 const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' };
-const timed = { espresso: 5, pourover: 8, frenchpress: 9, moka: 11, physics: 7 };
-<<<<<<< HEAD
-const untimed = { methods: 11, breakage: 15, free: 9, pouring: 12, vessels: 14, collisions: 336, colour: 7, fire: 12, walking: 38,
-  cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15, tower: 60, till: 15, upgrades: 15, extras: 21 };
-const checks = new Set(['physics', 'methods', 'breakage', 'free', 'pouring', 'vessels', 'collisions', 'colour', 'fire', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages', 'tower', 'till', 'upgrades', 'extras']);   // report { end: { ok, passed } } instead of recipe steps
-=======
-const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, collisions: 339, colour: 7, fire: 14, ice: 15, walking: 38,
-  cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15, tower: 46 };
-const checks = new Set(['physics', 'methods', 'breakage', 'free', 'pouring', 'vessels', 'collisions', 'colour', 'fire', 'ice', 'walking', 'cafe', 'cafe-methods', 'cafe-island', 'languages', 'tower']);   // report { end: { ok, passed } } instead of recipe steps
->>>>>>> 8dfb4f115e5547dd8c7d4984fd837e077f49c03f
+const timed = { espresso: 4, pourover: 5, frenchpress: 6, moka: 8, physics: 7 };
+const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, collisions: 342, colour: 7, fire: 16, ice: 15, walking: 38,
+  cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15, tower: 60, till: 15, upgrades: 15, extras: 21,
+  dialogue: 26, guests: 19, locals: 15, reputation: 12, sabotage: 20, 'tower-story': 27, world: 16 };
+const checks = new Set(['physics', ...Object.keys(untimed)]);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 
 const run = (name) => new Promise((done) => {
@@ -86,6 +88,20 @@ for (const [name, total] of chosen(timed)) report(name, total, await run(name));
 // The longest first, so the short ones fit around them.
 const LONGEST = ['breakage', 'walking', 'vessels', 'collisions', 'methods', 'pouring', 'fire', 'ice', 'colour', 'cafe-island', 'cafe-methods', 'cafe', 'free', 'languages', 'tower'];
 const queue = chosen(untimed).map(([name]) => name).sort((a, c) => LONGEST.indexOf(a) - LONGEST.indexOf(c)), results = {};
-await Promise.all([1, 2, 3, 4].map(async () => { while (queue.length) { const name = queue.shift(); results[name] = await run(name); } }));
+// Four kitchens at once and no more; these two open a pair of them each.
+const PAIRS = ['walking', 'fire'];
+let room = 4;
+await new Promise((done) => {
+  const fill = () => {
+    if (!queue.length && room === 4) { done(); return; }
+    for (let i = 0; i < queue.length;) {
+      const name = queue[i], needs = PAIRS.includes(name) ? 2 : 1;
+      if (needs > room) { i++; continue; }
+      queue.splice(i, 1); room -= needs;
+      run(name).then((r) => { results[name] = r; room += needs; fill(); });
+    }
+  };
+  fill();
+});
 for (const [name, total] of chosen(untimed)) report(name, total, results[name]);
 process.exit(failed ? 1 : 0);

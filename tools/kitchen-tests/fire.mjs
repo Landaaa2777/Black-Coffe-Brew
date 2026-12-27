@@ -19,12 +19,14 @@
 //  13 the torch marks what the crosshair points at, whatever it is made of, once it has been held
 //     there for a second; going by, or a short touch, leaves nothing
 //  14 paper is alight at once and burns away; it is back when the mode restarts
+//  15 pick up the extinguisher, miss, spray a fire, release, empty it, put it down and restart
+//  16 water poured by hand onto a burning loose board cools it and costs water
 // The clock is driven by hand, so no frame rate is reported.
 // Usage: node fire.mjs <outDir> [w h] [part ...]. Prints { end: { ok, passed, total }, errors, log }.
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
 
-const [out = '.', w = '1600', h = '900', ...parts] = process.argv.slice(2), TOTAL = 14;
+const [out = '.', w = '1600', h = '900', ...parts] = process.argv.slice(2), TOTAL = 16;
 const launch = () => puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', protocolTimeout: 300000,
   args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [], log = [], checks = [];
@@ -66,12 +68,14 @@ async function kitchen() {
     const free = async () => { document.querySelector('[data-free]').click(); for (let i = 0; i < 2500 && !document.querySelector('[data-kitchen]').classList.contains('is-playing'); i++) { await new Promise((r) => later(r, 20)); step(); } if (!document.querySelector('[data-kitchen]').classList.contains('is-playing')) throw new Error('the game did not start'); run(1); };
     const leave = () => { document.querySelector('[data-kitchen-leave]').click(); step(); document.querySelector('.kitchen__steps').replaceChildren(); };
     const at = (n) => k.nodes[n].getWorldPosition(new V());
-    const eye = (x, y, z, tx, ty, tz) => { k.camera.position.set(x, y, z); d.aimAtPoint(tx, ty, tz); };
+    // A player's eyes are always 1.65 m up: the game takes them back there from anywhere else, and
+    // what was aimed at would no longer be in the middle.
+    const EYE = 1.65, eye = (x, y, z, tx, ty, tz) => { k.camera.position.set(x, EYE, z); d.aimAtPoint(tx, ty, tz); };
     // Stands where nothing is between the player and a thing, and looks at it.
     const view = (name) => {
       const c = F.burn.grid(name).at.clone(); F.burn.locate(); c.copy(F.burn.grid(name).at);
-      for (const r of [.7, .55, .9, 1.05]) for (const high of [1.6, 1.4, 1.8]) for (let a = 0; a < 6.28; a += .39) {
-        const from = new V(c.x + r * Math.cos(a), high, c.z + r * Math.sin(a)), way = c.clone().sub(from);
+      for (const r of [.7, .55, .9, 1.05, .4]) for (let a = 0; a < 6.28; a += .39) {
+        const from = new V(c.x + r * Math.cos(a), EYE, c.z + r * Math.sin(a)), way = c.clone().sub(from);
         if (Math.abs(from.x) > 2.3 || Math.abs(from.z) > 1.8 || !d.free(from.x, from.z)) continue;
         const hit = F.sight(from, way.clone().normalize(), 2);
         if (hit?.entry?.name === name) { eye(from.x, from.y, from.z, c.x, c.y, c.z); return true; }
@@ -167,13 +171,13 @@ async function siphon() {
       const carried = [d.state().holding, F.lit];
       eye(-.9, 1.6, -.6, .4, .3, -.5); run(.3); const moving = F.stats().lamp.lean; d.throwIt(.35);
       const broke = until(() => d.phys().entry('Kit_Siphon_Lamp').broken, 3), spill = [];
-      let flash = 0; for (let i = 0; i < 60; i++) { step(); flash = Math.max(flash, F.stats().flash); if (i % 10 === 3) { const s = F.stats(); spill.push([...drops(), s.pools, s.poolLit]); } }
+      let flash = 0, air = [0, 0]; for (let i = 0; i < 60; i++) { step(); flash = Math.max(flash, F.stats().flash); const q = drops(); if (q[0] > air[0]) air = q; if (i % 10 === 3) { const s = F.stats(); spill.push([...drops(), s.pools, s.poolLit]); } }
       const s = F.stats(); eye(-.9, 1.6, -.9, .6, 0, -.55); step();
-      return { ml, carried, moving, broke, flash, spill, pools: s.poolLit, alcohol: s.alcohol, kw: s.kw, list: F.list().slice(0, 4).map((f) => [f.x, f.y, f.z, f.tall, f.power, f.clean].map((v) => +v.toFixed(2))) };
+      return { ml, carried, moving, broke, flash, air, spill, pools: s.poolLit, alcohol: s.alcohol, kw: s.kw, list: F.list().slice(0, 4).map((f) => [f.x, f.y, f.z, f.tall, f.power, f.clean].map((v) => +v.toFixed(2))) };
     });
     await shot('2-thrown-lit');
     r.floor = await D(() => { let charred = 0; const g = ROOM; r = until(() => !F.stats().poolLit, 60); for (let s = 0; s < g.n; s++) if (g.kind[s] === 1 && g.pos[s * 3 + 1] < .02 && g.char[s] > .1) charred++; return { out: r, charred }; });
-    check('2 the lit siphon is thrown and its alcohol burns', r.carried[0] === 'Kit_Siphon_Pot' && r.carried[1] && r.broke !== null && r.flash > 0 && r.spill[0][0] > 10 && r.spill[0][1] > r.spill[0][0] * .8
+    check('2 the lit siphon is thrown and its alcohol burns', r.carried[0] === 'Kit_Siphon_Pot' && r.carried[1] && r.broke !== null && r.flash > 0 && r.air[0] > 10 && r.air[1] > r.air[0] * .8
       && r.spill.at(-1)[3] > 40 && r.spill.at(-1)[3] > r.spill[1][3] && r.alcohol > 25 && r.kw > 3 && r.floor.out > 4 && r.floor.charred > 20, r);
   }
   } finally { await end(); }
@@ -244,10 +248,10 @@ async function spill() {
   if (on(10)) {
     const r = await D(() => {
       leave(); return start('siphon').then(() => {
-        run(2); const l = k.fx.lab.lamp(), full = [l.tank.ml, F.lit]; const c = at('Kit_Siphon_Lamp'); eye(c.x + .9, 1.6, c.z + .2, c.x, c.y, c.z); d.grab('Kit_Siphon_Lamp'); run(.8);
+        const l = k.fx.lab.lamp(); l.flame.visible = false; run(2); const full = [l.tank.ml, F.lit]; const c = at('Kit_Siphon_Lamp'); eye(c.x + .9, 1.6, c.z + .2, c.x, c.y, c.z); d.grab('Kit_Siphon_Lamp'); run(.8);
         eye(1.0, 1.6, -.7, -.1, 0, -.75); run(.2); d.throwIt(.3); const broke = until(() => d.phys().entry('Kit_Siphon_Lamp').broken, 3); let lit = 0; for (let i = 0; i < 90; i++) { step(); lit += drops()[1]; }
         const cold = F.stats(); torch(); // A place of the puddle that the player can stand next to and see.
-        const sees = (q) => { const e = new V(q.x + .35, 1, q.z + .1), w = new V(q.x, q.y, q.z).sub(e), L = w.length(), hit = d.phys().ray(e, w.normalize(), 2, 'Torch'); return d.free(e.x, e.z) && hit && Math.abs(hit.distance - L) < .02; };
+        const sees = (q) => { const e = new V(q.x + .35, 1.65, q.z + .1), w = new V(q.x, q.y, q.z).sub(e), L = w.length(), hit = d.phys().ray(e, w.normalize(), 2, 'Torch'); return d.free(e.x, e.z) && hit && Math.abs(hit.distance - L) < .02; };
         const cells = k.fx.shatter.alcohol.cells().filter((q) => q.y < .1 && q.share > .8 && sees(q)), near = (q) => cells.reduce((n, o) => n + (Math.hypot(o.x - q.x, o.z - q.z) < .1), 0), q = cells.reduce((a, b) => (near(b) > near(a) ? b : a));   // the big puddle, not a drop on its own
         eye(q.x + .35, 1.0, q.z + .1, q.x, q.y, q.z); run(.3); d.tilt(true); const caught = until(() => F.stats().poolLit > 20, 6); d.tilt(false); run(.4);
         return { full, broke, airborne: lit, cold: [cold.pools, cold.poolLit, +cold.alcohol.toFixed(1)], caught, hot: F.stats().poolLit };
@@ -326,12 +330,71 @@ async function marks() {
   }
   } finally { await end(); }
 }
+async function suppression() {
+  const { D, shot, end } = await kitchen();
+  try {
+    await D(() => free());
+    if (on(15)) {
+      const seen = await D(() => {
+        const x = k.fx.extinguisher;
+        eye(-1.11, 1.62, -.7, -1.8, 1.2, -1.51);
+        const aimed = d.aimAt('Extinguisher');
+        d.use(); run(1.5);
+        const held = d.state().holding;
+        eye(.1, 1.65, -.85, .7, .92, .35);
+        F.light(new V(.1, .915, .35), .045); run(2);
+        const start = x.ml;
+        document.querySelector('[data-kitchen-canvas]').dispatchEvent(new MouseEvent('mousedown', {button:2}));
+        run(.6);
+        const miss = F.stats().burning;
+        d.aimAtPoint(.1, .92, .35); run(.3);
+        return {aimed, held, start, miss, spraying:x.firing, up:x.node.matrixWorld.elements[5]};
+      });
+      await shot('15-foam');
+      const r = await D(() => {
+        const x = k.fx.extinguisher;
+        run(1); document.dispatchEvent(new MouseEvent('mouseup', {button:2})); run(.1);
+        const left = x.ml; run(4);
+        const stopped = !x.firing && left === x.ml, burning = F.stats().burning;
+        d.tilt(true); run(15);
+        const empty = !x.firing && !x.ml;
+        d.tilt(false); d.aimAtPoint(.1, 0, -.37); run(.8); d.setDown(); run(1);
+        const free = !d.state().holding;
+        const again = d.aimAt('Extinguisher');
+        d.use(); run(1);
+        const picked = d.state().holding === 'Extinguisher' && !x.ml;
+        document.querySelector('[data-kitchen-restart]').click(); run(1);
+        return {left, stopped, burning, empty, free, again, picked, refill:x.ml};
+      });
+      check('15 extinguisher only smothers where aimed and uses its charge',
+        seen.aimed === 'Extinguisher' && seen.held === seen.aimed && seen.miss > 0 && seen.spraying && seen.up > .94 &&
+        r.left > 0 && r.left < seen.start && r.stopped && !r.burning && r.empty && r.free && r.picked && r.refill === seen.start, {...seen, ...r});
+    }
+    if (on(16)) {
+      const r = await D(() => {
+        const board = 'Kitchen_CuttingBoard', water = 'WaterCarafe';
+        const n = k.nodes[board]; d.phys().follow(board, true);
+        k.scene.attach(n); n.position.set(.1, .04, -.42); n.rotation.set(0, 0, 0);
+        d.phys().release(board); run(2);
+        eye(.1, 1.6, -1, 1.4, 1.5, -.4); d.grab(water); run(1);
+        const c = F.burn.grid(board).at.clone();
+        F.light(c, .035); run(1.5); d.aimAtPoint(c.x, c.y, c.z); run(.5);
+        const before = F.state(board).burning, had = d.pouring().ml(water);
+        d.tilt(true); const seconds = until(() => !F.state(board).burning, 5);
+        d.tilt(false); run(3);
+        return {before, seconds, used:Math.round(had - d.pouring().ml(water)), after:F.state(board).burning};
+      });
+      check('16 water on a loose board goes through the hand and the stream', r.before > 0 && r.seconds !== null && r.used > 0 && !r.after, r);
+    }
+  } finally { await end(); }
+}
 try {
   const go = [];
   if ([1, 2, 3, 4, 5, 11, 12].some(on)) go.push((async () => { if ([1, 2, 3, 4, 5].some(on)) await siphon(); if ([11, 12].some(on)) await cupboards(); })());
   // The spill waits for the slow fires: no more than two kitchens are open at once. So do the cupboards for the siphon.
   if ([6, 7, 8, 9, 10, 13, 14].some(on)) go.push((async () => { if ([6, 7, 8].some(on)) await wood(); if ([9, 10].some(on)) await spill(); if ([13, 14].some(on)) await marks(); })());
   for (const r of await Promise.allSettled(go)) if (r.reason) errors.push(String(r.reason.message).slice(0, 500));
+  if ([15, 16].some(on)) await suppression();
 } catch (e) { errors.push(e.message.slice(0, 500)); }
 log.sort((x, y) => parseInt(x.slice(7)) - parseInt(y.slice(7)));
 const passed = checks.filter(Boolean).length;

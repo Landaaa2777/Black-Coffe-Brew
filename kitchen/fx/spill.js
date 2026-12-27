@@ -20,7 +20,7 @@ const liquids={
 const GLOW={milk:.17,caramel:.55,vanilla:.4};
 const gravity=9.81;
 // Told where each drop lands (point, m³, mixture, burning): fire.js puts out what gets wet.
-export const splashes={land:null};
+export const splashes={land:null,cross:null};
 const V=()=>new THREE.Vector3(), BEADS=720;
 
 export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPass}){
@@ -35,7 +35,8 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
   const jetTime={value:0};
   const batches={}, drops=[], dummy=new THREE.Object3D(), tmp=V(), pending=new Map();
   const travel=V(), previous=V(), wallNormal=V(), flat=V().set(0,1,0), still=V();
-  let physics;
+  let physics,foam;
+  const water = mix => !mix || !(mix.alcohol || mix.coffee || mix.milk || mix.caramel || mix.vanilla);
   let clock=0, elapsed=0;
   const edges=[], puddles=createPuddles({group,levels,environment,onEdge:overEdge});
   function support(p,ceiling){
@@ -102,7 +103,10 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     drops.push(p);return p;
   }
   const films=createFilms({group,levels,environment,glass:waterPass.glass,liquidFx,
-    land(s,pos,vol,mix,vel){puddles.land(s,pos,vol,mix,vel);splashes.land?.(pos,vol,mix,false);},
+    land(s,pos,vol,mix,vel){
+      puddles.land(s,pos,vol,mix,vel);splashes.land?.(pos,vol,mix,false);
+      if(foam?.active()&&water(mix))foam.wash(pos,pos,vol*1e6);
+    },
     drop(kind,pos,vel,vol,mix,source){const p=drop(kind,pos,vel,vol,mix);if(p)p.source=source;}});
   // The kitchen's open vessels, whatever they are, and the ones that run out by the rules of
   // kitchen/pouring.js, which hands them over once the game is ready:
@@ -254,6 +258,8 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     return mat;
   }
   function emit(id,kind,lip,jet,flux,catchable=true,mix){
+    if(kind==='water'&&foam?.active()&&water(mix)&&catchable)
+      foam.aimWater(owner[id]||id,lip,jet);
     const parcel=drop(kind,lip,jet,parcelVolume,mix);
     if(parcel)parcel.source=catchable?owner[id]||id:null;
     if(flux<1.2e-6)return;
@@ -474,6 +480,18 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     }
     for(const b of Object.values(batches))for(const m of [b.threads,b.pendants]){m.visible=m.count>0;if(m.visible)m.instanceMatrix.needsUpdate=true;}
   }
+  // Deflection does not include loose paper and most wooden tools. Let the heat
+  // model see the travelled segment up to the first obstacle. A parcel can give
+  // up its cooling capacity only once, even if it slides for many frames.
+  function contact(p,end,deflected=false){
+    // Rinsing is independent of heat: the last ember can already be out.
+    // Count a parcel only once, including its secondary droplets.
+    if(!p.rinsed && p.kind==='water' && foam?.active() && water(p.mix))
+      p.rinsed=foam.wash(previous,end,p.vol*1e6);
+    if(p.cooled)return;
+    if(splashes.cross?.(previous,end,p)){p.cooled=true;return;}
+    if(deflected&&splashes.land?.(end,p.vol*.5,p.mix,p.lit))p.cooled=true;
+  }
   function update(dt){
     elapsed+=dt;jetTime.value=elapsed;
     for(const b of Object.values(batches))b.beads.count=0;
@@ -498,7 +516,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
         const incoming=p.vel.dot(wallNormal);
         if(incoming<0){
           p.pos.copy(hit.point).addScaledVector(wallNormal,.0008);
-          splashes.land?.(p.pos,p.vol*.5,p.mix,p.lit);
+          contact(p,p.pos,true);
           p.vel.addScaledVector(wallNormal,-incoming).multiplyScalar(.91);
           lands(p,wallNormal,0);p.lane=null;     // the jet ends where it hits; what runs on is drops
           // On top of a stool or a machine it runs on, turning where something stands in its way,
@@ -514,6 +532,8 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
       if(p.pos.y<=ground+.001 && p.vel.y<0){
         drops.splice(i,1);
         if(p.lane){const deep=Math.max(0,ground-p.pos.y);p.pos.y=ground+.0005;lands(p,flat,deep);}
+        // An object crossed just before landing also spends the spray's share.
+        contact(p,tmp.copy(p.pos).setY(ground));
         let spray=0;
         if(p.splash && -p.vel.y>1 && p.vol>4e-8){
           p.pos.y=ground+.005;
@@ -524,12 +544,12 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
             if(bit<3e-9)continue;
             spray+=bit;
             const bead=drop(p.kind,p.pos,V().set(kick*Math.cos(angle),-p.vel.y*(.10+Math.random()*.16),kick*Math.sin(angle)),bit,p.mix,false);
-            if(bead)bead.lit=p.lit;
+            if(bead){bead.lit=p.lit;bead.cooled=p.cooled;bead.rinsed=p.rinsed;}
           }
         }
         puddles.land(s<0?levels.length-1:s,p.pos,p.vol-spray,p.mix,p.vel,p.lit);
-        splashes.land?.(p.pos,p.vol,p.mix,p.lit);
-      }
+        if(!p.cooled)splashes.land?.(tmp.copy(p.pos).setY(ground),p.vol-spray,p.mix,p.lit);
+      }else contact(p,p.pos);
     }
     films.update(dt);
     clock+=dt;
@@ -555,7 +575,7 @@ export function createSpill({group,nodes,getPreset,liquidFx,environment,waterPas
     drawEdges(dt);
     for(const b of Object.values(batches)){b.beads.visible=b.beads.count>0;if(b.beads.visible)b.beads.instanceMatrix.needsUpdate=true;}
   }
-  return {release,tip,stream,films,update,puddles:puddles.measure,
+  return {release,tip,stream,films,update,puddles:puddles.measure,setFoam(value){foam=value;},
     // What is on its way, ml: in the air, hanging from an edge, or waiting at a lip.
     aloft:()=>1e6*(drops.reduce((a,p)=>a+p.vol,0)+edges.reduce((a,e)=>a+e.vol,0)+[...pending.values()].reduce((a,v)=>a+v,0)+[...lanes.values()].reduce((a,l)=>a+l.kept,0)),
     alcohol:puddles.alcohol,drops,setPhysics(world){physics=world;},setVessels(api){others=api;},reset(){
