@@ -1,0 +1,55 @@
+# El salón, el malecón y su gente
+
+**Status:** in progress · **Actualizado:** 2026-12-27 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md)
+
+La cafetería entera, fuera de la cocina: el salón donde se sientan los clientes, el almacén de Beto, la terraza sobre el barranco y el mar. Todo con el aspecto de la cocina. Lo que manda está en [historia.md](../../../historia.md), «La tercera tanda».
+
+## Reglas
+
+### El lugar
+1. La cocina da al salón por una barra divisoria muy larga y una media puerta de vaivén. Solo el personal pasa a la cocina.
+2. El salón tiene una barra en el medio con taburetes, mesas de dos contra las paredes, dos mesas de cuatro y una zona para seis: dos sillones cara a cara con una mesa baja y larga.
+3. Hay un televisor en la pared del fondo y una ventana con las contraventanas cerradas.
+4. La puerta principal da a una terraza con mesas y sombrillas, sobre el barranco. Detrás: el parque del malecón, la bajada, la Costa Verde, la playa y el mar.
+5. El jugador camina por la cocina, el salón, el almacén y la terraza. No puede salir de ahí ni caerse.
+6. Junto a la cocina hay un almacén con sacos de café, estantes y el rincón de Beto. Se entra desde el salón.
+
+### Sentarse
+7. Con E frente a una silla, un taburete o un sillón libre, el jugador se sienta. Con E otra vez, o al dar un paso, se levanta.
+8. Un asiento ocupado por el jugador no lo toma ningún cliente.
+
+### Los clientes y el personal
+9. Los clientes entran por la puerta principal, van a un asiento libre (prefieren una mesa para ellos solos), se sientan y piden.
+10. El mozo va a la mesa a tomar el pedido y lleva la taza cuando se cobra. El cliente se queda un rato tomándola y se va.
+11. Un mozo está desde el primer día. Con 2 personas contratadas hay un barista en la barra del salón; con 4, un segundo mozo; con 9, un tercero.
+12. La gente es solo imagen de lo que ya cuenta `cafe.js`: no cambia cuánto se cobra.
+
+### Beto
+13. Beto está en el almacén. Con E se le habla: la primera vez se presenta; después dice una frase corta cada vez.
+14. Su aspecto es descuidado. El juego nunca dice qué tan importante es: eso lo juzga el jugador.
+
+### Las películas
+15. Partida nueva: la cámara llega desde el mar, se ve el cartel de «se vende» y Don Anselmo recibe en la puerta. Cuenta por qué vende. Al terminar, el cartel ya no está.
+16. Con tres cafeterías (contando la que se juega) llega un enviado de Hugo Brandt: la cámara lo sigue desde la puerta, se sienta, pregunta por el dueño y amenaza. Pasa una sola vez.
+17. Una película se salta con Enter, Espacio, Esc o un clic. Mientras dura no hay tablero ni se mueve el jugador.
+18. En las charlas sale una foto fija de quien habla, tomada del modelo 3D, con el texto al lado.
+
+### El televisor
+19. Pone tres programas que se turnan. Cada tres, salen unas palabras de Hugo Brandt con el nombre de la empresa rival.
+20. Al acabar el anuncio, un cliente que está tomando su café dice algo sobre esa marca.
+21. Con la empresa rival ya comprada no hay anuncio.
+
+### De abandonada a viva
+22. Al empezar el salón está en penumbra y con siete cosas que dejaron los años cerrados: sábanas sobre los muebles, cajas, periódicos en los vidrios.
+23. Cada cosa se despeja con E, para siempre: queda en la partida y pasa a la cafetería siguiente.
+24. Cada cosa despejada devuelve parte de la luz. Con todo despejado el salón se ve como nuevo.
+
+### Preparar
+25. Un café pide como mucho cinco pasos. Lo que antes era preparación (granos en la tolva, vasito bajo el molino) viene hecho, y los pasos que no deciden nada se hacen solos.
+26. Lo que toca usar en el paso actual lleva un borde blanco que late.
+
+## Fuera de alcance
+
+- Qué hace la ventana cerrada.
+- Que los clientes ocupen la terraza.
+- Que despejar el salón dé reputación o monedas.

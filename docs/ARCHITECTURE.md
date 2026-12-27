@@ -18,7 +18,11 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `kitchen/idle/till.js` | La caja registradora de la isla: abre la tienda con un clic; su cajón y sus monedas al cobrar. Modelo: `models/src/till.sculta` → `models/till.glb` |
 | `kitchen/fx/look.js` | La imagen de la cocina (`KitchenLookPass`) y su lente sola (`LensPass`), que usa la torre |
 | `kitchen/game.js` | La cocina; llama a `cafe.begin`, `cafe.mistake`, `cafe.served`, `cafe.next`, `cafe.hasRig`, `cafe.stations`, `cafe.shop`; recibe `paid` y `spent` para la caja y el sonido |
-| `kitchen/idle/customers.js` | Los clientes en cola junto a la puerta: imagen de la espera del pedido en mano. Modelo: `models/src/customer.sculta` → `models/customer.glb` |
+| `kitchen/idle/customers.js` | Los clientes del salón (entran, se sientan, piden, toman y se van), los mozos, el barista y lo que comentan. Caminos por una rejilla del suelo libre |
+| `kitchen/idle/people.js` | El cuerpo de toda la gente (`models/person.glb`): vestirlo y moverlo |
+| `kitchen/idle/world.js` | El reparto con nombre (Beto, Don Anselmo, el enviado), las películas, las fotos de las charlas, el televisor y lo que se despeja del salón |
+| `tools/blender/*.py` | Construyen `models/cafe.glb`, `models/vista.glb` y `models/person.glb` y hornean su luz |
+| `tower/people.js` | La gente de la torre, con el mismo cuerpo |
 | `kitchen/idle/upgrades.js` | Las mejoras compradas, a la vista en la cocina. Modelo: `models/src/upgrades.sculta` → `models/upgrades.glb`, un nodo por mejora |
 | `tower.html`, `tower/game.js` | La torre: una página y una escena propias; comparte con la cocina el guardado, `economy.js`, los textos de `story.js` y los retratos de `portraits.js` |
 | `tower/config.js` | Los números de la pelea de la torre |

@@ -36,6 +36,7 @@ import { tale, TOWER } from '../kitchen/idle/story.js';
 import { portrait, NAMES } from '../kitchen/idle/portraits.js';
 import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD, PUDDLE, MANAGER, WAKE, AMBUSH, BETO, SAY, RANK, CREW, PERK, PERKS } from './config.js';
 import { createSound } from './sound.js';
+import { loadCast } from './people.js';
 
 const { t } = window.I18N;    // languages (i18n/i18n.js)
 const DEV = Boolean(import.meta.env?.DEV);
@@ -587,6 +588,9 @@ function ambience(dt) {
   beacon.intensity = storm.beacon * turn;
   beaconMat.emissiveIntensity = storm.beacon ? 0.3 + 3 * turn : 0;
 }
+
+// The face of who speaks: a still of the model (people.js), or the drawing while there is none.
+const face = (who, guise) => { const url = models.photo?.(who, guise); return url ? `<img class="talk__art talk__photo" data-who="${who}" alt="" src="${url}">` : portrait(who, guise); };
 
 /* ---- Models ----------------------------------------------------------------- */
 const models = {};
@@ -1487,10 +1491,10 @@ sayEl.innerHTML = '<div class="talk__portrait" data-say-face></div><div><p class
 hud.append(sayEl);
 const sayFace = sayEl.querySelector('[data-say-face]'), sayName = sayEl.querySelector('[data-say-name]'), sayText = sayEl.querySelector('[data-say-text]');
 const VOICES = {
-  speakers: () => [t('Hugo Brandt, over the speakers'), portrait('brandt', guise)],
-  brandt: () => [NAMES.brandt, portrait('brandt', guise)],
+  speakers: () => [t('Hugo Brandt, over the speakers'), face('brandt', guise)],
+  brandt: () => [NAMES.brandt, face('brandt', guise)],
   voice: () => [t('The recorded voice of the building'), ''],
-  beto: () => [NAMES.beto, portrait('beto')],
+  beto: () => [NAMES.beto, face('beto')],
 };
 let said = [];            // lines waiting: { who, text, seconds }
 let saying = null, sayUntil = 0;
@@ -2048,7 +2052,8 @@ function frame(now) {
 /* ---- Start -------------------------------------------------------------------------- */
 showPanel();
 requestAnimationFrame(frame);
-Promise.all(['suit', 'ceo', 'guard', 'manager', 'beto', 'cart', 'mug', 'sprayer', 'tank', 'desk', 'chair', 'monitor', 'plant', 'cooler', 'elevator', 'tower'].map(load)).then(() => {
+// The people are the café's (people.js): one body, dressed for each part.
+Promise.all([loadCast().then((cast) => Object.assign(models, cast)), ...['cart', 'mug', 'sprayer', 'tank', 'desk', 'chair', 'monitor', 'plant', 'cooler', 'elevator', 'tower'].map(load)]).then(() => {
   street.add(models.tower, camera);
   mugs();
   buildLift();

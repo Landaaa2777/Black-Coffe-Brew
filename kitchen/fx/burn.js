@@ -346,6 +346,7 @@ export function createBurn(k){
     scene.traverse(o=>{
       if(!o.isMesh||o.isInstancedMesh||Array.isArray(o.material)||!o.material?.isMeshStandardMaterial)return;
       if(LEAVE.test(o.name)||LEAVE.test(o.material.name||'')||o.userData.liquid_kind)return;
+      if(o.userData.cafe)return;          // the room and the outside (models/cafe.glb, vista.glb): fire stays in the kitchen
       const e=owner(o);if(e===undefined)return;
       const key=e?.name??'';
       if(!sets.has(key))sets.set(key,{entry:e,meshes:[]});

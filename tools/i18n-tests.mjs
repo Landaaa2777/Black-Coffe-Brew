@@ -50,7 +50,7 @@ function calls(code, name) {
 const game = read('kitchen/game.js'), cafe = read('kitchen/idle/cafe.js'), physics = read('kitchen/physics.js'), cooler = read('kitchen/fx/cooler.js'), site = read('main.js');
 const between = (code, a, b) => { const from = code.indexOf(a); if (from < 0) throw new Error(`not found: ${a}`); return code.slice(from, code.indexOf(b, from)); };
 const pouring = read('kitchen/pouring.js'), lab = read('kitchen/fx/brew-lab.js'), kit = read('kitchen/fx/kit.js');
-for (const [file, code] of Object.entries({ 'game.js': game, 'cafe.js': cafe, 'main.js': site, 'pouring.js': pouring }))
+for (const [file, code] of Object.entries({ 'game.js': game, 'cafe.js': cafe, 'main.js': site, 'pouring.js': pouring, 'world.js': read('kitchen/idle/world.js') }))
   for (const name of ['t', 'low', 'setStatus']) for (const text of calls(code, name)) if (text) add(text, file);
 // doing(name, 'What to do'): the texts are after the name.
 for (const m of game.matchAll(/(?<![\w.])doing\(\w+, ([^;]+?)\);/g)) literals(m[1].replace(/===? ?'[^']*'/g, '')).forEach((s) => add(s, 'game.js'));
@@ -85,6 +85,8 @@ literals(between(read('kitchen/idle/story.js'), 'export const SCENES', '\n};')).
 // Beto, the first time each kind of sabotage comes.
 literals(between(read('kitchen/idle/story.js'), 'export const BETO_SAYS', '\n};')).forEach((s) => add(s, 'story.js'));
 literals(between(read('kitchen/idle/story.js'), 'export const GUEST_SAYS', '\n};')).forEach((s) => add(s, 'story.js'));
+literals(between(read('kitchen/idle/story.js'), 'export const BETO_HELLO', '\n};')).forEach((s) => add(s, 'story.js'));
+literals(between(read('kitchen/idle/story.js'), 'export const GOSSIP', '\n];')).forEach((s) => add(s, 'story.js'));
 // What is heard in a tower: the speakers, the recorded voice, Beto.
 literals(between(read('kitchen/idle/story.js'), 'export const TOWER', '\n};')).forEach((s) => add(s, 'story.js'));
 for (const text of calls(read('kitchen/idle/dialogue.js'), 't')) if (text) add(text, 'dialogue.js');

@@ -34,7 +34,7 @@ function check(name, good, detail = '') {
 // Beto's scene, read to its end. Says who spoke.
 async function listen() {
   await p.waitForFunction(() => document.querySelector('.talk') && !document.querySelector('.talk').hidden, { timeout: 15000 }).catch(() => {});
-  const who = await p.evaluate(() => document.querySelector('.talk svg')?.dataset.who ?? '');
+  const who = await p.evaluate(() => document.querySelector('.talk [data-who]')?.dataset.who ?? '');
   for (let i = 0; i < 30 && await cafe((c) => Boolean(c.talk.peek())); i++) await key('Enter');
   return who;
 }

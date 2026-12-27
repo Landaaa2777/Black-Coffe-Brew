@@ -12,6 +12,9 @@ dist/
 
 # Archivos de trabajo que se quedan en el equipo
 blender/
+# ...but not the scripts that build the café's models with it.
+!tools/blender/
+__pycache__/
 codex/
 gemini/
 sample/

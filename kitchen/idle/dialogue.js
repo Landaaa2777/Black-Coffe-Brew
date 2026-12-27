@@ -18,7 +18,7 @@ const LETTER = 26;          // ms for each letter
 const PAUSE = 240;          // ms more after a full stop, a colon or a question mark
 const NOTE = 'note';        // story.js: a line that nobody says
 
-export function createDialogue(host, { t, click }) {
+export function createDialogue(host, { t, click, photo }) {
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const box = document.createElement('section');
   box.className = 'talk';
@@ -76,7 +76,12 @@ export function createDialogue(host, { t, click }) {
     const [face] = lines[at];
     const said = face !== NOTE;
     box.classList.toggle('is-note', !said);
-    if (said) artEl.dataset.face = face;
+    if (said) {
+      artEl.dataset.face = face;
+      // A still of the 3D model, when the kitchen has one for this face (idle/world.js).
+      const img = artEl.querySelector('img'), url = img && photo?.(scene.who, face, scene.guise);
+      if (url) img.src = url;
+    }
     nameEl.textContent = said ? (scene.dark && scene.guise ? t('A voice you know') : NAMES[scene.who]) : '';
     fullEl.textContent = (said ? `${nameEl.textContent}: ` : '') + text();
     shown = calm ? text().length : 0;
@@ -145,7 +150,8 @@ export function createDialogue(host, { t, click }) {
       scene = what;
       lines = what.lines; at = -1; reply = 0; asking = false;
       box.classList.toggle('is-dark', Boolean(what.dark));
-      artEl.innerHTML = portrait(what.who, what.guise);
+      const still = photo?.(what.who, 'calm', what.guise);
+      artEl.innerHTML = still ? `<img class="talk__art talk__photo" data-who="${what.who}" alt="" src="${still}">` : portrait(what.who, what.guise);
       repliesEl.hidden = true;
       skipEl.textContent = t('Skip · Esc');
       box.setAttribute('aria-label', t(what.title));

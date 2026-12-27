@@ -52,7 +52,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | Árbol de mejoras | in progress | MVP | Nueve mejoras que se compran con monedas, una vez y en orden: un molino y cuatro ramas de dos (máquinas, mostrador, personas, noche); una cafetería nueva lo reinicia | [diseño](features/upgrades/design.md) |
 | Sensación de juego | in progress | MVP | Campana de la caja, monedas que saltan de su cajón, números que suben junto a las monedas, vapor de las estaciones | [diseño](features/till/design.md) |
 | Especial del día | in progress | MVP | Un pedido extra al día, de un método que cambia, que paga 10 pedidos; servirlo días seguidos sube la racha | [diseño](features/cafe-life/design.md) |
-| Clientes | in progress | MVP | Tres clientes hacen cola junto a la puerta; al primero se le nota la espera, y se va al cobrar | [diseño](features/cafe-life/design.md) |
+| Clientes | in progress | MVP | Los clientes entran por la puerta principal, se sientan en el salón y piden; el mozo toma el pedido y lleva la taza | [diseño](features/salon/design.md) |
 | Hora punta | in progress | MVP | Cada 5 a 10 min de juego, un minuto en que los pedidos pagan el doble | [diseño](features/cafe-life/design.md) |
 | Logros | in progress | MVP | Doce logros; cada uno +2 % de ingresos para siempre | [diseño](features/cafe-life/design.md) |
 | Empresas sucesivas | in progress | MVP | Tras comprar una empresa se puede ir a por la siguiente: 10 000 veces mayor, con una torre más dura y otro ×1.5 | [diseño](features/cafe-life/design.md) |
@@ -61,6 +61,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | Sabotajes y logística | in progress | MVP | Desde su primera noticia el rival sabotea la cafetería mientras juegas (reseñas falsas, corte de suministro, apagón, inspector, guerra de precios); Beto avisa antes y lleva tres líneas de mejora: rutas, almacén y ojos | [diseño](features/sabotage/design.md) |
 | Reputación y cafeteras | in progress | MVP | La reputación sube con lo que se hace a mano y nunca se pierde; abre cinco cafeteras para la barra, con tres accesorios cada una, y los niveles de la logística | [diseño](features/reputation/design.md) |
 | Clientes más difíciles | in progress | MVP | Con la reputación la cola crece, los pedidos traen condición, el cliente se cansa y se va, llega un crítico y el rival manda infiltrados que hay que reconocer | [diseño](features/guests/design.md) |
+| El salón, el malecón y su gente | in progress | MVP | La cafetería entera con el aspecto de la cocina: salón, almacén de Beto, terraza sobre el barranco y el mar; películas de apertura y del enviado; televisor; el salón abandonado que se despeja; recetas de cinco pasos como mucho | [diseño](features/salon/design.md) |
 | El mapa de la ciudad | in progress | MVP | Ocho distritos que toman tu color con la cuota de mercado; tus cafeterías como luces cálidas con nombre, las del rival blancas | [diseño](features/city/design.md) |
 | Monetización | idea | después | Por diseñar ([D-002](#decisiones)) | — |
 
@@ -153,5 +154,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 **0.17 (2026-12-26):** las [cafeterías que dejas](features/new-cafe/design.md) siguen abiertas (D-025): renta, personal que se queda, encargada y un sexto sabotaje. Guardado versión 8.
 
 **0.18 (2026-12-26):** [clientes más difíciles](features/guests/design.md) (D-026, cambia D-018): cola de hasta cinco, condiciones, paciencia, crítico e infiltrado.
+
+**0.19 (2026-12-27):** [el salón, el malecón y su gente](features/salon/design.md): un solo aspecto para todo el juego. Salón con barra, mesas y sillones; almacén; terraza y vista al mar; gente nueva (clientes, mozos, barista, Beto, Don Anselmo, el enviado); películas; televisor; salón abandonado que se despeja; recetas más cortas con borde blanco. La gente de la torre usa el mismo cuerpo.
 
 **0.19 (2026-12-26):** [el mapa de la ciudad](features/city/design.md) (D-027), con nombre para cada cafetería y cada encargada. Con esto están hechos los siete pasos de la [historia](../historia.md).

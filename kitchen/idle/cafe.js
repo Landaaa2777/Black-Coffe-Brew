@@ -29,7 +29,7 @@
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
 import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY } from './config.js';
-import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS } from './story.js';
+import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS, BETO_HELLO, GOSSIP } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
 import { restore, store, erase, secondsAway, exportText, importText } from './save.js';
@@ -43,6 +43,7 @@ const FEAT_SHOWN = 7;       // seconds an achievement stays on the screen
 const SAID_SHOWN = 9;        // seconds the end of a sabotage stays on the screen
 const NEWS_SHOWN = 12;      // seconds a piece of news about the rival stays on the screen
 // The tests of the kitchen turn the scenes off (tools/kitchen-tests/keep-mouse.mjs): none starts by itself.
+const ENVOY_AT = 3;          // cafés, counting the one in play, when the rival sends somebody
 const SCENES_OFF = (() => { try { return localStorage.getItem('black-coffee-brew.scenes') === 'off'; } catch { return false; } })();
 // Today as a whole number of days, in local time: the special of the day changes at midnight.
 const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
@@ -215,7 +216,7 @@ export function createCafe(root, hooks) {
   chain.hidden = true;
   chain.setAttribute('role', 'dialog');
   hud.append(box, shop, vault, lab, hall, tales, freight, bar, chain);
-  const talk = createDialogue(hud, { t, click: () => hooks.click?.() });
+  const talk = createDialogue(hud, { t, click: () => hooks.click?.(), photo: (who, face, guise) => hooks.photo?.(who, face, guise) ?? '' });
   const phoneEl = box.querySelector('[data-cafe-phone]');
   const sabotageEl = box.querySelector('[data-cafe-sabotage]'), proofEl = box.querySelector('[data-cafe-proof]');
   const lookEl = box.querySelector('[data-cafe-look]'), lookHint = box.querySelector('[data-cafe-look-hint]');
@@ -404,6 +405,32 @@ export function createCafe(root, hooks) {
     });
     return true;
   }
+  // A scene with its film round it (idle/world.js): the camera leaves the player, the scene is
+  // played, the camera comes back. With no kitchen to film (hooks.film), only the scene.
+  let filming = false;
+  function film(name, scene, id) {
+    if (filming || talk.open()) return;
+    if (!hooks.film) { tell(scene, id); return; }
+    filming = true;
+    shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; chain.hidden = true;
+    Promise.resolve(hooks.film(name, () => new Promise((done) => { if (!tell(scene, id, done)) done(); }))).finally(() => { filming = false; hooks.lock?.(); });
+  }
+  // The player walks up to somebody and talks (game.js › use).
+  function talkTo(who) {
+    if (who !== 'beto' || talk.open() || filming) return false;
+    if (!E.sawScene(state, 'beto:hello')) return tell(BETO_HELLO.first, 'beto:hello');
+    return tell(BETO_HELLO.again[Math.floor(Math.random() * BETO_HELLO.again.length)], null);
+  }
+  // Something the closed years left in the room is cleared away, for good.
+  const tidied = () => Object.keys(state.scenes).filter((id) => id.startsWith('tidy:')).map((id) => id.slice(5));
+  function tidy(name) {
+    if (!E.seeScene(state, `tidy:${name}`)) return false;
+    store(state);
+    say(t('Cleared away. The room breathes a little.'));
+    return true;
+  }
+  // After the rival's word on the television, somebody at a table has something to say about it.
+  const gossip = () => hooks.gossip?.(t(GOSSIP[Math.floor(Math.random() * GOSSIP.length)], { name: E.rivalName(state) }));
   // The phone of the bar: Hugo Brandt calls once the news of PHONE.news has come. It rings
   // for a while; a call not taken counts as one answered with nothing (-1).
   let ringing = 0, ringIn = 0;
@@ -917,8 +944,9 @@ export function createCafe(root, hooks) {
       else if ((rushIn -= dt) <= 0) { rush = RUSH.lasts; hooks.rush?.(true); }
     }
     // The scenes start only while the café is being played, and one at a time.
-    if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !SCENES_OFF) {
-      if (!E.sawScene(state, 'opening') && !state.lifetime) tell(SCENES.opening, 'opening');
+    if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !filming && !SCENES_OFF) {
+      if (!E.sawScene(state, 'opening') && !state.lifetime) film('opening', SCENES.opening, 'opening');
+      else if (!E.sawScene(state, 'envoy') && state.locals.length + 1 >= ENVOY_AT) film('envoy', SCENES.envoy, 'envoy');
       else phone(dt);
     }
     // The rival acts only while the café is played and nobody is talking. The tests start theirs by hand.
@@ -995,6 +1023,10 @@ export function createCafe(root, hooks) {
     // How long the order in hand has waited, as a share of its par: 0 with none, 1 at par, 2 when the tip is gone.
     mood: () => (order ? (performance.now() - order.t0) / 1000 / E.guestPar(state, order.i, order.g) : 0),
     rail: () => tickets.length,
+    // What the room shows of the save (idle/world.js): the people hired, what was cleared, who the rival is.
+    staff: () => state.staff,
+    world: () => ({ tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip }),
+    talkTo, tidy,
     // There is a café to show: the game is on and it is not free play.
     open: () => !hud.hidden && !off,
     tech: () => state.tech,

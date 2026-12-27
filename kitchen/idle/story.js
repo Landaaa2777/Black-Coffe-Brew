@@ -111,10 +111,11 @@ export const tale = (level) => STORY[level % STORY.length];
    and a text, and a NOTE is a line that nobody says. A scene may end in `replies` to pick from,
    with the lines that answer each one in `after`; `quiet` is the reply that stands for saying
    nothing (1 for the first), which is also what skipping the scene picks.
-     opening  a new game: the owner before you sells the bar,
+     opening  a new game: the owner before you sells the bar (after the film of idle/world.js),
+     envoy    with the third café, a man sent by Hugo Brandt sits down in the room,
      calls    Hugo Brandt on the phone of the bar, one call for each company (cafe.js › phone).
    Only texts go in quotes inside SCENES, as in STORY: the test reads them all. */
-export const ANSELMO = 'anselmo', BRANDT = 'brandt';
+export const ANSELMO = 'anselmo', BRANDT = 'brandt', ENVOY = 'envoy';
 export const CALM = 'calm', WORRIED = 'worried', ANGRY = 'angry', NOTE = 'note';
 const MOUSTACHE = 'moustache', HAT = 'hat';
 export const SCENES = {
@@ -122,12 +123,27 @@ export const SCENES = {
     who: ANSELMO,
     title: 'Don Anselmo sells the bar',
     lines: [
-      [CALM, 'Thirty years behind this bar. And I am selling it in one afternoon.'],
-      [WORRIED, 'It is not the money. First the milk stopped coming. Then the beans. Then, one morning, this was on the shutter.'],
-      [NOTE, 'A sheet of paper: PURCHASE OFFER. No signature. One stamp: MegaBrew Corp.'],
-      [WORRIED, 'Nobody works across the street any more. Go in and look. The lights are on, the coffee is poured, and there is nobody there.'],
-      [CALM, 'I am leaving you the machine. And Beto: he knows how everything gets into this city.'],
-      [ANGRY, 'One thing. When they call to buy you out, and they will call, do not tell them no. Do not answer at all.'],
+      [CALM, 'So it is you. Come in, come in. Mind the dust: nobody has swept in a while.'],
+      [CALM, 'Thirty years I opened this door every morning. The sea was already there, before the first cup.'],
+      [WORRIED, 'Then fewer people came. The big chain opened up the road. Its coffee is cheap, and it is on every corner.'],
+      [WORRIED, 'And then the pandemic. Months with the chairs on the tables. I paid everybody for as long as I could.'],
+      [NOTE, 'On the bar, a letter with one stamp: MegaBrew Corp. An offer to buy. It was never answered.'],
+      [CALM, 'To them I would not sell. To you, yes. I am selling you everything, and with it I leave you all my dreams.'],
+      [CALM, 'Tomás waits the tables, and Beto is in the storeroom with the sacks. They stay, if you will have them.'],
+      [CALM, 'Clear the room up little by little. It comes back to life: I have seen it do it before.'],
+      [WORRIED, 'One more thing. When they call to buy you out, and they will call, you do not owe them an answer.'],
+    ],
+  },
+  // The third café: Hugo Brandt sends somebody to sit down in it.
+  envoy: {
+    who: ENVOY,
+    title: 'A visit from the tower',
+    lines: [
+      [NOTE, 'A man in a dark suit sits down without a look at the menu. He asks for the owner.'],
+      [CALM, 'Three cafés. Mr. Brandt noticed. He notices everything, and he sent me to say: well done.'],
+      [CALM, 'He also sent an offer. It is a generous one. It is the last one.'],
+      [ANGRY, 'Cafés are fragile things. A supplier forgets you. An inspector remembers you. A window breaks in the night.'],
+      [CALM, 'Think about it. No coffee for me, thank you. I know what goes into ours.'],
     ],
   },
   calls: [
@@ -207,6 +223,31 @@ export const GUEST_SAYS = {
     ],
   },
 };
+
+// Beto in the storeroom, when the player goes and talks to him: the first time, then one of `again`.
+export const BETO_HELLO = {
+  first: {
+    who: BETO, title: 'Beto, in the storeroom',
+    lines: [
+      [CALM, 'Oh. Hello. I am Beto. I am here to help you.'],
+      [CALM, 'I carry the sacks. I count them. Some days I count them twice.'],
+      [WORRIED, 'If something does not arrive, tell me. I know people. Well. I know lorries.'],
+    ],
+  },
+  again: [
+    { who: BETO, title: 'Beto, in the storeroom', lines: [[CALM, 'Still here. Still counting.']] },
+    { who: BETO, title: 'Beto, in the storeroom', lines: [[CALM, 'The sacks are fine. I asked them.']] },
+    { who: BETO, title: 'Beto, in the storeroom', lines: [[WORRIED, 'Somebody moved my stool. It was me. I remember now.']] },
+    { who: BETO, title: 'Beto, in the storeroom', lines: [[CALM, 'Do you need a sack? I have sacks.']] },
+  ],
+};
+// What somebody at a table says after the rival has been on the television ({name}: the company).
+export const GOSSIP = [
+  'They say {name} is opening another one down the road.',
+  'That man from {name} again. He is on every channel.',
+  'My cousin had a coffee at {name} and felt ill all day.',
+  'It is cheap at {name}, yes. But have you tasted it?',
+];
 
 export const BETO_SAYS = {
   reviews: {

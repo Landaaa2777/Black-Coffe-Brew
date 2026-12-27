@@ -20,6 +20,7 @@ import { createCafe } from './idle/cafe.js';
 import { createStations } from './idle/stations.js';
 import { createTill } from './idle/till.js';
 import { createCustomers } from './idle/customers.js';
+import { createWorld } from './idle/world.js';
 import { createUpgrades } from './idle/upgrades.js';
 import { createQuality, CHOICES } from './quality.js';
 
@@ -44,13 +45,17 @@ const REACH = 2.3;         // how far the player can reach
 const SPEED = 1.8;         // walking speed, m/s
 const RADIUS = 0.32;       // the player's body, for walls and counters
 
-/* ---- Recipes: one per method. Espresso, pour over, French press, moka. -- */
+/* ---- Recipes: one per method. Espresso, pour over, French press, moka. --
+   A brew is four or five things to do by hand, no more. The rest of each recipe is still here,
+   and still happens: `prep` steps are found done when the order starts (hot water, beans in the
+   hopper, the cup under the grinder), `auto` steps do themselves when their turn comes (waits,
+   lids, a scale to zero). Neither is listed on the recipe card. */
 const RECIPES = {
   espresso: {
     name: 'Espresso',
     facts: [['Coffee', '18 g, fine'], ['Water', '93 °C'], ['Yield', '36 g'], ['Time', '25 to 30 s']],
     steps: [
-      { id: 'beans', text: 'Pour beans from the jar into the grinder hopper.' },
+      { id: 'beans', prep: true, text: 'Pour beans from the jar into the grinder hopper.' },
       { id: 'pf-grinder', text: 'Set the portafilter under the grinder.' },
       { id: 'grind', text: 'Press the grinder button to grind 18 g.' },
       { id: 'pf-machine', text: 'Lock the portafilter into the espresso machine.' },
@@ -62,12 +67,12 @@ const RECIPES = {
     name: 'Pour over',
     facts: [['Coffee', '15 g, medium-fine'], ['Water', '250 g at 94 °C'], ['Ratio', '1:16.7'], ['Time', 'About 3 min']],
     steps: [
-      { id: 'heat', text: 'Switch on the kettle to heat the water to 94 °C.' },
-      { id: 'beans', text: 'Pour beans from the jar into the grinder hopper.' },
-      { id: 'cup-grinder', text: 'Set the dosing cup under the grinder.' },
+      { id: 'heat', prep: true, text: 'Switch on the kettle to heat the water to 94 °C.' },
+      { id: 'beans', prep: true, text: 'Pour beans from the jar into the grinder hopper.' },
+      { id: 'cup-grinder', prep: true, text: 'Set the dosing cup under the grinder.' },
       { id: 'grind-cup', text: 'Press the grinder button to grind 15 g, medium-fine.' },
       { id: 'grounds', text: 'Tip the grounds into the paper filter.' },
-      { id: 'tare', text: 'Press the scale to zero it.' },
+      { id: 'tare', auto: true, text: 'Press the scale to zero it.' },
       { id: 'bloom', text: 'Pick up the kettle and pour 50 g to bloom, then wait 30 seconds.' },
       { id: 'pour', text: 'Pour the rest over the centre, up to 250 g.' },
     ],
@@ -77,14 +82,14 @@ const RECIPES = {
     name: 'French press',
     facts: [['Coffee', '30 g, coarse'], ['Water', '500 g at 94 °C'], ['Ratio', '1:16.7'], ['Time', '4 min']],
     steps: [
-      { id: 'heat', text: 'Switch on the kettle to heat the water to 94 °C.' },
-      { id: 'beans', text: 'Pour beans from the jar into the grinder hopper.' },
-      { id: 'cup-grinder', text: 'Set the dosing cup under the grinder.' },
+      { id: 'heat', prep: true, text: 'Switch on the kettle to heat the water to 94 °C.' },
+      { id: 'beans', prep: true, text: 'Pour beans from the jar into the grinder hopper.' },
+      { id: 'cup-grinder', prep: true, text: 'Set the dosing cup under the grinder.' },
       { id: 'grind-coarse', text: 'Press the grinder button to grind 30 g, coarse.' },
       { id: 'grounds-press', text: 'Tip the grounds into the French press.' },
       { id: 'water-press', text: 'Pick up the kettle and pour 500 g into the press.' },
       { id: 'steep', text: 'Put the lid on and let it steep for 4 minutes.' },
-      { id: 'plunge', text: 'Press the plunger down slowly.' },
+      { id: 'plunge', auto: true, text: 'Press the plunger down slowly.' },
       { id: 'serve', text: 'Pick up the press and pour the mug: 270 ml.' },
     ],
     done: (g) => t('French press ready: 30 g in, {water} g of water, {mug} ml in the mug.', { water: g('FrenchPress'), mug: g('Mug') }),
@@ -93,16 +98,16 @@ const RECIPES = {
     name: 'Moka pot',
     facts: [['Coffee', '15 g, medium-fine'], ['Water', '150 g, hot'], ['Ratio', '1:10'], ['Time', 'About 5 min']],
     steps: [
-      { id: 'heat', text: 'Switch on the kettle to heat the water.' },
-      { id: 'beans', text: 'Pour beans from the jar into the grinder hopper.' },
-      { id: 'cup-grinder', text: 'Set the dosing cup under the grinder.' },
+      { id: 'heat', prep: true, text: 'Switch on the kettle to heat the water.' },
+      { id: 'beans', prep: true, text: 'Pour beans from the jar into the grinder hopper.' },
+      { id: 'cup-grinder', prep: true, text: 'Set the dosing cup under the grinder.' },
       { id: 'grind-cup', text: 'Press the grinder button to grind 15 g, medium-fine.' },
-      { id: 'moka-open', text: 'Unscrew the moka pot and lift out the funnel.' },
+      { id: 'moka-open', auto: true, text: 'Unscrew the moka pot and lift out the funnel.' },
       { id: 'moka-water', text: 'Pick up the kettle and pour 150 g into the base, just below the valve.' },
       { id: 'moka-grounds', text: 'Fill the funnel with coffee, level and unpressed.' },
       { id: 'moka-close', text: 'Screw the top back on.' },
-      { id: 'moka-hob', text: 'Set the moka pot on the hob.' },
-      { id: 'hob-on', text: 'Switch on the hob and watch the coffee rise.' },
+      { id: 'moka-hob', auto: true, text: 'Set the moka pot on the hob.' },
+      { id: 'hob-on', auto: true, text: 'Switch on the hob and watch the coffee rise.' },
       { id: 'moka-serve', text: 'When it gurgles, take it off the heat and pour it into the mug.' },
     ],
     done: (g) => t('Moka coffee ready: 15 g in, {water} g of water, {mug} ml in the mug.', { water: g('MokaPot'), mug: g('Mug') }),
@@ -112,6 +117,8 @@ const RECIPES = {
 /* What each named part does, and when. `holding` is the object in hand. */
 // The numbered dial runs from Turkish powder to a very coarse camp grind.
 const GRADES=['Extra fine','Fine','Medium-fine','Medium','Medium-coarse','Coarse','Very coarse'];
+// The island steps that do themselves: waits, lids, the dispenser of the fridge.
+const AUTO={cold:['ColdWater','seal','CubedIce'],kyoto:['ColdWater','slow','CubedIce'],napoletana:['seal','gravity'],phin:['press'],turkish:['foam']};
 const specialties={
   cowboy:['Cowboy coffee',7,20,300,'4 min',[
     ['water','Pour 300 ml from the kettle into the saucepan.'],
@@ -196,11 +203,14 @@ const specialties={
 for(const [key,[name,grade,grams,water,time,actions]] of Object.entries(specialties)){
   const cold=key==='cold'||key==='kyoto',manual=key==='turkish';
   const steps=manual?[]:[
-    {id:'beans',text:'Pour beans into the grinder.'},
-    {id:'cup-grinder',text:'Place the dosing cup under the grinder.'}];
-  steps.push({id:'dial',text:()=>t(manual?'Set the hand mill to {n} · {grade}.':'Set the grinder to {n} · {grade}.',{n:grade,grade:low(GRADES[grade-1])})});
+    {id:'beans',prep:true,text:'Pour beans into the grinder.'},
+    {id:'cup-grinder',prep:true,text:'Place the dosing cup under the grinder.'}];
+  steps.push({id:'dial',prep:true,text:()=>t(manual?'Set the hand mill to {n} · {grade}.':'Set the grinder to {n} · {grade}.',{n:grade,grade:low(GRADES[grade-1])})});
+  // What comes before the coffee goes in is found done; then the grind, the dose and the rest.
+  const first=manual?0:actions.findIndex(([action])=>action==='dose');
+  for(const [action,text] of actions.slice(0,first))steps.push({id:'work',action,text,prep:true});
   if(!manual)steps.push({id:'grind-lab',text:()=>t('Grind {g} g into the dosing cup.',{g:grams})});
-  for(const [action,text] of actions)steps.push({id:'work',action,text});
+  for(const [action,text] of actions.slice(first))steps.push({id:'work',action,text,auto:(AUTO[key]??[]).includes(action)});
   RECIPES[key]={name,steps,grade,grams,water,time,cold,kit:key,
     done:g=>t('{name} ready: {g} g of coffee, {water} ml of water. Enjoy.',{name:t(name),g:grams,water:g('BrewStation')}),
     facts:[['Coffee',grams+' g'],['Water',water+' ml'],['Grind',GRADES[grade-1]],['Time',time]]};
@@ -296,7 +306,8 @@ export function initKitchen(root) {
   let pourer=null;              // the vessel picked up for a pouring step: it goes back by itself
   let aimedMesh=null;           // the mesh under the crosshair
   let stations=null;            // idle/stations.js: the café's stations, scenery on the counter and shelves
-  let customers=null;           // idle/customers.js: who waits for the orders, between the island and the door
+  let world=null;               // idle/world.js: the cast, the films, the television, the mess
+  let customers=null;           // idle/customers.js: who sits in the room and waits for the orders
   let upgrades=null;            // idle/upgrades.js: the upgrades bought, in the kitchen
   let till=null;                // idle/till.js: the cash register on the island; a click on it opens the shop
   const graphics = root.querySelector('[data-kitchen-graphics]');
@@ -509,7 +520,7 @@ export function initKitchen(root) {
     extinguisher=k.fx.extinguisher=createSuppression(k,fire);
     buildColliders();
     // After the colliders: nobody bumps into the customers or into what the upgrades add.
-    customers=createCustomers(k);upgrades=createUpgrades(k);
+    customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:()=>applyLook()});upgrades=createUpgrades(k);
     placePlayer();
     await initPhysics();
     fire.prepare(phys);
@@ -561,7 +572,7 @@ export function initKitchen(root) {
   /* ---- Player: look with the mouse (or a finger), walk with WASD -------- */
   const look = { yaw: 0, pitch: 0 };
   const keys = new Set();
-  let bounds = null;
+  let bounds = null, rooms = [];
   const blocks = [];
   const stools = ['Kitchen_BarStool_1','Kitchen_BarStool_2'];
   const stoolBox = new THREE.Box3();
@@ -601,8 +612,15 @@ export function initKitchen(root) {
     k.scene.updateMatrixWorld(true);          // the fridge door has only just been hung
     const floor = new THREE.Box3().setFromObject(k.nodes.Kitchen_Floor ?? k.scene), edge = RADIUS + 0.05;
     bounds = { minX: floor.min.x + edge, maxX: floor.max.x - edge, minZ: floor.min.z + edge, maxZ: floor.max.z - edge };
+    // The rest of the café (models/cafe.glb): more floor to walk on, as rectangles that overlap
+    // (`walk_*`, in Blender's x and y), and boxes that block the way (`col_*`).
+    rooms = [bounds];
     const box = new THREE.Box3();
     k.scene.traverse((o) => {
+      const r = o.userData.rect;
+      if (o.name.startsWith('walk_') && r) rooms.push({ minX: r[0], maxX: r[2], minZ: -r[3], maxZ: -r[1] });
+      if (o.isMesh && o.name.startsWith('col_')) { box.setFromObject(o); blocks.push(padded(o.name, box)); return; }
+      if (o.userData.cafe) return;
       if (!o.isMesh || o.userData.backdrop || !shown(o)) return;
       for(let p=o;p;p=p.parent)if(p.name.startsWith('Kitchen_BarStool_'))return;
       box.setFromObject(o);
@@ -623,13 +641,97 @@ export function initKitchen(root) {
   }
   // How far inside a box a point is, and how far outside the room: 0 when it is clear.
   const depth = (b, x, z) => Math.max(0, Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z));
-  const outside = (x, z) => Math.max(0, bounds.minX - x, x - bounds.maxX, bounds.minZ - z, z - bounds.maxZ);
+  const outside = (x, z) => Math.min(...rooms.map((r) => Math.max(0, r.minX - x, x - r.maxX, r.minZ - z, z - r.maxZ)));
   const free = (x, z, solid = solids()) => !outside(x, z) && !solid.some((b) => depth(b, x, z));
   // A step may not go into anything, nor deeper into what already surrounds the player: with a
   // stool set down at their feet, they can still walk away from it.
   const canStep = (solid, x0, z0, x, z) => outside(x, z) <= outside(x0, z0) && solid.every((b) => depth(b, x, z) <= depth(b, x0, z0));
   const moving = () => ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some((c) => keys.has(c));
+  /* ---- The white edge on what the step needs --------------------------------
+     A shell just outside the thing, drawn from behind, that fades in and out: it shows through
+     nothing and costs a few draw calls. */
+  const edge = { name: '', shells: [], t: 0 };
+  const edgeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, opacity: 0.9, depthWrite: false, fog: false, toneMapped: false });
+  edgeMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += normalize(normal) * 0.0045;');
+  };
+  function edgeRoot(name) {
+    if (!name) return null;
+    if (name === 'BrewStation') return lab.kit?.main ?? null;
+    if (name === 'Chiller') return k.nodes.Chiller ?? null;
+    return k.nodes[name === 'Scale' && k.nodes.Scale_Display ? 'Scale' : name] ?? null;
+  }
+  function outline(dt) {
+    const want = running && recipe && !recipe.free && step < recipe.steps.length && !recipe.steps[step]?.auto && !sitting ? wanted() : '';
+    if (want !== edge.name) {
+      for (const sh of edge.shells) sh.parent?.remove(sh);
+      edge.shells = []; edge.name = want ?? '';
+      const root = edgeRoot(want);
+      if (root) {
+        const found = [];
+        root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry?.attributes.normal && !o.name.startsWith('FX_') && found.length < 80) found.push(o); });
+        for (const o of found) {
+          const sh = new THREE.Mesh(o.geometry, edgeMat);
+          sh.name = 'FX_edge'; sh.layers.mask = o.layers.mask; sh.raycast = () => {}; sh.renderOrder = 5;
+          o.add(sh); edge.shells.push(sh);
+        }
+      }
+    }
+    edge.t += dt;
+    edgeMat.opacity = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(edge.t * 5.5));
+    const on = !busy;
+    for (const sh of edge.shells) sh.visible = on && sh.parent.visible;
+  }
+
+  /* ---- Sitting down ------------------------------------------------------
+     Any free chair, stool or sofa of the room: E in front of it sits, E again or a step gets up. */
+  let sitting = null;           // { name, x, z, top, back: [x, z] }
+  let seatTold = '';
+  const gaze = () => [-Math.sin(look.yaw), -Math.cos(look.yaw)];
+  function seatAhead() {
+    if (sitting || carrying || holding || !customers?.seatNear) return null;
+    const p = k.camera.position, [dx, dz] = gaze();
+    return customers.seatNear(p.x, p.z, dx, dz);
+  }
+  // Somebody to talk to, or something left in the room to clear away (idle/world.js).
+  function thingAhead() {
+    if (sitting || carrying || holding || !world || !cafe.open()) return null;
+    const p = k.camera.position, [dx, dz] = gaze();
+    return world.ahead(p.x, p.z, dx, dz);
+  }
+  function sitDown(seat) {
+    if (!customers.take(seat.name)) return false;
+    const p = k.camera.position;
+    sitting = { ...seat, back: [p.x, p.z] };
+    look.yaw = Math.atan2(-seat.fx, -seat.fz); look.pitch = -0.12;
+    applyLook();
+    flash(t('E or a step to get up'), 2600);
+    return true;
+  }
+  function standUp() {
+    if (!sitting) return false;
+    customers.free(sitting.name);
+    k.camera.position.x = sitting.back[0]; k.camera.position.z = sitting.back[1];
+    sitting = null;
+    return true;
+  }
+  // The eye settles on the seat, or comes back up; and a word when a seat is in reach.
+  function settle(dt) {
+    const p = k.camera.position, a = Math.min(1, dt * 7);
+    if (sitting) {
+      p.x += (sitting.x - sitting.fx * 0.04 - p.x) * a; p.z += (sitting.z - sitting.fz * 0.04 - p.z) * a;
+      p.y += (sitting.top + 0.74 - p.y) * a;
+      return;
+    }
+    p.y += (EYE - p.y) * a;
+    const near = thingAhead(), seat = near ? null : seatAhead();
+    const told = near ? near.talk ?? near.tidy : seat?.name ?? '';
+    if (told && seatTold !== told && !hint.textContent) flash(near?.talk ? t('E: talk') : near ? t('E: clear this away') : t('E: sit down'), 1800);
+    seatTold = told;
+  }
+
   function walk(dt) {
+    if (sitting) { if (moving()) standUp(); return; }
     const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     if (!f && !s) return;
@@ -783,6 +885,14 @@ export function initKitchen(root) {
   /* ---- Using things ----------------------------------------------------- */
   function use() {
     if (busy && snatch()) return;
+    if (standUp()) return;
+    if (!busy && !aimed()) {
+      const near = thingAhead();
+      if (near?.talk) { cafe.talkTo(near.talk); return; }
+      if (near?.tidy) { if (cafe.tidy(near.tidy)) sound.click(); return; }
+      const seat = seatAhead();
+      if (seat && sitDown(seat)) return;
+    }
     if (busy || !recipe || fire?.firing || extinguisher?.firing) return;
     sound.unlock();
     if (pouring.engaged && tilting) return;               // both hands on the pour
@@ -2018,9 +2128,9 @@ export function initKitchen(root) {
   };
   // The island methods: the rig plays every step but the last at once, with the kit's own
   // actions, and pours for the player what the recipe asks.
-  function rigIsland() {
+  function rigIsland(steps = RECIPES[method].steps.slice(0, -1)) {
     const base = RECIPES[method], grams = base.grams;
-    for (const s of base.steps.slice(0, -1)) {
+    for (const s of steps) {
       if (s.id !== 'work' || s.action === 'ColdWater') continue;   // the grind is put in below; the water comes with the pour
       const spec = lab.pour(s.action);
       if (spec) {
@@ -2037,16 +2147,45 @@ export function initKitchen(root) {
       if (s.action === 'dose' || s.action === 'mill') k.fx.grind.restock('BrewBed', grams);
     }
   }
-  for (const key of Object.keys(specialties)) RIGS[key] = { last: true, setup: rigIsland };
+  for (const key of Object.keys(specialties)) RIGS[key] = { last: true, setup: () => rigIsland() };
+  // The kitchen as the `prep` steps of the recipe would have left it.
+  function prepare() {
+    const done = recipe.prepped ?? [];
+    const has = (id) => done.some((s) => s.id === id);
+    if (has('beans')) k.fx.grind.fillHopper?.(dose() * 1.06);
+    if (has('cup-grinder')) {
+      const cup = k.nodes.DosingCup, at = k.nodes.anc_grinder_cup ?? k.nodes.anc_grinder_pf;
+      k.scene.attach(cup);
+      at.getWorldPosition(cup.position); at.getWorldQuaternion(cup.quaternion);
+      at.parent.attach(cup);
+      leaveAt('DosingCup');
+    }
+    if (has('dial')) { grade = recipe.grade; dial.value = String(grade); k.fx.grind.grade(grade); }
+    const work = done.filter((s) => s.id === 'work');
+    if (work.length) rigIsland(work);
+  }
+  // A step that does itself, as soon as its turn comes and nothing else is going on.
+  function autoStep() {
+    const stage = recipe?.steps[step];
+    if (!stage?.auto || busy || holding || carrying || recipe.free || !running || lost()) return;
+    if (stage.id !== 'work') { gather(() => ACTS[stage.id]?.()); return; }
+    const { action } = stage;
+    if (action === 'ColdWater' || action === 'CubedIce') { gather(() => { busy = true; cold.run(action, () => { busy = false; next(); }, recipe.water); }); return; }
+    gather(() => { busy = true; lab.run(action, () => { busy = false; flash('', 0); next(); }, () => {}); });
+  }
   const cafe = createCafe(root, {
     rigReady: Object.keys(RIGS),
     next: (id) => nextOrder(id),
     lock: () => { if (running) lockPointer(); },
     click: () => sound.click(),
     // An order paid: the till rings, and the better the brew the more coins jump from it.
-    paid: (coins, share) => { sound.till(); till?.pay(3 + Math.round(share * 9)); customers?.served(share); },
+    paid: (coins, share) => { sound.till(); till?.pay(3 + Math.round(share * 9)); customers?.served(share, true); },
     // The customer in front left without the order.
-    gone: () => customers?.served(0),
+    gone: () => customers?.served(0, false),
+    // The films and the faces of the talks (idle/world.js).
+    film: (name, talk) => (world ? world.play(name, talk) : talk()),
+    photo: (who, face, guise) => world?.photo(who, face, guise) ?? '',
+    gossip: (text) => customers?.say(text) ?? false,
     spent: () => sound.coin(),
     // A rush hour starts, or an achievement is reached: the bell of the till.
     rush: (on) => { if (on) sound.till(); },
@@ -2057,7 +2196,7 @@ export function initKitchen(root) {
   function recipeFor(key) {
     if (key === 'free') return FREE;
     const base = RECIPES[key], rig = RIGS[key];
-    if (!rig || !cafe.hasRig(key)) return base;
+    if (!rig || !cafe.hasRig(key)) return { ...base, steps: base.steps.filter((s) => !s.prep), prepped: base.steps.filter((s) => s.prep) };
     const kept = rig.last ? base.steps.slice(-1) : base.steps.filter((s) => rig.keep.includes(s.id));
     const text = rig.last ? () => `${say(kept[0].text)} ${t('The rig has done the rest.')}` : rig.text;
     return { ...base, steps: [{ ...kept[0], text }, ...kept.slice(1)], rig };
@@ -2096,7 +2235,9 @@ export function initKitchen(root) {
   function showRecipe(r) {
     title.textContent = t(r.name);
     facts.innerHTML = r.facts.map(([term, d]) => `<div><dt>${t(term)}</dt><dd>${t(d)}</dd></div>`).join('');
-    list.innerHTML = r.steps.map((s, i) => `<li value="${i + 1}">${say(s.text)}</li>`).join('');
+    // Steps that do themselves stay in the list (the order of the brew is theirs too) but are not shown.
+    let shown = 0;
+    list.innerHTML = r.steps.map((s) => (s.auto ? `<li hidden>${say(s.text)}</li>` : `<li value="${shown += 1}">${say(s.text)}</li>`)).join('');
     about.hidden = !r.free; about.textContent = r.free ? t(r.about) : '';
     find.hidden = !!r.free;
     refresh();
@@ -2159,7 +2300,7 @@ export function initKitchen(root) {
     holding = null; busy = false; step = 0; stroll = null;
     again.hidden = true; ended = null;
     hint.textContent = '';
-    recipe.rig?.setup();
+    if (recipe.rig) recipe.rig.setup(); else prepare();
     cafe.begin(method);
     refresh();
   }
@@ -2214,7 +2355,12 @@ export function initKitchen(root) {
     const took = Math.max(0, now - last || 0), dt = Math.min(0.05, took / 1000), began = performance.now();
     quality.frame(took / 1000);
     last = now;
-    if (stroll && !moving()) strollStep(dt); else { stroll = null; walk(dt); }
+    const filming = world?.filming();
+    if (filming) stroll = null;
+    else if (stroll && !moving()) strollStep(dt); else { stroll = null; walk(dt); }
+    if (!filming) settle(dt);
+    autoStep();
+    outline(dt);
     stepTweens(dt);
     stepCounters(dt);
     stepAnimations(dt);
@@ -2226,7 +2372,8 @@ export function initKitchen(root) {
     lab.update(dt);
     stations.update(dt, cafe.stations());
     till?.update(dt);
-    customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail());
+    customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail(), cafe.staff());
+    world?.update(dt, cafe.world());
     upgrades?.update(dt, cafe.tech(), cafe.open());
     glassware.update(dt,pouring.state().into,pouring.ml);
     extinguisher.update(dt);
@@ -2510,6 +2657,7 @@ export function initKitchen(root) {
   // Dev only (Vite): aim at a named part and use it, for automated checks.
   if (import.meta.env?.DEV) {
     root.kitchenDebug = {
+      world: () => world,
       aimAt(name, at = 'centre') {
         const c = at === 'origin' ? k.nodes[name].getWorldPosition(new THREE.Vector3())
           : new THREE.Box3().setFromObject(k.nodes[name]).getCenter(new THREE.Vector3());
@@ -2533,6 +2681,8 @@ export function initKitchen(root) {
         applyLook();
         k.scene.updateMatrixWorld(true);
       },
+      // Stand somewhere (x and z of the floor) and look at a point: for pictures of the rooms.
+      standAt(x, z, lx, ly, lz) { k.camera.position.x = x; k.camera.position.z = z; if (lx !== undefined) this.aimAtPoint(lx, ly, lz); },
       phys: () => phys, grab: (name) => grab(name), throwIt: (p = 1) => throwHeld(p), setDown: () => setDown(),
       solids: () => solids(), free: (x, z) => free(x, z),
       tilt: (on) => { tilting = on; },

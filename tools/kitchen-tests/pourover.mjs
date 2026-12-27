@@ -16,12 +16,15 @@ await new Promise(r => setTimeout(r, 6000));
 const fps = await p.evaluate(() => new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 < 1000 ? requestAnimationFrame(f) : res(n); }; requestAnimationFrame(f); }));
 await installPour(p);
 // Name null: the step's vessel is in hand, pour it. The second number is the wait after that.
-const steps = [['Kettle', 3600], ['BeanJar', 900], ['Grinder', 2800], ['DosingCup', 900], ['Grinder', 1500], ['Grinder_Button', 5200], ['DosingCup', 900], ['V60_Dripper', 2600], ['Scale_Display', 600], ['Kettle', 900], [null, 3600], [null, 7500]];
+// The water is hot, the beans are in and the cup is under the chute (game.js › prepare); the scale tares itself.
+const steps = [['Grinder_Button', 5200], ['DosingCup', 900], ['V60_Dripper', 2600], ['', 1200], ['Kettle', 900], [null, 3600], [null, 7500]];
 const log = [];
 for (const [name, ms, at] of steps) {
-  if (!name) setTimeout(() => p.screenshot({ path: `${outDir}/po_pouring.jpg`, type: 'jpeg', quality: 88 }).catch(() => {}), 2600);
-  const r = name ? await p.evaluate((name, at) => { const d = document.querySelector('[data-kitchen]').kitchenDebug; const hit = d.aimAt(name, at); d.use(); return hit; }, name, at) : 'poured ' + await p.evaluate(() => pourNow());
+  if (name === null) setTimeout(() => p.screenshot({ path: `${outDir}/po_pouring.jpg`, type: 'jpeg', quality: 88 }).catch(() => {}), 2600);
+  const r = name === '' ? 'waited' : name ? await p.evaluate((name, at) => { const d = document.querySelector('[data-kitchen]').kitchenDebug; const hit = d.aimAt(name, at); d.use(); return hit; }, name, at) : 'poured ' + await p.evaluate(() => pourNow());
   await new Promise(res => setTimeout(res, ms));
+  // Grinding and brewing take as long as they need.
+  await p.waitForFunction(() => !document.querySelector('[data-kitchen]').kitchenDebug.state().busy, { timeout: 120000 });
   const st = await p.evaluate(() => document.querySelector('[data-kitchen]').kitchenDebug.state());
   log.push(`${name} -> ${r} step ${st.step}`);
 }

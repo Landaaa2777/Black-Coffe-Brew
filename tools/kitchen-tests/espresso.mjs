@@ -13,11 +13,14 @@ await new Promise(r => setTimeout(r, 6000));
 await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
 await new Promise(r => setTimeout(r, 6000));
 const fps = await p.evaluate(() => new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 < 1000 ? requestAnimationFrame(f) : res(n); }; requestAnimationFrame(f); }));
-const steps = [['BeanJar', 900], ['Grinder', 2800], ['Portafilter', 900, 'origin'], ['Grinder', 1500], ['Grinder_Button', 5200], ['Portafilter', 1000, 'origin'], ['Espresso', 1500], ['Espresso_Button', 3500]];
+// The beans are in the hopper already (game.js › prepare): four steps.
+const steps = [['Portafilter', 900, 'origin'], ['Grinder', 1500], ['Grinder_Button', 5200], ['Portafilter', 1000, 'origin'], ['Espresso', 1500], ['Espresso_Button', 3500]];
 const log = [];
 for (const [name, ms, at] of steps) {
   const r = await p.evaluate((name, at) => { const d = document.querySelector('[data-kitchen]').kitchenDebug; const hit = d.aimAt(name, at); d.use(); return hit; }, name, at);
   await new Promise(res => setTimeout(res, ms));
+  // Grinding and brewing take as long as they need.
+  await p.waitForFunction(() => !document.querySelector('[data-kitchen]').kitchenDebug.state().busy, { timeout: 120000 });
   const st = await p.evaluate(() => document.querySelector('[data-kitchen]').kitchenDebug.state());
   log.push(`${name} -> ${r} step ${st.step}`);
   if (name === 'Espresso_Button') await p.screenshot({ path: `${outDir}/flow_brewing.jpg`, type: 'jpeg', quality: 88 });

@@ -51,7 +51,7 @@ try {
   await open();
   await cafe((c) => { c.give(1e7); c.buy('rig', 'espresso'); c.buy('station', 'espresso'); });
 
-  for (const [id, name, steps] of [['pourover', 'Pour over', 8], ['frenchpress', 'French press', 9], ['moka', 'Moka pot', 11]]) {
+  for (const [id, name, steps] of [['pourover', 'Pour over', 5], ['frenchpress', 'French press', 6], ['moka', 'Moka pot', 8]]) {
     check(`${name}: unlocked in the shop, with a ticket on the rail`, await buy('unlock') && (await cafe((c) => c.tickets())).includes(id));
     await ticket(name);
     await wait(800);

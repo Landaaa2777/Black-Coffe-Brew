@@ -269,7 +269,17 @@ export function createBeans({nodes,fxGroup,getPreset,DYNAMIC_LAYER}){
     hopperOpen(false);hopper.awake=0;fillJar();paint(worldMesh,loose);paint(jar.mesh,jar.items);paint(hopper.mesh,hopper.items);
   }
   reset();
-  return {update,reset,setOpen,hopperOpen,broken,refill:fillJar,setPhysics(p){physics=p;},
+  // Beans straight from the jar into the hopper, up to `units` (the kitchen was left ready).
+  function fillHopper(units){
+    let have=0,n=0;for(const b of hopper.items)have+=b.mass;
+    while(have<units&&jar.items.length){
+      const p=jar.items.pop(),a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*hopper.radius*.45;
+      p.x.set(r*Math.cos(a),hopper.floor+.012+(n++%40)*.0022,r*Math.sin(a));p.v.set(0,0,0);p.asleep=false;
+      hopper.items.push(p);have+=p.mass;
+    }
+    hopper.awake=1;hopper.dirty=true;jar.dirty=true;jar.awake=.5;
+  }
+  return {update,reset,setOpen,hopperOpen,broken,refill:fillJar,fillHopper,setPhysics(p){physics=p;},
     units(name){
       // At low quality one rendered bean represents several physical beans.
       const list=name==='BeanJar'?jar.items:hopper.items;
