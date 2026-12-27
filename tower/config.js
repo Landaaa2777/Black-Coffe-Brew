@@ -78,6 +78,8 @@ export const CEO = {
   chargeSpeed: 15, chargeTime: 1.3, chargeDamage: 30,
   tired: 1.8,            // s out of breath after a charge
   tiredDamage: 2,        // damage multiplier while out of breath
+  // The last company only: he falls once and gets up as what he is. Share of his health he gets up with, and s he takes.
+  second: 0.6, reveal: 4,
   phase2: 0.5,           // share of his health where the second half starts
   rage: 1.2,             // speed multiplier in the second half
   guards: 2,             // corporates he calls in at that moment

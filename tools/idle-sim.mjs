@@ -133,6 +133,13 @@ function play(seconds) {
     if (E.machineOpen(s) && s.coins >= 3 * E.machineCost(s) && E.buyMachine(s)) note(`m${cafes}-${s.machine.model}`, `machine ${s.machine.model + 1}: ${config.MACHINES[s.machine.model].name} (reputation ${E.repLevel(s)}, café #${cafes})`);
     if (E.fittingCost(s) !== null && s.coins >= 3 * E.fittingCost(s)) E.buyFitting(s);
     if (E.logisticsCost(s, 'routes') !== null && s.coins >= 3 * E.logisticsCost(s, 'routes') && E.buyLogistics(s, 'routes')) note(`l${s.logistics.routes}`, `routes level ${s.logistics.routes} (reputation ${E.repLevel(s)})`);
+    // The story's side of the takeover (the file, the cafés, the news) is taken as done once half the market is held.
+    if (s.rival.level === 0 && !s.rival.paid && E.marketShare(s) >= RIVAL.share && !E.canTakeover(s)) {
+      Object.assign(s.scenes, { summons: 2, 'carmen:list': 0, 'beto:count': 0, 'vidal:papers': 0, scandal: 0 });
+      s.proofs = Math.max(s.proofs, config.FILE.proofs); s.quit = config.FILE.quit;
+      if (E.cafes(s) < config.FILE.cafes) note('cafes', `half the market with ${E.cafes(s)} cafés: the story asks for ${config.FILE.cafes}`);
+      while (E.cafes(s) < config.FILE.cafes) s.locals.push({ rent: 0, staff: 0, lead: true });
+    }
     if (E.canTakeover(s)) {
       note('share', `half the market: the rival has ${Math.floor(E.rivalCafes(s))} cafés, its takeover costs ${E.format(E.takeoverPrice(s))}`);
       if (E.takeover(s)) {

@@ -399,6 +399,24 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
     tomas: (talk) => arrive(talk, 'tomas', LOOKS.tomas, t('Somebody has stopped outside.')),
     beto: (talk) => arrive(talk, 'beto', LOOKS.beto, t('Somebody is at the door.')),
     rosa: (talk) => arrive(talk, 'rosa', LOOKS.rosa, t('Somebody is at the door.')),
+    // What was in the laboratory of the first tower: over the plant, what the additive is and does.
+    async lab(talk) {
+      begin(t('Floor 7 was a laboratory. The notes were still on the bench.'));
+      const out = v3(win.at.x - 1, 1.7, win.at.z);
+      await fly(v3(win.at.x - 60, 26, win.at.z + 24), () => shore.tower, 5);
+      captionEl.textContent = t('Compound 7 does nothing for the taste. It makes the body ask for the next cup, sooner each time.');
+      await fly(v3(shore.tower.x + 120, 40, shore.tower.z + 90), () => shore.tower, 7);
+      captionEl.textContent = t('Without it: no sleep, shaking hands, a headache that only one thing cures. They measured it. They called it loyalty.');
+      await fly(v3(shore.tower.x + 60, 18, shore.tower.z + 110), () => shore.tower, 7);
+      captionEl.textContent = t('It is made here, by the tonne. What is left over goes into the sea.');
+      await fly(v3(shore.tower.x + 30, 9, shore.tower.z + 70), () => v3(shore.tower.x + 40, -60, shore.tower.z + 40), 7);
+      await fade(1);
+      captionEl.textContent = '';
+      camera.position.copy(out);
+      await fade(0);
+      await talk();
+      end();
+    },
     // The window is opened for the first time: out over the park, to the plant on the shore.
     async window(talk) {
       begin('');

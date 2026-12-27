@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, PACT } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, PACT, FILE, SOFT } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -41,6 +41,7 @@ export function newState(stars = 0) {
     // The cafés left behind, oldest first: the rent each pays a second (before who is in charge
     // counts), its people, and whether somebody is in charge (config.js › LOCAL). They stay for good.
     locals: [],
+    quit: 0,          // customers who came off the rival's coffee with the player's (the file)
     proofs: 0,        // proofs kept from the sabotages answered: they stay for good
     // The sabotage under way, if any, and the seconds of play until the next. Neither is
     // saved: the rival acts only while the café is being played.
@@ -154,7 +155,21 @@ export function rivalName(s, level = s.rival.level) {
 // The player's part of the market, 0 to 1: coins earned in every café against the rival's worth.
 export const marketShare = (s) => (s.rival.bought ? 1 : s.lifetime / (s.lifetime + rivalWorth(s)));
 export const takeoverPrice = (s) => RIVAL.price * rivalWorth(s);
-export const canTakeover = (s) => !s.rival.paid && marketShare(s) >= RIVAL.share;
+// How dirty the sea is, from 1 to 0: the plant works for the four companies, and each one bought stops a
+// quarter of it; before the first is bought, the market taken from it already shows a little.
+export const seaDirt = (s) => Math.max(0, 1 - (companies(s) + (s.rival.bought ? 0 : marketShare(s) * 0.5)) / RIVALS.length);
+// The contract refused: from here the rival stops being polite, and the file against it begins.
+export const refused = (s) => s.scenes.summons === 2;
+export const cafes = (s) => s.locals.length + 1;
+// The file: what proves what the first company does. Each part, and whether it is there.
+export const fileParts = (s) => ({
+  proofs: s.proofs >= FILE.proofs, carmen: sawScene(s, 'carmen:list'), beto: sawScene(s, 'beto:count'),
+  vidal: sawScene(s, 'vidal:papers'), quit: s.quit >= FILE.quit,
+});
+export const fileDone = (s) => Object.values(fileParts(s)).every(Boolean);
+// What buying the first company takes besides half the market: the companies after it sell as before.
+export const takeoverNeeds = (s) => (s.rival.level > 0 ? {} : { cafes: cafes(s) >= FILE.cafes, file: fileDone(s), scandal: sawScene(s, 'scandal') });
+export const canTakeover = (s) => !s.rival.paid && marketShare(s) >= RIVAL.share && Object.values(takeoverNeeds(s)).every(Boolean);
 // Coins to earn before the market share reaches what a takeover needs (as the rival stands now).
 export const coinsToTakeover = (s) => Math.max(0, rivalWorth(s) * RIVAL.share / (1 - RIVAL.share) - s.lifetime);
 // Pays the takeover: the rival stops growing and its tower opens.
@@ -210,6 +225,8 @@ export function serve(s, i, seconds, mistakes = 0, times = 1, guest = null) {
   const tip = pay * maxTip(s) * share;
   gain(s, pay + tip);
   s.served += 1;
+  // After the contract is refused, a cup with the full tip is one more who can leave the rival's.
+  if (refused(s) && s.rival.level === 0 && share === 1) s.quit += 1;
   // The critic writes about a perfect cup, and about nothing else.
   if (guest?.kind === 'critic') s.rep += share === 1 ? GUESTS.critic.gain : 0;
   else s.rep += REP.order + (share === 1 ? REP.full : 0);
@@ -341,6 +358,7 @@ export function newCafe(s) {
   fresh.scenes = { ...s.scenes };
   fresh.logistics = { ...s.logistics };
   fresh.proofs = s.proofs;
+  fresh.quit = s.quit;
   // The café left stays open: its rent, its people, and one of them in charge if there is anybody.
   fresh.locals = [...s.locals.map((x) => ({ ...x })), { rent: LOCAL.rent * plainStations(s), staff: s.staff, lead: s.staff > 0 }];
   // Past LOCAL.kept the two oldest are counted as one.
@@ -479,7 +497,9 @@ export function fullIncome(s) {
   return all;
 }
 // The rival acts from its first piece of news until its company is bought.
-export const sabotageOn = (s) => !s.rival.bought && (s.rival.paid || marketShare(s) >= RIVAL.news[0]);
+export const sabotageOn = (s) => !s.rival.bought && !pact(s) && (s.rival.paid || marketShare(s) >= RIVAL.news[0]);
+// The hard ones come once the contract is refused (or, in the companies after the first, always).
+export const sabotageHard = (s) => refused(s) || s.rival.paid || s.rival.level > 0;
 // Seconds of play between two: fewer as the market share nears what a takeover needs.
 export function sabotageGap(s) {
   const near = s.rival.paid ? 1 : Math.min(1, Math.max(0, (marketShare(s) - RIVAL.news[0]) / (RIVAL.share - RIVAL.news[0])));
@@ -500,7 +520,7 @@ export function sabotageKinds(s) {
 // Starts the warning of a sabotage. `rand` is a number from 0 to 1 (the game: Math.random).
 // The company's favourite comes most of the time. Returns it, or null when none can come.
 export function startSabotage(s, rand = Math.random, kind = null) {
-  const kinds = sabotageKinds(s);
+  const kinds = kind || sabotageHard(s) ? sabotageKinds(s) : sabotageKinds(s).filter((k) => SOFT.includes(k));
   if (s.sabotage || !sabotageOn(s) || !kinds.length || (kind && !kinds.includes(kind))) return null;
   const liked = SABOTAGE.prefer[s.rival.level % SABOTAGE.prefer.length];
   const picked = kind ?? (kinds.includes(liked) && rand() < SABOTAGE.preferShare ? liked : kinds[Math.min(kinds.length - 1, Math.floor(rand() * kinds.length))]);

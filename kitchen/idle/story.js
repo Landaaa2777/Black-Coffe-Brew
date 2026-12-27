@@ -13,7 +13,7 @@ export const STORY = [
   {
     news: [
       'A customer says the coffee at MegaBrew leaves her ill. She is the third this week.',
-      'Hugo Brandt, CEO of MegaBrew, on the radio: nobody has ever got sick from our coffee. Nobody who can prove it.',
+      'Hugo Brandt, CEO of MegaBrew, on the radio: nobody is made to drink our coffee. They come back by themselves.',
       'The shareholders of MegaBrew want out before the audit. Brandt and his board have locked themselves in the tower.',
     ],
     intro: 'The shareholders sold, but Hugo Brandt and his board will not let an audit in: it would find the additive. Nobody works in the tower any more: ten floors of robots in suits, and Brandt at the top. Your coffee is the good one, and it is hot: throw it.',
@@ -30,7 +30,7 @@ export const STORY = [
       'Floor 10, the CEO. Hugo Brandt has not slept in years, and he has had far too much coffee.',
     ],
     boss: 'You threw coffee at my staff. Do you know what a robot costs? Less than a barista. That is the whole idea.',
-    won: 'The additive is off the shelves and the cafés of MegaBrew pour honest coffee. Brandt got away down the goods lift that Beto came up in. Your income is ×{x} for good.',
+    won: 'The additive is off the shelves and the cafés of MegaBrew pour honest coffee. Brandt got away down the goods lift that Beto came up in. Where he stood there is a dark stain that smells of burnt coffee. Your income is ×{x} for good.',
   },
   // Kolossal Kaffee AG: coffee with no coffee in it.
   {
@@ -53,7 +53,7 @@ export const STORY = [
       'Floor 10, the CEO. Hugo Brandt, with a moustache now. His cup is the only real coffee in the building.',
     ],
     boss: 'We have not met. I am new here. Stop looking at the moustache.',
-    won: 'The cafés of Kolossal Kaffee serve coffee made of coffee. The moustache stayed on the floor; Brandt did not. Your income is ×{x} for good.',
+    won: 'The cafés of Kolossal Kaffee serve coffee made of coffee. The moustache stayed on the floor; Brandt did not. The same dark stain, the same smell of burnt coffee. Your income is ×{x} for good.',
   },
   // Grupo Tueste Negro: the growers.
   {
@@ -76,7 +76,7 @@ export const STORY = [
       'Floor 10, the CEO. Hugo Brandt, in a hat now. The good harvest he drinks himself.',
     ],
     boss: 'Don Hugo does not run. Don Hugo walks very fast.',
-    won: 'The farms go back to their growers, and Grupo Tueste Negro pays for what it roasts. The hat is yours; Brandt is gone again. Your income is ×{x} for good.',
+    won: 'The farms go back to their growers, and Grupo Tueste Negro pays for what it roasts. The hat is yours; Brandt is gone again. He left the stain, and he had not touched his cup. Your income is ×{x} for good.',
   },
   // Bean Empire Ltd.: the owner of the other three.
   {
@@ -99,7 +99,7 @@ export const STORY = [
       'Floor 10, the CEO. Hugo Brandt, no disguise. He has not slept since the first tower.',
     ],
     boss: 'No more towers. No more names. Only me, and I have had forty cups.',
-    won: 'Bean Empire is yours, and Hugo Brandt is in court asking for a coffee: Beto had left the van across the service exit. Every café in the city pours honest coffee. Your income is ×{x} for good.',
+    won: 'Bean Empire is yours. There is nobody to take to court: Hugo Brandt died eight years ago, and the machine in his chair went on signing. The file went to the shareholders, who are people. The plant is dark, the sea is clearing and every café in the city pours honest coffee. Your income is ×{x} for good.',
   },
 ];
 
@@ -119,6 +119,7 @@ export const ANSELMO = 'anselmo', BRANDT = 'brandt', ENVOY = 'envoy';
 export const CALM = 'calm', WORRIED = 'worried', ANGRY = 'angry', NOTE = 'note';
 const MOUSTACHE = 'moustache', HAT = 'hat';
 const BETO = 'beto', TOMAS = 'tomas', ROSA = 'rosa';
+const LUCHO = 'lucho', CARMEN = 'carmen';
 export const SCENES = {
   opening: {
     who: ANSELMO,
@@ -205,6 +206,60 @@ export const SCENES = {
     lines: [
       [NOTE, 'Every screen in the café shows the same line: "Mr. Brandt will see you at the tower. Now."'],
       [NOTE, 'The car is already outside. Nobody is driving it.'],
+    ],
+  },
+  // Floor 7 of the first tower was a laboratory: what the additive is (idle/world.js › FILMS.lab).
+  lab: {
+    who: ROSA, title: 'Rosa, at the bar',
+    lines: [
+      [WORRIED, 'Two pumps in every cup. Three years I pumped it myself.'],
+      [CALM, 'It wears off. Twelve days, the notes say. Twelve bad days.'],
+      [CALM, 'Somebody has to be open when they come looking for a real coffee.'],
+    ],
+  },
+  // The contract refused: the file begins (cafe.js), and its parts come one by one.
+  file: {
+    who: BETO, title: 'Beto, at the kitchen door',
+    lines: [
+      [CALM, 'You said no to him. Good. Now he stops being polite.'],
+      [CALM, 'Everything they do to us leaves something behind. A false review, a cut invoice, the card of an inspector. Keep it. All of it.'],
+      [CALM, 'I have put a cork board by the storeroom. When it is full, I know who will print it.'],
+      [NOTE, 'The file: in the shop, with the rival.'],
+    ],
+  },
+  carmenList: {
+    who: CARMEN, title: 'Doña Carmen, at her table',
+    lines: [
+      [CALM, 'They say you are keeping a file. Then this is yours.'],
+      [NOTE, 'A school notebook. Forty-one names in the hand of a teacher: who cannot sleep, who cannot stop, since when.'],
+      [WORRIED, 'I taught half of them to read. Put it where it will be seen.'],
+    ],
+  },
+  betoCount: {
+    who: BETO, title: 'Beto, in the storeroom',
+    lines: [
+      [CALM, 'Sacks. I count sacks. It is what I do.'],
+      [CALM, 'A chain their size roasts so many a week. Their plant takes in three times that. Something else goes into those cups, and it comes by the tonne.'],
+      [NOTE, 'He pins a sheet of figures to the board. Every column adds up.'],
+    ],
+  },
+  vidalBack: {
+    who: ENVOY, title: 'Mr. Vidal, without his briefcase',
+    lines: [
+      [WORRIED, 'Do not get up. I am not here. I was never here.'],
+      [WORRIED, 'Nine years I have worked for Mr. Brandt. I have never been in a room with him. Nobody has. Only the screen.'],
+      [WORRIED, 'These are the purchase orders for the additive. And the complaints they paid to close. My signature is on half of them.'],
+      [NOTE, 'He leaves an envelope under the saucer and goes without finishing his cup.'],
+    ],
+  },
+  scandal: {
+    title: 'The television in the room',
+    lines: [
+      [NOTE, 'The match is cut short. A journalist is holding up a school notebook.'],
+      [NOTE, '"Forty-one names from one street. Purchase orders for a compound that is not coffee. Sacks that do not add up."'],
+      [NOTE, 'MegaBrew does not fall: its customers will queue tomorrow as they did today. But its shareholders are people, and people can be taken to court.'],
+      [NOTE, 'By night they want out. No serious investor will touch it. A cooperative of the baristas it dismissed will: with you.'],
+      [NOTE, 'The company can be bought now: in the shop.'],
     ],
   },
   // The shutters of the room are opened for the first time (idle/world.js › the window).
@@ -326,7 +381,6 @@ export const BETO_HELLO = {
 // The regulars (idle/world.js): each has a first talk, and then one line at a time that goes
 // with the water. `dirty`: the rival holds most of the market; `mid`; `clean`: the player does;
 // `won`: the rival is bought and its plant stands still.
-const LUCHO = 'lucho', CARMEN = 'carmen';
 const one = (who, title, face, text) => ({ who, title, lines: [[face, text]] });
 export const REGULARS = {
   lucho: {
@@ -480,6 +534,11 @@ export const BETO_SAYS = {
      beto      Beto, who comes up in the goods lift on floor 8 and goes on with the player.
    Only texts go in quotes inside TOWER. */
 export const TOWER = {
+  // The last tower: what Hugo Brandt says when he gets up, and when he stops (tower/game.js › reveal).
+  truth: {
+    up: ['MegaBrew. The taste that never changes.', 'Hugo Brandt signed his last paper eight years ago. I have signed the rest.', 'Thank you for coming. Thank you for coming.'],
+    down: ['A cup. Please. One cup.', 'The taste that never'],
+  },
   speakers: [
     'Reception: a visitor has no appointment. Show the visitor out.',
     'Units on two, stand up. That is not a customer.',

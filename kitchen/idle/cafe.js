@@ -28,7 +28,7 @@
    customers leave unpaid when they wait too long (hooks.gone()).
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
-import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY, SUMMONS, PACT } from './config.js';
+import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY, SUMMONS, PACT, FILE } from './config.js';
 import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS, BETO_HELLO, GOSSIP, REGULARS } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
@@ -327,11 +327,19 @@ export function createCafe(root, hooks) {
     if (r.paid) return `<li class="cafe__row is-cafe"><div><b>${t('The {name} tower', { name: E.rivalName(state) })}</b><span>${t('Floor {n} of {floors} cleared. Its board will not hand the company over.', { n: r.floor, floors: RIVAL.floors })}</span></div>
       <button type="button" data-cafe-tower>${t('Go up')}</button></li>`;
     const can = E.canTakeover(state), price = E.takeoverPrice(state);
-    const text = can ? t('You hold {n} % of the market: its shareholders will sell. Its board will not like it.', { n: share() })
+    // The first company: what else it takes, and the file kept against it.
+    const needs = E.takeoverNeeds(state), mark = (ok) => (ok ? '✓' : '○');
+    const need = 'cafes' in needs ? `<span>${mark(needs.cafes)} ${t('{n} of {goal} cafés', { n: E.cafes(state), goal: FILE.cafes })} · ${mark(needs.file)} ${t('The file, complete')} · ${mark(needs.scandal)} ${t('The story, on television')}</span>` : '';
+    const parts = E.fileParts(state);
+    const file = E.refused(state) && 'cafes' in needs ? `<li class="cafe__row is-cafe"><div><b>${t('The file')}</b><span>${[
+      `${mark(parts.proofs)} ${t('Proofs of what they did: {n} of {goal}', { n: Math.min(state.proofs, FILE.proofs), goal: FILE.proofs })}`,
+      `${mark(parts.carmen)} ${t('The list of Doña Carmen')}`, `${mark(parts.beto)} ${t('The counts of the storeroom')}`, `${mark(parts.vidal)} ${t('The papers of Mr. Vidal')}`,
+      `${mark(parts.quit)} ${t('Customers who left their coffee for yours: {n} of {goal}', { n: Math.min(state.quit, FILE.quit), goal: FILE.quit })}`].join(' · ')}</span></div></li>` : '';
+    const text = can ? ('cafes' in needs ? t('Its shareholders want out, and a cooperative of the baristas it dismissed buys with you. Its board will not like it.') : t('You hold {n} % of the market: its shareholders will sell. Its board will not like it.', { n: share() }))
       : t('{cafes} cafés, {people} people. You hold {n} % of the market; it sells at {goal} %: {coins} coins more to earn', { cafes: E.format(Math.floor(E.rivalCafes(state))), people: E.format(E.rivalStaff(state)), n: share(), goal: RIVAL.share * 100, coins: E.format(E.coinsToTakeover(state)) });
     const said = latestNews();
-    return `<li class="cafe__row is-cafe"><div><b>${t('Buy {name}', { name: E.rivalName(state) })}</b><span>${text}</span>${said ? `<span>${said}</span>` : ''}</div>
-      <button type="button" data-cafe-takeover${can && state.coins >= price ? '' : ' disabled'}>${t('Buy')} · ${E.format(price)}</button></li>`;
+    return `<li class="cafe__row is-cafe"><div><b>${t('Buy {name}', { name: E.rivalName(state) })}</b><span>${text}</span>${need}${said ? `<span>${said}</span>` : ''}</div>
+      <button type="button" data-cafe-takeover${can && state.coins >= price ? '' : ' disabled'}>${t('Buy')} · ${E.format(price)}</button></li>${file}`;
   }
   // People and branches: both multiply every income, and a branch needs its people first.
   function chainRows() {
@@ -457,12 +465,14 @@ export function createCafe(root, hooks) {
     const regular = REGULARS[who];
     if (regular) {
       if (!E.sawScene(state, `${who}:hello`)) return tell(regular.first, `${who}:hello`);
+      if (who === 'carmen' && E.refused(state) && !E.sawScene(state, 'carmen:list')) return tell(SCENES.carmenList, 'carmen:list');
       const share = E.marketShare(state);
       const lines = state.rival.bought ? regular.won : share >= SEA_CLEAN ? regular.clean : share >= SEA_MID ? regular.mid : regular.dirty;
       return tell(lines[Math.floor(Math.random() * lines.length)], null);
     }
     if (who !== 'beto') return false;
     if (!E.sawScene(state, 'beto:hello')) return tell(BETO_HELLO.first, 'beto:hello');
+    if (E.refused(state) && !E.sawScene(state, 'beto:count')) return tell(SCENES.betoCount, 'beto:count');
     return tell(BETO_HELLO.again[Math.floor(Math.random() * BETO_HELLO.again.length)], null);
   }
   // Something the closed years left in the room is cleared away, for good.
@@ -1009,6 +1019,12 @@ export function createCafe(root, hooks) {
       // Eight cafés: the tower sends for the player, and offers its contract.
       else if (!E.sawScene(state, 'summons') && state.locals.length + 1 >= SUMMONS.at) film('summons', SCENES.summons, 'summons');
       else if (E.pact(state)) pactStep();
+      // Back from the laboratory of the first tower: what the additive is.
+      else if (state.rival.level === 0 && state.rival.floor >= 7 && !E.sawScene(state, 'lab')) film('lab', SCENES.lab, 'lab');
+      // Refused: the file begins, Mr. Vidal comes back with his papers, and the story is told on television.
+      else if (E.refused(state) && !E.sawScene(state, 'file')) tell(SCENES.file, 'file');
+      else if (E.refused(state) && !E.sawScene(state, 'vidal:papers') && E.cafes(state) >= FILE.vidal) film('envoy', SCENES.vidalBack, 'vidal:papers');
+      else if (E.refused(state) && !E.sawScene(state, 'scandal') && E.cafes(state) >= FILE.cafes && E.fileDone(state)) tell(SCENES.scandal, 'scandal');
       else phone(dt);
     }
     // The rival acts only while the café is played and nobody is talking. The tests start theirs by hand.
@@ -1090,7 +1106,7 @@ export function createCafe(root, hooks) {
     staff: () => state.staff,
     // `sea`: how much of the market is the rival's, which is how far its plant stains the water.
     world: () => (settled(), { tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip,
-      sea: E.pact(state) ? Math.min(1, 0.7 + pactStage() * 0.1) : state.rival.bought ? 0 : 1 - E.marketShare(state), window: E.sawScene(state, 'window'),
+      sea: E.pact(state) ? Math.min(1, 0.7 + pactStage() * 0.1) : E.seaDirt(state), window: E.sawScene(state, 'window'),
       regulars: E.sawScene(state, 'opening') && pactStage() < 3, robots: Math.min(2, pactStage()),
       back: { tomas: E.sawScene(state, 'tomas:back'), beto: E.sawScene(state, 'beto:back') && pactStage() < 2 } }),
     talkTo, tidy, openWindow,
@@ -1110,7 +1126,7 @@ export function createCafe(root, hooks) {
       tired(seconds) { if (order) order.t0 -= seconds * 1000; patience(performance.now()); },
       tellGuest: () => tell(GUEST_SAYS.spy, 'beto:spy'),
       give(coins) { state.coins += coins; draw(); },
-      pactOrders(n) { pactOrders = n; }, ended: () => !endEl.hidden,
+      pactOrders(n) { pactOrders = n; }, ended: () => !endEl.hidden, talkTo,
       edit(fn) { fn(state, E); draw(); },          // change the state by hand (people, the rival)
       rate: () => E.income(state), save: () => store(state), erase,
       tech(id) { const ok = E.buyTech(state, id); draw(); return ok; },

@@ -292,6 +292,12 @@ export const SUMMONS = { at: 8 };
 // thing it takes away and the next.
 export const PACT = { income: 2, every: 3 };
 
+// The file against the first company (historia.md, version 3): what it takes to be complete, the cafés
+// at which Mr. Vidal comes back with his papers, and the cafés the company cannot be bought without.
+export const FILE = { proofs: 3, quit: 12, vidal: 9, cafes: 10 };
+// Before the contract is refused the rival only does these: the rest come after.
+export const SOFT = ['reviews', 'prices'];
+
 // One row per method, derived from TIER (a function so the simulator can try other values).
 export function methodsFrom(t) {
   return METHOD_ORDER.map(([id, name, steps, runs], i) => {

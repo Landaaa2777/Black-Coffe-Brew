@@ -46,7 +46,7 @@ export function encode(state, now = Date.now()) {
     served: num(state.served), feats: FEATS.filter((d) => state.feats.includes(d.id)).map((d) => d.id),
     daily: { day: num(state.daily.day), streak: num(state.daily.streak) },
     scenes: { ...state.scenes },
-    logistics: Object.fromEntries(LOGISTICS.lines.map((d) => [d.id, num(state.logistics[d.id])])), proofs: num(state.proofs),
+    logistics: Object.fromEntries(LOGISTICS.lines.map((d) => [d.id, num(state.logistics[d.id])])), proofs: num(state.proofs), quit: num(state.quit),
     locals: state.locals.map((x) => ({ rent: num(x.rent), staff: num(x.staff), lead: Boolean(x.lead) })),
     rep: num(state.rep), machine: { model: num(state.machine.model), fittings: num(state.machine.fittings), best: num(state.machine.best) },
     rival: {
@@ -94,6 +94,7 @@ export function decode(text) {
   for (const [id, reply] of scenes.slice(0, SCENES_KEPT)) if (SCENE_ID.test(id) && Number.isInteger(reply) && reply >= -1 && reply <= 3) state.scenes[id] = reply;
   for (const d of LOGISTICS.lines) state.logistics[d.id] = Math.min(LOGISTICS.levels, Math.floor(num(data.logistics?.[d.id])));
   state.proofs = Math.floor(num(data.proofs));
+  state.quit = Math.floor(num(data.quit));
   state.rep = Math.floor(num(data.rep));
   state.locals = (Array.isArray(data.locals) ? data.locals : []).slice(-LOCAL.kept).filter((x) => x && typeof x === 'object').map((x) => ({ rent: num(x.rent), staff: Math.floor(num(x.staff)), lead: Boolean(x.lead) }));
   // The machine: a model of the list, never better than the best one bought, with its fittings.

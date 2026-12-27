@@ -1,7 +1,7 @@
 // Tests of the café economy and its save. No browser needed:
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
-import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY } from '../kitchen/idle/config.js';
+import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, FILE } from '../kitchen/idle/config.js';
 import { STORY, tale, SCENES, callFor, NOTE, BETO_SAYS } from '../kitchen/idle/story.js';
 import * as E from '../kitchen/idle/economy.js';
 import { encode, decode, secondsAway, SAVE_VERSION, exportText, importText } from '../kitchen/idle/save.js';
@@ -12,6 +12,13 @@ function test(name, fn) {
 }
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${msg ?? ''} ${a} ≠ ${b}`);
 const rich = (coins = 1e30) => { const s = E.newState(); s.coins = coins; return s; };
+// Everything the first company asks for besides half the market (economy.js › takeoverNeeds).
+const filed = (s) => {
+  Object.assign(s.scenes, { summons: 2, 'carmen:list': 0, 'beto:count': 0, 'vidal:papers': 0, scandal: 0 });
+  s.proofs = Math.max(s.proofs, FILE.proofs); s.quit = FILE.quit;
+  while (s.locals.length < FILE.cafes - 1) s.locals.push({ rent: 0, staff: 0, lead: true });
+  return s;
+};
 
 test('a new café has espresso unlocked and nothing else', () => {
   const s = E.newState();
@@ -226,6 +233,8 @@ test('the takeover opens at half the market, costs coins and stops the rival', (
   assert.ok(E.coinsToTakeover(s) > 0);
   s.lifetime = E.rivalWorth(s);
   near(E.marketShare(s), 0.5);
+  assert.equal(E.canTakeover(s), false, 'half the market is not enough for the first company');
+  filed(s);
   assert.ok(E.canTakeover(s));
   assert.equal(E.coinsToTakeover(s), 0);
   assert.equal(E.takeover(s), false, 'no coins');
@@ -242,7 +251,7 @@ test('tower floors go in order and the last one buys the company for good', () =
   E.buyRig(s, 0); E.buyStation(s, 0);
   assert.equal(E.clearFloor(s, 1), false, 'the takeover is not paid');
   s.lifetime = E.rivalWorth(s);
-  assert.ok(E.takeover(s));
+  filed(s); assert.ok(E.takeover(s));
   assert.equal(E.clearFloor(s, 2), false, 'floor 1 comes first');
   const rate = E.income(s);
   for (let f = 1; f <= RIVAL.floors; f++) {
@@ -267,7 +276,7 @@ test('people, branches and the rival survive a save; a version 1 save gains them
   for (let n = 0; n < 7; n++) E.hire(s);
   E.openBranch(s);
   s.lifetime = E.rivalWorth(s);
-  E.takeover(s);
+  filed(s); E.takeover(s);
   E.clearFloor(s, 1); E.clearFloor(s, 2);
   E.tick(s, 0);
   const back = decode(encode(s)).state;
@@ -570,7 +579,9 @@ test('the sabotages: from the first news, never while away, one at a time, soone
   assert.equal(s.sabotageIn, 180);
   assert.equal(E.sabotageTick(s, 179), null);
   assert.equal(E.sabotageTick(s, 2, () => 0), 'warned');
-  assert.equal(s.sabotage.kind, 'supply', 'MegaBrew cuts supplies most of the time');
+  assert.equal(s.sabotage.kind, 'reviews', 'before the contract is refused, only the soft ones');
+  s.sabotage = null; s.scenes.summons = 2;
+  assert.equal(E.startSabotage(s, () => 0).kind, 'supply', 'refused: MegaBrew cuts supplies most of the time');
   assert.equal(s.sabotage.warn, 15);
   assert.equal(E.startSabotage(s), null, 'one at a time');
   const rate = E.income(s);
@@ -964,6 +975,34 @@ test('the contract: signed in the tower, every income doubles; refused, nothing 
   E.seeScene(t, 'summons', 1);
   assert.equal(E.pact(t), true);
   near(E.income(t), before * 2, 'signed');
+});
+
+test('the file: five parts, and the first company is not bought without it', () => {
+  const s = E.newState();
+  s.lifetime = E.rivalWorth(s);
+  assert.equal(E.fileDone(s), false);
+  E.serve(s, 0, 1);
+  assert.equal(s.quit, 0, 'nobody quits before the contract is refused');
+  s.scenes.summons = 2;
+  E.serve(s, 0, 1);
+  assert.equal(s.quit, 1, 'a cup with the full tip: one who can leave the rival');
+  E.serve(s, 0, 1e6);
+  assert.equal(s.quit, 1, 'a late cup: nobody');
+  filed(s);
+  delete s.scenes.scandal;
+  assert.ok(E.fileDone(s));
+  assert.equal(E.canTakeover(s), false, 'the story is not out yet');
+  s.scenes.scandal = 0;
+  assert.ok(E.canTakeover(s));
+  s.locals.pop();
+  assert.equal(E.canTakeover(s), false, 'nine cafés');
+  // The companies after the first sell at half the market, as before.
+  const next = E.newState();
+  next.rival.level = 1;
+  next.lifetime = E.rivalWorth(next);
+  assert.ok(E.canTakeover(next));
+  // The file survives a save.
+  assert.equal(decode(encode(s)).state.quit, s.quit);
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

@@ -1230,13 +1230,36 @@ function hurtPlayer(damage, fromX, fromZ, knock = 0) {
   }
 }
 
+// The last company: Hugo Brandt falls once, and what gets up is not a man (historia.md, version 3).
+const lastOne = state.rival.level % 4 === 3;
+function reveal(e) {
+  e.second = true;
+  e.max *= CEO.second; e.hp = e.max;
+  e.state = 'down'; e.timer = 0; e.shut = time + CEO.reveal;
+  // The face opens: steel under it, and the eyes of every robot in the building.
+  e.parts.head?.traverse((o) => {
+    if (!o.isMesh || o.material === e.eyes) return;
+    o.material = o.material.clone();
+    o.material.color.set(0x8a9099); o.material.metalness = 0.9; o.material.roughness = 0.3;
+  });
+  e.stains = e.stains.filter((x) => x.m !== e.eyes);
+  if (e.eyes) { e.eyes.color.set(0xff2010); e.eyes.emissive?.set(0xff2010); }
+  for (const x of e.stains) x.m.color.copy(x.base);
+  said = []; saying = null;
+  for (const line of TOWER.truth.up) say('brandt', line);
+  hintEl.textContent = t('He gets up. There is nothing behind the face.');
+  shake = 1;
+  sound.down();
+}
 function hurtEnemy(e, damage) {
   if (e.dead || e.hp <= 0) return;
+  if (e.shut && time < e.shut) return;
   if (e.kind === 'ceo' && e.state === 'tired') damage *= CEO.tiredDamage;
   e.hp -= damage;
   const soaked = 0.75 * (1 - Math.max(0, e.hp) / e.max);
   for (const s of e.stains) s.m.color.copy(s.base).lerp(COFFEE, soaked);
   if (e.hp > 0) return;
+  if (e.kind === 'ceo' && lastOne && !e.second) { reveal(e); return; }
   e.dead = 0.001;
   stain(e.x, e.z, COFFEE, 1.8);
   sound.thud();
@@ -1256,8 +1279,16 @@ function hurtEnemy(e, damage) {
   if (e.kind === 'ceo') {
     // The company falls with him: whoever is left gives up.
     for (const o of enemies) if (o !== e && !o.dead) { o.hp = 0; o.dead = 0.001; if (o.carry) { o.carry.held = null; o.carry.air = true; o.carry = null; } }
-    wonAt = time + 2;
-    hintEl.textContent = t('The CEO is down.');
+    if (e.second) {
+      // It asks for what it was built to sell, and stops.
+      said = []; saying = null;
+      for (const line of TOWER.truth.down) say('brandt', line);
+      wonAt = time + 6;
+      hintEl.textContent = t('It asks for a cup, and shuts down.');
+    } else {
+      wonAt = time + 2;
+      hintEl.textContent = t('The CEO is down.');
+    }
   }
 }
 
@@ -1418,6 +1449,8 @@ function ceoThinks(e, dt, ux, uz, dist) {
     }
     const wall = got < CEO.chargeSpeed * rage * dt * 0.5;
     if (wall || e.timer > CEO.chargeTime) { e.state = 'tired'; e.timer = wall ? -0.6 : 0; if (wall) { splash(e.x, 1.2, e.z, COFFEE, 2.4); shake = Math.max(shake, 0.8); sound.crash(); } }
+  } else if (e.state === 'down') {
+    if (e.timer > CEO.reveal) { e.state = 'chase'; e.timer = 0; }
   } else if (e.state === 'tired') {
     if (e.timer > CEO.tired / rage) {
       e.timer = 0;

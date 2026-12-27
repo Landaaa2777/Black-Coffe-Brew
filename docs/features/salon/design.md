@@ -81,6 +81,19 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 48. Después del tercer paso, a los 3 pedidos, citan otra vez al jugador: la sala con la pantalla apagada, un golpe, todo negro. No se ve nada más. Sigue una película de la cafetería llena, con alguien detrás de la barra que se parece al jugador.
 49. Tras ella queda una tarjeta de fin con un solo botón: empezar otra vez desde el primer día, que borra la partida. Si se recarga la página, vuelve la tarjeta.
 
+### El expediente y la compra de la primera empresa
+50. Antes de rechazar el contrato el rival solo hace sabotajes suaves (reseñas falsas, guerra de precios). Al rechazarlo llegan los duros. Con el contrato firmado no hay sabotajes.
+51. Al rechazar, Beto abre el expediente. Tiene cinco partes: 3 pruebas de sabotajes respondidos, la lista de Doña Carmen (se le pide hablándole), los conteos de Beto (igual), los papeles del señor Vidal (vuelve solo con 9 cafeterías) y 12 clientes que dejaron el café del rival: cada pedido servido con la propina completa cuenta uno.
+52. La tienda muestra el expediente junto al rival, y qué falta para comprar.
+53. Con 10 cafeterías y el expediente completo sale el reportaje en el televisor del salón. Solo entonces, y con la mitad del mercado y la plata, se puede comprar la primera empresa. Compra una cooperativa de baristas despedidos, con el jugador.
+54. Las empresas siguientes se compran como antes: con la mitad del mercado.
+
+### El aditivo, el mar y el final
+55. Al volver de la primera torre con el piso 7 despejado, una película sobre la planta cuenta qué es el aditivo: no cambia el sabor, hace que el cuerpo pida la siguiente taza; lo que sobra va al mar. Rosa la cierra.
+56. El mar se limpia por cuartos: la planta trabaja para las cuatro empresas y cada una comprada apaga un cuarto. Antes de la primera compra, el mercado ganado ya se nota un poco.
+57. En las tres primeras torres Brandt cae una vez y deja una mancha oscura que huele a café quemado. En la última cae, se levanta con la cara abierta (acero y ojos rojos), habla con la voz de los anuncios, vuelve a pelear con el 60 % de su vida y, al caer otra vez, pide una taza y se apaga.
+58. El texto final dice lo que era: Hugo Brandt murió hace ocho años y la máquina siguió firmando. El expediente va a los accionistas.
+
 ## Fuera de alcance
 
 - Que el mar sucio quite clientes o reputación: por ahora solo se ve.
