@@ -37,6 +37,9 @@ await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDe
 await wait(3000);
 await shot('w1-opening-far');
 check('the opening: the film runs and the rest of the screen is gone', await p.evaluate(() => document.querySelector('[data-kitchen]').classList.contains('is-film') && !document.querySelector('.film').hidden));
+// The film opens on the drive down the avenue (films.mjs): past it, the café.
+await dbg((k) => k.world().skip());
+await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world().cast().some((x) => x.id === 'anselmo'), { timeout: 120000 }).catch(() => {});
 check('the opening: Don Anselmo is at the door', (await dbg((k) => k.world().cast())).some((x) => x.id === 'anselmo'));
 await dbg((k) => k.world().skip());
 await wait(2500);
