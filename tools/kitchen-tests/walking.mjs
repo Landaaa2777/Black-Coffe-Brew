@@ -6,12 +6,27 @@
 //   2. What a player can do to upset a recipe: leave half-way, take a piece away, knock it over,
 //      empty it, Alt+Tab with a key held down, put a stool at their own feet, turn the grind dial.
 // Runs on a hand-driven clock like methods.mjs, so it reports no frame rate.
-// Usage: node walking.mjs <outDir> [w h]. Prints { end: { ok, passed, total }, errors, log }.
+// Usage: node walking.mjs <outDir> [w h] [methods | odd | names ...]. Prints { end: { ok, passed, total }, errors, log }.
 import puppeteer from 'puppeteer-core';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { keepMouse } from './keep-mouse.mjs';
 import { installPour } from './hand-pour.mjs';
 
 const [out = '.', w = '1600', h = '900', ...only] = process.argv.slice(2);
+// All of it takes some five minutes: the methods and the rest go side by side, each in its own kitchen.
+if (!only.length) {
+  const half = (what) => new Promise((done) => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), out, w, h, what], { env: process.env });
+    let text = '';
+    child.stdout.on('data', (d) => { text += d; });
+    child.on('close', () => { try { done(JSON.parse(text)); } catch { done({ end: { passed: 0, total: 1 }, errors: [`${what}: it did not end`], log: [] }); } });
+  });
+  const both = await Promise.all(['methods', 'odd'].map(half)), sum = (key) => both.reduce((n, r) => n + r.end[key], 0);
+  const passed = sum('passed'), total = sum('total');
+  console.log(JSON.stringify({ end: { ok: total > 0 && passed === total, passed, total }, errors: both.flatMap((r) => r.errors), log: both.flatMap((r) => r.log) }, null, 1));
+  process.exit(0);
+}
 const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new',
   protocolTimeout: 390_000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [], log = [];
@@ -63,14 +78,16 @@ try {
       run(.3);
       return steps();
     };
-    // Straight to a step, without walking: for the checks that are about something else.
-    const upTo = async (n) => {
-      for (let i = 0; i < 60 && d.state().step < n; i++) {
+    // Straight to a step, by its name, without walking: for the checks that are about something else.
+    // 'end' is after the last one; a number is the place of a step in the recipe.
+    const upTo = async (to) => {
+      const there = () => (to === 'end' ? d.state().step === steps() : typeof to === 'number' ? d.state().step >= to : d.state().id === to);
+      for (let i = 0; i < 60 && !there() && d.state().step < steps(); i++) {
         const s = d.state(); d.focus();
         if (s.pour && s.holding === s.pour.source) await pourNow(async () => step()); else d.use();
         calm(); run(.2);
       }
-      return d.state().step === n;
+      return there();
     };
     const useIt = () => { d.focus(); d.use(); };
     // Sets what is in hand down on the counter near a point.
@@ -92,7 +109,7 @@ try {
   });
 
   /* ---- 1. Every method, on foot -------------------------------------------- */
-  for (const method of methods.filter((m) => !only.length || only.includes(m))) check(method, await p.evaluate(async (method) => {
+  for (const method of methods.filter((m) => only.includes('methods') || only.includes(m))) check(method, await p.evaluate(async (method) => {
     const amount = await begin(method), home = eye.clone(), last = eye.clone();
     let walked = 0, through = '';
     const go = (secs, until) => {
@@ -108,7 +125,14 @@ try {
     const wanted = () => document.querySelector('.kitchen__target').classList.contains('is-wanted');
     let presses = 0;
     while (d.state().step < amount && ++presses < 60) {
-      const before = d.state(), text = document.querySelector('li.is-now')?.textContent || '';
+      // Some steps do themselves (waits, lids, a scale to zero): the player stands and watches.
+      const now0 = document.querySelector('li.is-now');
+      if (now0?.hidden) {
+        go(60, () => !now0.classList.contains('is-now'));
+        if (now0.classList.contains('is-now')) return { ok: false, say: `"${now0.textContent}" did not do itself; ${hint()}` };
+        go(.1); continue;
+      }
+      const before = d.state(), text = now0?.textContent || '';
       press('KeyQ'); go(.1); go(2.2, () => d.state().want === null);
       if (!wanted()) return { ok: false, say: `at "${text}" Q did not arrive at the ${before.want}; the label says "${label()}"` };
       if (before.pour && before.holding === before.pour.source) {
@@ -140,16 +164,16 @@ try {
       return { ok: Math.max(...ends) < .1, say: `stopped ${ends.map((e) => e.toFixed(2)).join(', ')} m short` };
     },
     // Nothing of the old recipe may finish a step of the new one.
-    ...Object.fromEntries([['heating', 'pourover', 0], ['grinding', 'espresso', 2], ['brewing', 'espresso', 4], ['steeping', 'frenchpress', 6], ['the moka on the hob', 'moka', 9]]
+    ...Object.fromEntries([['grinding into the cup', 'pourover', 'grind-cup'], ['grinding', 'espresso', 'grind'], ['brewing', 'espresso', 'brew'], ['steeping', 'frenchpress', 'steep'], ['the moka on the hob', 'moka', 'hob-on']]
       .map(([what, from, n]) => [`leaving while ${what}`, [from, n]])),
     'portafilter taken away before grinding': async () => {
-      await begin('espresso'); await upTo(2);
+      await begin('espresso'); await upTo('grind');
       d.grab('Portafilter'); run(1);
       const g = at('Grinder'), put = putAt(g.x + .3, g.z + .3); useIt(); calm(); run(.5);
       return { ok: put && grams('Portafilter') > 17, say: `${grams('Portafilter').toFixed(1)} g in the basket` };
     },
     'cup taken away before the shot': async () => {
-      await begin('espresso'); await upTo(4);
+      await begin('espresso'); await upTo('brew');
       const home = at('Cup'), dry = spilled(); d.grab('Cup'); run(1);
       const m = at('Espresso'), put = putAt(m.x - .7, m.z + .25); useIt(); calm(); run(.5);
       const off = at('Cup').distanceTo(home), fill = k.fx.liquid.getFill('Cup_Coffee');
@@ -157,7 +181,7 @@ try {
     },
     // The counter is clear between the mug and the moka pot, at x 1.3 to 1.7.
     'V60 cone lying on the counter': async () => {
-      await begin('pourover'); await upTo(6);
+      await begin('pourover'); await upTo('bloom');
       const n = k.nodes.V60_Dripper, dry = spilled();
       // Some ways up it rolls until it stands again: try until it stays on its side.
       const lay = () => {
@@ -177,41 +201,41 @@ try {
         say: `upright ${[a, b, c, e].map((v) => v.toFixed(2)).join(' → ')}, "${said}", ${Math.round(got)} g in the cone, ${spilled() - dry} ml spilled` };
     },
     'V60 cone taken off its server before the pour': async () => {
-      await begin('pourover'); await upTo(7);
+      await begin('pourover'); await upTo('pour');
       const free = putAt(1.4, -1.6); d.grab('V60_Dripper'); run(1);
-      const put = free && d.state().holding === 'V60_Dripper' && putAt(1.65, -1.5); await upTo(8);
+      const put = free && d.state().holding === 'V60_Dripper' && putAt(1.65, -1.5); const over = await upTo('end');
       const gap = at('V60_Dripper').setY(0).distanceTo(at('V60_Server').setY(0)), fill = k.fx.liquid.getFill('Server_Coffee');
-      return { ok: put && d.state().step === 8 && gap < .02 && fill > .3, say: `${(gap * 1000).toFixed(0)} mm apart, server ${Math.round(fill * 100)} % full` };
+      return { ok: put && over && gap < .02 && fill > .3, say: `${(gap * 1000).toFixed(0)} mm apart, server ${Math.round(fill * 100)} % full` };
     },
     'grounds tipped out of the dosing cup': async () => {
-      await begin('pourover'); await upTo(4);
+      await begin('pourover'); await upTo('grounds');
       d.grab('DosingCup'); run(1); d.aimAtPoint(eye.x, 0, eye.z - .6); d.tilt(true); run(8); d.tilt(false); run(1);
-      const left = grams('DosingCup'); await upTo(5); run(1);
+      const left = grams('DosingCup'); await upTo('bloom'); run(1);
       return { ok: left < 5 && grams('V60_Dripper') > 12, say: `${left.toFixed(1)} g left in the cup, ${grams('V60_Dripper').toFixed(1)} g in the filter` };
     },
-    'beans taken with Shift+E': async () => {
-      await begin('espresso'); d.aimAt('BeanJar'); step();
+    'portafilter taken with Shift+E': async () => {
+      await begin('espresso'); d.focus(); step();
       press('KeyE', { shiftKey: true }); run(1);
       const held = d.state().holding; press('KeyQ'); run(2);
       const said = label(); press('KeyE'); calm();
-      return { ok: held === 'BeanJar' && /Pour beans/.test(said) && d.state().step === 1, say: `"${said}", step ${d.state().step}` };
+      return { ok: held === 'Portafilter' && /under the grinder/.test(said) && d.state().step === 1, say: `"${said}", step ${d.state().step}` };
     },
     'moka pot taken off the hob with Shift+E': async () => {
       await begin('moka');
       const ring = () => { let e = 0; k.nodes.Hob.traverse((o) => { for (const m of [o.material].flat()) if (o.visible && m?.emissive) e = Math.max(e, (m.emissive.r + m.emissive.g) * m.emissiveIntensity); }); return e; };
       const lid = () => Math.abs(k.nodes.MokaPot_Lid.rotation.z), cold = [ring(), lid()];
-      await upTo(10); run(1);
+      await upTo('moka-serve'); run(1);
       const lit = lid(); d.aimAt('MokaPot_Top'); step();
       press('KeyE', { shiftKey: true }); run(3);
-      const held = d.state().holding, open = lid(); await upTo(11); run(2);
-      return { ok: lit > 1 && held === 'MokaPot' && open < .05 && Math.abs(ring() - cold[0]) < .05 && d.state().step === 11,
+      const held = d.state().holding, open = lid(), over = await upTo('end'); run(2);
+      return { ok: lit > 1 && held === 'MokaPot' && open < .05 && Math.abs(ring() - cold[0]) < .05 && over,
         say: `in hand: ${held}; lid ${lit.toFixed(2)} → ${open.toFixed(2)} rad; ring ${cold[0].toFixed(2)} → ${ring().toFixed(2)}; step ${d.state().step}` };
     },
     'brewer carried to the island': async () => {
-      await begin('electric'); await upTo(4);
+      await begin('electric'); await upTo(1);
       const n = k.nodes.Kit_Electric_Pot; k.scene.attach(n); n.position.set(.46, .95, .6); n.rotation.set(0, 0, 0); d.phys().release('Kit_Electric_Pot'); run(2);
-      press('KeyQ'); run(2); const said = label(); await upTo(8);
-      return { ok: /paper/.test(said) && d.state().step === 8, say: `Q shows "${said}", step ${d.state().step}` };
+      press('KeyQ'); run(2); const said = label(), over = await upTo('end');
+      return { ok: /grounds/.test(said) && over, say: `Q shows "${said}", step ${d.state().step}` };
     },
     'leaving with the plunger of a broken press in hand': async () => {
       await begin('frenchpress'); d.grab('FrenchPress_Plunger'); run(1);
@@ -222,10 +246,10 @@ try {
       return { ok: held === 'FrenchPress_Plunger' && alone && there && back, say: `the press was ${alone ? 'broken' : 'whole'}; ${there && back ? 'whole, with its plunger on,' : 'not mended'} in the next modes` };
     },
     'another tab while grinding': async () => {
-      await begin('espresso'); await upTo(2); useIt(); run(1); key('keydown', 'KeyS'); run(.2);
+      await begin('espresso'); await upTo('grind'); useIt(); run(1); key('keydown', 'KeyS'); run(.2);
       const a = eye.clone(), tab = (hidden) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden }); document.dispatchEvent(new Event('visibilitychange')); };
-      tab(true); run(.1); const on = a.distanceTo(eye), busy = d.state().busy && d.state().step === 2; tab(false); delete document.hidden; calm(); run(.1);
-      return { ok: on < .01 && busy && d.state().step === 3, say: `${on.toFixed(2)} m more; it goes on to step ${d.state().step}` };
+      tab(true); run(.1); const on = a.distanceTo(eye), busy = d.state().busy && d.state().id === 'grind'; tab(false); delete document.hidden; calm(); run(.1);
+      return { ok: on < .01 && busy && d.state().id === 'pf-machine', say: `${on.toFixed(2)} m more; it goes on to step ${d.state().step}` };
     },
     'Alt+Tab while walking': async () => {
       await begin('espresso'); d.aimAtPoint(eye.x + 1, 1.65, eye.z); key('keydown', 'KeyW'); run(.2);
@@ -241,14 +265,14 @@ try {
     },
     ...Object.fromEntries([35, 45, 55].map((cm) => [`bar stool set down ${cm} cm away`, cm / 100])),
     'grind dial turned while grinding': async () => {
-      await begin('espresso'); await upTo(2); useIt(); run(1);
+      await begin('espresso'); await upTo('grind'); useIt(); run(1);
       const sel = document.querySelector('.kitchen__dial select'), busy = d.state().busy;
       press('Digit7'); const keyed = sel.value; sel.value = '6'; sel.dispatchEvent(new Event('change')); const chosen = sel.value, off = sel.disabled;
-      calm(); run(.2); await upTo(3);
+      calm(); run(.2); await upTo('pf-machine');
       return { ok: busy && keyed === '2' && chosen === '2' && off, say: `it shows ${keyed}, ${chosen}; the list is ${off ? 'off' : 'on'}` };
     },
     'empty kettle over the V60': async () => {
-      await begin('pourover'); await upTo(6); useIt(); calm(); run(1);
+      await begin('pourover'); await upTo('bloom'); useIt(); calm(); run(1);
       d.aimAtPoint(eye.x, 0, eye.z - .6); right(true); run(25); right(false); run(1);
       d.focus(); run(.1); const said = label(); d.use(); calm(); run(.2); d.focus(); d.use(); calm(); run(1);
       const left = d.pouring().state().left;
@@ -271,11 +295,11 @@ try {
     return { ok: d.state().holding === null && Math.max(...moves) > .5 && deeper < .05, say: `${away.toFixed(2)} m from it: walks ${Math.max(...moves).toFixed(2)} m away, ${deeper.toFixed(2)} m into it` };
   };
   for (const [name, what] of Object.entries(odd)) {
-    if (only.length && !only.some((o) => name.includes(o))) continue;
+    if (!only.includes('odd') && !only.some((o) => name.includes(o))) continue;
     const f = typeof what === 'function' ? what : typeof what === 'number' ? stool : leaving;
     try { check(name, await p.evaluate(f, typeof what === 'function' ? undefined : what)); } catch (e) { check(name, { ok: false, say: String(e?.message || e).split('\n')[0] }); }
   }
-  await p.evaluate(async () => { await begin('pourover'); await upTo(5); eye.set(1.42, 1.65, 1.2); d.aimAtPoint(0, 1, -1.5); run(.1); draw.call(k); });
+  await p.evaluate(async () => { await begin('pourover'); await upTo('bloom'); eye.set(1.42, 1.65, 1.2); d.aimAtPoint(0, 1, -1.5); run(.1); draw.call(k); });
   await p.screenshot({ path: `${out}/walking.jpg`, quality: 80 });
 } catch (e) {
   errors.push(String(e?.message || e));

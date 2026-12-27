@@ -68,12 +68,14 @@ async function kitchen() {
     const free = async () => { document.querySelector('[data-free]').click(); for (let i = 0; i < 2500 && !document.querySelector('[data-kitchen]').classList.contains('is-playing'); i++) { await new Promise((r) => later(r, 20)); step(); } if (!document.querySelector('[data-kitchen]').classList.contains('is-playing')) throw new Error('the game did not start'); run(1); };
     const leave = () => { document.querySelector('[data-kitchen-leave]').click(); step(); document.querySelector('.kitchen__steps').replaceChildren(); };
     const at = (n) => k.nodes[n].getWorldPosition(new V());
-    const eye = (x, y, z, tx, ty, tz) => { k.camera.position.set(x, y, z); d.aimAtPoint(tx, ty, tz); };
+    // A player's eyes are always 1.65 m up: the game takes them back there from anywhere else, and
+    // what was aimed at would no longer be in the middle.
+    const EYE = 1.65, eye = (x, y, z, tx, ty, tz) => { k.camera.position.set(x, EYE, z); d.aimAtPoint(tx, ty, tz); };
     // Stands where nothing is between the player and a thing, and looks at it.
     const view = (name) => {
       const c = F.burn.grid(name).at.clone(); F.burn.locate(); c.copy(F.burn.grid(name).at);
-      for (const r of [.7, .55, .9, 1.05]) for (const high of [1.6, 1.4, 1.8]) for (let a = 0; a < 6.28; a += .39) {
-        const from = new V(c.x + r * Math.cos(a), high, c.z + r * Math.sin(a)), way = c.clone().sub(from);
+      for (const r of [.7, .55, .9, 1.05, .4]) for (let a = 0; a < 6.28; a += .39) {
+        const from = new V(c.x + r * Math.cos(a), EYE, c.z + r * Math.sin(a)), way = c.clone().sub(from);
         if (Math.abs(from.x) > 2.3 || Math.abs(from.z) > 1.8 || !d.free(from.x, from.z)) continue;
         const hit = F.sight(from, way.clone().normalize(), 2);
         if (hit?.entry?.name === name) { eye(from.x, from.y, from.z, c.x, c.y, c.z); return true; }
@@ -169,13 +171,13 @@ async function siphon() {
       const carried = [d.state().holding, F.lit];
       eye(-.9, 1.6, -.6, .4, .3, -.5); run(.3); const moving = F.stats().lamp.lean; d.throwIt(.35);
       const broke = until(() => d.phys().entry('Kit_Siphon_Lamp').broken, 3), spill = [];
-      let flash = 0; for (let i = 0; i < 60; i++) { step(); flash = Math.max(flash, F.stats().flash); if (i % 10 === 3) { const s = F.stats(); spill.push([...drops(), s.pools, s.poolLit]); } }
+      let flash = 0, air = [0, 0]; for (let i = 0; i < 60; i++) { step(); flash = Math.max(flash, F.stats().flash); const q = drops(); if (q[0] > air[0]) air = q; if (i % 10 === 3) { const s = F.stats(); spill.push([...drops(), s.pools, s.poolLit]); } }
       const s = F.stats(); eye(-.9, 1.6, -.9, .6, 0, -.55); step();
-      return { ml, carried, moving, broke, flash, spill, pools: s.poolLit, alcohol: s.alcohol, kw: s.kw, list: F.list().slice(0, 4).map((f) => [f.x, f.y, f.z, f.tall, f.power, f.clean].map((v) => +v.toFixed(2))) };
+      return { ml, carried, moving, broke, flash, air, spill, pools: s.poolLit, alcohol: s.alcohol, kw: s.kw, list: F.list().slice(0, 4).map((f) => [f.x, f.y, f.z, f.tall, f.power, f.clean].map((v) => +v.toFixed(2))) };
     });
     await shot('2-thrown-lit');
     r.floor = await D(() => { let charred = 0; const g = ROOM; r = until(() => !F.stats().poolLit, 60); for (let s = 0; s < g.n; s++) if (g.kind[s] === 1 && g.pos[s * 3 + 1] < .02 && g.char[s] > .1) charred++; return { out: r, charred }; });
-    check('2 the lit siphon is thrown and its alcohol burns', r.carried[0] === 'Kit_Siphon_Pot' && r.carried[1] && r.broke !== null && r.flash > 0 && r.spill[0][0] > 10 && r.spill[0][1] > r.spill[0][0] * .8
+    check('2 the lit siphon is thrown and its alcohol burns', r.carried[0] === 'Kit_Siphon_Pot' && r.carried[1] && r.broke !== null && r.flash > 0 && r.air[0] > 10 && r.air[1] > r.air[0] * .8
       && r.spill.at(-1)[3] > 40 && r.spill.at(-1)[3] > r.spill[1][3] && r.alcohol > 25 && r.kw > 3 && r.floor.out > 4 && r.floor.charred > 20, r);
   }
   } finally { await end(); }
@@ -246,10 +248,10 @@ async function spill() {
   if (on(10)) {
     const r = await D(() => {
       leave(); return start('siphon').then(() => {
-        run(2); const l = k.fx.lab.lamp(), full = [l.tank.ml, F.lit]; const c = at('Kit_Siphon_Lamp'); eye(c.x + .9, 1.6, c.z + .2, c.x, c.y, c.z); d.grab('Kit_Siphon_Lamp'); run(.8);
+        const l = k.fx.lab.lamp(); l.flame.visible = false; run(2); const full = [l.tank.ml, F.lit]; const c = at('Kit_Siphon_Lamp'); eye(c.x + .9, 1.6, c.z + .2, c.x, c.y, c.z); d.grab('Kit_Siphon_Lamp'); run(.8);
         eye(1.0, 1.6, -.7, -.1, 0, -.75); run(.2); d.throwIt(.3); const broke = until(() => d.phys().entry('Kit_Siphon_Lamp').broken, 3); let lit = 0; for (let i = 0; i < 90; i++) { step(); lit += drops()[1]; }
         const cold = F.stats(); torch(); // A place of the puddle that the player can stand next to and see.
-        const sees = (q) => { const e = new V(q.x + .35, 1, q.z + .1), w = new V(q.x, q.y, q.z).sub(e), L = w.length(), hit = d.phys().ray(e, w.normalize(), 2, 'Torch'); return d.free(e.x, e.z) && hit && Math.abs(hit.distance - L) < .02; };
+        const sees = (q) => { const e = new V(q.x + .35, 1.65, q.z + .1), w = new V(q.x, q.y, q.z).sub(e), L = w.length(), hit = d.phys().ray(e, w.normalize(), 2, 'Torch'); return d.free(e.x, e.z) && hit && Math.abs(hit.distance - L) < .02; };
         const cells = k.fx.shatter.alcohol.cells().filter((q) => q.y < .1 && q.share > .8 && sees(q)), near = (q) => cells.reduce((n, o) => n + (Math.hypot(o.x - q.x, o.z - q.z) < .1), 0), q = cells.reduce((a, b) => (near(b) > near(a) ? b : a));   // the big puddle, not a drop on its own
         eye(q.x + .35, 1.0, q.z + .1, q.x, q.y, q.z); run(.3); d.tilt(true); const caught = until(() => F.stats().poolLit > 20, 6); d.tilt(false); run(.4);
         return { full, broke, airborne: lit, cold: [cold.pools, cold.poolLit, +cold.alcohol.toFixed(1)], caught, hot: F.stats().poolLit };

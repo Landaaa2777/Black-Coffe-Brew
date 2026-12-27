@@ -29,6 +29,9 @@ const scenes = () => cafe((c) => c.state().scenes);
 const comes = (sel) => p.waitForFunction((s) => { const el = document.querySelector(s); return Boolean(el) && !el.hidden; }, { timeout: 15000 }, sel).then(() => true, () => false);
 const key = async (code) => { await p.keyboard.press(code); await wait(60); };
 
+// The first two lines of the opening (story.js › SCENES).
+const SAID = ['So it is you. Come in, come in. Mind the dust: nobody has swept in a while.',
+  'Thirty years I opened this door every morning. The sea was already there, before the first cup.'];
 const log = [];
 let passed = 0, ok = true;
 function check(name, good, detail = '') {
@@ -58,27 +61,35 @@ await p.evaluate((k) => localStorage.removeItem(k), KEY);
 await open();
 
 /* ---- The opening ---------------------------------------------------------------------- */
-await p.waitForFunction(() => document.querySelector('.talk') && !document.querySelector('.talk').hidden, { timeout: 10000 });
+// First the film: the café from the sea side. Enter cuts each flight of the camera short.
+const film = await p.waitForFunction(() => document.querySelector('.film') && !document.querySelector('.film').hidden, { timeout: 30000 }).then(() => true, () => false);
+check('a new game opens with the film of the café', film && (await p.evaluate(() => document.querySelector('[data-film-caption]').textContent)).startsWith('A café on the cliff'));
+await wait(1500);
+await p.screenshot({ path: `${outDir}/film.jpg`, type: 'jpeg', quality: 88 });
+for (let i = 0; i < 60 && !(await shown('.talk')); i++) { await p.keyboard.press('Enter'); await wait(500); }
 const first = await peek();
-check('a new game opens with Don Anselmo', first?.name === 'Don Anselmo' && first.line === 0 && first.face === 'calm', JSON.stringify(first));
+check('at its door is Don Anselmo', first?.name === 'Don Anselmo' && first.line === 0 && first.face === 'calm', JSON.stringify(first));
 await wait(400);
 const typing = await peek();
-check('his line is written letter by letter', typing.text.length > 3 && typing.text.length < 60 && 'Thirty years behind this bar. And I am selling it in one afternoon.'.startsWith(typing.text), typing.text);
+check('his line is written letter by letter', typing.text.length > 3 && typing.text.length < 60 && SAID[0].startsWith(typing.text), typing.text);
 await p.screenshot({ path: `${outDir}/opening.jpg`, type: 'jpeg', quality: 88 });
 await key('Enter');
 const whole = await peek();
-check('Enter finishes the line, and does not skip it', whole.line === 0 && whole.text === 'Thirty years behind this bar. And I am selling it in one afternoon.', whole.text);
+check('Enter finishes the line, and does not skip it', whole.line === 0 && whole.text === SAID[0], whole.text);
 await key('Enter');
 const second = await peek();
-check('Enter again goes to the next line, with its face', second.line === 1 && second.face === 'worried', JSON.stringify(second));
+check('Enter again goes to the next line', second.line === 1 && SAID[1].startsWith(second.text), JSON.stringify(second));
 await key('KeyB');
 check('the keys of the café wait while somebody speaks', !(await shown('.cafe__shop')) && (await peek()).line === 1);
 await key('Enter'); await key('Enter');
+const third = await peek();
+check('each line has its face', second.face === 'calm' && third.line === 2 && third.face === 'worried', JSON.stringify(third));
+for (let i = 0; i < 4; i++) await key('Enter');
 const note = await peek();
-check('a line that nobody says has no name', note.line === 2 && note.name === '' && await p.evaluate(() => document.querySelector('.talk').classList.contains('is-note')), JSON.stringify(note));
+check('a line that nobody says has no name', note.line === 4 && note.name === '' && await p.evaluate(() => document.querySelector('.talk').classList.contains('is-note')), JSON.stringify(note));
 await p.evaluate(() => document.querySelector('.talk__box').click());
 await p.evaluate(() => document.querySelector('.talk__box').click());
-check('a click goes on like Enter', (await peek()).line === 3);
+check('a click goes on like Enter', (await peek()).line === 5);
 const end = await toTheEnd();
 check('after the last line the scene closes and is saved', end === null && !(await shown('.talk')) && (await scenes()).opening === 0, JSON.stringify(await scenes()));
 await cafe((c) => c.save());
@@ -142,7 +153,7 @@ await cafe((c) => { c.tell('opening'); });
 await wait(200);
 await key('Enter');
 const es = await peek();
-check('the scenes speak the language of the page', es?.text === 'Treinta años detrás de esta barra. Y la vendo en una tarde.', es?.text);
+check('the scenes speak the language of the page', es?.text === 'Así que eres tú. Pasa, pasa. Cuidado con el polvo: hace tiempo que nadie barre.', es?.text);
 await key('Enter'); await key('Enter');
 await wait(200);
 await p.screenshot({ path: `${outDir}/spanish.jpg`, type: 'jpeg', quality: 88 });

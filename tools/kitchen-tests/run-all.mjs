@@ -51,7 +51,7 @@ const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'C:/Progra
 const timed = { espresso: 4, pourover: 5, frenchpress: 6, moka: 8, physics: 7 };
 const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, collisions: 342, colour: 7, fire: 16, ice: 15, walking: 38,
   cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 15, tower: 60, till: 15, upgrades: 15, extras: 21,
-  dialogue: 24, guests: 19, locals: 15, reputation: 12, sabotage: 20, 'tower-story': 27, world: 16 };
+  dialogue: 26, guests: 19, locals: 15, reputation: 12, sabotage: 20, 'tower-story': 27, world: 16 };
 const checks = new Set(['physics', ...Object.keys(untimed)]);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 
@@ -88,6 +88,20 @@ for (const [name, total] of chosen(timed)) report(name, total, await run(name));
 // The longest first, so the short ones fit around them.
 const LONGEST = ['breakage', 'walking', 'vessels', 'collisions', 'methods', 'pouring', 'fire', 'ice', 'colour', 'cafe-island', 'cafe-methods', 'cafe', 'free', 'languages', 'tower'];
 const queue = chosen(untimed).map(([name]) => name).sort((a, c) => LONGEST.indexOf(a) - LONGEST.indexOf(c)), results = {};
-await Promise.all([1, 2, 3, 4].map(async () => { while (queue.length) { const name = queue.shift(); results[name] = await run(name); } }));
+// Four kitchens at once and no more; these two open a pair of them each.
+const PAIRS = ['walking', 'fire'];
+let room = 4;
+await new Promise((done) => {
+  const fill = () => {
+    if (!queue.length && room === 4) { done(); return; }
+    for (let i = 0; i < queue.length;) {
+      const name = queue[i], needs = PAIRS.includes(name) ? 2 : 1;
+      if (needs > room) { i++; continue; }
+      queue.splice(i, 1); room -= needs;
+      run(name).then((r) => { results[name] = r; room += needs; fill(); });
+    }
+  };
+  fill();
+});
 for (const [name, total] of chosen(untimed)) report(name, total, results[name]);
 process.exit(failed ? 1 : 0);

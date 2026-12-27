@@ -2167,7 +2167,10 @@ export function initKitchen(root) {
   // A step that does itself, as soon as its turn comes and nothing else is going on.
   function autoStep() {
     const stage = recipe?.steps[step];
-    if (!stage?.auto || busy || holding || carrying || recipe.free || !running || lost()) return;
+    if (!stage?.auto || busy || recipe.free || !running || lost()) return;
+    // What the last step poured from goes back by itself; anything else the player has to put down.
+    if (carrying && holding === pourer && !tilting && tiltAmt < .02) { sendHome(); return; }
+    if (holding || carrying) return;
     if (stage.id !== 'work') { gather(() => ACTS[stage.id]?.()); return; }
     const { action } = stage;
     if (action === 'ColdWater' || action === 'CubedIce') { gather(() => { busy = true; cold.run(action, () => { busy = false; next(); }, recipe.water); }); return; }
