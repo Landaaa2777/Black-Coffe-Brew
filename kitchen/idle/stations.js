@@ -17,6 +17,8 @@ import { box, shade } from '../fx/wares.js';
 const DYNAMIC_LAYER = 1;      // render.js: the layer of what moves
 const MIN_CYCLE = 1.2;        // s: faster cycles are drawn at this pace, or they flicker
 const COFFEE = 0x2a1409;
+const PUFFS = 24;             // puffs of steam in the air at once, over all the stations
+const PUFF = { life: 1.7, rise: 0.16, from: 0.05, to: 0.15, opacity: 0.3 };   // s, m/s, m, m
 
 // The counter methods' stations: which nodes each copies, how far it is turned (it faces
 // the room from the shelf), how far from the wall it stands, and where its coffee collects:
@@ -216,6 +218,51 @@ export function createStations(k, M) {
     group.add(...copy(shelves));
   }
 
+  // Steam: a puff over a station each time its cup is full. Soft round sprites, shared.
+  const mist = document.createElement('canvas');
+  mist.width = mist.height = 64;
+  {
+    const c = mist.getContext('2d'), fade = c.createRadialGradient(32, 32, 2, 32, 32, 31);
+    fade.addColorStop(0, 'rgba(255,255,255,0.9)'); fade.addColorStop(0.45, 'rgba(255,255,255,0.35)'); fade.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = fade; c.fillRect(0, 0, 64, 64);
+  }
+  const mistMap = new THREE.CanvasTexture(mist);
+  const puffs = Array.from({ length: PUFFS }, () => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistMap, transparent: true, opacity: 0, depthWrite: false }));
+    sprite.layers.set(DYNAMIC_LAYER);
+    sprite.raycast = () => {};
+    sprite.visible = false;
+    group.add(sprite);
+    return { sprite, life: 0, drift: 0 };
+  });
+  let puffAt = 0, puffed = 0;
+  const steamFrom = new THREE.Vector3();
+  function puff(s) {
+    if (s.coffee) { s.coffee.getWorldPosition(steamFrom); steamFrom.y += s.coffee.userData.full; }
+    else { s.holder.getWorldPosition(steamFrom); steamFrom.y += 0.2; }
+    for (let n = 0; n < 2; n++) {
+      const p = puffs[puffAt++ % PUFFS];
+      p.life = PUFF.life * (1 - n * 0.25);
+      p.drift = (Math.random() - 0.5) * 0.04;
+      p.sprite.position.copy(steamFrom);
+      p.sprite.position.x += (Math.random() - 0.5) * 0.02;
+      p.sprite.visible = true;
+    }
+    puffed++;
+  }
+  function movePuffs(dt) {
+    for (const p of puffs) {
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      const age = 1 - Math.max(0, p.life) / PUFF.life;
+      p.sprite.position.y += PUFF.rise * dt;
+      p.sprite.position.x += p.drift * dt;
+      p.sprite.scale.setScalar(PUFF.from + (PUFF.to - PUFF.from) * age);
+      p.sprite.material.opacity = PUFF.opacity * Math.sin(Math.PI * Math.min(1, age * 1.05)) ** 0.7;
+      if (p.life <= 0) p.sprite.visible = false;
+    }
+  }
+
   return {
     // Copy a method's tools while they are clean and in their places (before any brew).
     prepare() {
@@ -234,14 +281,19 @@ export function createStations(k, M) {
         s.holder.visible = n > 0;
         if (!n) continue;
         s.label.write(n);
+        const before = s.t;
         s.t = (s.t + dt / Math.max(MIN_CYCLE, cycle)) % 1;
+        // Full at 0.85 of the cycle: that is when it steams.
+        if (before < 0.85 && s.t >= 0.85) puff(s);
         // Fills for most of the cycle, then is served: empty at the start of the next.
         if (s.coffee) {
           s.coffee.scale.y = s.coffee.userData.full * Math.max(0.02, Math.min(1, s.t / 0.85));
           s.coffee.userData.shape?.(s.coffee.scale.y);
         }
       }
+      movePuffs(dt);
     },
+    puffed: () => puffed,
     shown: () => [...made].filter(([, s]) => s.holder.visible).map(([id]) => id),
     meshes: () => { let n = 0; group.traverse((o) => { if (o.isMesh) n++; }); return n; },
   };

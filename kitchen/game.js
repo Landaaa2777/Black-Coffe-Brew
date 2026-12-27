@@ -18,6 +18,9 @@ import { createPhysics, propLabel } from './physics.js';
 import { createPouring } from './pouring.js';
 import { createCafe } from './idle/cafe.js';
 import { createStations } from './idle/stations.js';
+import { createTill } from './idle/till.js';
+import { createCustomers } from './idle/customers.js';
+import { createUpgrades } from './idle/upgrades.js';
 import { createQuality, CHOICES } from './quality.js';
 
 // Languages (i18n/i18n.js). Texts in this file stay in English and are translated when
@@ -293,6 +296,9 @@ export function initKitchen(root) {
   let pourer=null;              // the vessel picked up for a pouring step: it goes back by itself
   let aimedMesh=null;           // the mesh under the crosshair
   let stations=null;            // idle/stations.js: the café's stations, scenery on the counter and shelves
+  let customers=null;           // idle/customers.js: who waits for the orders, between the island and the door
+  let upgrades=null;            // idle/upgrades.js: the upgrades bought, in the kitchen
+  let till=null;                // idle/till.js: the cash register on the island; a click on it opens the shop
   const graphics = root.querySelector('[data-kitchen-graphics]');
   const quality = createQuality((tier) => { if (k) k.fx.quality = tier; });
   function labelGraphics() { graphics.textContent = t('Graphics: {choice}', { choice: t(quality.choice) }); }
@@ -497,10 +503,13 @@ export function initKitchen(root) {
     for(const s of lab.bodies())PARTS[s.name]={label:s.label,verb:'Pick up'};
     glassware=createGlassware(k,M);
     stations=createStations(k,M);stations.prepare();
+    till=createTill(k,REACH);till.label(t('Shop'));
     fire=k.fx.fire=createFire(k,{lab,M,sound,
       onLit:()=>flash(t('Fire! Use the extinguisher by the torch or pour water on burning wood and paper.'),4200)});
     extinguisher=k.fx.extinguisher=createSuppression(k,fire);
     buildColliders();
+    // After the colliders: nobody bumps into the customers or into what the upgrades add.
+    customers=createCustomers(k);upgrades=createUpgrades(k);
     placePlayer();
     await initPhysics();
     fire.prepare(phys);
@@ -777,6 +786,8 @@ export function initKitchen(root) {
     if (busy || !recipe || fire?.firing || extinguisher?.firing) return;
     sound.unlock();
     if (pouring.engaged && tilting) return;               // both hands on the pour
+    // The till, when nothing stands between it and the eye: the shop.
+    if (!carrying && !aimed() && till?.owns(aimedMesh) && cafe.shop()) return;
     const job = freeUse(aimed());
     if (job) { if (job.wait) flash(t(job.wait), 3600); else { if (carrying) letLoose(); job.run(); } return; }
     const gone = lost();
@@ -2032,6 +2043,16 @@ export function initKitchen(root) {
     next: (id) => nextOrder(id),
     lock: () => { if (running) lockPointer(); },
     click: () => sound.click(),
+    // An order paid: the till rings, and the better the brew the more coins jump from it.
+    paid: (coins, share) => { sound.till(); till?.pay(3 + Math.round(share * 9)); customers?.served(share); },
+    // The customer in front left without the order.
+    gone: () => customers?.served(0),
+    spent: () => sound.coin(),
+    // A rush hour starts, or an achievement is reached: the bell of the till.
+    rush: (on) => { if (on) sound.till(); },
+    feat: () => sound.till(),
+    // The phone of the bar: two short trills.
+    phone: () => sound.ring([0, 0.42].flatMap((at) => Array.from({ length: 6 }, (_, i) => [i % 2 ? 1720 : 1380, at + i * 0.05, 0.07])), 0.07),
   });
   function recipeFor(key) {
     if (key === 'free') return FREE;
@@ -2204,6 +2225,9 @@ export function initKitchen(root) {
     cold.update(dt);
     lab.update(dt);
     stations.update(dt, cafe.stations());
+    till?.update(dt);
+    customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail());
+    upgrades?.update(dt, cafe.tech(), cafe.open());
     glassware.update(dt,pouring.state().into,pouring.ml);
     extinguisher.update(dt);
     sound.extinguisher(extinguisher.firing, extinguisher.remaining, extinguisher.audio, k.camera);
@@ -2462,6 +2486,7 @@ export function initKitchen(root) {
   onLanguage(() => {
     labelGraphics(); labelPicker(); labelDial(); labelFull(); labelSound();
     cafe.relabel();
+    till?.label(t('Shop'));
     again.textContent = t(againText);
     setStatus(statusText);
     if (!k) return;
@@ -2512,7 +2537,7 @@ export function initKitchen(root) {
       solids: () => solids(), free: (x, z) => free(x, z),
       tilt: (on) => { tilting = on; },
       sway: (x, y) => { sway.vx += x; sway.vy += y; },
-      kitchen: () => k, fire: () => fire, stations: () => stations, quality: () => quality,
+      kitchen: () => k, fire: () => fire, stations: () => stations, till: () => till, customers: () => customers, upgrades: () => upgrades, atTill: () => { aimed(); return Boolean(till?.owns(aimedMesh)); }, quality: () => quality,
       hits() {
         ray.setFromCamera(centre, k.camera); ray.camera = k.camera;
         return ray.intersectObjects(k.scene.children, true).slice(0, 6).map((h) => {

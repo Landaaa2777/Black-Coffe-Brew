@@ -12,6 +12,8 @@
 // pays most per second and buy whatever pays itself back soonest: stations, people and
 // branches alike. They open a new café (prestige) when it would at least double their
 // stars, and buy the rival as soon as they can; its tower is taken as won at once.
+// They buy the coffee machine, its fittings and Beto's routes as soon as those cost a third
+// of the till. The sabotages are not played.
 import * as config from '../kitchen/idle/config.js';
 import * as E from '../kitchen/idle/economy.js';
 
@@ -127,6 +129,10 @@ function play(seconds) {
       if (s.coins < b.due) break;
       buy(b);
     }
+    // The machine of the bar, its fittings and Beto's routes: bought once they cost a third of the till.
+    if (E.machineOpen(s) && s.coins >= 3 * E.machineCost(s) && E.buyMachine(s)) note(`m${cafes}-${s.machine.model}`, `machine ${s.machine.model + 1}: ${config.MACHINES[s.machine.model].name} (reputation ${E.repLevel(s)}, café #${cafes})`);
+    if (E.fittingCost(s) !== null && s.coins >= 3 * E.fittingCost(s)) E.buyFitting(s);
+    if (E.logisticsCost(s, 'routes') !== null && s.coins >= 3 * E.logisticsCost(s, 'routes') && E.buyLogistics(s, 'routes')) note(`l${s.logistics.routes}`, `routes level ${s.logistics.routes} (reputation ${E.repLevel(s)})`);
     if (E.canTakeover(s)) {
       note('share', `half the market: the rival has ${Math.floor(E.rivalCafes(s))} cafés, its takeover costs ${E.format(E.takeoverPrice(s))}`);
       if (E.takeover(s)) {
@@ -155,7 +161,7 @@ for (let day = 1; day <= DAYS; day++) {
 console.log(`\n${SESSIONS} sessions × ${MINUTES} min a day, tip share ${QUALITY}\n`);
 console.log('played   calendar  event');
 for (const [w, a, text] of events) {
-  if (!LOG && !/^(unlock|──|half the market|first person|branch #1 )|Espresso station|rig Espresso/.test(text)) continue;
+  if (!LOG && !/^(unlock|──|half the market|first person|branch #1 |machine|routes)|Espresso station|rig Espresso/.test(text)) continue;
   console.log(`${clock(a).padStart(6)}   ${('d' + (1 + Math.floor(w / 86400)) + ' ' + clock(w % 86400)).padEnd(9)} ${text}`);
 }
 console.log('\n' + daily.join('\n'));

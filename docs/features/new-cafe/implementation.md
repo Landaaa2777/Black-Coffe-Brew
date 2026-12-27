@@ -15,8 +15,12 @@ Las reglas son funciones puras de `economy.js`. `cafe.js` cambia el estado por e
 - **Constantes:** `PRESTIGE.starScale`, `PRESTIGE.bonusPerStar`, `PRESTIGE.minStars`.
 - **Persistencia:** `stars` y `lifetime`, en el guardado versión 1.
 
+## Las cafeterías que siguen abiertas (2026-12-26)
+`state.locals` (`economy.js`): `newCafe` añade el local; `rent`, `localRent`, `people`, `sendLead`; `income` = `stationIncome` + `rent`. Tarjeta `chain` en `cafe.js`. Guardado versión 8. La torre lee `E.people`. Solo en desarrollo, `cafeDebug.newCafe()` y `sendLead(n)`.
+
 ## Diferencias con el diseño
 - La confirmación es la ventana del navegador, no una propia del juego.
 
 ## Historial
 - 2026-12-17: implementada (M3), sin commit todavía.
+- 2026-12-26: las cafeterías que siguen abiertas.

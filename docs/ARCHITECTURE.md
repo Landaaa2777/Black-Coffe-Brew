@@ -7,13 +7,20 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 ## Módulos
 | Archivo | Papel |
 |---|---|
-| `kitchen/idle/config.js` | Todos los números de la economía ([D-003](GDD.md#decisiones)) |
+| `kitchen/idle/config.js` | Todos los números de la economía ([D-003](GDD.md#decisiones)), y el árbol de mejoras (`TECH`) |
+| `kitchen/idle/story.js` | Los textos de la [historia](../historia.md), por empresa: noticias, entrada de la torre, notas de piso y final; y las escenas (`SCENES`): la apertura y las llamadas de Brandt; lo que se oye en la torre (`TOWER`): megafonía, voz grabada y Beto; y lo que Beto explica de cada sabotaje (`BETO_SAYS`). Lo leen `cafe.js` y `tower/game.js` |
 | `kitchen/idle/economy.js` | Las reglas como funciones puras sobre un objeto de estado: sin DOM, sin three.js, sin reloj |
-| `kitchen/idle/save.js` | El estado como texto JSON con versión; `encode`/`decode` puros, `store`/`restore` en `localStorage` |
+| `kitchen/idle/dialogue.js` | Las escenas en 2D sobre la cocina: retrato, nombre y una línea escrita letra a letra, con respuestas a elegir. `play(escena)` devuelve qué se respondió. La inicia `cafe.js` (`tell`) |
+| `kitchen/idle/portraits.js` | Los retratos de las escenas como SVG, con tres caras cada uno y lo que Brandt se pone para pasar por otro |
+| `kitchen/idle/save.js` | El estado como texto JSON con versión; `encode`/`decode` puros, `store`/`restore` en `localStorage`, `exportText`/`importText` para llevarlo como texto |
 | `kitchen/idle/cafe.js` | La pantalla (caja, riel, tienda), el reloj de las estaciones y el enlace con la cocina |
-| `kitchen/idle/stations.js` | Las estaciones en 3D: copias de las herramientas en la encimera y en las repisas, solo decorado |
-| `kitchen/game.js` | La cocina; llama a `cafe.begin`, `cafe.mistake`, `cafe.served`, `cafe.next`, `cafe.hasRig`, `cafe.stations` |
-| `tower.html`, `tower/game.js` | La torre: una página y una escena propias; comparte con la cocina solo el guardado y `economy.js` |
+| `kitchen/idle/stations.js` | Las estaciones en 3D: copias de las herramientas en la encimera y en las repisas, y su vapor; solo decorado |
+| `kitchen/idle/till.js` | La caja registradora de la isla: abre la tienda con un clic; su cajón y sus monedas al cobrar. Modelo: `models/src/till.sculta` → `models/till.glb` |
+| `kitchen/fx/look.js` | La imagen de la cocina (`KitchenLookPass`) y su lente sola (`LensPass`), que usa la torre |
+| `kitchen/game.js` | La cocina; llama a `cafe.begin`, `cafe.mistake`, `cafe.served`, `cafe.next`, `cafe.hasRig`, `cafe.stations`, `cafe.shop`; recibe `paid` y `spent` para la caja y el sonido |
+| `kitchen/idle/customers.js` | Los clientes en cola junto a la puerta: imagen de la espera del pedido en mano. Modelo: `models/src/customer.sculta` → `models/customer.glb` |
+| `kitchen/idle/upgrades.js` | Las mejoras compradas, a la vista en la cocina. Modelo: `models/src/upgrades.sculta` → `models/upgrades.glb`, un nodo por mejora |
+| `tower.html`, `tower/game.js` | La torre: una página y una escena propias; comparte con la cocina el guardado, `economy.js`, los textos de `story.js` y los retratos de `portraits.js` |
 | `tower/config.js` | Los números de la pelea de la torre |
 | `tower/sound.js` | El sonido de la torre, sintetizado con Web Audio |
 | `models/src/tower/*.sculta` → `models/tower/*.glb` | Los modelos de la torre, generados con sculta-3d |
@@ -24,18 +31,28 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `tools/kitchen-tests/cafe.mjs` | Prueba del ciclo en Chrome sin ventana (servidor en el puerto 5180) |
 | `tools/kitchen-tests/cafe-methods.mjs` | Lo mismo para los cuatro métodos, las estaciones en 3D y el tiempo fuera |
 | `tools/kitchen-tests/cafe-island.mjs` | Los 11 métodos de la isla con máquina pro, las repisas y la nueva cafetería |
+| `tools/kitchen-tests/till.mjs` | La caja, los números junto a las monedas, el vapor y el guardado como texto |
+| `tools/kitchen-tests/upgrades.mjs` | El árbol de mejoras en la tienda |
+| `tools/kitchen-tests/extras.mjs` | Clientes, especial del día, hora punta, logros, mejoras a la vista y la siguiente empresa |
 | `tools/kitchen-tests/tower.mjs` | Personal, sucursal y compra del rival en la tienda; la torre hasta el director general |
+| `tools/kitchen-tests/guests.mjs` | Clientes más difíciles: cola, condiciones, crítico, infiltrado, paciencia |
+| `tools/kitchen-tests/locals.mjs` | Las cafeterías que siguen abiertas: renta, tarjeta, encargada, su sabotaje, guardado |
+| `tools/kitchen-tests/reputation.mjs` | Reputación y cafeteras sobre la cocina: nivel, tarjeta, compras, guardado |
+| `tools/kitchen-tests/sabotage.mjs` | Sabotajes y logística sobre la cocina: tarjeta, aviso, escena de Beto, respuestas con K, guardado |
+| `tools/kitchen-tests/tower-story.mjs` | La historia en la torre: robots apagados, megafonía, gerente general, emboscada del piso 8 y Beto |
 | `tools/i18n-tests.mjs` | Comprueba en Node que no falte ni sobre ninguna traducción y que conserven los números |
 | `tools/kitchen-tests/languages.mjs` | El cambio de idioma en Chrome: web, selector, 15 recetas y tienda, y que nada se desborde |
 
 ## Estado
-`{ coins, earned, lifetime, stars, staff, branches, rival: { age, paid, floor, bought }, methods: [{ unlocked, rig, n }] }`, un elemento de `methods` por método, en el orden de `METHOD_ORDER`. Solo `economy.js` lo modifica.
+`{ coins, earned, lifetime, stars, staff, branches, tech: [id], served, feats: [id], daily: { day, streak }, rival: { age, paid, floor, bought, level, perks: [id] }, methods: [{ unlocked, rig, n }] }`, un elemento de `methods` por método, en el orden de `METHOD_ORDER`. Solo `economy.js` lo modifica.
 
 ## Guardado
-- Clave de `localStorage`: `black-coffee-brew.cafe`. Versión actual: `SAVE_VERSION = 2` (la 1 no tenía personal, sucursales ni rival; `MIGRATIONS[1]` los añade en cero).
+- Clave de `localStorage`: `black-coffee-brew.cafe`. Versión actual: `SAVE_VERSION = 8` (la 7 no tenía los locales dejados: `MIGRATIONS[7]` los deja vacíos; la 6 no tenía reputación ni cafetera; `MIGRATIONS[6]` da la reputación de los pedidos y pisos ya hechos. la 4 no tenía escenas; `MIGRATIONS[4]` las añade. La 5 no tenía logística ni pruebas; `MIGRATIONS[5]` las añade en cero. Antes: la 1 no tenía personal, sucursales ni rival; `MIGRATIONS[1]` los añade en cero. La 2 no tenía mejoras; `MIGRATIONS[2]` añade el árbol vacío. La 3 no tenía pedidos servidos, logros, especial del día ni empresas sucesivas; `MIGRATIONS[3]` los añade en cero).
 - Formato: `{ v, savedAt, coins, earned, lifetime, stars, staff, branches, rival, methods: { <id>: { unlocked, rig, n } } }`. Los métodos van por id, no por posición, para que cambiar el orden no rompa partidas.
 - Se guarda cada 10 s, al ocultar la pestaña, al salir y tras cada compra o pedido servido. La torre guarda al despejar cada piso y al ocultar la pestaña, y antes paga el tiempo pasado como tiempo fuera.
 - Al cargar, cada número se comprueba (NaN o negativo → 0) y no se aceptan estados imposibles (método desbloqueado tras uno bloqueado, estaciones sin máquina pro, pisos de la torre sin la compra pagada).
+- Como texto: `exportText` da `BCB1.` + el guardado en base64, en una línea; `importText` lo lee (también el JSON tal cual) y devuelve `null` si no es un guardado. En la tienda: «Exportar o importar». Al cargar uno se paga el tiempo pasado desde que se escribió, como en cualquier vuelta.
+- Versión 5: `scenes`, las escenas ya vistas con lo que se respondió (`{ opening: 0, 'call:0': 1 }`): 0 sin respuesta, 1 o más la respuesta elegida, −1 una llamada que nadie contestó. Un guardado anterior que ya ganó algo da la apertura por vista.
 - Cambiar el formato: subir `SAVE_VERSION` y añadir `MIGRATIONS[versión anterior]`. Nunca borrar una migración.
 
 ## Reloj
@@ -52,4 +69,6 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 - Al cambiar o añadir un texto, ejecutar `node tools/i18n-tests.mjs`.
 
 ## Depuración
-Solo en desarrollo (Vite): `document.querySelector('[data-kitchen]').cafeDebug` (`state()`, `give(monedas)`, `edit(fn)`, `buy(tipo, id)`, `rate()`, `save()`, `erase()`). En la torre: `document.querySelector('[data-tower]').towerDebug`, y `tower.html?floor=7` para abrir un piso sin guardar.
+Solo en desarrollo (Vite): `document.querySelector('[data-kitchen]').cafeDebug` (`state()`, `give(monedas)`, `edit(fn)`, `buy(tipo, id)`, `rate()`, `save()`, `erase()`, `tell('opening' o número de llamada)`, `talk.peek()`). En la torre: `document.querySelector('[data-tower]').towerDebug`, y `tower.html?floor=7` para abrir un piso sin guardar.
+
+Las pruebas de navegador apagan las escenas (`keep-mouse.mjs` pone `black-coffee-brew.scenes = off` en `localStorage`) para que ninguna empiece sola; `tools/kitchen-tests/dialogue.mjs` las enciende y las recorre (24 comprobaciones).

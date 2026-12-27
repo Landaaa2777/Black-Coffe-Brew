@@ -1,0 +1,13 @@
+# Clientes más difíciles: pruebas
+
+**Actualizado:** 2026-12-26 · [Diseño](design.md) · [Implementación](implementation.md)
+
+## Criterios de aceptación
+- [x] La cola crece con la reputación; la paciencia y su mínimo; lo que cambia cada condición; una condición como mucho. (`tools/idle-tests.mjs`)
+- [x] El crítico: mucha reputación con la taza perfecta, ninguna con menos. (`tools/idle-tests.mjs`)
+- [x] El infiltrado: sus señales no mienten en 300 sorteos; echarlo, servirlo, echar a una persona sin bajar de nivel. (`tools/idle-tests.mjs`)
+- [x] En la cocina: la escena de Beto, tres a cinco tickets, condición y crítico en el ticket, V y N, el infiltrado servido, el cliente que se va y el pedido siguiente. (`tools/kitchen-tests/guests.mjs`, 19 comprobaciones, Chrome sin ventana)
+- [ ] La dificultad sube sin agobiar. *(no probado: hace falta una persona jugando)*
+
+## Historial
+- 2026-12-26: criterios escritos y ejecutados con Chrome sin tarjeta gráfica.

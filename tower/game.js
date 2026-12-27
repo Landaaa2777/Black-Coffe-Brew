@@ -1,8 +1,11 @@
 /* ==========================================================================
    BLACK COFFEE BREW · THE TOWER
    The fight for the rival company: ten office floors in first person, the
-   corporates of each one, and the CEO at the top. The player throws mugs of
-   coffee and sprays it from the tank on their back.
+   robots that took the place of the people on each one, and the CEO at the
+   top. The player throws mugs of coffee and sprays it from the tank on their
+   back. The robots wait switched off and wake as the player comes in; on floor
+   5 a human, the general manager, drives them with a remote; on floor 8 Beto
+   comes up in the goods lift and goes on with the player (historia.md).
 
    The café state is the same save as the kitchen's (kitchen/idle/save.js):
    the tower opens once the takeover is paid, each floor cleared is saved, and
@@ -11,39 +14,31 @@
    models/src/tower/. Design: docs/features/tower/.
 
    It is drawn the way the kitchen is (kitchen/render.js): AgX tone mapping, soft
-   shadows, ambient occlusion (GTAO) and multisampling. The floors are dark: half
-   the ceiling is dead, the rest flickers, and the player carries a lamp.
+   shadows, ambient occlusion (GTAO), multisampling and the kitchen's lens
+   (kitchen/fx/look.js › LensPass). The surfaces have relief (relief), and the light
+   the lamps of each floor send back off the carpet is worked out when the floor is
+   laid (bake). The floors get darker on the way up: more of the ceiling is dead,
+   the rest flickers, and the player carries a lamp.
    ========================================================================== */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { LensPass } from '../kitchen/fx/look.js';
 import { RIVAL } from '../kitchen/idle/config.js';
 import * as E from '../kitchen/idle/economy.js';
 import { restore, store, secondsAway } from '../kitchen/idle/save.js';
-import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD } from './config.js';
+import { tale, TOWER } from '../kitchen/idle/story.js';
+import { portrait, NAMES } from '../kitchen/idle/portraits.js';
+import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD, PUDDLE, MANAGER, WAKE, AMBUSH, BETO, SAY, RANK, CREW, PERK, PERKS } from './config.js';
 import { createSound } from './sound.js';
 
 const { t } = window.I18N;    // languages (i18n/i18n.js)
-const RIVAL_NAME = 'MegaBrew Corp.';
 const DEV = Boolean(import.meta.env?.DEV);
-
-// What the player finds on each floor: the story, one line at a time.
-const MEMOS = [
-  'Floor 1, reception. A memo on the desk: visitors who ask about the additive are to be shown out.',
-  'Floor 2, sales. The targets on the wall: sell more cups, whatever is in them.',
-  'Floor 3, marketing. A slogan in review: it only tastes like more.',
-  'Floor 4, accounts. The bribes are booked as tasting events.',
-  'Floor 5, legal. A folder of complaints from sick customers, every one settled in silence.',
-  'Floor 6, purchasing. The beans are the cheapest on the market; the additive hides it.',
-  'Floor 7, the lab. The report is clear: the additive causes cancer. It is stamped: do not share.',
-  'Floor 8, compliance. The inspectors were paid. The receipts are still here.',
-  'Floor 9, the board. They all signed: keep selling.',
-  'Floor 10, the CEO. He has not slept in years, and he has had far too much coffee.',
-];
 
 const root = document.querySelector('[data-tower]');
 const $ = (name) => root.querySelector(`[data-tower-${name}]`);
@@ -57,6 +52,7 @@ const mix = ([a, b], k) => a + (b - a) * k;
 const sound = createSound();
 const HW = ROOM.w / 2, HD = ROOM.d / 2;
 const COFFEE = new THREE.Color(0x2e1a0c), TOXIC = new THREE.Color(0x58c81a);
+const PALE = new THREE.Color(0xcfe6ff), ALERT = new THREE.Color(0xff2010), SPARK = new THREE.Color(0xfff2a0);
 
 /* ---- The save -------------------------------------------------------------- */
 const saved = restore();
@@ -68,7 +64,33 @@ if (practice) {
   state = E.newState();
   state.rival.paid = true;
   state.rival.floor = clamp(Math.floor(Number(params.get('floor')) || 1), 1, RIVAL.floors) - 1;
+  state.rival.level = Math.max(0, Math.floor(Number(params.get('level')) || 0));   // ?level=2: the third company's tower
 }
+// How much harder this tower is: the companies bought before it (config.js › RANK).
+const rank = Math.min(RANK.max, state.rival.level);
+const tough = 1 + RANK.hp * rank, harsh = 1 + RANK.damage * rank;
+// What this company did, and what the player finds of it on each floor (story.js).
+const story = tale(state.rival.level);
+// What Hugo Brandt wears in this company to pass for somebody else (portraits.js).
+const guise = [null, 'moustache', 'hat', null][state.rival.level % 4];
+// What the player fights with: the plain numbers, what the café brings (people and
+// branches) and what was picked between the floors of this tower.
+const gear = { hp: 0, tank: 0, cup: 1, jet: 1, quick: 1, heal: 0, boots: 1 };
+function equip() {
+  Object.assign(gear, {
+    hp: PLAYER.hp + Math.min(CREW.hpMax, E.people(state) * CREW.hpPerPerson),
+    tank: JET.tank + Math.min(CREW.tankMax, state.branches * CREW.tankPerBranch),
+    cup: 1, jet: 1, quick: 1, heal: PICKUP.heal, boots: 1,
+  });
+  for (const id of state.rival.perks) {
+    const d = PERKS.find((x) => x.id === id);
+    if (!d) continue;
+    gear.hp += d.hp ?? 0; gear.tank += d.tank ?? 0; gear.heal += d.heal ?? 0;
+    gear.cup += d.cup ?? 0; gear.jet += d.jet ?? 0;
+    gear.quick *= d.quick ?? 1; gear.boots *= d.boots ?? 1;
+  }
+}
+equip();
 // The stations keep brewing while the player is in the tower, at the pace of time away.
 let paidUntil = saved?.savedAt || Date.now();
 function keep() {
@@ -79,7 +101,9 @@ function keep() {
 }
 
 /* ---- Renderer, the street outside and the office ---------------------------- */
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+// No antialias on the canvas: only one flat triangle is ever drawn to it. The scene is
+// smoothed where it is drawn, in the composer's multisampled target.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = MOOD.exposure;
@@ -113,9 +137,11 @@ office.add(hemi);
 
 // The picture goes through the same passes as the kitchen's: the scene into a
 // multisampled half-float target, ambient occlusion over it, then tone mapping.
-// What a machine cannot afford is taken away one step at a time (quality.tier):
-// 0 everything · 1 no occlusion · 2 no shadows either, fewer pixels · 3 no multisampling.
-const QUALITY_KEY = 'black-coffee-brew.tower-quality';
+// What a machine cannot afford is taken away one step at a time (quality.tier). Pixels go
+// first, as in the kitchen: a softer picture keeps its light, and a sharp one without
+// shadows does not. [share of the pixels along each side, occlusion, shadows, multisampling and lens]
+const TIERS = [[1, true, true, true], [0.8, true, true, true], [0.65, true, true, true], [0.65, false, true, true], [0.65, false, false, true], [0.5, false, false, false]];
+const QUALITY_KEY = 'black-coffee-brew.tower-quality-2';      // -2: the steps changed, what was stored before means something else
 const quality = { tier: 0, ratio: MOOD.pixelRatio, ao: true, shadows: true, frames: 0, spent: 0 };
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
 composer.renderTarget1.samples = 0;       // the scene is always drawn into the other one (see draw)
@@ -125,20 +151,25 @@ aoPass.blendIntensity = 0.83;
 aoPass.updateGtaoMaterial({ radius: 0.4, distanceExponent: 1.65, thickness: 0.6, scale: 1.3, samples: 8, screenSpaceRadius: false });
 aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 3, radiusExponent: 1, rings: 2, samples: 8 });
 composer.addPass(scenePass);
+const lensPass = new LensPass(MOOD.shadows);
 composer.addPass(aoPass);
-composer.addPass(new OutputPass());
+composer.addPass(lensPass);
+// The lens writes to the screen by itself; without it (tier 3) this pass does.
+const outputPass = new OutputPass();
+outputPass.enabled = false;
+composer.addPass(outputPass);
 function draw(scene) {
   scenePass.scene = scene;
   aoPass.scene = scene;
   aoPass.enabled = quality.ao && scene === office;      // the street is too big for it
-  // With the occlusion off the two targets would trade places every frame.
+  // The lens trades the two targets; they are put back for every frame.
   composer.writeBuffer = composer.renderTarget1;
   composer.readBuffer = composer.renderTarget2;
   composer.render();
 }
 function resize() {
   const w = root.clientWidth || 1, h = root.clientHeight || 1;
-  const ratio = Math.min(window.devicePixelRatio || 1, quality.ratio);
+  const ratio = Math.min(window.devicePixelRatio || 1, quality.ratio) * (quality.share ?? 1);
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
   composer.setPixelRatio(ratio);
@@ -150,13 +181,17 @@ function resize() {
 window.addEventListener('resize', resize);
 
 function setTier(tier) {
-  quality.tier = clamp(Math.floor(Number(tier)) || 0, 0, 3);
-  quality.ao = quality.tier < 1;
-  quality.shadows = quality.tier < 2;
-  quality.ratio = quality.tier < 2 ? MOOD.pixelRatio : 1;
+  quality.tier = clamp(Math.floor(Number(tier)) || 0, 0, TIERS.length - 1);
+  const [share, ao, shadows, fine] = TIERS[quality.tier];
+  quality.ao = ao;
+  quality.shadows = shadows;
+  quality.ratio = MOOD.pixelRatio;
+  quality.share = share;
   renderer.shadowMap.enabled = quality.shadows;
   for (const r of rows) r.light.castShadow = quality.shadows;
-  const samples = quality.tier < 3 ? 4 : 0;
+  lensPass.enabled = fine;
+  outputPass.enabled = !lensPass.enabled;
+  const samples = fine ? 4 : 0;
   if (composer.renderTarget2.samples !== samples) { composer.renderTarget2.samples = samples; composer.renderTarget2.dispose(); }
   resize();
 }
@@ -171,7 +206,7 @@ function measure(seconds) {
   if (slow) degrade();
 }
 function degrade() {
-  if (quality.tier >= 3) return;
+  if (quality.tier >= TIERS.length - 1) return;
   setTier(quality.tier + 1);
   try { localStorage.setItem(QUALITY_KEY, String(quality.tier)); } catch { /* private mode: it is measured again next time */ }
 }
@@ -200,8 +235,15 @@ const carpetTex = paint(256, 256, (g, w, h, rand) => {
 }, ROOM.w, ROOM.d);
 const wallPaint = (g, w, h, rand) => {
   g.fillStyle = '#a39c90'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#6a635a'; g.fillRect(0, h * 0.68, w, h * 0.32);          // the lower panelling
-  g.fillStyle = '#3d3832'; g.fillRect(0, h * 0.67, w, 6); g.fillRect(0, h - 14, w, 14);
+  g.fillStyle = '#6b4a30'; g.fillRect(0, h * 0.68, w, h * 0.32);          // the lower panelling, in wood
+  for (let k = 0; k < 70; k++) {
+    g.strokeStyle = `rgba(${rand() < 0.5 ? '38,22,10' : '150,105,62'},${0.12 + rand() * 0.2})`; g.lineWidth = 0.6 + rand() * 1.4;
+    const x = rand() * w, lean = (rand() - 0.5) * 6;
+    g.beginPath(); g.moveTo(x, h * 0.68); g.bezierCurveTo(x + lean, h * 0.78, x - lean, h * 0.9, x + lean * 0.5, h); g.stroke();
+  }
+  g.fillStyle = '#3a2616'; g.fillRect(0, h * 0.67, w, 6); g.fillRect(0, h - 14, w, 14);
+  g.fillStyle = 'rgba(25,14,6,0.6)';
+  for (const x of [w / 4, w * 3 / 4]) g.fillRect(x, h * 0.68 + 6, 2, h);
   g.fillStyle = 'rgba(0,0,0,0.25)';
   for (const x of [0, w / 2]) g.fillRect(x, 0, 3, h);
   for (let k = 0; k < 16; k++) {                                           // what ran down from the ceiling
@@ -244,10 +286,68 @@ const cityTex = paint(512, 256, (g, w, h, rand) => {
   for (let k = 0; k < 260; k++) { const x = rand() * w, y = rand() * h, l = 8 + rand() * 26; g.beginPath(); g.moveTo(x, y); g.lineTo(x - l * 0.18, y + l); g.stroke(); }
 });
 
-const carpet = new THREE.MeshStandardMaterial({ map: carpetTex, roughness: 0.95 });
-const wallLong = new THREE.MeshStandardMaterial({ map: paint(512, 512, wallPaint, ROOM.d / 3, 1), roughness: 0.85 });
-const wallShort = new THREE.MeshStandardMaterial({ map: paint(512, 512, wallPaint, ROOM.w / 3, 1), roughness: 0.85 });
-const ceilingMat = new THREE.MeshStandardMaterial({ map: ceilingTex, roughness: 0.95 });
+
+// Relief: a height field painted on a canvas (white is high) becomes a normal map, and,
+// with `rough` ([where it is low, where it is high]), a roughness map as well.
+function relief(w, h, fn, rx = 1, ry = 1, depth = 2, rough = null) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  fn(g, w, h, seeded(w * 17 + h * 5 + 3));
+  const src = g.getImageData(0, 0, w, h).data;
+  const at = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+  const texture = (data, colorSpace) => {
+    const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+    tex.colorSpace = colorSpace;
+    tex.flipY = true;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(rx, ry);
+    tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    return tex;
+  };
+  const normals = new Uint8Array(w * h * 4), roughness = rough && new Uint8Array(w * h * 4);
+  const k = depth * MOOD.relief;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+    const dx = (at(x + 1, y) - at(x - 1, y)) * k, dy = (at(x, y + 1) - at(x, y - 1)) * k;
+    const l = 1 / Math.hypot(dx, dy, 1);
+    normals[i] = (-dx * l * 0.5 + 0.5) * 255; normals[i + 1] = (dy * l * 0.5 + 0.5) * 255; normals[i + 2] = (l * 0.5 + 0.5) * 255; normals[i + 3] = 255;
+    if (roughness) { roughness[i + 1] = (rough[0] + (rough[1] - rough[0]) * at(x, y)) * 255; roughness[i + 3] = 255; }
+  }
+  return { normalMap: texture(normals, THREE.NoColorSpace), ...(roughness ? { roughnessMap: texture(roughness, THREE.NoColorSpace), roughness: 1 } : {}) };
+}
+const grey = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
+// The pile of the carpet, and the seam around each tile.
+const carpetRelief = relief(256, 256, (g, w, h, rand) => {
+  g.fillStyle = grey(140); g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 16000; k++) { g.fillStyle = grey(60 + Math.floor(rand() * 190), 0.6); g.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1 + rand() * 2); }
+  g.strokeStyle = grey(10); g.lineWidth = 5; g.strokeRect(0, 0, w, h);
+}, ROOM.w, ROOM.d, 1.6, [0.98, 0.8]);
+// The grain of the paint, the panelling standing proud of it, its joints and the skirting.
+const wallHeight = (g, w, h, rand) => {
+  g.fillStyle = grey(120); g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 26000; k++) { g.fillStyle = grey(90 + Math.floor(rand() * 60), 0.5); g.fillRect(rand() * w, rand() * h, 1.5, 1.5); }
+  g.fillStyle = grey(190, 0.9); g.fillRect(0, h * 0.68, w, h * 0.32);
+  g.fillStyle = grey(235); g.fillRect(0, h * 0.67, w, 6); g.fillRect(0, h - 14, w, 14);
+  g.fillStyle = grey(40);
+  for (const x of [0, w / 2]) g.fillRect(x, 0, 3, h);
+  for (const x of [w / 4, w * 3 / 4]) g.fillRect(x, h * 0.68 + 6, 2, h);
+};
+// The pits of the acoustic tiles, and the rails they hang from.
+const ceilingRelief = relief(1024, 1024, (g, w, h, rand) => {
+  g.fillStyle = grey(150); g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 42000; k++) { g.fillStyle = grey(30, 0.7); g.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1 + rand() * 2); }
+  g.strokeStyle = grey(250); g.lineWidth = 7;
+  for (let k = 0; k < 8; k++) for (let j = 0; j < 8; j++) g.strokeRect(k * w / 8, j * h / 8, w / 8, h / 8);
+}, ROOM.w / 4.8, ROOM.d / 4.8, 2.2);
+
+const carpet = new THREE.MeshStandardMaterial({ map: carpetTex, ...carpetRelief });
+const wallMat = (across) => new THREE.MeshStandardMaterial({ map: paint(512, 512, wallPaint, across / 3, 1), roughness: 0.85, ...relief(512, 512, wallHeight, across / 3, 1, 2.4) });
+// One material for each wall: each has its own share of the light of the floor (bake).
+const walls = { north: wallMat(ROOM.w), south: wallMat(ROOM.w), west: wallMat(ROOM.d), east: wallMat(ROOM.d) };
+const ceilingMat = new THREE.MeshStandardMaterial({ map: ceilingTex, roughness: 0.95, ...ceilingRelief });
 // Everything solid throws a shadow and takes one, as the kitchen's things do.
 const shade = (o) => { o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
 const box = (w, h, d, mat, x, y, z, parent = office) => {
@@ -259,10 +359,10 @@ const box = (w, h, d, mat, x, y, z, parent = office) => {
 };
 box(ROOM.w, 0.2, ROOM.d, carpet, 0, -0.1, 0);
 box(ROOM.w, 0.2, ROOM.d, ceilingMat, 0, ROOM.h + 0.1, 0);
-box(ROOM.w, ROOM.h, 0.2, wallShort, 0, ROOM.h / 2, -HD - 0.1);
-box(ROOM.w, ROOM.h, 0.2, wallShort, 0, ROOM.h / 2, HD + 0.1);
-box(0.2, ROOM.h, ROOM.d, wallLong, -HW - 0.1, ROOM.h / 2, 0);
-box(0.2, ROOM.h, ROOM.d, wallLong, HW + 0.1, ROOM.h / 2, 0);
+box(ROOM.w, ROOM.h, 0.2, walls.north, 0, ROOM.h / 2, -HD - 0.1);
+box(ROOM.w, ROOM.h, 0.2, walls.south, 0, ROOM.h / 2, HD + 0.1);
+box(0.2, ROOM.h, ROOM.d, walls.west, -HW - 0.1, ROOM.h / 2, 0);
+box(0.2, ROOM.h, ROOM.d, walls.east, HW + 0.1, ROOM.h / 2, 0);
 // Windows on both sides (the city at night, in the rain) and the light panels of the
 // ceiling: a row of three every five metres, and one lamp for each row.
 const windowMat = new THREE.MeshBasicMaterial({ map: cityTex });
@@ -279,6 +379,7 @@ for (let z = -HD + 3; z < HD; z += 5) {
   light.position.set(0, ROOM.h - 0.06, z);
   light.target.position.set(0, 0, z);
   light.castShadow = true;
+  light.shadow.autoUpdate = false;        // drawn when asked: see frame › shadows
   light.shadow.mapSize.set(512, 512);
   light.shadow.camera.near = 0.3; light.shadow.camera.far = 5;
   light.shadow.bias = -0.002; light.shadow.normalBias = 0.03;
@@ -316,7 +417,7 @@ const posterTex = paint(256, 384, (g, w, h, rand) => {
   g.lineWidth = 12; g.strokeStyle = '#e3b765'; g.beginPath(); g.arc(178, 196, 26, -1.2, 1.2); g.stroke();
   g.fillStyle = '#58c81a'; g.fillRect(92, 158, 72, 14);                    // and what is in it
   g.fillStyle = '#e3b765'; g.font = '900 44px Georgia, serif'; g.textAlign = 'center';
-  g.fillText(RIVAL_NAME.split(' ')[0], w / 2, 96);
+  g.fillText(E.rivalName(state).split(' ')[0], w / 2, 96);
   for (let k = 0; k < 7; k++) {
     const x = rand() * w, len = 80 + rand() * 260;
     const drip = g.createLinearGradient(0, 0, 0, len);
@@ -367,7 +468,7 @@ function dress(n, mood, rand) {
   storm.flash = 0;
   storm.panel = top ? PANEL_RED : PANEL_ON;
   carpet.color.setHex(0x59636f).lerp(new THREE.Color(0x4a1512), mood);
-  for (const m of [wallLong, wallShort]) m.color.setHex(0xffffff).lerp(new THREE.Color(top ? 0x8a5a55 : 0x7d8a78), mood);
+  for (const m of Object.values(walls)) m.color.setHex(0xffffff).lerp(new THREE.Color(top ? 0x8a5a55 : 0x7d8a78), mood);
   // The CEO keeps his lights on, and red. Below him the ceiling dies floor by floor.
   const lampColor = top ? new THREE.Color(0xff6a48) : new THREE.Color(0xfff0d8).lerp(new THREE.Color(0xc9e6b4), mood);
   rows.forEach((r, k) => {
@@ -380,6 +481,9 @@ function dress(n, mood, rand) {
     if (!lit && k === 0) { r.panels[1].lit = true; lit = 1; x = 0; }
     r.flickers = lit > 0 && rand() < (top ? 0.4 : mix(MOOD.flicker, mood));
     r.power = MOOD.lamp * lit * (top ? 0.7 : 1);
+    // A dead row costs nothing: its lamp is not there for the shaders, and it casts no shadow.
+    r.light.visible = r.power > 0;
+    r.light.shadow.needsUpdate = true;
     r.light.color.copy(lampColor);
     r.light.visible = lit > 0;
     if (lit) { r.light.position.x = x / lit; r.light.target.position.x = x / lit; }
@@ -398,8 +502,67 @@ function dress(n, mood, rand) {
       }
     }
   });
+  bake(lampColor);
+}
+// The light of a floor that has no lamp of its own: what the pools under the lit rows
+// send back up to the ceiling and the walls, what the ceiling sends down again, the
+// night through the windows, and the dark of the corners. It is worked out once for
+// each floor, one small map for each surface, for the room as it stands empty; a row
+// that flickers counts for half.
+const BAKE = 0.25;        // m for each texel
+function bakeMap(across, up) {
+  const w = Math.ceil(across / BAKE), h = Math.ceil(up / BAKE);
+  const tex = new THREE.DataTexture(new Uint16Array(w * h * 4), w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  tex.colorSpace = THREE.LinearSRGBColorSpace;
+  return tex;
+}
+// For each surface: its map, the place of (u, v) in the room, and the way it faces.
+const baked = [
+  { mat: carpet, tex: bakeMap(ROOM.w, ROOM.d), at: (u, v) => [(u - 0.5) * ROOM.w, 0, (0.5 - v) * ROOM.d], n: [0, 1, 0] },
+  { mat: ceilingMat, tex: bakeMap(ROOM.w, ROOM.d), at: (u, v) => [(u - 0.5) * ROOM.w, ROOM.h, (v - 0.5) * ROOM.d], n: [0, -1, 0] },
+  { mat: walls.north, tex: bakeMap(ROOM.w, ROOM.h), at: (u, v) => [(u - 0.5) * ROOM.w, v * ROOM.h, -HD], n: [0, 0, 1] },
+  { mat: walls.south, tex: bakeMap(ROOM.w, ROOM.h), at: (u, v) => [(0.5 - u) * ROOM.w, v * ROOM.h, HD], n: [0, 0, -1] },
+  { mat: walls.west, tex: bakeMap(ROOM.d, ROOM.h), at: (u, v) => [-HW, v * ROOM.h, (0.5 - u) * ROOM.d], n: [1, 0, 0] },
+  { mat: walls.east, tex: bakeMap(ROOM.d, ROOM.h), at: (u, v) => [HW, v * ROOM.h, (u - 0.5) * ROOM.d], n: [-1, 0, 0] },
+];
+for (const b of baked) { b.mat.lightMap = b.tex; b.mat.lightMapIntensity = 1; }
+const NIGHT = [0.32, 0.42, 0.75];
+function bake(lampColor) {
+  // Each lit row is a pool on the carpet under it, and a paler one on the ceiling over it.
+  const pools = rows.filter((r) => r.power > 0).map((r) => ({ x: r.light.position.x, z: r.light.position.z, power: r.power * (r.flickers ? 0.5 : 1) * MOOD.bounce / MOOD.lamp }));
+  const windows = rows.flatMap((r) => [-1, 1].map((side) => ({ x: side * HW, z: r.light.position.z })));
+  const toHalf = THREE.DataUtils.toHalfFloat;
+  for (const { tex, at, n } of baked) {
+    const { width: w, height: h, data } = tex.image;
+    for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i += 4) {
+      const [x, y, z] = at((k + 0.5) / w, (j + 0.5) / h);
+      let lamp = 0, night = 0;
+      for (const p of pools) {
+        // From the carpet upwards; and, for the carpet itself, from the ceiling back down.
+        const sy = n[1] > 0 ? ROOM.h : 0, up = n[1] > 0 ? -1 : 1;
+        const dx = x - p.x, dy = y - sy, dz = z - p.z, d2 = dx * dx + dy * dy + dz * dz + 1.5, d = Math.sqrt(d2);
+        const leaves = Math.max(0, dy * up) / d, lands = Math.max(0, -(dx * n[0] + dy * n[1] + dz * n[2])) / d;
+        lamp += p.power * (n[1] > 0 ? 0.35 : 1) * (leaves * lands * 9 / d2 + 0.06 / (1 + d2 * 0.05));
+      }
+      for (const win of windows) {
+        const dx = x - win.x, dy = y - 1.9, dz = z - win.z, d2 = dx * dx + dy * dy + dz * dz + 1, d = Math.sqrt(d2);
+        const leaves = Math.abs(dx) / d, lands = Math.max(0, -(dx * n[0] + dy * n[1] + dz * n[2])) / d;
+        night += leaves * lands * 1.6 / d2;
+      }
+      // The corners: where two surfaces meet, each hides the room from the other.
+      const edge = n[1] ? Math.min(HW - Math.abs(x), HD - Math.abs(z)) : Math.min(n[0] ? HD - Math.abs(z) : HW - Math.abs(x), y, ROOM.h - y);
+      const open = 1 - 0.6 * Math.exp(-Math.max(0, edge) / 0.45);
+      data[i] = toHalf((lamp * lampColor.r + night * NIGHT[0]) * open);
+      data[i + 1] = toHalf((lamp * lampColor.g + night * NIGHT[1]) * open);
+      data[i + 2] = toHalf((lamp * lampColor.b + night * NIGHT[2]) * open);
+      data[i + 3] = toHalf(1);
+    }
+    tex.needsUpdate = true;
+  }
 }
 // Lightning through the windows, the flicker of the dying rows, the turn of the alarm.
+let blackout = 0;         // 0 to 1: how much of the ceiling Brandt has switched off (floor 8)
 function ambience(dt) {
   if (time > storm.next) {
     storm.next = time + mix(MOOD.lightning, Math.random());
@@ -408,7 +571,7 @@ function ambience(dt) {
   }
   storm.flash *= Math.exp(-4 * dt);
   const flash = storm.flash > 0.02 ? storm.flash * (0.55 + 0.45 * Math.sin(time * 50)) : 0;
-  hemi.intensity = storm.ambient + flash * MOOD.lightningPower;
+  hemi.intensity = storm.ambient * (1 - 0.75 * blackout) + flash * MOOD.lightningPower;
   windowMat.color.setScalar(1 + flash * 7);
   for (const r of rows) {
     let k = 1;
@@ -416,6 +579,7 @@ function ambience(dt) {
       const n = Math.sin(time * 13 + r.phase) + Math.sin(time * 37 + r.phase * 2.3);
       k = Math.sin(time * 0.7 + r.phase) > 0.8 ? 0 : n > -0.7 ? 1 : 0.08;
     }
+    k *= 1 - blackout;
     r.light.intensity = r.power * k;
     for (const p of r.panels) p.mat.color.copy(p.lit ? storm.panel : PANEL_OFF).multiplyScalar(p.lit ? 0.1 + 0.9 * k : 1);
   }
@@ -427,7 +591,82 @@ function ambience(dt) {
 /* ---- Models ----------------------------------------------------------------- */
 const models = {};
 const loader = new GLTFLoader();
-const load = (name) => loader.loadAsync(new URL(`models/tower/${name}.glb`, document.baseURI).href).then((g) => { models[name] = g.scene; });
+const load = (name) => loader.loadAsync(new URL(`models/tower/${name}.glb`, document.baseURI).href).then((g) => { models[name] = finish(g.scene); });
+
+// The models come with plain colours and no texture coordinates. Each face gets the
+// coordinates of a box laid over it (1 = 1 m), and each material the relief of what it
+// is made of, by its name: cloth, wood, moulded plastic, brushed steel, leaves.
+const weave = (g, w, h) => {
+  g.fillStyle = grey(110); g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) {
+    const over = (x + y) / 8 % 2 === 0;
+    g.fillStyle = grey(over ? 215 : 150);
+    if (over) g.fillRect(x + 1, y + 2, 6, 4); else g.fillRect(x + 2, y + 1, 4, 6);
+  }
+};
+const grain = (g, w, h, rand) => {
+  g.fillStyle = grey(150); g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 90; k++) {
+    const y = rand() * h, wave = 2 + rand() * 5, phase = rand() * 6;
+    g.strokeStyle = grey(40 + Math.floor(rand() * 90), 0.55); g.lineWidth = 0.6 + rand() * 1.6;
+    g.beginPath();
+    for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x / w * Math.PI * 2 + phase) * wave);
+    g.stroke();
+  }
+};
+const pebble = (g, w, h, rand) => {
+  g.fillStyle = grey(128); g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 2600; k++) { g.fillStyle = grey(70 + Math.floor(rand() * 130), 0.5); g.beginPath(); g.arc(rand() * w, rand() * h, 0.8 + rand() * 1.6, 0, 6.3); g.fill(); }
+};
+const brushed = (g, w, h, rand) => {
+  g.fillStyle = grey(128); g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 700; k++) { g.fillStyle = grey(60 + Math.floor(rand() * 140), 0.35); g.fillRect(0, rand() * h, w, 1); }
+};
+const veins = (g, w, h, rand) => {
+  g.fillStyle = grey(150); g.fillRect(0, 0, w, h);
+  g.strokeStyle = grey(40, 0.8); g.lineWidth = 2;
+  for (let x = 0; x < w; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + (rand() - 0.5) * 6, h); g.stroke(); }
+};
+// [names, relief, how rough where it is low and where it is high]
+const FINISHES = [
+  [/suit|uniform|cloth|tie|cap|hair|soil/, relief(128, 128, weave, 55, 55, 1.4, [1, 0.72])],
+  [/desk_top|grip|baton/, relief(256, 256, grain, 1.3, 9, 1.6, [0.7, 0.42])],
+  [/steel|door|frame|brass|belt|badge|lift_back/, relief(128, 128, brushed, 3, 14, 0.5, [0.5, 0.26])],
+  [/leaves|stem/, relief(64, 64, veins, 30, 6, 1.6, [0.75, 0.45])],
+  [/skin/, relief(128, 128, pebble, 26, 26, 0.35)],
+  [/desk_side|monitor|cooler|pot|shoe|boot|wheel|hose|sprayer|shirt/, relief(128, 128, pebble, 22, 22, 0.8)],
+];
+function boxUv(geo) {
+  if (geo.attributes.uv || !geo.attributes.normal) return;
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    if (ax >= ay && ax >= az) { uv[i * 2] = p.getZ(i); uv[i * 2 + 1] = p.getY(i); }
+    else if (ay >= az) { uv[i * 2] = p.getX(i); uv[i * 2 + 1] = p.getZ(i); }
+    else { uv[i * 2] = p.getX(i); uv[i * 2 + 1] = p.getY(i); }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+// What is round is shaded round: only edges sharper than 40° stay edges.
+const rounded = new Map();
+function finish(scene) {
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!rounded.has(o.geometry)) rounded.set(o.geometry, toCreasedNormals(o.geometry, Math.PI * 40 / 180));
+    o.geometry = rounded.get(o.geometry);
+    boxUv(o.geometry);
+    const m = o.material;
+    if (m.userData.finished || m.emissive?.getHex() || m.transparent) return;
+    m.userData.finished = true;
+    const found = FINISHES.find(([names]) => names.test(m.name));
+    if (!found) return;
+    const { normalMap, roughnessMap } = found[1];
+    m.normalMap = normalMap;
+    if (roughnessMap && m.metalness < 0.5) { m.roughnessMap = roughnessMap; m.roughness = 1; }
+    m.needsUpdate = true;
+  });
+  return scene;
+}
 
 // A copy of a character with its own materials (they stain) and its limbs hung from a
 // pivot at their top, so they swing from the shoulder and the hip.
@@ -498,7 +737,7 @@ let mode = 'loading';     // loading, locked, intro, play, dead, lift (between f
 let floor = 1;
 let noLock = false;       // tests play without the mouse lock
 const keys = new Set();
-const player = { x: 0, z: 0, yaw: 0, pitch: 0, hp: PLAYER.hp, tank: JET.tank, cool: 0, spraying: false, kx: 0, kz: 0, hurt: 0 };
+const player = { x: 0, z: 0, yaw: 0, pitch: 0, hp: gear.hp, tank: gear.tank, cool: 0, spraying: false, kx: 0, kz: 0, hurt: 0 };
 let desks = [];           // { x, z, hx, hz }
 let enemies = [];
 let shots = [];           // mugs in the air
@@ -508,6 +747,12 @@ let clearedAt = 0, wonAt = 0, time = 0;
 let shake = 0;            // of the camera, after something heavy lands
 let hintUntil = 0;        // a hint that goes away by itself
 const stats = { knocked: 0, thrown: 0, chairHits: 0 };   // of this floor, for the tests
+let floorAt = 0;          // `time` when this floor was laid
+let ambush = null;        // { t0, done } on floor 8, the first time (config.js › AMBUSH)
+let beto = null;          // Beto and his cart, once he is on the floor
+let betoAt = 0;           // `time` he comes up at, on a later visit to floor 8
+let sacks = [];           // his sacks of coffee in the air
+let noticed = false;      // the recorded voice has spoken on this floor
 
 // The same floor is laid out the same way every time.
 function seeded(seed) {
@@ -700,20 +945,33 @@ function stain(x, z, color, size = 1) {
   m.visible = true;
 }
 
+// The visor of an office robot: dark while it sleeps, pale once it is on, green high in the
+// tower where the company's coffee has run through it for years, red when Brandt takes over.
+function visor(e) {
+  const m = e.visor;
+  if (!m) return;
+  const glow = clamp((floor - MOOD.eyesFrom + 1) / 3, 0, 1);
+  m.emissive.copy(e.asleep ? COFFEE : e.red ? ALERT : glow ? TOXIC : PALE);
+  m.emissiveIntensity = e.asleep ? 0 : e.red ? 2.6 : glow ? glow * 1.6 : 1.1;
+}
+function wakeUp(e) {
+  e.asleep = false;
+  visor(e);
+  sound.boot();
+}
 function spawnSuit(rand, ranged, x, z, chairs = false) {
   const r = rig(models.suit);
   const e = {
     kind: 'suit', ...r, ranged, chairs, carry: null, hold: 0, seek: 0, chairCool: 1 + rand() * 3,
     x, z, r: SUIT.radius, h: SUIT.height, sweep: PROP.sweep, got: 0,
-    hp: SUIT.hp + SUIT.hpPerFloor * floor, speed: SUIT.speed + SUIT.speedPerFloor * floor,
+    hp: (SUIT.hp + SUIT.hpPerFloor * floor) * tough, speed: SUIT.speed + SUIT.speedPerFloor * floor,
     cool: 1 + rand() * 1.5, side: rand() < 0.5 ? -1 : 1, step: rand() * 6, wet: 0, swing: 0, dead: 0,
   };
   e.max = e.hp;
   // The throwers wear a lighter suit: the player can tell them apart.
   if (ranged) for (const s of e.stains) if (s.m.name === 'suit') { s.base.setHex(0x5b5f6b); s.m.color.copy(s.base); }
-  // High in the tower they have drunk their own coffee for years: it shows behind the glasses.
-  const glow = clamp((floor - MOOD.eyesFrom + 1) / 3, 0, 1);
-  if (glow) for (const s of e.stains) if (s.m.name === 'glasses') { s.m.emissive.copy(TOXIC); s.m.emissiveIntensity = glow * 1.6; }
+  e.visor = e.stains.find((s) => s.m.name === 'glasses')?.m ?? null;
+  visor(e);
   e.holder.position.set(x, 0, z);
   level.add(e.holder);
   enemies.push(e);
@@ -723,7 +981,7 @@ function spawnGuard(rand, x, z) {
   const r = rig(models.guard);
   const e = {
     kind: 'guard', ...r, x, z, r: GUARD.radius, h: GUARD.height, sweep: PROP.sweep, got: 0,
-    hp: GUARD.hp + GUARD.hpPerFloor * floor, speed: GUARD.speed + GUARD.speedPerFloor * floor,
+    hp: (GUARD.hp + GUARD.hpPerFloor * floor) * tough, speed: GUARD.speed + GUARD.speedPerFloor * floor,
     state: 'walk', timer: rand() * GUARD.chargeEvery * 0.6, cool: 1 + rand(), dx: 0, dz: 1, hit: false,
     side: rand() < 0.5 ? -1 : 1, step: rand() * 6, wet: 0, swing: 0, dead: 0,
   };
@@ -733,10 +991,23 @@ function spawnGuard(rand, x, z) {
   enemies.push(e);
   return e;
 }
+// The general manager (config.js › MANAGER): at the far end of floor 5, behind his robots.
+function spawnManager() {
+  const r = rig(models.manager);
+  const e = {
+    kind: 'manager', ...r, x: 0, z: -HD + 2.5, r: MANAGER.radius, h: MANAGER.height, sweep: PROP.sweep, got: 0,
+    hp: MANAGER.hp * tough, speed: MANAGER.speed, cool: MANAGER.boostEvery * 0.5, side: 1, step: 0, wet: 0, swing: 0, dead: 0,
+  };
+  e.max = e.hp;
+  e.holder.position.set(e.x, 0, e.z);
+  level.add(e.holder);
+  enemies.push(e);
+  return e;
+}
 function spawnCeo() {
   const r = rig(models.ceo);
   const e = {
-    kind: 'ceo', ...r, x: 0, z: -HD + 5, r: CEO.radius, h: CEO.height, sweep: PROP.sweep, got: 0, hp: CEO.hp, max: CEO.hp, speed: CEO.speed,
+    kind: 'ceo', ...r, x: 0, z: -HD + 5, r: CEO.radius, h: CEO.height, sweep: PROP.sweep, got: 0, hp: CEO.hp * tough, max: CEO.hp * tough, speed: CEO.speed,
     state: 'chase', timer: 0, cool: 1, dx: 0, dz: 1, hit: false, raged: false, step: 0, wet: 0, swing: 0, dead: 0,
   };
   e.holder.position.set(e.x, 0, e.z);
@@ -771,6 +1042,11 @@ function loadFloor(n) {
   level.clear();
   enemies = []; shots = []; pickups = []; desks = []; props = [];
   clearedAt = 0; wonAt = 0; shake = 0; hintUntil = 0;
+  for (const p of puddles) { p.life = 0; p.m.visible = false; }
+  burn = 0; burnt = false; touched = false;
+  floorAt = time; ambush = null; beto = null; betoAt = 0; sacks = []; noticed = false; blackout = 0;
+  betoLamp.intensity = 0;
+  said = []; saying = null; sayEl.hidden = true;
   Object.assign(stats, { knocked: 0, thrown: 0, chairHits: 0 });
   for (const s of sheets) s.on = false;
   for (const m of stains) m.visible = false;
@@ -802,7 +1078,7 @@ function loadFloor(n) {
     // Who is on the floor: throwers first, then those who throw chairs, then those who
     // only hit, and security in the place of the last ones.
     const count = SUIT.count(n);
-    const throwers = n >= SUIT.rangedFrom ? Math.round(count * SUIT.rangedShare) : 0;
+    const throwers = n >= SUIT.rangedFrom ? Math.round(count * (SUIT.rangedShare + SUIT.rangedSharePerFloor * (n - SUIT.rangedFrom))) : 0;
     const guards = n >= GUARD.from ? Math.min(GUARD.count(n), count - throwers) : 0;
     const byHand = count - throwers - guards;
     const chairs = n >= CHAIR.from ? Math.max(1, Math.round(byHand * CHAIR.share)) : 0;
@@ -821,16 +1097,44 @@ function loadFloor(n) {
     alongWalls(deco, 4, 3);
     spawnCeo();
   }
+  if (n === MANAGER.floor) spawnManager();
+  // The first time on floor 8 Brandt wakes every robot at once, and more than the floor's own.
+  const met = E.sawScene(state, 'beto');
+  if (n === AMBUSH.floor && !met) {
+    ambush = { t0: time, done: false };
+    blackout = 1;
+    const more = seeded(n * 4447);
+    for (let k = 0; k < AMBUSH.extra; k++) spawnSuit(more, false, (more() - 0.5) * (ROOM.w - 2), -HD + 2 + more() * 7).extra = true;
+  }
+  // The robots wait switched off, each turned its own way, and wake one after another.
+  const wake = seeded(n * 31337);
+  for (const e of enemies) {
+    if (e.kind !== 'suit' && e.kind !== 'guard') continue;
+    e.asleep = true;
+    e.wakeAt = ambush ? 0.5 + wake() * 0.6 : WAKE.first + wake() * WAKE.spread;
+    e.face = wake() * Math.PI * 2;
+    e.red = Boolean(ambush);
+    visor(e);
+  }
 
-  Object.assign(player, { x: 0, z: HD - 2, yaw: 0, pitch: 0, hp: PLAYER.hp, tank: JET.tank, cool: 0, spraying: false, kx: 0, kz: 0, hurt: 0, moving: false });
-  memoEl.textContent = t(MEMOS[n - 1]);
+  Object.assign(player, { x: 0, z: HD - 2, yaw: 0, pitch: 0, hp: gear.hp, tank: gear.tank, cool: 0, spraying: false, kx: 0, kz: 0, hurt: 0, moving: false });
+  memoEl.textContent = t(story.memos[n - 1]);
   hintEl.textContent = '';
   if (n >= GUARD.from && n < RIVAL.floors) {
-    hintEl.textContent = t('Security is on this floor.');
-    hintUntil = time + 4;
+    hintEl.textContent = n === MANAGER.floor ? t('The general manager is on this floor. Bring him down and his robots stop.') : t('Security is on this floor.');
+    hintUntil = time + (n === MANAGER.floor ? 6 : 4);
     sound.alarm();
   }
-  bossEl.hidden = n < RIVAL.floors;
+  bossEl.hidden = n < RIVAL.floors && n !== MANAGER.floor;
+  bossEl.querySelector('span').textContent = n === MANAGER.floor ? t('The general manager') : t('The CEO');
+  // Who is heard as the floor starts: Brandt over the speakers, or face to face on the last.
+  if (n < RIVAL.floors) say('speakers', TOWER.speakers[n - 1]); else say('brandt', story.boss);
+  // Beto: already with the player above floor 8; on a later visit to it he comes up after a moment.
+  if (n > AMBUSH.floor) {
+    spawnBeto(player.x + 1.3, player.z + 0.8, false);
+    E.seeScene(state, 'beto');
+    if (n === RIVAL.floors) say('beto', TOWER.beto.box);
+  } else if (n === AMBUSH.floor && met) betoAt = time + AMBUSH.late;
   drawHud();
 }
 
@@ -865,6 +1169,33 @@ function splash(x, y, z, color, size = 1) {
   sound.splash();
 }
 
+// Toxic coffee that stays on the carpet for a while (config.js › PUDDLE). Brighter than
+// the stain it leaves, and it moves: that is how the two are told apart.
+const puddles = [];
+const puddleGeo = new THREE.CircleGeometry(1, 28);
+for (let k = 0; k < PUDDLE.max; k++) {
+  const m = new THREE.Mesh(puddleGeo, new THREE.MeshBasicMaterial({ color: 0x9dff3a, transparent: true, opacity: 0, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 2;
+  m.visible = false;
+  office.add(m);
+  puddles.push({ m, life: 0, age: 0, x: 0, z: 0, r: 0, dps: 0 });
+}
+let touched = false;      // the player was hurt on this floor
+let burn = 0;             // s the player has stood in toxic coffee since its last bite
+let burnt = false;        // the hint about it was shown on this floor
+function spill(x, z) {
+  // A free one, or else the one with the least time left.
+  const p = puddles.reduce((a, b) => (b.life < a.life ? b : a));
+  Object.assign(p, {
+    x: THREE.MathUtils.clamp(x, -HW + 0.2, HW - 0.2), z: THREE.MathUtils.clamp(z, -HD + 0.2, HD - 0.2),
+    r: PUDDLE.radius + PUDDLE.radiusPerFloor * floor, life: PUDDLE.life + PUDDLE.lifePerFloor * floor,
+    dps: PUDDLE.dps + PUDDLE.dpsPerFloor * floor, age: 0,
+  });
+  p.m.position.set(p.x, 0.03, p.z);
+  p.m.visible = true;
+}
+
 const DROPS = 140;
 const dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ color: 0x4a2a12 }), DROPS);
 dropMesh.frustumCulled = false;
@@ -878,7 +1209,10 @@ const eye = () => camera.position;
 
 function hurtPlayer(damage, fromX, fromZ, knock = 0) {
   if (mode !== 'play' || damage <= 0) return;
-  player.hp -= damage;
+  player.hp -= damage * harsh;
+  // The ambush cannot be lost: Beto is on his way up.
+  if (ambush && !ambush.done && player.hp < 1) player.hp = 1;
+  touched = true;
   player.hurt = 1;
   sound.hurt();
   if (knock) {
@@ -903,12 +1237,17 @@ function hurtEnemy(e, damage) {
   stain(e.x, e.z, COFFEE, 1.8);
   sound.thud();
   if (e.carry) { e.carry.held = null; e.carry.air = true; e.carry = null; }    // the chair comes down with them
-  // Security always leaves an espresso; a corporate, sometimes.
-  if (e.kind === 'guard' || (e.kind === 'suit' && Math.random() < PICKUP.chance)) {
+  // Security and the manager always leave an espresso; an office robot, sometimes.
+  if (e.kind === 'guard' || e.kind === 'manager' || (e.kind === 'suit' && Math.random() < PICKUP.chance)) {
     const mesh = goodMug.clone(true);
     mesh.position.set(e.x, 0.5, e.z);
     level.add(mesh);
     pickups.push({ mesh, x: e.x, z: e.z });
+  }
+  if (e.kind === 'manager') {
+    // Nobody holds the remote: the robots of the floor switch off where they stand.
+    for (const o of enemies) if (o !== e && !o.dead) { o.hp = 0; o.dead = 0.001; if (o.carry) { o.carry.held = null; o.carry.air = true; o.carry = null; } }
+    sound.down();
   }
   if (e.kind === 'ceo') {
     // The company falls with him: whoever is left gives up.
@@ -928,7 +1267,8 @@ function lob(e, damage, spread = 0) {
 }
 
 function moveEnemy(e, vx, vz, dt) {
-  const slow = e.wet > 0 ? (e.kind === 'guard' ? GUARD.slow : JET.slow) : 1;
+  // Wet, a robot shorts and drags; with the manager's remote pressed, it runs.
+  const slow = (e.wet > 0 ? (e.kind === 'guard' ? GUARD.slow : JET.slow) : 1) * (e.boost > 0 ? MANAGER.boost : 1);
   const x0 = e.x, z0 = e.z;
   e.x += vx * slow * dt; e.z += vz * slow * dt;
   pushOut(e, e.r, e.kind === 'ceo');
@@ -953,7 +1293,7 @@ function suitThinks(e, dt, ux, uz, dist) {
     else if (dist < near) { vx = -ux; vz = -uz; }
     else { vx = -uz * e.side * 0.6; vz = ux * e.side * 0.6; }
     if (moveEnemy(e, vx * e.speed, vz * e.speed, dt) < 1e-4) e.side = -e.side;
-    if (e.cool <= 0 && dist < 16) { e.cool = SUIT.throwEvery; lob(e, SUIT.throwDamage + SUIT.throwPerFloor * floor); }
+    if (e.cool <= 0 && dist < 16) { e.cool = Math.max(SUIT.throwFastest, SUIT.throwEvery - SUIT.throwFaster * (floor - SUIT.rangedFrom)); lob(e, SUIT.throwDamage + SUIT.throwPerFloor * floor); }
     return;
   }
   if (e.chairs && chairThinks(e, dt, ux, uz, dist)) return;
@@ -1016,7 +1356,7 @@ function guardThinks(e, dt, ux, uz, dist) {
       hurtPlayer(GUARD.hit + GUARD.hitPerFloor * floor, e.x, e.z, GUARD.knock);
       shake = Math.max(shake, 0.5);
     }
-    if (e.timer > GUARD.chargeEvery && dist > GUARD.chargeFrom[0] && dist < GUARD.chargeFrom[1]) { e.state = 'windup'; e.timer = 0; sound.roar(); }
+    if (e.timer > GUARD.chargeEvery && dist > GUARD.chargeFrom[0] && dist < GUARD.chargeFrom[1]) { e.state = 'windup'; e.timer = 0; sound.roar(); warn(e); }
   } else if (e.state === 'windup') {
     if (e.timer > GUARD.windup) { e.state = 'charge'; e.timer = 0; e.dx = ux; e.dz = uz; e.hit = false; }
   } else {
@@ -1033,6 +1373,20 @@ function guardThinks(e, dt, ux, uz, dist) {
   }
 }
 
+// The general manager keeps his distance, walks sideways behind his robots and, now and
+// then, presses the remote: for a moment every robot awake runs.
+function managerThinks(e, dt, ux, uz, dist) {
+  const [near, far] = MANAGER.keep;
+  let vx = -uz * e.side * 0.5, vz = ux * e.side * 0.5;
+  if (dist < near) { vx = -ux; vz = -uz; } else if (dist > far) { vx = ux; vz = uz; }
+  if (moveEnemy(e, vx * e.speed, vz * e.speed, dt) < 1e-4) e.side = -e.side;
+  if ((e.cool -= dt) > 0) return;
+  e.cool = MANAGER.boostEvery;
+  e.swing = 1;
+  for (const o of enemies) if (o !== e && !o.dead && !o.asleep) o.boost = MANAGER.boostFor;
+  sound.boot();
+}
+
 function ceoThinks(e, dt, ux, uz, dist) {
   const rage = e.raged ? CEO.rage : 1;
   e.timer += dt;
@@ -1047,7 +1401,7 @@ function ceoThinks(e, dt, ux, uz, dist) {
   if (e.state === 'chase') {
     if (dist > CEO.reach) moveEnemy(e, ux * e.speed * rage, uz * e.speed * rage, dt);
     else if (e.cool <= 0) { e.cool = CEO.slapEvery; e.swing = 1; hurtPlayer(CEO.slap, e.x, e.z, 5); }
-    if (e.timer > CEO.chase / rage) { e.state = 'windup'; e.timer = 0; sound.roar(); }
+    if (e.timer > CEO.chase / rage) { e.state = 'windup'; e.timer = 0; sound.roar(); warn(e); }
   } else if (e.state === 'windup') {
     if (e.timer > CEO.windup / rage) { e.state = 'charge'; e.timer = 0; e.dx = ux; e.dz = uz; e.hit = false; }
   } else if (e.state === 'charge') {
@@ -1080,14 +1434,25 @@ function animate(e, dt) {
     return;
   }
   e.holder.position.set(e.x, 0, e.z);
+  // Switched off: it stands where it was left, a little bent, looking at nothing.
+  if (e.asleep) {
+    e.holder.rotation.y = e.face;
+    e.body.rotation.x = 0.14;
+    if (e.eyes) e.eyes.emissiveIntensity = 0;
+    return;
+  }
   e.holder.rotation.y = Math.atan2(player.x - e.x, player.z - e.z);
+  // Knocked back by a sack of coffee, or upright again.
+  if (e.kind === 'suit') e.body.rotation.x = e.stun > 0 ? -0.75 : 0;
+  // Its visor stutters while coffee runs through it.
+  if (e.visor && e.wet > 0) e.visor.emissiveIntensity = Math.random() < 0.5 ? 0.1 : 2.2; else if (e.visor && e.wet > -0.1) visor(e);
   if (p.leg_l) p.leg_l.rotation.x = walk * 0.55;
   if (p.leg_r) p.leg_r.rotation.x = -walk * 0.55;
   if (p.arm_l) p.arm_l.rotation.x = -walk * 0.45;
   if (p.arm_r) p.arm_r.rotation.x = walk * 0.45 - e.swing * 2.2;
   if (e.carry) { p.arm_l.rotation.x = -2.9; p.arm_r.rotation.x = -2.9; }
   if (e.kind === 'guard') {
-    e.body.rotation.x = e.state === 'windup' ? -0.22 : e.state === 'charge' ? 0.4 : 0;
+    e.body.rotation.x = e.stun > 0 ? -0.6 : e.state === 'windup' ? -0.22 : e.state === 'charge' ? 0.4 : 0;
     if (e.state === 'charge') e.holder.rotation.y = Math.atan2(e.dx, e.dz);
     if (e.eyes) e.eyes.emissiveIntensity = e.state === 'windup' ? 5 : 1.6;
   }
@@ -1100,10 +1465,200 @@ function animate(e, dt) {
   if (e.eyes) e.eyes.emissiveIntensity = (e.state === 'windup' ? 4 : e.raged ? 2.4 : 1.4) + Math.sin(time * 12) * 0.5;
 }
 
+const THINKS = { suit: suitThinks, guard: guardThinks, manager: managerThinks, ceo: ceoThinks };
+// Coffee on the circuits: a spark off the robot. One of the splashes, small and short.
+function spark(e) {
+  const s = splashes[splashAt++ % SPLASHES];
+  s.m.material.color.copy(SPARK);
+  s.m.position.set(e.x + (Math.random() - 0.5) * 0.5, e.h * (0.45 + Math.random() * 0.45), e.z + (Math.random() - 0.5) * 0.5);
+  s.m.lookAt(camera.position);
+  s.m.visible = true;
+  s.life = 0.4; s.size = 0.16;
+  sound.zap();
+}
+
+/* ---- Who speaks: the speakers, Hugo Brandt, Beto ---------------------------------- */
+// One line at a time under the middle of the screen, with a small portrait where there is
+// somebody to see. A shout goes in front of what was being said.
+const sayEl = document.createElement('div');
+sayEl.className = 'tower__say';
+sayEl.hidden = true;
+sayEl.innerHTML = '<div class="talk__portrait" data-say-face></div><div><p class="tower__say-name" data-say-name></p><p class="tower__say-text" data-say-text aria-live="polite"></p></div>';
+hud.append(sayEl);
+const sayFace = sayEl.querySelector('[data-say-face]'), sayName = sayEl.querySelector('[data-say-name]'), sayText = sayEl.querySelector('[data-say-text]');
+const VOICES = {
+  speakers: () => [t('Hugo Brandt, over the speakers'), portrait('brandt', guise)],
+  brandt: () => [NAMES.brandt, portrait('brandt', guise)],
+  voice: () => [t('The recorded voice of the building'), ''],
+  beto: () => [NAMES.beto, portrait('beto')],
+};
+let said = [];            // lines waiting: { who, text, seconds }
+let saying = null, sayUntil = 0;
+function say(who, text, seconds = SAY.line, shout = false) {
+  if (shout) { said.unshift({ who, text, seconds }); saying = null; } else said.push({ who, text, seconds });
+}
+function writeSay() {
+  const [name, face] = VOICES[saying.who]();
+  sayEl.classList.toggle('has-face', Boolean(face));
+  sayEl.classList.toggle('is-speakers', saying.who === 'speakers' || saying.who === 'voice');
+  sayFace.innerHTML = face;
+  sayFace.dataset.face = saying.who === 'beto' ? 'calm' : 'angry';
+  sayName.textContent = name;
+  sayText.textContent = t(saying.text);
+}
+function speak() {
+  if (saying && time < sayUntil) return;
+  saying = said.shift() ?? null;
+  sayEl.hidden = !saying;
+  if (!saying) return;
+  writeSay();
+  sayUntil = time + saying.seconds;
+  if (saying.who === 'speakers' || saying.who === 'voice') sound.speakers();
+}
+
+/* ---- Beto ------------------------------------------------------------------------ */
+// He comes out of the goods lift on the left wall, pushing his cart, and stays behind the
+// player's shoulder. Near the cart the tank fills and the player heals; now and then he
+// throws a sack of coffee that knocks the robots over; he calls out a charge. Nobody can
+// hurt him and nobody tries (config.js › BETO).
+const GOODS = { x: -HW + 0.25, z: HD - 7 };
+const betoLamp = new THREE.PointLight(0xffd9a0, 0, 11, 1.5);
+office.add(betoLamp);
+const sackGeo = new THREE.SphereGeometry(0.22, 10, 8);
+const sackMat = new THREE.MeshStandardMaterial({ color: 0x9a7d52, roughness: 0.95 });
+function spawnBeto(x, z, fromLift) {
+  const r = rig(models.beto);
+  const cart = shade(models.cart.clone(true));
+  cart.position.set(0.1, 0, 0.78);
+  r.holder.add(cart);
+  beto = { ...r, x, z, r: 0.4, step: 0, face: Math.PI, moving: false, sack: BETO.sackEvery * 0.35, warned: -99 };
+  pushOut(beto, beto.r);
+  r.holder.position.set(beto.x, 0, beto.z);
+  level.add(r.holder);
+  betoLamp.intensity = 9;
+  if (!fromLift) return;
+  // The goods lift he came up in: the same doors as the other one, open, its lamp green.
+  const lift2 = shade(models.elevator.clone(true));
+  lift2.position.set(GOODS.x, 0, GOODS.z);
+  lift2.rotation.y = HALF;
+  lift2.getObjectByName('door_l').position.x -= 0.8;
+  lift2.getObjectByName('door_r').position.x += 0.8;
+  lift2.getObjectByName('lamp').traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.setHex(0x2fd35a); o.material.emissive.setHex(0x2fd35a); } });
+  level.add(lift2);
+}
+// Brandt's ambush ends: the lights come half back, the robots that were one too many switch
+// off, the rest are knocked over, and the player is on their feet again.
+function rescue() {
+  ambush.done = true;
+  blackout = AMBUSH.dark;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    e.red = false;
+    if (e.asleep) wakeUp(e); else visor(e);
+    if (e.extra) { e.hp = 0; e.dead = 0.001; } else if (e.kind !== 'ceo') e.stun = BETO.stun * 2;
+  }
+  player.hp = Math.max(player.hp, gear.hp * AMBUSH.heal);
+  spawnBeto(GOODS.x + 1.2, GOODS.z, true);
+  said = []; saying = null;
+  for (const line of TOWER.beto.arrive) say('beto', line);
+  say('beto', TOWER.beto.cart);
+  hintUntil = 0; hintEl.textContent = '';
+  shake = Math.max(shake, 0.8);
+  sound.sack(); sound.ding();
+  if (E.seeScene(state, 'beto')) keep();
+}
+// Where a charge comes from, as the player looks.
+function warn(e) {
+  if (!beto || time - beto.warned < BETO.warnEvery) return;
+  beto.warned = time;
+  const dx = e.x - player.x, dz = e.z - player.z, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  const ahead = -sin * dx - cos * dz, right = cos * dx - sin * dz;
+  const where = Math.abs(right) > Math.abs(ahead) ? (right > 0 ? 'right' : 'left') : ahead > 0 ? 'ahead' : 'behind';
+  say('beto', TOWER.beto[where], SAY.shout, true);
+}
+function betoActs(dt) {
+  if (!beto) return;
+  // He holds his place with the cart until the player is far, then catches up and stops
+  // short: the coffee is where he is, and the player has to step back for it.
+  const dx = player.x - beto.x, dz = player.z - beto.z, d = Math.hypot(dx, dz);
+  if (d > BETO.leash) beto.moving = true; else if (d < BETO.follow) beto.moving = false;
+  if (beto.moving && mode === 'play') {
+    const v = BETO.speed * dt;
+    beto.x += dx / d * v; beto.z += dz / d * v;
+    pushOut(beto, beto.r);
+    beto.step += v * 3.2;
+    beto.face = Math.atan2(dx, dz);
+  } else if (d > 0.5) beto.face = Math.atan2(dx, dz);
+  beto.holder.position.set(beto.x, 0, beto.z);
+  // Turns the short way round, with the cart in front.
+  let turn = beto.face - beto.holder.rotation.y;
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  beto.holder.rotation.y += turn * Math.min(1, dt * 8);
+  const walk = Math.sin(beto.step), p = beto.parts;
+  p.leg_l.rotation.x = walk * 0.5; p.leg_r.rotation.x = -walk * 0.5;
+  beto.throwing = Math.max(0, (beto.throwing ?? 0) - dt * 2.5);
+  p.arm_l.rotation.x = -1.05; p.arm_r.rotation.x = -1.05 - beto.throwing * 1.8;
+  betoLamp.position.set(beto.x, 1.5, beto.z);
+  if (mode !== 'play') return;
+  if (d < BETO.near) {
+    player.hp = Math.min(gear.hp, player.hp + BETO.heal * dt);
+    if (!player.spraying) player.tank = Math.min(gear.tank, player.tank + JET.refill * (BETO.refill - 1) * dt);
+  }
+  // A sack at the robot nearest the player, among those he can reach.
+  if ((beto.sack -= dt) > 0) return;
+  let target = null, best = 1e9;
+  for (const e of enemies) {
+    if (e.dead || e.asleep || e.stun > 0 || Math.hypot(e.x - beto.x, e.z - beto.z) > BETO.sackRange) continue;
+    const near = Math.hypot(e.x - player.x, e.z - player.z);
+    if (near < best) { best = near; target = e; }
+  }
+  if (!target) return;
+  beto.sack = BETO.sackEvery;
+  beto.throwing = 1;
+  const T = BETO.sackTime, y0 = 1.5, mesh = new THREE.Mesh(sackGeo, sackMat);
+  mesh.scale.set(1.2, 0.8, 0.9);
+  mesh.castShadow = true;
+  level.add(mesh);
+  sacks.push({ mesh, x: beto.x, y: y0, z: beto.z, vx: (target.x - beto.x) / T, vy: (0.3 - y0 + 0.5 * CUP.gravity * T * T) / T, vz: (target.z - beto.z) / T });
+  sound.whoosh();
+}
+function moveSacks(dt) {
+  for (const k of sacks) {
+    k.vy -= CUP.gravity * dt;
+    k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt;
+    k.mesh.position.set(k.x, k.y, k.z);
+    k.mesh.rotation.x += dt * 5;
+    if (k.y > 0.2) continue;
+    k.done = true;
+    level.remove(k.mesh);
+    for (const e of enemies) {
+      if (e.dead || Math.hypot(e.x - k.x, e.z - k.z) > BETO.sackRadius + e.r) continue;
+      hurtEnemy(e, BETO.sackDamage);
+      if (e.kind === 'suit' || e.kind === 'guard') { e.stun = BETO.stun; e.asleep = false; }
+    }
+    splash(k.x, 0, k.z, COFFEE, 2.4);
+    shake = Math.max(shake, 0.5);
+    sound.sack();
+  }
+  sacks = sacks.filter((k) => !k.done);
+}
+
 /* ---- One step of the fight ------------------------------------------------------ */
 function step(dt) {
   time += dt;
   ambience(dt);
+  speak();
+  // The recorded voice of the building, once a floor.
+  if (!noticed && mode === 'play' && floor < RIVAL.floors && time - floorAt > SAY.notice && !(ambush && !ambush.done)) {
+    noticed = true;
+    say('voice', TOWER.notices[(floor + state.rival.level) % TOWER.notices.length]);
+  }
+  if (betoAt && time >= betoAt && mode === 'play') {
+    betoAt = 0;
+    spawnBeto(GOODS.x + 1.2, GOODS.z, true);
+    say('beto', state.rival.level > 0 ? TOWER.beto.again : TOWER.beto.cart);
+    sound.ding();
+  }
   shake = Math.max(0, shake - dt * 2.2);
   if (hintUntil && time > hintUntil) { hintUntil = 0; hintEl.textContent = ''; }
   player.moving = false;
@@ -1121,14 +1676,14 @@ function step(dt) {
     player.cool -= dt;
     const spray = player.spraying && player.tank > 0;
     sound.jet(spray);
-    player.tank = clamp(player.tank + (spray ? -JET.drain : JET.refill) * dt, 0, JET.tank);
+    player.tank = clamp(player.tank + (spray ? -JET.drain : JET.refill) * dt, 0, gear.tank);
     if (spray) {
       for (const e of enemies) {
         if (e.dead) continue;
         const to = new THREE.Vector3(e.x - player.x, e.h * 0.55 - PLAYER.eye, e.z - player.z);
         const dist = to.length();
         if (dist > JET.range + e.r) continue;
-        if (to.angleTo(aim) < JET.cone + Math.atan2(e.r, dist)) { hurtEnemy(e, JET.dps * dt); e.wet = 0.25; }
+        if (to.angleTo(aim) < JET.cone + Math.atan2(e.r, dist)) { hurtEnemy(e, JET.dps * gear.jet * dt); e.wet = 0.25; }
       }
       for (let k = 0; k < 3; k++) {
         const d = drops[dropAt++ % DROPS];
@@ -1140,12 +1695,21 @@ function step(dt) {
 
     // Lying on the floor: an espresso heals.
     for (const p of pickups) {
-      if (p.taken || Math.hypot(p.x - player.x, p.z - player.z) > 0.9 || player.hp >= PLAYER.hp) continue;
+      if (p.taken || Math.hypot(p.x - player.x, p.z - player.z) > 0.9 || player.hp >= gear.hp) continue;
       p.taken = true;
       level.remove(p.mesh);
-      player.hp = Math.min(PLAYER.hp, player.hp + PICKUP.heal);
+      player.hp = Math.min(gear.hp, player.hp + gear.heal);
     }
     pickups = pickups.filter((p) => !p.taken);
+
+    // Standing in toxic coffee: it bites every half second, the worst puddle underfoot.
+    const under = puddles.reduce((worst, p) => (p.life > 0 && p.dps > worst && Math.hypot(p.x - player.x, p.z - player.z) < p.r ? p.dps : worst), 0);
+    if (!under) burn = 0;
+    else if ((burn += dt) >= PUDDLE.every) {
+      burn -= PUDDLE.every;
+      hurtPlayer(under * gear.boots * PUDDLE.every, player.x, player.z);
+      if (!burnt && mode === 'play' && !clearedAt) { burnt = true; hintEl.textContent = t('Toxic coffee on the floor burns: step out of it.'); hintUntil = time + 4; }
+    }
   }
 
   // The corporates think only while the player stands.
@@ -1154,9 +1718,18 @@ function step(dt) {
     e.got = 0;
     if (!e.dead && mode === 'play') {
       const dx = player.x - e.x, dz = player.z - e.z, dist = Math.hypot(dx, dz) || 1e-6;
-      (e.kind === 'ceo' ? ceoThinks : e.kind === 'guard' ? guardThinks : suitThinks)(e, dt, dx / dist, dz / dist, dist);
-      // Their way through the office: what they walk into goes flying.
-      if (e.got > 1e-4) trample(e, PROP.kick[e.kind]);
+      // Its turn to wake, or the player came close, or coffee hit it.
+      if (e.asleep && (time - floorAt > e.wakeAt || dist < WAKE.near || e.hp < e.max)) wakeUp(e);
+      if (e.boost > 0) e.boost -= dt;
+      if (e.stun > 0) {
+        e.stun -= dt;
+        if (e.kind === 'guard' && e.state !== 'walk') { e.state = 'walk'; e.timer = 0; }
+      } else if (!e.asleep) {
+        THINKS[e.kind](e, dt, dx / dist, dz / dist, dist);
+        // Their way through the office: what they walk into goes flying.
+        if (e.got > 1e-4) trample(e, PROP.kick[e.kind]);
+      }
+      if (e.wet > 0 && (e.kind === 'suit' || e.kind === 'guard') && Math.random() < dt * 9) spark(e);
     }
     animate(e, dt);
   }
@@ -1192,7 +1765,11 @@ function step(dt) {
       continue;
     }
     const wall = Math.abs(m.x) > HW || Math.abs(m.z) > HD;
-    if (m.y <= 0.02 || wall || (m.y < 0.8 && inDesk(m.x, m.z, 0))) { m.done = true; splash(m.x, wall ? m.y : m.y < 0.1 ? 0 : 0.8, m.z, color, m.y <= 0.02 ? 1.6 : 1); }
+    if (m.y <= 0.02 || wall || (m.y < 0.8 && inDesk(m.x, m.z, 0))) {
+      m.done = true;
+      splash(m.x, wall ? m.y : m.y < 0.1 ? 0 : 0.8, m.z, color, m.y <= 0.02 ? 1.6 : 1);
+      if (m.from !== 'player' && m.y <= 0.02 && !wall) spill(m.x, m.z);
+    }
   }
   for (const m of shots) if (m.done) level.remove(m.mesh);
   shots = shots.filter((m) => !m.done);
@@ -1216,12 +1793,24 @@ function step(dt) {
     s.m.scale.setScalar(s.size * (1.6 - s.life * 0.9));
     if (s.life <= 0) s.m.visible = false;
   }
+  for (const p of puddles) {
+    if (p.life <= 0) continue;
+    p.life -= dt; p.age += dt;
+    // It spreads as it lands, shimmers while it lasts and sinks into the carpet in its last second.
+    p.m.scale.setScalar(p.r * Math.min(1, 0.3 + p.age * 3.5));
+    p.m.material.opacity = Math.min(1, Math.max(0, p.life)) * (0.5 + 0.14 * Math.sin(time * 7 + p.x * 3));
+    if (p.life <= 0) p.m.visible = false;
+  }
   pickups.forEach((p) => { p.mesh.rotation.y += dt * 2; p.mesh.position.y = 0.45 + Math.sin(time * 3) * 0.08; });
 
+  betoActs(dt);
+  moveSacks(dt);
   // The floor is cleared: the lift opens, and stepping into it goes up.
   const standing = enemies.some((e) => !e.dead);
+  // The ambush of floor 8 ends when the player is nearly down, or held out, or won it anyway.
+  if (ambush && !ambush.done && mode === 'play' && (player.hp <= gear.hp * AMBUSH.rescueAt || time - ambush.t0 > AMBUSH.rescueAfter || !standing)) rescue();
   if (mode === 'play' && floor < RIVAL.floors && !standing) {
-    if (!clearedAt) { clearedAt = time; liftLamp(true); hintUntil = 0; hintEl.textContent = t('Floor cleared. Take the lift.'); sound.ding(); }
+    if (!clearedAt) { clearedAt = time; liftLamp(true); hintUntil = 0; hintEl.textContent = floor === MANAGER.floor ? t('The general manager is down: his robots stop. Take the lift.') : t('Floor cleared. Take the lift.'); sound.ding(); }
     if (lift.open > 0.9 && Math.abs(player.x) < 0.8 && player.z < -HD + 1.1) goUp();
   }
   lift.open = clamp(lift.open + (clearedAt ? dt : -dt) * 1.4, 0, 1);
@@ -1232,9 +1821,42 @@ function step(dt) {
   player.hurt = Math.max(0, player.hurt - dt * 1.8);
 }
 
+/* ---- Between two floors: one of three ------------------------------------------------ */
+const perksEl = document.createElement('div');
+perksEl.className = 'tower__perks';
+perksEl.hidden = true;
+hud.append(perksEl);
+let offer = [];
+// The lift waits while the player picks. Nothing is saved until then: leaving now repeats the floor.
 function goUp() {
   if (mode !== 'play') return;
+  mode = 'perk';
+  player.spraying = false;
+  const rand = seeded(floor * 31 + state.rival.level * 977 + 5);
+  const pool = [...PERKS];
+  offer = [];
+  while (offer.length < PERK.offer && pool.length) offer.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+  drawPerks();
+  perksEl.hidden = false;
+  document.exitPointerLock?.();
+}
+function drawPerks() {
+  perksEl.innerHTML = `<p class="tower__perks-title">${t('Floor cleared. Pick one for the way up: 1, 2 or 3.')}</p>`
+    + offer.map((d, k) => `<button type="button" class="tower__perk" data-perk="${k}"><b>${k + 1} · ${t(d.name)}</b><span>${t(d.text)}</span></button>`).join('');
+}
+function pick(k) {
+  if (mode !== 'perk' || !offer[k]) return false;
+  state.rival.perks.push(offer[k].id);
+  perksEl.hidden = true;
+  equip();
+  if (!noLock) canvas.requestPointerLock?.();
+  rise();
+  return true;
+}
+perksEl.addEventListener('click', (e) => { const b = e.target.closest('[data-perk]'); if (b) pick(Number(b.dataset.perk)); });
+function rise() {
   mode = 'lift';
+  if (floor === MANAGER.floor && !touched) E.grant(state, 'untouched');
   E.clearFloor(state, floor);
   keep();
   fade.classList.add('is-on');
@@ -1254,15 +1876,23 @@ function win() {
 }
 
 /* ---- Screen ---------------------------------------------------------------------- */
+// Called every frame: the page is written to only when what it shows has changed.
+const shown = new Map();
+function show(el, key, value) {
+  if (shown.get(el) === value) return;
+  shown.set(el, value);
+  if (key === 'text') el.textContent = value; else el.style[key] = value;
+}
 function drawHud() {
-  floorEl.textContent = t('Floor {n} of {floors}', { n: floor, floors: RIVAL.floors });
-  const left = enemies.filter((e) => !e.dead).length;
-  leftEl.textContent = left ? t('{n} left', { n: left }) : '';
-  hpEl.style.transform = `scaleX(${player.hp / PLAYER.hp})`;
-  tankEl.style.transform = `scaleX(${player.tank / JET.tank})`;
-  hurtEl.style.opacity = String(Math.max(player.hurt, player.hp < 30 ? 0.35 : 0));
-  const ceo = enemies.find((e) => e.kind === 'ceo');
-  if (ceo) bossHpEl.style.transform = `scaleX(${Math.max(0, ceo.hp) / ceo.max})`;
+  show(floorEl, 'text', t('Floor {n} of {floors}', { n: floor, floors: RIVAL.floors }));
+  let left = 0;
+  for (const e of enemies) if (!e.dead) left++;
+  show(leftEl, 'text', left ? t('{n} left', { n: left }) : '');
+  show(hpEl, 'transform', `scaleX(${(player.hp / gear.hp).toFixed(3)})`);
+  show(tankEl, 'transform', `scaleX(${(player.tank / gear.tank).toFixed(3)})`);
+  show(hurtEl, 'opacity', Math.max(player.hurt, player.hp < 30 ? 0.35 : 0).toFixed(2));
+  const ceo = enemies.find((e) => e.kind === 'ceo' || e.kind === 'manager');
+  if (ceo) show(bossHpEl, 'transform', `scaleX(${(Math.max(0, ceo.hp) / ceo.max).toFixed(3)})`);
 }
 
 // The panel over the game: before the first floor, when the tower is closed, at the end.
@@ -1270,22 +1900,23 @@ function showPanel() {
   const texts = {
     loading: ['The {name} tower', 'Loading the tower…'],
     locked: ['The {name} tower', 'The doors are shut. The tower opens once you buy {name} in the shop of the kitchen.'],
-    intro: ['The {name} tower', 'You paid for the company, but its board will not hand it over. Ten floors of corporates, and the CEO at the top. Your coffee is the good one: throw it.'],
-    won: ['{name} is yours', 'The additive is gone and its cafés pour honest coffee. Your income is ×{x} for good.'],
+    intro: ['The {name} tower', story.intro],
+    won: ['{name} is yours', story.won],
   }[mode];
   panel.hidden = !texts;
   hud.hidden = Boolean(texts);
   root.classList.toggle('is-playing', !texts);
   if (!texts) return;
-  titleEl.textContent = t(texts[0], { name: RIVAL_NAME });
-  storyEl.textContent = t(texts[1], { name: RIVAL_NAME, x: RIVAL.bonus });
+  titleEl.textContent = t(texts[0], { name: E.rivalName(state) });
+  storyEl.textContent = t(texts[1], { name: E.rivalName(state), x: RIVAL.bonus });
   goEl.hidden = mode !== 'intro';
   goEl.textContent = floor > 1 ? t('Go up to floor {n}', { n: floor }) : t('Go up');
   leaveEl.hidden = mode === 'intro' || mode === 'loading';
 }
 window.I18N.onChange(() => {
   showPanel();
-  if (!hud.hidden) { memoEl.textContent = t(MEMOS[floor - 1]); drawHud(); }
+  if (!hud.hidden) { memoEl.textContent = t(story.memos[floor - 1]); drawHud(); if (saying) writeSay(); }
+  if (!perksEl.hidden) drawPerks();
 });
 
 function start() {
@@ -1336,9 +1967,9 @@ canvas.addEventListener('click', () => {
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 function fire() {
   if (mode !== 'play' || player.cool > 0) return;
-  player.cool = CUP.cooldown;
+  player.cool = CUP.cooldown * gear.quick;
   const e3 = eye();
-  throwMug('player', e3.x + aim.x * 0.5, e3.y - 0.15 + aim.y * 0.5, e3.z + aim.z * 0.5, aim.x * CUP.speed, aim.y * CUP.speed + CUP.lift, aim.z * CUP.speed, CUP.damage);
+  throwMug('player', e3.x + aim.x * 0.5, e3.y - 0.15 + aim.y * 0.5, e3.z + aim.z * 0.5, aim.x * CUP.speed, aim.y * CUP.speed + CUP.lift, aim.z * CUP.speed, CUP.damage * gear.cup);
 }
 canvas.addEventListener('mousedown', (e) => {
   if (!locked()) return;
@@ -1354,6 +1985,7 @@ document.addEventListener('mousemove', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'Enter' && mode === 'dead') { retry(); return; }
+  if (mode === 'perk' && /^(Digit|Numpad)[1-9]$/.test(e.code)) { pick(Number(e.code.slice(-1)) - 1); return; }
   if (e.code === 'KeyR') player.spraying = true;
   if (e.code === 'KeyM' && !e.repeat) sound.toggle();
   keys.add(e.code);
@@ -1370,11 +2002,13 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---- The loop ---------------------------------------------------------------------- */
 let last = performance.now();
+let shadowTurn = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   measure((now - last) / 1000);
   last = now;
+  lensPass.update(dt);
   if (mode === 'loading' || mode === 'locked' || mode === 'intro' || mode === 'won') {
     // The tower from the street, the camera walking slowly around it.
     const a = now / 9000;
@@ -1401,6 +2035,12 @@ function frame(now) {
   }
   handMug.visible = player.cool <= 0.15;
   handSprayer.position.z = -0.5 + (player.spraying && player.tank > 0 ? Math.sin(now / 30) * 0.006 : 0);
+  // Shadows: the row over the player every frame, and one of the others in turn. What
+  // moves far away has its shadow a few frames late, where nobody can tell.
+  let near = null;
+  for (const r of rows) if (r.light.visible && (!near || Math.abs(r.light.position.z - player.z) < Math.abs(near.light.position.z - player.z))) near = r;
+  if (near) near.light.shadow.needsUpdate = true;
+  rows[shadowTurn++ % rows.length].light.shadow.needsUpdate = true;
   drawHud();
   draw(office);
 }
@@ -1408,7 +2048,7 @@ function frame(now) {
 /* ---- Start -------------------------------------------------------------------------- */
 showPanel();
 requestAnimationFrame(frame);
-Promise.all(['suit', 'ceo', 'guard', 'mug', 'sprayer', 'tank', 'desk', 'chair', 'monitor', 'plant', 'cooler', 'elevator', 'tower'].map(load)).then(() => {
+Promise.all(['suit', 'ceo', 'guard', 'manager', 'beto', 'cart', 'mug', 'sprayer', 'tank', 'desk', 'chair', 'monitor', 'plant', 'cooler', 'elevator', 'tower'].map(load)).then(() => {
   street.add(models.tower, camera);
   mugs();
   buildLift();
@@ -1422,13 +2062,21 @@ Promise.all(['suit', 'ceo', 'guard', 'mug', 'sprayer', 'tank', 'desk', 'chair', 
     root.towerDebug = {
       mode: () => mode, floor: () => floor, state: () => state,
       player: () => ({ ...player }),
-      enemies: () => enemies.filter((e) => !e.dead).map((e) => ({ kind: e.kind, ranged: Boolean(e.ranged), chairs: Boolean(e.chairs), carrying: Boolean(e.carry), hp: e.hp, x: e.x, z: e.z, state: e.state })),
+      enemies: () => enemies.filter((e) => !e.dead).map((e) => ({ kind: e.kind, asleep: Boolean(e.asleep), stunned: e.stun > 0, boosted: e.boost > 0, extra: Boolean(e.extra), ranged: Boolean(e.ranged), chairs: Boolean(e.chairs), carrying: Boolean(e.carry), hp: e.hp, x: e.x, z: e.z, state: e.state })),
       shots: () => shots.length,
+      puddles: () => puddles.filter((p) => p.life > 0).map((p) => ({ x: p.x, z: p.z, r: p.r, life: p.life, dps: p.dps })),
+      spill,
       props: () => props.filter((p) => !p.gone).map((p) => ({ kind: p.kind, down: p.down, held: Boolean(p.held), x: p.x, y: p.y, z: p.z })),
       stats: () => ({ ...stats, sheets: sheets.filter((s) => s.on).length, stains: stains.filter((m) => m.visible).length }),
       lights: () => rows.map((r) => ({ lit: r.panels.filter((q) => q.lit).length, flickers: r.flickers })),
-      quality: () => ({ ...quality }), degrade,
-      heal() { player.hp = PLAYER.hp; },
+      quality: () => ({ ...quality }), degrade, setTier,
+      inside: () => ({ THREE, renderer, composer, office, rows, torch, beacon, hemi, aoPass, lensPass, camera }),
+      info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs?.length, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
+      heal() { player.hp = gear.hp; },
+      beto: () => (beto ? { x: beto.x, z: beto.z, sack: beto.sack } : null), ambush: () => (ambush ? { ...ambush } : null), blackout: () => blackout,
+      said: () => ({ now: saying ? { who: saying.who, text: saying.text } : null, waiting: said.map((x) => x.who), shown: sayEl.hidden ? null : { name: sayName.textContent, text: sayText.textContent } }),
+      sacks: () => sacks.length, alone() { if (beto) level.remove(beto.holder); beto = null; betoAt = 0; betoLamp.intensity = 0; }, wake() { for (const e of enemies) if (e.asleep) wakeUp(e); },
+      gear: () => ({ ...gear }), equip, rank: () => rank, offer: () => offer.map((d) => d.id), pick, touched: () => touched,
       start() { noLock = true; start(); },
       retry,
       step(seconds, dt = 1 / 60) { for (let s = 0; s < seconds; s += dt) step(dt); drawHud(); },

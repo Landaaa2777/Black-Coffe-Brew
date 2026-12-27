@@ -1,0 +1,441 @@
+# Historia de Black Coffee Brew
+
+Los textos del juego viven en [kitchen/idle/story.js](kitchen/idle/story.js) (en inglés) y sus traducciones en [i18n/](i18n/). Este documento manda: si cambia la historia, cambia primero aquí. Las reglas y los números están en el [GDD](docs/GDD.md).
+
+**Versión 2 (2026-12-25).** Esta versión amplía la historia y los sistemas que la sostienen. Cada apartado lleva una marca:
+
+- **[en código]**: ya está en el juego.
+- **[diseñado]**: decidido aquí, falta programarlo.
+- **[por confirmar]**: propuesta; el dueño decide antes de programar.
+
+## En una frase
+
+Compras una barra de café que su dueño vende por miedo, preparas café honesto a mano y vas recuperando la ciudad local a local, mientras Hugo Brandt cambia a las personas por robots para que nadie pruebe, ni cuente, lo que lleva su café.
+
+## Por qué importa ganar **[diseñado]**
+
+Antes el motivo era «el rival hace trampa». Ahora la trampa tiene un plan detrás, y el plan te toca a ti.
+
+**El plan de Brandt se llama Cero Manos.** En sus cafeterías ya no trabaja nadie: preparan robots. Un robot no prueba el café, no pregunta qué lleva el aditivo y no se lo cuenta a nadie. Por eso el café de Brandt es malo, y por eso puede hacer trampa a esa escala. Solo quedan humanos arriba: un gerente general por torre y él.
+
+Para que el plan funcione no puede quedar en la ciudad una sola barra donde alguien prepare a mano, porque quien prueba un café de verdad nota la diferencia. Así que Brandt no compite contigo: te quiere cerrar. Primero una oferta, luego presión, luego sabotaje.
+
+Lo que se juega en cada paso:
+
+| Lo que haces | Lo que significa |
+|---|---|
+| Sirves un pedido a mano | Alguien más en el barrio sabe a qué sabe el café de verdad |
+| Contratas a una persona | Es alguien a quien un robot dejó sin trabajo |
+| Abres otra cafetería | Un barrio deja de depender de la cadena |
+| Resistes un sabotaje | Te quedas con una prueba de quién lo ordenó |
+| Compras una empresa | Sus robots se apagan y su gente vuelve |
+
+Si Brandt gana, nadie en la ciudad vuelve a preparar café con las manos, y entonces ya da igual lo que lleve la taza.
+
+## Los personajes
+
+### Tú **[en código]**
+Una persona con una barra de café de especialidad y nada más. No tienes nombre: eres quien juega. Mueles, pesas y sirves a mano, con métodos reales. Por eso tu café es «el bueno», y por eso es lo que lanzas en la torre.
+
+### Don Anselmo, el dueño anterior **[diseñado]**
+Llevó la barra treinta años. Abre el juego: te la vende barata porque prefiere eso a vendérsela a MegaBrew. Le cortaron los proveedores, le llenaron la puerta de reseñas falsas y una mañana encontró una oferta de compra pegada en la persiana, sin firma. No es cobarde: está cansado. Te deja las llaves, la máquina de palanca y a Beto.
+
+Vuelve como cliente habitual. Es quien explica las cosas nuevas (la primera máquina, la primera sucursal) con una frase, no con un tutorial.
+
+### Beto, logística **[en código]** en la torre, **[diseñado]** en la cocina
+Repartía para MegaBrew hasta que los camiones empezaron a conducirse solos. Conoce las rutas, los muelles de carga y los montacargas de todas las torres, porque llevó cajas a todas. Se quedó con la barra cuando Anselmo vendió.
+
+En la cocina es **los ojos que todo lo ven**: sabe qué mueve el rival antes de que llegue, avisa de los sabotajes y trae el producto. Es también quien te cuenta la historia entre pedido y pedido.
+
+En la torre es el giro: aparece en el piso 8 ([más abajo](#beto-en-el-piso-8-en-código)).
+
+### Hugo Brandt, el villano **[en código]**
+Fundó Bean Empire Ltd. y, a través de ella, es dueño de las otras tres empresas. Es muy gordo, tiene los ojos rojos de tanto café, lleva años sin dormir y la cafeína lo hace más rápido que tú. Nunca hace él mismo el trabajo sucio: firma.
+
+Su taza es el único café de verdad de cada edificio. Sabe perfectamente lo que vende.
+
+Cada vez que pierde una empresa se escapa y aparece dirigiendo la siguiente con un disfraz peor: primero bigote, luego sombrero, al final nada. Cada vez ha tomado más café, y por eso cada torre es más dura.
+
+Nuevo: Brandt habla. Te llama por teléfono a la barra y habla por la megafonía de la torre.
+
+### Los robots **[en código]**
+Brandt los llama «empleados modelo». Llevan traje y corbata porque nadie rediseñó el uniforme cuando se fue la gente. Hacen lo que dice el procedimiento: preparar café malo, echarte del edificio, lanzarte lo que venden.
+
+Tu café los para porque es líquido caliente sobre circuitos, no porque sea mágico. El café tóxico que te lanzan es su propio producto.
+
+En la pelea sustituyen a los corporativos y a seguridad de la versión anterior. Los modelos de traje se rehacen como androides con traje; los guardias, como unidades de seguridad.
+
+### Los gerentes generales **[en código]**
+Un humano por torre, en el piso 5. Es el mini jefe: dirige a los robots del piso desde un mando, así que al derribarlo los robots que quedan se apagan. Sustituye al jefe de seguridad. Es directiva, de modo que la burla le alcanza.
+
+### Los habituales **[por confirmar]**
+Tres o cuatro clientes con nombre que vuelven y hablan mientras preparas:
+
+- **Una barista despedida de MegaBrew.** Entrenó al robot que la sustituyó. Es la primera persona que puedes contratar.
+- **La caficultora** de la noticia de Grupo Tueste Negro. Trae el lote especial.
+- **Una enfermera del turno de noche.** Es quien nota que los clientes de MegaBrew enferman.
+- **Don Anselmo.**
+
+Cada uno tiene tres o cuatro conversaciones cortas a lo largo de la partida, atadas a la cuota de mercado, no al azar.
+
+## Por qué hay una pelea **[en código]**
+
+Los **accionistas** de cada empresa quieren vender cuando tienes la mitad del mercado: tú pagas y ellos salen antes de que estalle el escándalo. La **directiva**, con Brandt al frente, no entrega el edificio, porque una auditoría del nuevo dueño encontraría lo que esconden. Compraste la empresa; ahora hay que entrar en ella.
+
+Con Cero Manos **[en código]**: el edificio lo defienden los robots, porque a la gente ya la echaron.
+
+## Las cuatro empresas **[en código]**
+
+Cada una tiene su propia trampa. En las cuatro la historia se cuenta igual: tres noticias en la cocina, la entrada de la torre, una nota en cada piso y el final.
+
+| # | Empresa | La trampa | Brandt | Cómo acaba |
+|---|---|---|---|---|
+| 1 | MegaBrew Corp. | Granos baratos y un aditivo que lo disimula. El aditivo causa cáncer y lo sabían | Director general, sin disfraz | El aditivo sale de los estantes. Brandt escapa por el montacargas por el que subió Beto |
+| 2 | Kolossal Kaffee AG | Su café no lleva café: cáscaras, cebada y colorante vendidos como arábica pura | «El nuevo director general», con bigote | Sirven café hecho de café. El bigote se queda en el suelo |
+| 3 | Grupo Tueste Negro | Se lleva las cosechas, paga con deudas y tuesta todo negro para tapar el moho | «Don Hugo, el fundador», con sombrero | Las fincas vuelven a los caficultores. Te quedas el sombrero |
+| 4 | Bean Empire Ltd. | Era la dueña de las otras tres: una sola firma en todos los papeles | Él mismo. No le queda adónde huir | Beto dejó la furgoneta cruzada en la salida de servicio. Brandt acaba en el juzgado, pidiendo un café |
+
+Cómo encaja Cero Manos en cada trampa **[diseñado]**: los robots son lo que permite que nadie dentro la denuncie. En MegaBrew dosifican el aditivo; en Kolossal mezclan cáscaras sin saber qué es café; en Tueste Negro tuestan todo negro porque así lo dice el programa; en Bean Empire ya no queda ni directiva: las sillas vacías del piso 9 lo cuentan.
+
+Después de la cuarta **[por confirmar]**: el modo sin fin tiene explicación. Brandt está en el juzgado, pero el programa que dirige a los robots sigue abriendo cafeterías solo. Los nombres vuelven con un número (MegaBrew Corp. 2) porque es el programa copiando lo que ya conoce.
+
+## Cómo llega la historia a quien juega
+
+1. **Al empezar, un diálogo.** **[en código]** Don Anselmo te vende la barra ([escena](#escena-de-apertura-en-código)).
+2. **En la cocina, antes de comprar.** **[en código]** Al llegar al 10 %, al 25 % y al 40 % del mercado aparece una noticia junto a las monedas, y la última se queda en la tienda, bajo «Comprar». La primera es una queja de un cliente o de una caficultora, la segunda es Brandt hablando, la tercera son los accionistas queriendo vender.
+3. **Entre pedidos, diálogos cortos.** **[en código]** en parte: Beto avisa y Brandt llama. Falta el habitual.
+4. **En los sabotajes.** **[en código]** Cada uno deja una prueba. Falta darles texto y sello (el expediente).
+5. **Al comprar.** **[en código]** La tienda dice que los accionistas venden y que a la directiva no le va a gustar.
+6. **En la entrada de la torre.** **[en código]** Un párrafo: qué hace esta empresa, quién está arriba y por qué no te dejan pasar.
+7. **Piso a piso.** **[en código]** Una nota por piso, siempre en el mismo orden de departamentos: recepción, ventas, marketing, contabilidad, legal, compras, laboratorio (o tostadora), cumplimiento, directiva, director general. Los primeros pisos insinúan, el 7 lo prueba, el 9 muestra que todos firmaron. Nuevo **[diseñado]**: Brandt habla por megafonía al empezar cada piso, y Beto llega en el 8.
+8. **Al ganar.** **[en código]** Qué cambia en las cafeterías de esa empresa y cómo se escapa Brandt.
+
+## Los diálogos **[en código]**
+
+Conversaciones en 2D sobre la cocina, como en las novelas visuales de terror de bajo presupuesto: un retrato fijo, una caja de texto y poco más. Cuestan muy poco: son una imagen y HTML encima del 3D, sin modelos ni animación.
+
+Reglas:
+
+1. Un retrato dibujado por personaje, con dos o tres caras (normal, preocupado, enfadado). El retrato tiembla un poco y parpadea; nada más se mueve.
+2. El texto se escribe letra a letra. Un clic lo completa; otro pasa a la línea siguiente.
+3. Seis líneas como máximo por escena. Si hay que decir más, son dos escenas en dos momentos.
+4. Como mucho una respuesta a elegir por escena, entre dos o tres. La respuesta cambia el tono de la contestación, no los números, salvo donde este documento diga otra cosa.
+5. Las estaciones siguen ganando mientras se habla, y el pedido en mano no cuenta ese tiempo contra la propina. Toda escena se puede saltar y se puede releer en la tienda, en la fila «La historia».
+6. Los retratos son inquietantes a propósito: mucha sombra, ojos demasiado abiertos, colores apagados. El de Brandt es el único con color vivo: el rojo de los ojos.
+7. Los textos van en `story.js` (`SCENES`) y se traducen como los demás. Los dibuja `kitchen/idle/dialogue.js`; los retratos son SVG en `kitchen/idle/portraits.js`.
+8. Enter, espacio o un clic avanzan; 1, 2 y 3 eligen respuesta; Esc salta la escena. Saltar una escena con respuestas elige la de callar.
+
+Dónde hay diálogos:
+
+| Momento | Quién habla | Para qué |
+|---|---|---|
+| Partida nueva **[en código]** | Don Anselmo | Por qué vende; presenta a Beto y a MegaBrew |
+| Tras cada noticia 2 **[en código]** | Brandt, por teléfono | Oferta, luego amenaza |
+| Primera compra de cada tipo **[diseñado]** | Don Anselmo, como cliente | Explicar en una frase |
+| Antes de un sabotaje **[en código]** | Beto | Avisar: qué viene y cuánto falta |
+| Hitos de cuota **[diseñado]** | Un habitual | Dar cara a la trampa de esa empresa |
+| Piso 8 de la torre **[en código]** | Beto | El giro |
+| Piso 10 de la torre **[en código]** | Brandt | Una frase antes de embestir |
+
+### Escena de apertura **[en código]**
+
+Persiana a medio bajar, la cocina a oscuras, solo la luz de la calle. Retrato de Don Anselmo.
+
+> **Anselmo:** Treinta años aquí. Y la vendo en una tarde.
+>
+> **Anselmo:** No es por el dinero. Primero dejaron de traerme leche. Luego el grano. Luego amaneció esto en la persiana.
+>
+> *(Enseña un papel: OFERTA DE COMPRA. Sin firma. Un sello: MegaBrew Corp.)*
+>
+> **Anselmo:** Enfrente ya no trabaja nadie. Entra a mirar si quieres. Hay luz, hay café, no hay nadie.
+>
+> **Anselmo:** Te dejo la máquina. Y a Beto: él sabe por dónde entra todo en esta ciudad.
+>
+> **Anselmo:** Solo una cosa. Cuando te llamen para comprarte, y te van a llamar, no contestes que no. No contestes.
+
+Se enciende la luz. Primer ticket.
+
+### Las llamadas de Brandt **[en código]**
+
+Suena el teléfono de la barra tras la segunda noticia de cada empresa, durante 30 segundos (`PHONE`). Se contesta con P o con su botón junto a las monedas. Por teléfono a Brandt no se le ve: el retrato es una sombra con los ojos rojos y, cuando se hace pasar por otro, el bigote o el sombrero. Si descuelgas:
+
+1. **MegaBrew:** una oferta amable por la barra. Di lo que digas, cuelga él.
+2. **Kolossal Kaffee:** se presenta como otra persona. Tiene la misma voz.
+3. **Tueste Negro:** ya no ofrece nada. Enumera lo que sabe de ti.
+4. **Bean Empire:** no habla. Se le oye beber.
+
+Responder que no adelanta el siguiente sabotaje. Callar o no descolgar, como pidió Anselmo, lo retrasa. Es la única elección de diálogo que toca un número.
+
+Lo respondido ya se guarda (1 plantarle cara, 2 callar, −1 no descolgar) y cuenta solo la primera vez. Todavía no cambia nada: lo leerán los sabotajes cuando existan.
+
+## El mundo alrededor
+
+### El barrio y el mapa **[en código]**
+
+Una pantalla 2D con la ciudad por barrios. Tus cafeterías son puntos con luz cálida y el nombre de quien las lleva; las del rival, puntos blancos y fríos, sin nombre. Al crecer tu cuota, los barrios cambian de color. Es la misma cuota de mercado de ahora, dibujada.
+
+Desde el mapa se ve qué local está bajo sabotaje y cuánto rinde cada uno.
+
+En código (2026-12-26), en [El mapa de la ciudad](docs/features/city/design.md): ocho distritos, tecla M. Cada cafetería toma el nombre de su distrito y su encargada tiene nombre propio. Los distritos son un dibujo fijo y se abren en orden.
+
+### Las cafeterías que dejas siguen abiertas **[en código]**
+
+Antes abrir una cafetería nueva lo borraba todo menos las estrellas. Ahora:
+
+1. La cafetería que dejas no cierra. Se queda con su personal y con una persona al mando, la **encargada**, que eliges entre los contratados.
+2. Sigue pagando una **renta**: una parte de lo que ganaba por segundo cuando te fuiste. La renta se suma a tus ingresos en la cafetería nueva.
+3. El personal no se despide: se queda trabajando en ese local. En el nuevo contratas gente nueva.
+4. Las estrellas siguen como están: son la fama que te llevas.
+5. Un local sin encargada paga la mitad.
+6. Un sabotaje puede parar la renta de un local hasta que lo atiendes; nunca lo cierra ni te lo quita.
+
+Números de partida **[por confirmar]**, todos por simular antes de tocarlos (la decisión D-009 del GDD ya avisó de que valores fuertes rompen el ritmo):
+
+| Nombre | Valor | Nota |
+|---|---|---|
+| Renta de un local | 5 % de sus ingresos por segundo al dejarlo | Se nota en la cafetería siguiente, se vuelve pequeña después |
+| Sin encargada | la mitad | |
+| Personas que se quedan | todas | Cuentan para la salud en la torre |
+
+En código (2026-12-26), con sus reglas en [Nueva cafetería](docs/features/new-cafe/design.md). Lo que se aparta de lo escrito: la renta es **1 %**, no 5 % (con 5 % el simulador compraba la primera empresa una hora antes); la encargada no se elige, es una de las contratadas, y a un local sin nadie le mandas a una persona de tu equipo; el sabotaje para la renta de todos los locales a la vez y se corta mandando a Beto, gratis.
+
+### Las cinco cafeteras **[en código]**
+
+La máquina principal de la barra tiene cinco modelos. Cada uno prepara más rápido y perdona más errores. Son máquinas que existen: nada de magia.
+
+| # | Máquina | Qué hace mejor | Se desbloquea |
+|---|---|---|---|
+| 1 | Palanca manual | La de Don Anselmo. Lenta y exigente | Al empezar |
+| 2 | Semiautomática de un grupo | Extrae sola; menos espera por pedido | Reputación 2, hacia la 3.ª cafetería |
+| 3 | Dos grupos y doble caldera | Dos pedidos a la vez; el vapor no espera | Reputación 4, hacia la 6.ª cafetería |
+| 4 | Multicaldera con control de temperatura | La propina completa admite un error | Reputación 7, hacia la 10.ª cafetería |
+| 5 | Máquina de competición, con perfil de presión | La más rápida; el pedido a mano paga más | Reputación 10, tras comprar la primera empresa |
+
+Reglas:
+
+1. Se compran con monedas y en orden. El desbloqueo lo da la reputación, no el dinero.
+2. Cada máquina tiene tres mejoras propias (por ejemplo: molino acoplado, segunda lanza de vapor, precalentado). Cada mejora quita tiempo de preparación.
+3. La máquina se ve en la barra y cambia el modelo 3D.
+4. **Al mudarte [por confirmar]:** el desbloqueo se queda para siempre; la máquina y sus mejoras se quedan en el local que dejas. En el nuevo vuelves a comprar el modelo, a mitad de precio. Así mudarse no regala toda la potencia, pero tampoco obliga a ganarse otra vez el permiso.
+5. Los números (cuánto acelera cada modelo, cuánto cuesta) salen del simulador. Las reputaciones de la tabla son un punto de partida.
+6. El árbol de mejoras ya tiene una rama de máquinas (molino, calderas, tostadora). Falta decidir si las cinco cafeteras la sustituyen o conviven con ella **[por confirmar]**.
+
+En código (2026-12-26), con números del simulador en [Reputación y cafeteras](docs/features/reputation/design.md). Lo que se aparta de la tabla: las máquinas no cambian los pasos de la cocina, así que «más rápido» es hoy más margen para la propina, pedidos que pagan más y un error perdonado; los tres accesorios son los mismos en los cinco modelos; el modelo 3D de la barra no cambia todavía. Al mudarte se aplica la regla 4 tal como está escrita, y las cafeteras conviven con el árbol (las dos cosas siguen por confirmar).
+
+### Reputación **[en código]**
+
+Es la experiencia del juego: un número que solo sube y nunca se gasta.
+
+- Sube con: pedidos servidos a mano (más si llevan propina completa), cafeterías abiertas, sabotajes resistidos, pisos de torre despejados y conversaciones de habituales completadas.
+- Desbloquea: las cafeteras, las mejoras de logística y los clientes difíciles.
+- No se pierde al abrir cafetería nueva.
+- Se muestra como un nivel con su barra, junto a las estrellas.
+
+No sube con las estaciones automáticas. La reputación se gana con las manos (principio 1 del GDD).
+
+En código (2026-12-26): sube con pedidos, cafeterías nuevas, sabotajes respondidos y pisos de torre; abre cafeteras y logística; se muestra bajo las monedas. Falta lo que depende de pasos posteriores: los habituales y los clientes difíciles.
+
+### Logística: lo que hace Beto **[en código]**
+
+No hay inventario que gestionar: el juego sigue siendo entrar, preparar y pasar al siguiente. La logística es un panel de Beto con tres líneas de mejora, cinco niveles cada una, compradas con monedas y desbloqueadas por reputación.
+
+| Línea | Qué mejora | En la historia |
+|---|---|---|
+| **Rutas** | Las estaciones terminan su ciclo antes; la renta de los locales viejos sube | La furgoneta, luego dos, luego un almacén |
+| **Almacén** | Un corte de suministro tarda más en notarse y dura menos | Tener producto guardado |
+| **Ojos** | Los sabotajes se avisan con más tiempo; los clientes infiltrados se marcan | Los contactos de Beto en los muelles |
+
+La logística es de la cadena, no de un local: **no se pierde al abrir cafetería nueva [por confirmar]**. Es lo que hace que crecer en locales tenga sentido.
+
+En código (2026-12-25), con sus números en [Sabotajes y logística](docs/features/sabotage/design.md): las tres líneas se compran con monedas y se conservan al abrir cafetería nueva (así está programado; sigue por confirmar). Rutas da +10 % a las estaciones por nivel; Almacén acorta cortes y apagones; Ojos alarga el aviso. Cada nivel pide ya una reputación (0, 1, 3, 5, 8). Aún no: la renta de los locales viejos y la marca de los infiltrados, que dependen de pasos posteriores.
+
+### Sabotajes **[en código]**
+
+Empiezan con la primera noticia de cada empresa (10 % del mercado) y son más frecuentes cuanto más te acercas a la mitad. Resuelven lo que faltaba: hasta ahora el rival no te quitaba nada.
+
+| Sabotaje | Qué pasa | Cómo se responde |
+|---|---|---|
+| **Reseñas falsas** | Las propinas caen a cero un rato | Servir tres pedidos con propina completa las tapa |
+| **Corte de suministro** | Las estaciones de un método se paran | Beto busca otra ruta: pagar, o esperar según el nivel de Almacén |
+| **Apagón** | Se apaga la máquina y las estaciones eléctricas | Preparar a fuego: moka, café de vaquero, turco, percoladora, cuccumella. Pagan el doble mientras dure |
+| **Cliente infiltrado** | Un robot con ropa de calle pide café para copiar la receta | Reconocerlo y negarle el pedido ([más abajo](#clientes-más-difíciles-en-código)) |
+| **Inspector comprado** | Una multa | Enseñar una prueba guardada la anula |
+| **Guerra de precios** | El rival abre cafeterías más rápido un rato | Abrir una sucursal o servir el especial del día lo corta |
+
+Reglas:
+
+1. Beto avisa antes con un diálogo, con más margen según su nivel de Ojos. *Hoy:* el diálogo sale la primera vez de cada tipo; después avisa en una línea junto a las monedas, para no cortar el ritmo.
+2. Un sabotaje sin responder cuesta algo temporal. Nunca se pierde nada para siempre.
+3. No hay sabotajes mientras no estás (principio 4 del GDD: irse está bien). El rival actúa cuando puedes contestar.
+4. Cada sabotaje resistido deja una **prueba** y da reputación. Deja la prueba y da reputación.
+5. Cada empresa tiene su sabotaje preferido, ligado a su trampa: MegaBrew corta suministros, Kolossal envía infiltrados, Tueste Negro compra inspectores, Bean Empire los usa todos.
+
+En código están los seis: el infiltrado llegó con los [clientes más difíciles](docs/features/guests/design.md) (2026-12-26). Se responde con la tecla K donde hay que elegir (pagar a Beto, enseñar una prueba). Reglas exactas y números en [Sabotajes y logística](docs/features/sabotage/design.md).
+
+### El expediente **[por confirmar]**
+
+Un tablero de corcho en la pared de la cocina. Ahí se clavan las pruebas de los sabotajes y las notas de los pisos de la torre, unidas con hilo. Sirve para dos cosas:
+
+- Releer la historia que se pasó sin leer en plena pelea (riesgo ya apuntado en el GDD).
+- Dar ventaja: cada cinco pruebas de una empresa rebajan su precio de compra o dan una ventaja de torre al entrar.
+
+### Clientes más difíciles **[en código]**
+
+Preparar sigue igual de sencillo. Lo que sube es la cola. Cambia la decisión D-018 del GDD, que dejaba a los clientes como imagen.
+
+Con la reputación y el número de cafeterías aparecen:
+
+1. **Paciencia.** El cliente se va sin pagar si esperas demasiado. El margen se acorta con cada cafetería, con un mínimo.
+2. **Cola más larga.** De tres a cinco.
+3. **Pedidos con condición.** «Doble», «para llevar», «sin prisa pero perfecto». Una condición por pedido como mucho.
+4. **El crítico.** De vez en cuando. Un pedido perfecto da mucha reputación; uno malo, nada.
+5. **El infiltrado.** Un robot del rival. Se le reconoce por señales fijas: no parpadea, pide en mililitros exactos, no le sale vaho en la cola de invierno, paga con el importe justo antes de saber el precio. Se le mira con una tecla antes de coger su ticket. Negarle el pedido da una prueba; servirle acelera al rival un rato; echar a un cliente de verdad cuesta reputación.
+
+El infiltrado es el punto donde la cocina se parece a la torre: empiezas a desconfiar de quién tienes delante.
+
+En código (2026-12-26), con reglas y números en [Clientes más difíciles](docs/features/guests/design.md). Se mira con V y se echa con N. Tres señales (parpadeo, cómo pide, cómo paga): dos raras, no es una persona. Lo que se aparta: no hay vaho de invierno; las señales salen en una tarjeta, no en el modelo 3D; las condiciones cambian margen y pago, no la receta. Nadie lo ha jugado: los números son de partida.
+
+## La torre
+
+### Un edificio donde ya no trabaja nadie **[en código]** en parte
+
+En código (2026-12-25): los robots esperan apagados y despiertan, la megafonía con Brandt en cada piso y la voz grabada una vez por piso. Siguen **[diseñado]**: los rastros de la gente, los robots sentados en los escritorios y los que no se encienden nunca, la luz de emergencia desde el piso 4, los sonidos de fondo y el escaparate de los pisos 1 a 3.
+
+En la torre las frases no detienen la pelea: salen abajo, con un retrato pequeño, mientras se juega.
+
+La torre deja de ser una oficina con gente hostil y pasa a ser un sitio abandonado que sigue encendido.
+
+- **Los rastros de la gente.** Tazas con moho, chaquetas en las sillas, fotos familiares, cartas de despido sin abrir, plantas muertas. Cuanto más arriba, más tiempo hace que se fueron.
+- **Los robots esperan quietos.** Sentados en los escritorios, a oscuras, con las manos sobre el teclado. Se encienden cuando pasas: primero los ojos, luego se levantan. Algunos no se encienden nunca, y no se sabe cuáles. *Hoy:* esperan de pie, con el visor apagado; despiertan uno tras otro en los primeros segundos, o al instante si te acercas o les cae café.
+- **Luz de emergencia.** A partir del piso 4 el edificio funciona con el generador. La lámpara de tu cabeza es casi lo único que ilumina.
+- **El sonido.** Zumbido de servidores, una impresora que sigue imprimiendo, pasos metálicos en el piso de arriba, el ascensor que se mueve solo.
+- **La megafonía.** Una voz grabada lee avisos de empresa («Recuerde: sonreír es obligatorio en horario de atención»). Entre aviso y aviso habla Brandt, cada piso más nervioso.
+- **Abajo es un escaparate, arriba una ruina.** Los pisos 1 a 3 están limpios, para las visitas. Del 4 al 9 nadie ha limpiado desde que echaron a la gente.
+
+Lo que ya hay (paneles muertos, niebla, lluvia, alarma roja desde el piso 5) sirve tal cual; cambia quién está dentro y lo que se oye.
+
+### Los enemigos **[en código]**
+
+| Antes | Ahora | Qué cambia |
+|---|---|---|
+| Corporativos que pegan de cerca | Robots de oficina | Chispean al mojarse; el chorro los frena porque los cortocircuita |
+| Corporativos que lanzan tazas | Robots de barra | Lanzan lo que preparan: café tóxico |
+| Chicos de las sillas | Robots de mantenimiento | Levantan muebles porque es su trabajo |
+| Seguridad | Unidades de seguridad | Sin cambios de regla |
+| Jefe de seguridad, piso 5 | **Gerente general, humano** | Controla a los robots del piso con un mando; al caer, se apagan |
+| Director general, piso 10 | **Hugo Brandt, humano** | Sin cambios de regla; ahora habla |
+
+Las reglas y los números de la pelea no cambian con esto: cambian los modelos, los sonidos y los textos. Dos excepciones, por el gerente general: tiene 350 de salud (el jefe de seguridad tenía 700) porque no pelea, se aleja y cada 8 segundos pulsa el mando, con lo que los robots corren 2.5 segundos; y el guardia del piso 5 vuelve a ser uno normal.
+
+Los robots de barra y los de mantenimiento usan todavía el mismo modelo que los de oficina (los de barra, con traje gris).
+
+### Beto en el piso 8 **[en código]**
+
+El piso 8 (cumplimiento) es donde todo se tuerce. Al entrar, Brandt corta la luz por megafonía. Los robots se encienden todos a la vez, con los ojos en rojo, y son más de los que el piso puede tener. No se puede ganar: la salud baja hasta quedar casi a cero.
+
+Tampoco se puede perder: Beto llega cuando te queda un cuarto de la salud, o a los 22 segundos. Los robots que sobraban se apagan, los demás quedan tumbados unos segundos, vuelve parte de la luz y recuperas salud.
+
+Entonces se abre el montacargas del lado. Es Beto, con el carro de reparto.
+
+> **Beto:** Veinte años subiendo cajas a este edificio. El montacargas llega hasta el ocho.
+>
+> **Beto:** De aquí para arriba nunca entregué nada. Vamos a ver qué hay.
+
+Desde ahí sube contigo los pisos 8, 9 y 10:
+
+1. Su carro rellena el tanque y cura cuando estás cerca. Beto se queda con el carro y solo te alcanza cuando te alejas: hay que volver a él.
+2. Cada cierto tiempo lanza un saco de café que tumba a los robots que alcanza.
+3. Avisa de las embestidas con una voz («¡a tu izquierda!»).
+4. No tiene salud y no puede caer: no es una misión de escolta.
+5. En la primera torre es una sorpresa. En las siguientes ya se le espera en el 8, y Brandt intenta impedirlo cada vez de una forma distinta (el montacargas bloqueado, el muelle cerrado), sin conseguirlo.
+
+Esto da sentido a dos finales que ya estaban escritos: en la primera torre Brandt escapa por el montacargas que Beto dejó abierto; en la cuarta no puede, porque Beto dejó la furgoneta cruzada en la salida.
+
+Un detalle para el final: el carro de Beto lleva desde el principio una caja con la etiqueta «piso 10». Es el café de Brandt, el único de verdad del edificio. Beto se lo estuvo entregando veinte años. Lo dice él mismo al llegar al piso 10.
+
+La emboscada pasa una sola vez por partida: queda guardada. En las torres siguientes Beto sube solo a los pocos segundos de empezar el piso 8, con una frase; lo que Brandt intenta para impedirlo sigue **[diseñado]**.
+
+## Ideas para elegir **[por confirmar]**
+
+Ninguna está decidida. Están ordenadas de más barata a más cara.
+
+1. **La prueba del vaso.** Un cliente trae un café del rival y pide el mismo método. Sirves el tuyo al lado. Paga doble y da reputación.
+2. **El lote de la caficultora.** Beto trae de vez en cuando un saco excepcional: los próximos pedidos pagan mucho más. Es el premio raro que hace mirar la pantalla.
+3. **Contestar que sí.** En la llamada de Brandt se puede aceptar la oferta. Pantalla de final falso: «Ahora sirves café sin café». Un botón devuelve a antes de la llamada. Es un chiste y un logro.
+4. **Robots reciclados.** Los robots de una torre ganada cargan cajas para Beto y suben un nivel de Rutas. Nunca preparan café: esa es la regla del juego entero.
+5. **La radio de la cocina.** Las noticias dejan de ser un texto junto a las monedas y salen de una radio en la encimera, entre anuncios de MegaBrew cada vez más desesperados.
+6. **Duelo de catación.** Antes de poder comprar una empresa, una cata a ciegas en directo: tu taza contra la de un robot. Tres pedidos seguidos sin error. Ganar baja el precio de compra.
+7. **El turno de noche.** Con la mejora «turno de noche», la cocina se puede jugar a oscuras: menos clientes, más raros, más infiltrados, más reputación.
+
+De dónde salen: clientes con historia que hablan mientras preparas (Coffee Talk, VA-11 Hall-A); mirar a quien tienes delante antes de dejarle pasar (Papers, Please y los juegos de terror de visitantes); un premio raro que aparece de vez en cuando (Cookie Clicker); encargados que mantienen lo que dejas atrás (AdVenture Capitalist, Idle Miner Tycoon); un aliado que se une a mitad de la subida y un tablero que cuenta la historia que se ganó (Hades).
+
+## El tono
+
+La cocina es seria con el café; la historia es una sátira que da un poco de miedo. El puente son las noticias y los diálogos: empiezan creíbles (una clienta enferma, un hombre cansado que vende) y se vuelven absurdos poco a poco (un director «que se parece mucho a Hugo Brandt con bigote»), de modo que una pelea a tazazos contra un hombre hipercafeinado ya no sale de la nada. Reglas para escribir textos nuevos:
+
+- Frases cortas y secas. El humor está en lo que dice el documento, no en chistes añadidos.
+- Lo que la empresa hace mal es siempre una trampa con el café: lo que lleva, de dónde sale o a quién se le quita.
+- Nunca se bromea con los enfermos, con los caficultores ni con la gente despedida; la burla es para Brandt y su directiva.
+- Tu café nunca es mágico. Gana porque es café de verdad, y porque está caliente.
+- Los robots no son malos: hacen lo que se les programó. No hablan, no suplican y no hacen gracia. El miedo viene de que no hay nadie dentro.
+- Ningún robot prepara café para ti, nunca, ni reciclado.
+
+## Lo que hay que cambiar en lo ya escrito
+
+Cuando se programe esta versión, estos textos y documentos se quedan viejos:
+
+- `story.js`: faltan la nota del piso 5 sobre el gerente general y los textos de sabotajes y de los diálogos que quedan. Las entradas de torre, la megafonía y Beto ya están (2026-12-25).
+- [Nueva cafetería](docs/features/new-cafe/design.md) y [Personal y sucursales](docs/features/chain/design.md): el personal ya no se pierde; aparece la renta.
+- [Vida de la cafetería](docs/features/cafe-life/design.md): los clientes dejan de ser solo imagen.
+- [GDD](docs/GDD.md): decisiones nuevas para Cero Manos, los diálogos, las cafeteras, la logística, los sabotajes y la renta; D-015 y D-018 quedan reemplazadas en parte.
+- Modelos: `ceo` no cambia (Brandt es humano). Faltan modelos propios para los robots de barra y de mantenimiento, y los disfraces de Brandt en 3D. Los retratos 2D siguen siendo provisionales.
+
+## Orden propuesto
+
+Cada paso se puede jugar solo y deja el juego mejor que antes.
+
+1. **Diálogos y apertura.** **Hecho (2026-12-25).** El sistema de retratos, la escena de Don Anselmo y las llamadas de Brandt. Faltan los retratos de los habituales, que llegan con sus escenas.
+2. **Robots y Beto en la torre.** **Hecho (2026-12-25).** Textos, megafonía, modelos, gerente general en el piso 5 y el giro del piso 8. Queda del diseño lo que se lista en [La torre](#la-torre).
+3. **Sabotajes y logística.** **Hecho (2026-12-25)**, sin el expediente (por confirmar) y sin el infiltrado (paso 6).
+4. **Reputación y las cinco cafeteras.** **Hecho (2026-12-26).** Falta el modelo 3D de cada máquina.
+5. **Las cafeterías que dejas siguen abiertas.** **Hecho (2026-12-26)**, con simulador. Los locales tienen nombre y barrio desde el paso 7.
+6. **Clientes más difíciles e infiltrados.** **Hecho (2026-12-26).** Sin jugar por una persona.
+7. **El mapa del barrio** y lo que se elija de la lista de ideas. **Hecho el mapa (2026-12-26).** De la lista de ideas no se ha elegido ninguna: sigue por confirmar.
+
+## Decisiones por confirmar
+
+1. ¿Al mudarte se queda el desbloqueo de la cafetera y se vuelve a comprar a mitad de precio, o se va contigo entera?
+2. ¿La logística de Beto se conserva al abrir cafetería nueva?
+3. ¿Las cinco cafeteras sustituyen a la rama de máquinas del árbol de mejoras, o conviven?
+4. ¿Los nombres Don Anselmo y Beto se quedan?
+5. ¿El cliente que se cansa se va sin pagar, o solo se pierde la propina como ahora? *Programado: se va sin pagar, desde la reputación 3.*
+6. ¿El modo sin fin se explica con el programa que sigue solo?
+7. ¿Cuáles de las siete ideas para elegir entran?
+
+## Lo que falta
+
+Los siete pasos del [orden propuesto](#orden-propuesto) están en código (2026-12-26). Queda:
+
+- **Probarlo una persona.** Los números de sabotajes, clientes y reputación son de partida; solo la renta y las cafeteras pasaron por el simulador, con un jugador que no falla.
+- **Por decidir:** las [decisiones por confirmar](#decisiones-por-confirmar), los habituales, el expediente y las ideas para elegir.
+- **Diseñado y sin programar:** Don Anselmo como cliente, los hitos de cuota con un habitual, el resto de la ambientación de la torre, el modelo 3D de cada cafetera y los disfraces del director general.
+- Nadie ha jugado la torre ni leído la historia jugando (riesgos ya apuntados en el GDD).
+
+## La idea original
+
+> para hacerlo más incremenetal permite que se pueda ir contratando gente y después comprar más cafeterías y así para que se vaya haciendo más fácil podemos pensar en crearle una competencia al jugador donde un bot o ncp tenga una cafetería vaya contratando gente y tmb comprando pero la idea es que el cliente sea más rápido, le empiece a ganar terreno, compre su empresa y para comprarla tiene que ir a una torre de la empresa donde irá subiendo 10 pisos donde se enfrenta a los corporativos que resultaba eran corruptos y hacían café que producía cáncer o algo así. Y se irá peleando lanzando tazas de café, podría tener un suministro de café en la espalda que va lanzando en chorritos hasta que en la última torre se enfrenta al CEO un señor muy obeso y gordo que tiene los ojos rojos furia de tanto café y es muy rápido por tanta cafeina
+
+## La segunda tanda de ideas (2026-12-25)
+
+Resumen de lo que pidió el dueño y dónde quedó en este documento:
+
+- Un motivo más grande para enfrentar al jefe → [Por qué importa ganar](#por-qué-importa-ganar-diseñado).
+- Mantener al personal y que las cafeterías sigan dando dinero → [Las cafeterías que dejas siguen abiertas](#las-cafeterías-que-dejas-siguen-abiertas-en-código).
+- Jugabilidad sencilla, con clientes cada vez más difíciles → [Clientes más difíciles](#clientes-más-difíciles-en-código).
+- Cinco cafeteras que se desbloquean con experiencia → [Las cinco cafeteras](#las-cinco-cafeteras-en-código) y [Reputación](#reputación-en-código).
+- El de logística, con mejoras, como los ojos que todo lo ven → [Beto](#beto-logística-en-código-en-la-torre-diseñado-en-la-cocina) y [Logística](#logística-lo-que-hace-beto-en-código).
+- Diálogos 2D, empezando por el dueño anterior que vende → [Los diálogos](#los-diálogos-en-código).
+- El de logística aparece en el piso 8 y sube contigo → [Beto en el piso 8](#beto-en-el-piso-8-en-código).
+- Sabotajes del rival → [Sabotajes](#sabotajes-en-código).
+- Una torre abandonada, de ultratumba → [Un edificio donde ya no trabaja nadie](#un-edificio-donde-ya-no-trabaja-nadie-en-código-en-parte).
+- El rival funciona con robots y los humanos son los mini jefes → [Los robots](#los-robots-en-código) y [Los enemigos](#los-enemigos-en-código).

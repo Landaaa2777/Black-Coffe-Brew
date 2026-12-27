@@ -84,13 +84,15 @@ try {
   await p.evaluate(() => document.querySelector('[data-cafe-new]').click());
   await wait(1500);
   const s = await cafe((c) => ({ ...c.state(), open: c.state().methods.filter((m) => m.unlocked).length, n: c.state().methods.reduce((a, m) => a + m.n, 0), tickets: c.tickets() }));
-  check('it asks first, then keeps only the stars', asked.length === 1 && s.stars === 12 && s.coins < 1 && s.open === 1 && s.n === 0, `${asked[0]} · ${s.stars} stars, ${s.open} method`);
+  check('it asks first, then keeps only the stars', asked.length === 1 && s.stars === 12 && s.coins < 60 * s.locals[0].rent && s.open === 1 && s.n === 0, `${asked[0]} · ${s.stars} stars, ${s.open} method`);
   check('the first order of the new café is a full espresso', await text('[data-kitchen-recipe]') === 'Espresso' && await stepCount() === 5 && s.tickets.every((t) => t === 'espresso'));
   check('the shelves are empty again', (await kitchen((d) => d.stations().shown())).length === 0);
   check('the till shows the stars', /12 stars · \+120 % income/.test(await text('[data-cafe-stars]')), await text('[data-cafe-stars]'));
   await byClicks();
   const coins = await cafe((c) => c.state().coins);
-  check('an order in the new café pays with the stars', coins >= 44 && coins <= 66 + 1, `${coins.toFixed(1)} coins for 20 × 2.2 plus tip`);
+  // Each achievement reached on the way here adds 2 % on top.
+  const feats = 1 + 0.02 * await cafe((c) => c.state().feats.length);
+  check('an order in the new café pays with the stars', coins >= 44 * feats - 0.01 && coins <= 66 * feats + 1, `${coins.toFixed(1)} coins for 20 × 2.2 × ${feats.toFixed(2)} plus tip`);
   await shot('new_cafe');
 
   // Opening one while an action runs: that order is dropped, the new one starts after it.
@@ -103,7 +105,7 @@ try {
   for (let i = 0; i < 160 && await stepCount() !== 5; i++) await wait(250);
   await wait(500);
   const again = await cafe((c) => ({ stars: c.state().stars, coins: c.state().coins }));
-  check('a new café opened in mid-brew drops that order and starts a new one', busy && again.stars === 20 && again.coins === 0 && await stepCount() === 5 && (await kitchen((d) => d.state())).step === 0, `busy ${busy}, ${again.stars} stars, ${again.coins} coins`);
+  check('a new café opened in mid-brew drops that order and starts a new one', busy && again.stars === 20 && again.coins < 1e-3 * (await cafe((c) => c.state().lifetime)) && await stepCount() === 5 && (await kitchen((d) => d.state())).step === 0, `busy ${busy}, ${again.stars} stars, ${again.coins} coins`);
 } catch (err) { check('the test ran to the end', false, String(err.message)); }
 
 console.log(JSON.stringify({ log, end: { ok, passed }, errors }, null, 1));

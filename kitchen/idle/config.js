@@ -51,6 +51,26 @@ export const ORDERS = {
   rigSeconds: 15,        // s to brew a method whose rig is bought (pour over, the slowest, takes 13)
 };
 
+// Who orders. With reputation the queue gets harder; the brewing stays the same.
+export const GUESTS = {
+  queue: [3, 6],          // reputation at which the rail holds a fourth and a fifth ticket
+  // A customer leaves without paying after this many pars of the order: fewer with each café left, never under `min`.
+  patience: { rep: 3, pars: 4, perCafe: 0.15, min: 2.5 },
+  // Orders with a condition: one at most. `par` and `pay` multiply the order's; `strict`: a mistake, no tip.
+  condRep: 1, condChance: 0.3,
+  conds: [
+    { id: 'double', name: 'Double', text: 'Pays half as much again; a fifth less time.', par: 0.8, pay: 1.5 },
+    { id: 'togo', name: 'To go', text: 'In a hurry: a third less time, pays a fifth more.', par: 0.7, pay: 1.2 },
+    { id: 'perfect', name: 'No rush, but perfect', text: 'Twice the time; one mistake and there is no tip.', par: 2, pay: 1.2, strict: true },
+  ],
+  // The critic: the full tip gives `gain` reputation, anything less gives none.
+  critic: { rep: 4, chance: 0.06, gain: 15 },
+  // The infiltrator, a robot of the rival: while the rival is not bought. It shows `odd` or more odd
+  // signs of the three; a person shows one at most (`quirk`: how often). Turned away it leaves a proof
+  // and `gain` reputation; served, the rival gets `ahead` seconds; a person turned away costs `wrong`.
+  spy: { rep: 2, chance: 0.07, liked: 0.14, odd: 2, quirk: 0.25, gain: 5, ahead: 120, wrong: 10 },
+};
+
 export const OFFLINE = {
   efficiency: 0.5,       // share of station income earned while away
   capHours: 8,           // no more than this many hours count
@@ -60,6 +80,31 @@ export const PRESTIGE = {
   starScale: 5e7,        // stars = floor(sqrt(lifetime coins / starScale))
   minStars: 5,           // a new café needs at least this many stars
   bonusPerStar: 0.1,     // each star adds 10 % to all income
+};
+
+// The cafés left behind (a new café, prestige) stay open: each pays a rent, a share of what
+// its stations earned a second when it was left, and keeps its people.
+export const LOCAL = {
+  rent: 0.01,            // share of the café's station income a second, as it was left (0.05 bought the first company an hour sooner in the simulator)
+  noLead: 0.5,           // share of its rent that a café with nobody in charge pays
+  kept: 40,              // cafés listed one by one; older ones are counted together
+};
+
+// The city of the map: its districts, in the order your cafés open in them and your market
+// share takes them, and the names of those left in charge of a café.
+export const CITY = {
+  districts: [
+    { id: 'market', name: 'Old Market' },
+    { id: 'docks', name: 'The Docks' },
+    { id: 'mill', name: 'Mill Hill' },
+    { id: 'station', name: 'Station Row' },
+    { id: 'river', name: 'Riverside' },
+    { id: 'arcades', name: 'The Arcades' },
+    { id: 'glass', name: 'Glass Quarter' },
+    { id: 'yards', name: 'North Yards' },
+  ],
+  leads: ['Rosa', 'Lucho', 'Maribel', 'Tomás', 'Inés', 'Chabuca', 'Wilmer', 'Paola', 'Dante', 'Yolanda', 'Ernesto', 'Milagros'],
+  rivalDots: 36,         // cafés of the rival drawn at most
 };
 
 // People hired for the café. Each one adds to every income; a new café (prestige) lets them go.
@@ -86,10 +131,160 @@ export const RIVAL = {
   staffPerCafe: 8,       // people it employs in each café
   worthPerCafe: 4e7,     // its worth is this × cafés²: 10⁹ coins at the start
   share: 0.5,            // market share the player needs before the company can be bought
+  news: [0.1, 0.25, 0.4], // market shares at which word of the rival reaches the kitchen (story.js)
   price: 0.02,           // the takeover costs this share of the rival's worth, in coins
   floors: 10,            // floors of its tower; the last one is the CEO's
   bonus: 1.5,            // income multiplier for good once the company is bought
+  nextWorth: 1e4,        // each company after the first is worth this many times the one before
 };
+
+// The phone of the bar: Hugo Brandt calls once for each company (story.js › SCENES.calls),
+// when the news of RIVAL.news at `news` has arrived.
+export const PHONE = {
+  news: 1,               // which piece of news he calls after (0 is the first)
+  rings: 30,             // s it rings before he gives up
+  every: 3,              // s between two rings
+};
+
+// Reputation: the experience of the game. It only goes up, is never spent, and a new café
+// keeps it. It comes from what is done by hand, never from the stations.
+export const REP = {
+  step: 25,              // level n is reached at step × n × (n + 1) / 2 points: 25, 75, 150, 250...
+  order: 1,              // points for an order served by hand
+  full: 1,               // ...and these more when it earned the whole tip
+  cafe: 10,              // a new café opened
+  sabotage: 5,           // a sabotage answered
+  floor: 5,              // a floor of a tower cleared
+};
+
+// The coffee machine of the bar: five models, bought in order with coins once the
+// reputation allows. Each one keeps what the ones before it give.
+//   par      how much longer an order may take before its tip starts to fall
+//   pay      what an order brewed by hand pays more
+//   forgive  mistakes that do not take from the tip
+// A new café starts again with the lever; a model already bought once costs MACHINE.again of its price.
+export const MACHINES = [
+  { id: 'lever', name: 'Hand lever', text: 'The one Don Anselmo left. Slow and demanding.', rep: 0, price: 0, par: 1, pay: 1, forgive: 0 },
+  { id: 'semi', name: 'One-group semi-automatic', text: 'It pulls the shot by itself: more time for the rest.', rep: 2, price: 5e5, par: 1.25, pay: 1, forgive: 0 },
+  { id: 'twin', name: 'Two groups, twin boilers', text: 'Two cups at a time, and the steam does not wait.', rep: 4, price: 5e8, par: 1.25, pay: 1.5, forgive: 0 },
+  { id: 'multi', name: 'Multi-boiler with temperature control', text: 'It forgives a mistake.', rep: 7, price: 1e12, par: 1.25, pay: 1.5, forgive: 1 },
+  { id: 'pro', name: 'Competition machine with pressure profiling', text: 'The fastest one. Needs a company bought.', rep: 10, price: 1e15, par: 1.5, pay: 2.5, forgive: 1, companies: 1 },
+];
+// Three fittings for the machine on the bar, the same for every model: each gives a little
+// more time before the tip falls. A new machine starts without them.
+export const MACHINE = {
+  again: 0.5,            // share of its price for a model that was bought before, in another café
+  fittings: [
+    { id: 'grinder', name: 'Fitted grinder' },
+    { id: 'wand', name: 'Second steam wand' },
+    { id: 'preheat', name: 'Preheated cups' },
+  ],
+  fitPar: 0.08,          // share longer that an order may take, for each fitting
+  fitPrice: [0.1, 0.3, 0.9],   // price of each fitting, as a share of the model's price...
+  fitBase: 2e3,          // ...and never less than this (the lever costs nothing)
+  fitGrowth: 3,          // ...times this for each one after the first, on the lever
+};
+
+// Beto's logistics: three lines, bought level by level with coins. They belong to the
+// chain, not to one café: a new café (prestige) keeps them.
+export const LOGISTICS = {
+  levels: 5,
+  rep: [0, 1, 3, 5, 8],  // reputation that each level asks for, from the first
+  growth: 40,            // price multiplier for each level already bought
+  lines: [
+    { id: 'routes', name: 'Routes', base: 2e3 },     // the van, then two, then a warehouse
+    { id: 'stock', name: 'Stockroom', base: 1e4 },   // product put by
+    { id: 'eyes', name: 'Eyes', base: 5e3 },         // Beto's people on the loading docks
+  ],
+  routes: 0.1,           // share more that every station earns, for each level
+  stock: 0.15,           // share shorter that a supply cut and a blackout last, for each level
+  eyes: 10,              // s more of warning before a sabotage, for each level
+};
+
+// What the rival does to the café once its first piece of news has come, and until its
+// company is bought. Only while the café is being played: never while away. One at a time.
+// A sabotage answered leaves a proof; nothing is ever lost for good.
+export const SABOTAGE = {
+  every: [420, 180],     // s of play between two: at the first piece of news, and at RIVAL.share
+  warn: 15,              // s Beto warns before one (LOGISTICS.eyes adds to it)
+  // Fake reviews: no tips. Orders with the full quality bury them.
+  reviews: { lasts: 180, orders: 3 },
+  // Supply cut: the stations of the method that earns most stop. Beto finds another road, for a price.
+  supply: { lasts: 150, bribe: 45 },                 // bribe: s of the café's whole income
+  // Blackout: only what brews on a flame goes on, and an order brewed on it pays more.
+  blackout: { lasts: 120, pay: 2, flame: ['moka', 'cowboy', 'turkish', 'percolator', 'napoletana'] },
+  // A bought inspector: a fine when his visit ends, unless a proof is shown.
+  inspector: { lasts: 30, fine: 90 },                // fine: s of the café's whole income, never more than the coins in the till
+  // Price war: the rival opens cafés faster. A branch opened or the special of the day served ends it.
+  prices: { lasts: 180, speed: 4 },
+  // Trouble at the cafés left behind: their rent stops until Beto is sent (free, with K).
+  locals: { lasts: 240 },
+  // The sabotage each company likes best, and how often it picks it. The last one uses them all.
+  prefer: ['supply', 'reviews', 'inspector', null],
+  preferShare: 0.6,
+};
+export const SABOTAGES = ['reviews', 'supply', 'blackout', 'inspector', 'prices', 'locals'];
+
+// The companies to buy, in order. After the last the list starts again with a number.
+// The same names in every language.
+export const RIVALS = ['MegaBrew Corp.', 'Kolossal Kaffee AG', 'Grupo Tueste Negro', 'Bean Empire Ltd.'];
+
+// The special of the day: one extra order a day, of one method, that pays many orders.
+// Serving it on days in a row builds a streak.
+export const DAILY = {
+  pay: 10,               // it pays this many orders of its method
+  streak: 0.1,           // ...and this share more for each day of the streak before today
+  maxStreak: 7,          // days of streak that count
+};
+
+// Rush hour: now and then, for a short while, every order pays more.
+export const RUSH = {
+  every: [300, 600],     // s of play between two, shortest and longest
+  lasts: 60,             // s
+  pay: 2,                // orders pay this many times more
+};
+
+// Achievements. Each one adds to every income, for good: a new café keeps them.
+export const FEAT = {
+  bonus: 0.02,           // share of income each one adds
+  regular: 50,           // orders served
+  line: 100,             // stations owned at once
+  team: 10,              // people hired at once
+  week: 7,               // days of streak
+};
+export const FEATS = [
+  { id: 'perfect', name: 'Perfect espresso', text: 'Serve an espresso with the full tip and no mistakes' },
+  { id: 'regular', name: 'Regulars', text: 'Serve 50 orders' },
+  { id: 'rush', name: 'Rush hour', text: 'Serve an order during a rush hour' },
+  { id: 'line', name: 'Production line', text: 'Own 100 stations at once' },
+  { id: 'team', name: 'A team', text: 'Have 10 people hired at once' },
+  { id: 'chain', name: 'A chain', text: 'Open a branch' },
+  { id: 'menu', name: 'The whole menu', text: 'Unlock all fifteen methods' },
+  { id: 'tree', name: 'Fully equipped', text: 'Buy every upgrade' },
+  { id: 'week', name: 'A week of specials', text: 'Serve the special of the day seven days in a row' },
+  { id: 'star', name: 'A new café', text: 'Open a new café' },
+  { id: 'untouched', name: 'Untouched', text: 'Clear floor 5 of a tower without being hit' },
+  { id: 'owner', name: 'Takeover', text: 'Buy a rival company' },
+];
+
+// The upgrade tree. Each upgrade is bought once, with coins, after the one it `needs`
+// (the first needs none). `gives` is what it multiplies and by how much:
+//   stations  what every station earns       orders  what a hand-brewed order pays
+//   tips      the full tip                   staff   what each person hired adds
+//   prices    what a station costs           away    the share of income earned while away
+//   hours     how many hours away count
+// A new café (prestige) starts the tree again.
+export const TECH = [
+  { id: 'grinder', name: 'Burr grinder', needs: null, price: 400, gives: ['stations', 1.25] },
+  { id: 'boilers', name: 'Twin boilers', needs: 'grinder', price: 3e4, gives: ['stations', 1.5] },
+  { id: 'roaster', name: 'House roaster', needs: 'boilers', price: 5e6, gives: ['stations', 2] },
+  { id: 'menu', name: 'Printed menu', needs: 'grinder', price: 2e4, gives: ['orders', 1.5] },
+  { id: 'loyalty', name: 'Loyalty card', needs: 'menu', price: 2e6, gives: ['tips', 2] },
+  { id: 'school', name: 'Barista school', needs: 'grinder', price: 5e4, gives: ['staff', 2] },
+  { id: 'supplier', name: 'Wholesale supplier', needs: 'school', price: 8e6, gives: ['prices', 0.85] },
+  { id: 'night', name: 'Night shift', needs: 'grinder', price: 4e4, gives: ['away', 1.5] },
+  { id: 'safe', name: 'Bigger safe', needs: 'night', price: 4e6, gives: ['hours', 2] },
+];
 
 // One row per method, derived from TIER (a function so the simulator can try other values).
 export function methodsFrom(t) {

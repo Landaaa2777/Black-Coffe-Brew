@@ -1,4 +1,6 @@
 # A mug of coffee to throw. Z up, base on z = 0. tower/game.js tints the coffee green for the toxic ones.
-mug = pipe(0.05, 0.042, 0.1, z0=0) | add(cyl(0.05, 0.012, z0=0)) | mat("mug", color=(0.95, 0.94, 0.9), roughness=0.35)
-  | add(torus(0.03, 0.009, segs=12, rings=8, at=(0.062, 0, 0.05), rot=(90, 0, 0)) | mat("mug", color=(0.95, 0.94, 0.9), roughness=0.35))
-coffee = cyl(0.043, 0.008, z0=0.08) | mat("coffee", color=(0.2, 0.11, 0.05), roughness=0.25)
+white = (0.95, 0.94, 0.9)
+# The wall of the mug in section: a foot, a rounded lip, the hollow inside.
+mug = revolve([(0, 0), (0.04, 0), (0.046, 0.004), (0.05, 0.014), (0.051, 0.092), (0.0495, 0.099), (0.047, 0.101), (0.0445, 0.099), (0.043, 0.092), (0.042, 0.016), (0.036, 0.011), (0, 0.01)], segs=40) | mat("mug", color=white, roughness=0.3)
+  | add(torus(0.03, 0.0085, segs=28, rings=12, at=(0.064, 0, 0.052), rot=(90, 0, 0)) | scale(1.0, 1.0, 1.12) | move(0, 0, -0.006) | mat("mug", color=white, roughness=0.3))
+coffee = cyl(0.0432, 0.008, segs=40, z0=0.078) | mat("coffee", color=(0.2, 0.11, 0.05), roughness=0.2)

@@ -1,8 +1,8 @@
 # Rival
 
-**Status:** in progress · **Actualizado:** 2026-12-22 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
+**Status:** in progress · **Actualizado:** 2026-12-24 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
 
-MegaBrew Corp. es una cadena que ya es grande cuando tú empiezas y que sigue abriendo cafeterías y contratando gente. Tú creces más rápido: le ganas terreno, y cuando tienes la mitad del mercado compras la empresa. Su directiva no la entrega, y eso abre [la torre](../tower/design.md).
+MegaBrew Corp. es una cadena que ya es grande cuando tú empiezas y que sigue abriendo cafeterías y contratando gente. Tú creces más rápido: le ganas terreno, y cuando tienes la mitad del mercado sus accionistas te venden la empresa. Su directiva, con Hugo Brandt al frente, no la entrega, porque una auditoría encontraría lo que esconde, y eso abre [la torre](../tower/design.md). Qué esconde cada empresa está en la [historia](../../../historia.md).
 
 ## Reglas
 1. El rival empieza con `RIVAL.cafes` cafeterías y abre una más cada `RIVAL.every` segundos. Emplea `staffPerCafe` personas por cafetería.
@@ -13,6 +13,7 @@ MegaBrew Corp. es una cadena que ya es grande cuando tú empiezas y que sigue ab
 6. Pagada la compra, el rival deja de crecer y la tienda ofrece subir a la torre.
 7. Al despejar el último piso la empresa es tuya: todos los ingresos × `RIVAL.bonus` para siempre, también tras una cafetería nueva.
 8. La caja muestra siempre la cuota y las cafeterías del rival; la tienda muestra cuánto falta para poder comprar (principio 3).
+9. **Noticias:** cuando tu cuota pasa cada valor de `RIVAL.news` aparece junto a las monedas una noticia de la empresa (una queja, Brandt hablando, los accionistas queriendo vender). La última alcanzada se queda en la tienda, bajo «Comprar». Son solo texto: no cambian números. No se guardan: lo que se pasó sin estar jugando se lee en la tienda.
 
 ## Números
 En `RIVAL`, `kitchen/idle/config.js`.
@@ -24,6 +25,7 @@ En `RIVAL`, `kitchen/idle/config.js`.
 | `staffPerCafe` | 8 | personas | Solo se muestra |
 | `worthPerCafe` | 4 × 10^7 | monedas | Valor inicial: 10^9 |
 | `share` | 0.5 | parte del mercado | |
+| `news` | 0.1, 0.25, 0.4 | parte del mercado | Que las tres se lean antes de la compra |
 | `price` | 0.02 | parte del valor del rival | Unos minutos de ingresos |
 | `bonus` | 1.5 | × ingresos | Que no dispare el final |
 
@@ -41,3 +43,4 @@ Simulador (4 × 30 min al día): mitad del mercado el día 3 a las 18 h, con 5 h
 
 ## Historial
 - 2026-12-22: diseñado y en código.
+- 2026-12-24: noticias al crecer la cuota (regla 9) y venta por los accionistas ([D-020](../../GDD.md#decisiones)).

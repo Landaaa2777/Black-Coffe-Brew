@@ -5,6 +5,9 @@
 // locked and the system mouse is never touched.
 export async function keepMouse(page) {
   await page.evaluateOnNewDocument(() => {
+    // No scene starts by itself (cafe.js › SCENES_OFF): a test that wants them plays them by hand,
+    // or takes this away. No storage on the blank page: nothing to do there.
+    try { localStorage.setItem('black-coffee-brew.scenes', 'off'); } catch { /* about:blank */ }
     let locked = null;
     Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get: () => locked });
     const announce = () => document.dispatchEvent(new Event('pointerlockchange'));

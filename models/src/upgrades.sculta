@@ -1,0 +1,96 @@
+# What the upgrades of the tree look like in the kitchen (kitchen/idle/upgrades.js): one
+# node for each upgrade, named after its id in kitchen/idle/config.js › TECH. Z up.
+# Those that stand have their base on z = 0 and face -Y. Those that hang on a wall
+# (menu, school, night) have their back on y = 0 and are centred on z = 0.
+steel = (0.72, 0.73, 0.75)
+black = (0.06, 0.06, 0.07)
+brass = (0.78, 0.6, 0.27)
+wood = (0.36, 0.22, 0.12)
+cream = (0.93, 0.89, 0.8)
+paper = (0.95, 0.93, 0.87)
+jute = (0.62, 0.5, 0.33)
+red = (0.6, 0.12, 0.1)
+def rect(w, d) = [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)]
+def line(z, w) = box(w, 0.006, 0.012, at=(0, -0.031, z)) | mat("up_ink", color=black, roughness=0.8)
+def foot(x, y) = cyl(0.014, 0.012, segs=10, at=(x, y, 0), z0=0) | mat("up_black", color=black, roughness=0.5)
+
+# Burr grinder: a tall hopper over a steel body, a dial and a chute.
+grinder = box(0.15, 0.2, 0.03, z0=0) | bevel(vertical, 0.025) | mat("up_black", color=black, roughness=0.5)
+  | add(box(0.13, 0.15, 0.2, at=(0, 0.02, 0), z0=0.03) | bevel(vertical, 0.03, segs=2) | mat("up_steel", color=steel, metallic=0.9, roughness=0.3))
+  | add(cyl(0.062, 0.03, segs=24, at=(0, 0.02, 0), z0=0.23) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(cone(0.045, 0.075, 0.13, segs=24) | move(0, 0.02, 0.26) | mat("up_glass", color=(0.75, 0.8, 0.8, 0.45), roughness=0.1, alpha=0.45))
+  | add(cone(0.04, 0.066, 0.07, segs=24) | move(0, 0.02, 0.262) | mat("up_bean", color=(0.2, 0.11, 0.06), roughness=0.7))
+  | add(cyl(0.078, 0.012, segs=24, at=(0, 0.02, 0), z0=0.39) | mat("up_black", color=black, roughness=0.5))
+  | add(box(0.05, 0.05, 0.035, at=(0, -0.075, 0), z0=0.13) | bevel(vertical, 0.01) | mat("up_black", color=black, roughness=0.5))
+  | add(cyl(0.02, 0.014, segs=16, axis=y) | move(0, -0.062, 0.2) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(box(0.11, 0.09, 0.008, at=(0, -0.05, 0), z0=0.03) | mat("up_steel", color=steel, metallic=0.9, roughness=0.3))
+
+# Twin boilers: two copper tanks side by side on a base, with a gauge each.
+boilers = box(0.26, 0.15, 0.025, z0=0) | bevel(vertical, 0.02) | mat("up_black", color=black, roughness=0.5)
+  | add([cyl(0.055, 0.2, segs=24, at=(x, 0, 0), z0=0.025) | mat("up_copper", color=(0.72, 0.4, 0.22), metallic=0.9, roughness=0.3) for x in [-0.065, 0.065]])
+  | add([sphere(0.055, segs=20) | scale(1, 1, 0.5) | move(x, 0, 0.225) | mat("up_copper", color=(0.72, 0.4, 0.22), metallic=0.9, roughness=0.3) for x in [-0.065, 0.065]])
+  | add([cyl(0.012, 0.03, segs=12, at=(x, 0, 0), z0=0.245) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3) for x in [-0.065, 0.065]])
+  | add([cyl(0.024, 0.012, segs=18, axis=y) | move(x, -0.058, 0.15) | mat("up_dial", color=cream, roughness=0.4) for x in [-0.065, 0.065]])
+  | add([cyl(0.028, 0.008, segs=18, axis=y) | move(x, -0.054, 0.15) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3) for x in [-0.065, 0.065]])
+  | add(cyl(0.01, 0.1, segs=10, axis=x) | move(0, 0, 0.08) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3))
+
+# House roaster: a drum on a stand, a hopper on top, a cooling tray in front.
+roaster = box(0.2, 0.15, 0.02, z0=0) | bevel(vertical, 0.02) | mat("up_black", color=black, roughness=0.5)
+  | add(box(0.16, 0.11, 0.07, at=(0, 0.015, 0), z0=0.02) | mat("up_black", color=black, roughness=0.5))
+  | add(cyl(0.065, 0.15, segs=28, axis=x) | move(0, 0.015, 0.15) | mat("up_red", color=red, roughness=0.35))
+  | add(cyl(0.068, 0.012, segs=28, axis=x) | move(-0.08, 0.015, 0.15) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(cyl(0.068, 0.012, segs=28, axis=x) | move(0.08, 0.015, 0.15) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(cone(0.02, 0.05, 0.06, segs=20) | move(0, 0.015, 0.21) | mat("up_steel", color=steel, metallic=0.9, roughness=0.3))
+  | add(cyl(0.05, 0.015, segs=24, at=(0, -0.045, 0), z0=0.02) | mat("up_steel", color=steel, metallic=0.9, roughness=0.3))
+  | add(cyl(0.043, 0.006, segs=24, at=(0, -0.045, 0), z0=0.035) | mat("up_bean", color=(0.2, 0.11, 0.06), roughness=0.7))
+  | add(cyl(0.012, 0.11, segs=12, at=(0.07, 0.05, 0), z0=0.2) | mat("up_steel", color=steel, metallic=0.9, roughness=0.3))
+
+# Printed menu: a board for the wall, a heading and lines of print.
+menu = box(0.5, 0.03, 0.7, at=(0, -0.015, 0)) | mat("up_wood", color=wood, roughness=0.6)
+  | add(box(0.44, 0.008, 0.64, at=(0, -0.031, 0)) | mat("up_board", color=(0.1, 0.11, 0.1), roughness=0.9))
+  | add(box(0.26, 0.006, 0.04, at=(0, -0.036, 0.25)) | mat("up_chalk", color=paper, roughness=0.9))
+  | add([box(0.2, 0.006, 0.014, at=(-0.09, -0.036, 0.16 - i * 0.065)) | mat("up_chalk", color=paper, roughness=0.9) for i in range(7)])
+  | add([box(0.06, 0.006, 0.014, at=(0.16, -0.036, 0.16 - i * 0.065)) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3) for i in range(7)])
+
+# Loyalty card: a small wooden stand with a stack of cards and a stamp.
+loyalty = box(0.13, 0.08, 0.015, z0=0) | bevel(vertical, 0.01) | mat("up_wood", color=wood, roughness=0.6)
+  | add(box(0.09, 0.012, 0.06, at=(-0.01, 0.015, 0.045), rot=(-15, 0, 0)) | mat("up_card", color=cream, roughness=0.6))
+  | add(box(0.09, 0.012, 0.06, at=(-0.01, 0.0, 0.043), rot=(-15, 0, 0)) | mat("up_card", color=paper, roughness=0.6))
+  | add(box(0.06, 0.004, 0.012, at=(-0.01, -0.008, 0.055), rot=(-15, 0, 0)) | mat("up_red", color=red, roughness=0.35))
+  | add(cyl(0.014, 0.03, segs=14, at=(0.045, -0.015, 0), z0=0.015) | mat("up_wood", color=wood, roughness=0.6))
+  | add(sphere(0.016, segs=12) | move(0.045, -0.015, 0.052) | mat("up_red", color=red, roughness=0.35))
+
+# Barista school: a framed diploma for the wall, with a seal and a ribbon.
+school = box(0.42, 0.025, 0.32, at=(0, -0.0125, 0)) | mat("up_wood", color=wood, roughness=0.6)
+  | add(box(0.36, 0.008, 0.26, at=(0, -0.027, 0)) | mat("up_card", color=paper, roughness=0.6))
+  | add(box(0.2, 0.006, 0.022, at=(0, -0.032, 0.08)) | mat("up_ink", color=black, roughness=0.8))
+  | add([box(0.26 - i * 0.04, 0.006, 0.008, at=(0, -0.032, 0.03 - i * 0.03)) | mat("up_ink", color=black, roughness=0.8) for i in range(3)])
+  | add(cyl(0.028, 0.008, segs=18, axis=y) | move(0.11, -0.032, -0.08) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(box(0.018, 0.006, 0.05, at=(0.103, -0.031, -0.115)) | mat("up_red", color=red, roughness=0.35))
+  | add(box(0.018, 0.006, 0.05, at=(0.122, -0.031, -0.115)) | mat("up_red", color=red, roughness=0.35))
+
+# Wholesale supplier: two sacks of green coffee and a crate, on the floor.
+supplier = loft([(0, rect(0.34, 0.24)), (0.1, rect(0.4, 0.28)), (0.4, rect(0.38, 0.26)), (0.5, rect(0.26, 0.16)), (0.56, rect(0.3, 0.05))]) | mat("up_jute", color=jute, roughness=0.95)
+  | add(box(0.28, 0.006, 0.14, at=(0, -0.134, 0.27)) | mat("up_ink", color=(0.2, 0.3, 0.16), roughness=0.9))
+  | add(cyl(0.012, 0.2, segs=10, axis=x) | move(0, 0, 0.5) | mat("up_rope", color=(0.35, 0.27, 0.16), roughness=0.9))
+  | add(loft([(0, rect(0.3, 0.22)), (0.08, rect(0.36, 0.26)), (0.3, rect(0.34, 0.24)), (0.38, rect(0.22, 0.14)), (0.43, rect(0.26, 0.05))]) | move(0.36, 0.06, 0) | mat("up_jute", color=(0.56, 0.45, 0.3), roughness=0.95))
+  | add(box(0.3, 0.3, 0.2, at=(0.2, -0.34, 0), z0=0) | mat("up_wood", color=(0.5, 0.36, 0.2), roughness=0.8))
+  | add([box(0.31, 0.31, 0.02, at=(0.2, -0.34, 0), z0=0.03 + i * 0.07) | mat("up_wood", color=wood, roughness=0.6) for i in range(3)])
+  | add(box(0.26, 0.26, 0.02, at=(0.2, -0.34, 0), z0=0.19) | mat("up_bean", color=(0.35, 0.42, 0.25), roughness=0.8))
+
+# Night shift: a wall clock with brass rim, its hands at ten past ten.
+night = cyl(0.17, 0.035, segs=40, axis=y) | move(0, -0.0175, 0) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3)
+  | add(cyl(0.15, 0.008, segs=40, axis=y) | move(0, -0.037, 0) | mat("up_dial", color=cream, roughness=0.4))
+  | add([box(0.012, 0.006, 0.03, at=(0, -0.042, 0.125)) | rot(0, i * 30, 0) | mat("up_ink", color=black, roughness=0.8) for i in range(12)])
+  | add(box(0.014, 0.006, 0.09, at=(0, -0.043, 0.04)) | rot(0, -60, 0) | mat("up_ink", color=black, roughness=0.8))
+  | add(box(0.01, 0.006, 0.125, at=(0, -0.044, 0.058)) | rot(0, 60, 0) | mat("up_ink", color=black, roughness=0.8))
+  | add(cyl(0.012, 0.01, segs=14, axis=y) | move(0, -0.045, 0) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3))
+
+# Bigger safe: a steel box on the floor, a door with a dial and a handle.
+safe = box(0.42, 0.36, 0.5, z0=0.03) | bevel(vertical, 0.02) | mat("up_safe", color=(0.2, 0.22, 0.24), metallic=0.6, roughness=0.5)
+  | add([foot(-0.15 + (i % 2) * 0.3, -0.12 + (i // 2) * 0.24) | scale(1, 1, 2.6) for i in range(4)])
+  | add(box(0.36, 0.02, 0.44, at=(0, -0.185, 0), z0=0.06) | mat("up_safe2", color=(0.28, 0.3, 0.33), metallic=0.6, roughness=0.4))
+  | add(cyl(0.05, 0.02, segs=24, axis=y) | move(-0.03, -0.2, 0.3) | mat("up_steel", color=steel, metallic=0.9, roughness=0.3))
+  | add(cyl(0.02, 0.02, segs=16, axis=y) | move(-0.03, -0.215, 0.3) | mat("up_black", color=black, roughness=0.5))
+  | add(box(0.02, 0.03, 0.12, at=(0.11, -0.205, 0), z0=0.24) | bevel(vertical, 0.006) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add([box(0.03, 0.012, 0.06, at=(-0.2, -0.17, 0), z0=0.1 + i * 0.3) | mat("up_steel", color=steel, metallic=0.9, roughness=0.3) for i in range(2)])

@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -20,29 +20,76 @@ export function newState(stars = 0) {
     stars,
     staff: 0,         // people hired in this café
     branches: 0,      // more cafés of the chain, on top of this one
+    tech: [],         // ids of the upgrades bought in this café (config.js › TECH)
+    served: 0,        // orders served in every café
+    feats: [],        // ids of the achievements reached (config.js › FEATS): they stay for good
+    // The special of the day: the last day it was served (days since 1970, local) and the streak then.
+    daily: { day: 0, streak: 0 },
     // The rival chain: its clock, whether its takeover is paid, tower floors cleared, bought.
-    rival: { age: 0, paid: false, floor: 0, bought: false },
+    // `level` is how many companies were bought before this one; `perks` is what was
+    // picked between the floors of its tower (tower/config.js › PERKS).
+    rival: { age: 0, paid: false, floor: 0, bought: false, level: 0, perks: [] },
+    // The scenes already played (story.js › SCENES), each with what was answered: 0 for a scene
+    // with nothing to answer, 1 and up for a reply, -1 for a call that rang out. They stay for good.
+    scenes: {},
+    // Beto's logistics: the level of each line (config.js › LOGISTICS). They stay for good.
+    logistics: { routes: 0, stock: 0, eyes: 0 },
+    rep: 0,           // reputation points (config.js › REP): they only go up and stay for good
+    // The coffee machine of the bar (config.js › MACHINES): the model in this café, how many of
+    // its fittings are on it, and the best model ever bought (it stays for good).
+    machine: { model: 0, fittings: 0, best: 0 },
+    // The cafés left behind, oldest first: the rent each pays a second (before who is in charge
+    // counts), its people, and whether somebody is in charge (config.js › LOCAL). They stay for good.
+    locals: [],
+    proofs: 0,        // proofs kept from the sabotages answered: they stay for good
+    // The sabotage under way, if any, and the seconds of play until the next. Neither is
+    // saved: the rival acts only while the café is being played.
+    sabotage: null, sabotageIn: 0,
     methods: M.map((_, i) => ({ unlocked: i === 0, rig: false, n: 0 })),
   };
 }
 
+/* ---- Upgrades (the tree) -------------------------------------------------- */
+export const hasTech = (s, id) => s.tech.includes(id);
+// Every upgrade of one kind that is bought, multiplied together: 1 with none.
+export const tech = (s, kind) => TECH.reduce((x, d) => (d.gives[0] === kind && hasTech(s, d.id) ? x * d.gives[1] : x), 1);
+// An upgrade can be bought once, and only after the one it needs.
+export function canTech(s, id) {
+  const d = TECH.find((x) => x.id === id);
+  return Boolean(d) && !hasTech(s, id) && (!d.needs || hasTech(s, d.needs));
+}
+export function buyTech(s, id) {
+  if (!canTech(s, id) || !spend(s, TECH.find((x) => x.id === id).price)) return false;
+  s.tech.push(id);
+  return true;
+}
+
 export const starMult = (s) => 1 + s.stars * PRESTIGE.bonusPerStar;
-export const staffMult = (s) => 1 + s.staff * STAFF.bonus;
+// Share of income each person adds.
+export const staffBonus = (s) => STAFF.bonus * tech(s, 'staff');
+export const staffMult = (s) => 1 + s.staff * staffBonus(s);
 export const branchMult = (s) => BRANCH.mult ** s.branches;
-export const rivalMult = (s) => (s.rival.bought ? RIVAL.bonus : 1);
-// Everything that multiplies every income: stars, people, branches and the rival once bought.
-export const mult = (s) => starMult(s) * staffMult(s) * branchMult(s) * rivalMult(s);
+// Companies bought so far, this one included.
+export const companies = (s) => s.rival.level + (s.rival.bought ? 1 : 0);
+export const rivalMult = (s) => RIVAL.bonus ** companies(s);
+export const featMult = (s) => 1 + s.feats.length * FEAT.bonus;
+// Everything that multiplies every income: stars, people, branches, companies bought and achievements.
+export const mult = (s) => starMult(s) * staffMult(s) * branchMult(s) * rivalMult(s) * featMult(s);
 // Each milestone reached halves the method's cycle time.
 export const speed = (n) => 2 ** MILESTONES.filter((x) => n >= x).length;
 export const nextMilestone = (n) => MILESTONES.find((x) => x > n) ?? null;
 
 // Coins per second from the stations of method i (optionally as if it had n stations).
 export function methodRate(s, i, n = s.methods[i].n) {
-  return n * M[i].value * speed(n) / M[i].cycle * mult(s);
+  if (stopped(s, i)) return 0;
+  return n * M[i].value * speed(n) / M[i].cycle * mult(s) * tech(s, 'stations') * routesMult(s);
 }
-export const income = (s) => s.methods.reduce((sum, _, i) => sum + methodRate(s, i), 0);
+// What the stations of this café earn a second.
+export const stationIncome = (s) => s.methods.reduce((sum, _, i) => sum + methodRate(s, i), 0);
+// Every coin a second: the stations here, and the rent of the cafés left behind.
+export const income = (s) => stationIncome(s) + rent(s);
 
-export const stationCost = (s, i) => M[i].station * TIER.stationGrowth ** s.methods[i].n;
+export const stationCost = (s, i) => M[i].station * TIER.stationGrowth ** s.methods[i].n * tech(s, 'prices');
 
 function gain(s, coins) {
   if (!Number.isFinite(coins) || coins <= 0) return 0;
@@ -89,13 +136,19 @@ export const canBranch = (s) => s.staff >= branchStaff(s) && s.coins >= branchCo
 export function openBranch(s) {
   if (s.staff < branchStaff(s) || !spend(s, branchCost(s))) return false;
   s.branches += 1;
+  if (active(s, 'prices')) answered(s);
   return true;
 }
 
 /* ---- The rival chain ------------------------------------------------------ */
 export const rivalCafes = (s) => RIVAL.cafes * (1 + s.rival.age / (RIVAL.cafes * RIVAL.every));
 export const rivalStaff = (s) => Math.floor(rivalCafes(s)) * RIVAL.staffPerCafe;
-export const rivalWorth = (s) => RIVAL.worthPerCafe * rivalCafes(s) ** 2;
+export const rivalWorth = (s) => RIVAL.worthPerCafe * rivalCafes(s) ** 2 * RIVAL.nextWorth ** s.rival.level;
+// Its name: the list in order, then again with a number.
+export function rivalName(s, level = s.rival.level) {
+  const round = Math.floor(level / RIVALS.length);
+  return RIVALS[level % RIVALS.length] + (round ? ` ${round + 1}` : '');
+}
 // The player's part of the market, 0 to 1: coins earned in every café against the rival's worth.
 export const marketShare = (s) => (s.rival.bought ? 1 : s.lifetime / (s.lifetime + rivalWorth(s)));
 export const takeoverPrice = (s) => RIVAL.price * rivalWorth(s);
@@ -112,34 +165,139 @@ export function takeover(s) {
 export function clearFloor(s, floor) {
   if (!s.rival.paid || s.rival.bought || floor !== s.rival.floor + 1 || floor > RIVAL.floors) return false;
   s.rival.floor = floor;
+  s.rep += REP.floor;
   if (floor === RIVAL.floors) s.rival.bought = true;
   return true;
 }
-// The rival's clock. It stops once the takeover is paid.
-function rivalTick(s, seconds) { if (!s.rival.paid) s.rival.age += seconds; }
+// With one company bought, the next one: bigger, its tower harder. It starts from its beginning.
+export function nextRival(s) {
+  if (!s.rival.bought) return false;
+  s.rival = { age: 0, paid: false, floor: 0, bought: false, level: s.rival.level + 1, perks: [] };
+  return true;
+}
+// The rival's clock. It stops once the takeover is paid. A price war hurries it.
+function rivalTick(s, seconds) { if (!s.rival.paid) s.rival.age += seconds * (active(s, 'prices') ? SABOTAGE.prices.speed : 1); }
 
 /* ---- Orders -------------------------------------------------------------- */
 // Seconds to brew a method (a row of METHODS) by hand: its clicks and what runs after them.
 export const handSeconds = (d) => d.runs + d.steps * ORDERS.secondsPerStep;
 // Seconds a clean brew should take: the tip is full at or under this.
-export const par = (s, i) => (s.methods[i].rig ? ORDERS.rigSeconds : handSeconds(M[i]));
+export const par = (s, i) => (s.methods[i].rig ? ORDERS.rigSeconds : handSeconds(M[i])) * machinePar(s);
 // What a hand-brewed order of method i pays before the tip.
 export function orderPay(s, i) {
   const cycles = ORDERS.manualValue * M[i].value * speed(s.methods[i].n) * mult(s);
-  return Math.max(cycles, ORDERS.incomeFloor * income(s));
+  // The stations of this café: the rent of the cafés left behind does not make an order worth more.
+  return Math.max(cycles, ORDERS.incomeFloor * stationIncome(s)) * tech(s, 'orders') * MACHINES[s.machine.model].pay;
 }
 // Share of the full tip: 1 at par or faster, 0 at twice par, less 10 % per mistake.
+// The full tip, as a share of the pay.
+export const maxTip = (s) => (active(s, 'reviews') ? 0 : ORDERS.maxTip * tech(s, 'tips'));
 export function tipShare(seconds, parSeconds, mistakes = 0) {
   const fast = 1 - (seconds - parSeconds) / parSeconds;
   return Math.max(0, Math.min(1, fast) - 0.1 * mistakes);
 }
-// Pays a finished order. Returns { pay, tip } (tip is included in what was paid).
-export function serve(s, i, seconds, mistakes = 0) {
-  if (!s.methods[i].unlocked) return { pay: 0, tip: 0 };
-  const pay = orderPay(s, i);
-  const tip = pay * ORDERS.maxTip * tipShare(seconds, par(s, i), mistakes);
+// Pays a finished order. `times` is what a rush hour or the special of the day multiply it by.
+// Returns { pay, tip, full } (the tip is on top of the pay; `full` when it was the whole tip).
+// `guest` is who ordered (rollGuest), or nothing for a plain customer.
+export function serve(s, i, seconds, mistakes = 0, times = 1, guest = null) {
+  if (!s.methods[i].unlocked) return { pay: 0, tip: 0, full: false };
+  const cond = condOf(guest);
+  const pay = orderPay(s, i) * times * flamePay(s, i) * (cond?.pay ?? 1);
+  const counted = Math.max(0, mistakes - MACHINES[s.machine.model].forgive);
+  const share = cond?.strict && counted ? 0 : tipShare(seconds, guestPar(s, i, guest), counted);
+  const tip = pay * maxTip(s) * share;
   gain(s, pay + tip);
-  return { pay, tip };
+  s.served += 1;
+  // The critic writes about a perfect cup, and about nothing else.
+  if (guest?.kind === 'critic') s.rep += share === 1 ? GUESTS.critic.gain : 0;
+  else s.rep += REP.order + (share === 1 ? REP.full : 0);
+  // An infiltrator served went back with what it saw: the rival is that much nearer.
+  if (guest?.kind === 'spy' && !s.rival.paid && !s.rival.bought) s.rival.age += GUESTS.spy.ahead;
+  // Orders with the full quality bury the fake reviews; one brewed on a flame answers a blackout.
+  if (active(s, 'reviews') && share === 1 && (s.sabotage.done += 1) >= SABOTAGE.reviews.orders) answered(s);
+  if (active(s, 'blackout') && onFlame(i)) answered(s, false);
+  return { pay, tip, full: share === 1 };
+}
+
+/* ---- Who orders ------------------------------------------------------------ */
+// Tickets on the rail: more with reputation.
+export const queueSize = (s) => 3 + GUESTS.queue.filter((n) => repLevel(s) >= n).length;
+// Pars of its order a customer waits before leaving without paying; null while nobody leaves.
+export const patience = (s) => (repLevel(s) < GUESTS.patience.rep ? null
+  : Math.max(GUESTS.patience.min, GUESTS.patience.pars - GUESTS.patience.perCafe * s.locals.length));
+const condOf = (guest) => GUESTS.conds.find((c) => c.id === guest?.cond) ?? null;
+// The par of an order for who ordered it.
+export const guestPar = (s, i, guest) => par(s, i) * (condOf(guest)?.par ?? 1);
+// The infiltrators come while there is a rival that acts.
+export const spiesOn = (s) => repLevel(s) >= GUESTS.spy.rep && sabotageOn(s);
+// Who is behind a new ticket: { kind: 'plain' | 'critic' | 'spy', cond: an id of GUESTS.conds or null,
+// signs: three of them, true where something is odd }. Null while the customers are all alike.
+export function rollGuest(s, rand = Math.random) {
+  const level = repLevel(s);
+  if (level < GUESTS.condRep) return null;
+  const likes = SABOTAGE.prefer[s.rival.level % SABOTAGE.prefer.length] === null;
+  let kind = 'plain';
+  if (spiesOn(s) && rand() < (likes ? GUESTS.spy.liked : GUESTS.spy.chance)) kind = 'spy';
+  else if (level >= GUESTS.critic.rep && rand() < GUESTS.critic.chance) kind = 'critic';
+  const cond = kind === 'plain' && rand() < GUESTS.condChance ? GUESTS.conds[Math.min(GUESTS.conds.length - 1, Math.floor(rand() * GUESTS.conds.length))].id : null;
+  // A robot shows two or three odd signs; a person one at most.
+  const signs = [false, false, false];
+  const at = Math.min(2, Math.floor(rand() * 3));
+  if (kind === 'spy') { signs.fill(true); if (rand() < 0.5) signs[at] = false; }
+  else if (rand() < GUESTS.spy.quirk) signs[at] = true;
+  return { kind, cond, signs };
+}
+// The customer in front is turned away. 'caught': it was an infiltrator, a proof is kept.
+// 'wrong': it was a person, and the word gets around (never under the level already reached).
+export function refuse(s, guest) {
+  if (guest?.kind === 'spy') { s.proofs += 1; s.rep += GUESTS.spy.gain; return 'caught'; }
+  s.rep = Math.max(repFor(repLevel(s)), s.rep - GUESTS.spy.wrong);
+  return 'wrong';
+}
+
+/* ---- The special of the day ------------------------------------------------ */
+// `day` is a whole number of days (cafe.js counts them in local time): the rules stay without a clock.
+export const dailyOpen = (s, day) => s.daily.day !== day;
+// Its method: one of those unlocked, a different one each day.
+export function dailyMethod(s, day) {
+  const open = s.methods.map((m, i) => (m.unlocked ? i : -1)).filter((i) => i >= 0);
+  return open[day % open.length];
+}
+// Days in a row it was served before today: yesterday's streak, or none if a day was missed.
+export const dailyStreak = (s, day) => (s.daily.day === day - 1 || s.daily.day === day ? s.daily.streak : 0);
+// How many orders of its method it pays today.
+export const dailyPay = (s, day) => DAILY.pay * (1 + DAILY.streak * Math.min(DAILY.maxStreak, dailyOpen(s, day) ? dailyStreak(s, day) : s.daily.streak - 1));
+// Today's special was served. False when it already was.
+export function serveDaily(s, day) {
+  if (!dailyOpen(s, day)) return false;
+  s.daily = { day, streak: dailyStreak(s, day) + 1 };
+  if (active(s, 'prices')) answered(s);
+  return true;
+}
+
+/* ---- Achievements ---------------------------------------------------------- */
+// Those the state shows by itself. The others are granted where they happen (`grant`).
+const FEAT_TEST = {
+  regular: (s) => s.served >= FEAT.regular,
+  line: (s) => s.methods.reduce((n, m) => n + m.n, 0) >= FEAT.line,
+  team: (s) => s.staff >= FEAT.team,
+  chain: (s) => s.branches >= 1,
+  menu: (s) => s.methods.every((m) => m.unlocked),
+  tree: (s) => s.tech.length === TECH.length,
+  week: (s) => s.daily.streak >= FEAT.week,
+  star: (s) => s.stars >= 1,
+  owner: (s) => companies(s) >= 1,
+};
+// Grants what the state has reached. Returns the ids that are new.
+export function checkFeats(s) {
+  const got = [];
+  for (const d of FEATS) if (!s.feats.includes(d.id) && FEAT_TEST[d.id]?.(s)) { s.feats.push(d.id); got.push(d.id); }
+  return got;
+}
+export function grant(s, id) {
+  if (!FEATS.some((d) => d.id === id) || s.feats.includes(id)) return false;
+  s.feats.push(id);
+  return true;
 }
 
 /* ---- Time ---------------------------------------------------------------- */
@@ -149,12 +307,18 @@ export function tick(s, dt) {
   rivalTick(s, seconds);
   return gain(s, income(s) * seconds);
 }
+// Share of the station income earned while away (never more than all of it), and the hours that count.
+export const awayShare = (s) => Math.min(1, OFFLINE.efficiency * tech(s, 'away'));
+export const awayHours = (s) => OFFLINE.capHours * tech(s, 'hours');
 // Stations brewed while the player was away. Negative or absurd times pay nothing.
 export function away(s, seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0) return 0;
-  const counted = Math.min(seconds, OFFLINE.capHours * 3600);
-  rivalTick(s, counted * OFFLINE.efficiency);
-  return gain(s, income(s) * counted * OFFLINE.efficiency);
+  const counted = Math.min(seconds, awayHours(s) * 3600);
+  // Nothing of the rival's goes on while away: a sabotage under way is over.
+  s.sabotage = null;
+  // The rival's clock keeps its own pace: an upgrade does not hurry it.
+  rivalTick(s, Math.min(seconds, OFFLINE.capHours * 3600) * OFFLINE.efficiency);
+  return gain(s, income(s) * counted * awayShare(s));
 }
 
 /* ---- New café (prestige) -------------------------------------------------- */
@@ -163,12 +327,238 @@ export const starsFor = (s) => Math.floor(Math.sqrt(s.lifetime / PRESTIGE.starSc
 export const canNewCafe = (s) => starsFor(s) >= PRESTIGE.minStars && starsFor(s) > s.stars;
 // Coins to earn before the total reaches `stars`.
 export const coinsToStars = (s, stars) => Math.max(0, stars ** 2 * PRESTIGE.starScale - s.lifetime);
-// Opens a new café: everything but the stars, the lifetime total and the rival starts over.
+// Opens a new café: everything starts over but the stars, the lifetime total, the rival,
+// the achievements, the orders served and the streak of specials.
 export function newCafe(s) {
   const fresh = newState(Math.max(s.stars, starsFor(s)));
   fresh.lifetime = s.lifetime;
-  fresh.rival = { ...s.rival };
+  fresh.served = s.served;
+  fresh.feats = [...s.feats];
+  fresh.daily = { ...s.daily };
+  fresh.rival = { ...s.rival, perks: [...s.rival.perks] };
+  fresh.scenes = { ...s.scenes };
+  fresh.logistics = { ...s.logistics };
+  fresh.proofs = s.proofs;
+  // The café left stays open: its rent, its people, and one of them in charge if there is anybody.
+  fresh.locals = [...s.locals.map((x) => ({ ...x })), { rent: LOCAL.rent * plainStations(s), staff: s.staff, lead: s.staff > 0 }];
+  // Past LOCAL.kept the two oldest are counted as one.
+  while (fresh.locals.length > LOCAL.kept) {
+    const [a, b] = fresh.locals.splice(0, 2);
+    const paid = (x) => x.rent * (x.lead ? 1 : LOCAL.noLead);
+    fresh.locals.unshift({ rent: paid(a) + paid(b), staff: a.staff + b.staff, lead: true });
+  }
+  fresh.rep = s.rep + REP.cafe;
+  fresh.machine = { model: 0, fittings: 0, best: s.machine.best };
   return fresh;
+}
+
+/* ---- The cafés left behind ------------------------------------------------------- */
+// What the stations earn with nothing stopped: what a café is worth as it is left.
+function plainStations(s) {
+  const held = s.sabotage;
+  s.sabotage = null;
+  const all = stationIncome(s);
+  s.sabotage = held;
+  return all;
+}
+// What one of them pays a second: less with nobody in charge, more with Beto's routes.
+export const localRent = (s, x) => x.rent * (x.lead ? 1 : LOCAL.noLead) * routesMult(s);
+// The rent of them all. Trouble at the cafés (a sabotage) stops it.
+export const rent = (s) => (active(s, 'locals') ? 0 : s.locals.reduce((sum, x) => sum + localRent(s, x), 0));
+// Everybody who works for the chain: those hired here and those who stayed in the cafés left.
+export const people = (s) => s.staff + s.locals.reduce((n, x) => n + x.staff, 0);
+// One of the people hired here goes to take charge of a café that has nobody.
+export function sendLead(s, at) {
+  const x = s.locals[at];
+  if (!x || x.lead || s.staff < 1) return false;
+  s.staff -= 1;
+  x.staff += 1;
+  x.lead = true;
+  return true;
+}
+
+/* ---- The city ---------------------------------------------------------------- */
+// Where the café number k (0 the first you had) stands: its district, which of yours it is
+// there (1 the first), and who is left in charge of it.
+export const cafePlace = (k) => ({
+  district: k % CITY.districts.length,
+  number: Math.floor(k / CITY.districts.length) + 1,
+  lead: CITY.leads[k % CITY.leads.length],
+});
+// Districts that are yours, in their order: the market share, drawn. The last can be held in part.
+export const cityHeld = (s) => marketShare(s) * CITY.districts.length;
+
+/* ---- Reputation ---------------------------------------------------------------- */
+// Points to reach level n: REP.step × n × (n + 1) / 2.
+export const repFor = (n) => REP.step * n * (n + 1) / 2;
+export function repLevel(s) {
+  let n = 0;
+  while (s.rep >= repFor(n + 1)) n++;
+  return n;
+}
+// How far the next level is, 0 to 1.
+export function repShare(s) {
+  const n = repLevel(s);
+  return (s.rep - repFor(n)) / (repFor(n + 1) - repFor(n));
+}
+
+/* ---- The coffee machine ---------------------------------------------------------- */
+// How much longer an order may take before its tip falls: the model, and its fittings.
+export const machinePar = (s) => MACHINES[s.machine.model].par * (1 + MACHINE.fitPar * s.machine.fittings);
+// The next model is allowed: the reputation it asks for, and the companies bought.
+export function machineOpen(s) {
+  const d = MACHINES[s.machine.model + 1];
+  return Boolean(d) && repLevel(s) >= d.rep && companies(s) >= (d.companies ?? 0);
+}
+// Its price, or null with no model left: less for one that was bought before, in another café.
+export function machineCost(s) {
+  const next = s.machine.model + 1, d = MACHINES[next];
+  return d ? d.price * (next <= s.machine.best ? MACHINE.again : 1) : null;
+}
+export function buyMachine(s) {
+  if (!machineOpen(s) || !spend(s, machineCost(s))) return false;
+  s.machine.model += 1;
+  s.machine.fittings = 0;
+  s.machine.best = Math.max(s.machine.best, s.machine.model);
+  return true;
+}
+// The price of the next fitting of the machine on the bar, or null when it has them all.
+export function fittingCost(s) {
+  const n = s.machine.fittings;
+  if (n >= MACHINE.fittings.length) return null;
+  return Math.max(MACHINES[s.machine.model].price * MACHINE.fitPrice[n], MACHINE.fitBase * MACHINE.fitGrowth ** n);
+}
+export function buyFitting(s) {
+  const price = fittingCost(s);
+  if (price === null || !spend(s, price)) return false;
+  s.machine.fittings += 1;
+  return true;
+}
+
+/* ---- Beto's logistics ------------------------------------------------------- */
+const line = (id) => LOGISTICS.lines.find((d) => d.id === id);
+export const logisticsLevel = (s, id) => s.logistics[id] ?? 0;
+// The price of the next level of a line, or null when it is at its last.
+export function logisticsCost(s, id) {
+  const d = line(id), level = logisticsLevel(s, id);
+  return d && level < LOGISTICS.levels ? d.base * LOGISTICS.growth ** level : null;
+}
+// The reputation that the next level of a line asks for (none past the last).
+export const logisticsRep = (s, id) => LOGISTICS.rep[logisticsLevel(s, id)] ?? 0;
+export function buyLogistics(s, id) {
+  const price = logisticsCost(s, id);
+  if (price === null || repLevel(s) < logisticsRep(s, id) || !spend(s, price)) return false;
+  s.logistics[id] += 1;
+  return true;
+}
+// Routes: what every station earns more.
+export const routesMult = (s) => 1 + LOGISTICS.routes * logisticsLevel(s, 'routes');
+// Stockroom: the share of its time that a supply cut or a blackout lasts.
+export const stockShare = (s) => 1 - LOGISTICS.stock * logisticsLevel(s, 'stock');
+// Eyes: the seconds Beto warns before a sabotage.
+export const warning = (s) => SABOTAGE.warn + LOGISTICS.eyes * logisticsLevel(s, 'eyes');
+
+/* ---- Sabotages --------------------------------------------------------------- */
+// s.sabotage: { kind, warn, left, method, done, answered }. `warn` seconds of warning run
+// first, then `left` seconds of the sabotage itself. `method` is the one a supply cut stops.
+const onFlame = (i) => SABOTAGE.blackout.flame.includes(M[i].id);
+// The sabotage of `kind` is past its warning and still on.
+export const active = (s, kind) => Boolean(s.sabotage) && s.sabotage.kind === kind && s.sabotage.warn <= 0 && s.sabotage.left > 0;
+// The stations of method i are stopped just now.
+export const stopped = (s, i) => (active(s, 'supply') && s.sabotage.method === i) || (active(s, 'blackout') && !onFlame(i));
+// What an order of method i pays more during a blackout.
+export const flamePay = (s, i) => (active(s, 'blackout') && onFlame(i) ? SABOTAGE.blackout.pay : 1);
+// The café's whole income as if nothing were stopped: what a bribe and a fine are counted in.
+export function fullIncome(s) {
+  const held = s.sabotage;
+  s.sabotage = null;
+  const all = income(s);
+  s.sabotage = held;
+  return all;
+}
+// The rival acts from its first piece of news until its company is bought.
+export const sabotageOn = (s) => !s.rival.bought && (s.rival.paid || marketShare(s) >= RIVAL.news[0]);
+// Seconds of play between two: fewer as the market share nears what a takeover needs.
+export function sabotageGap(s) {
+  const near = s.rival.paid ? 1 : Math.min(1, Math.max(0, (marketShare(s) - RIVAL.news[0]) / (RIVAL.share - RIVAL.news[0])));
+  return SABOTAGE.every[0] + (SABOTAGE.every[1] - SABOTAGE.every[0]) * near;
+}
+// The kinds that can come now: each needs something to hit, and a way to answer it.
+export function sabotageKinds(s) {
+  const can = {
+    reviews: true,
+    supply: s.methods.some((m) => m.n > 0),
+    blackout: s.methods.some((m, i) => m.unlocked && onFlame(i)) && s.methods.some((m, i) => m.n > 0 && !onFlame(i)),
+    inspector: s.coins > 0,
+    prices: !s.rival.paid,
+    locals: s.locals.length > 0,
+  };
+  return SABOTAGES.filter((k) => can[k]);
+}
+// Starts the warning of a sabotage. `rand` is a number from 0 to 1 (the game: Math.random).
+// The company's favourite comes most of the time. Returns it, or null when none can come.
+export function startSabotage(s, rand = Math.random, kind = null) {
+  const kinds = sabotageKinds(s);
+  if (s.sabotage || !sabotageOn(s) || !kinds.length || (kind && !kinds.includes(kind))) return null;
+  const liked = SABOTAGE.prefer[s.rival.level % SABOTAGE.prefer.length];
+  const picked = kind ?? (kinds.includes(liked) && rand() < SABOTAGE.preferShare ? liked : kinds[Math.min(kinds.length - 1, Math.floor(rand() * kinds.length))]);
+  const lasts = SABOTAGE[picked].lasts * (picked === 'supply' || picked === 'blackout' ? stockShare(s) : 1);
+  // A supply cut goes for the method that earns most.
+  const method = picked === 'supply' ? s.methods.reduce((best, _, i) => (methodRate(s, i) > methodRate(s, best) ? i : best), 0) : -1;
+  s.sabotage = { kind: picked, warn: warning(s), left: lasts, method, done: 0, answered: false };
+  return s.sabotage;
+}
+// It was answered: a proof, once. It ends here unless `ends` is false (a blackout runs its time).
+function answered(s, ends = true) {
+  if (!s.sabotage.answered) { s.sabotage.answered = true; s.proofs += 1; s.rep += REP.sabotage; }
+  if (ends) s.sabotage.left = 0;
+}
+// What answering it by hand costs: Beto's other road for a supply cut, a proof for the inspector.
+export const sabotagePrice = (s) => (s.sabotage?.kind === 'supply' ? SABOTAGE.supply.bribe * fullIncome(s) : 0);
+export const canAnswer = (s) => (active(s, 'supply') && s.coins >= sabotagePrice(s)) || (active(s, 'inspector') && s.proofs > 0) || active(s, 'locals');
+export function answerSabotage(s) {
+  if (!canAnswer(s)) return false;
+  if (s.sabotage.kind === 'supply') { spend(s, sabotagePrice(s)); answered(s); return true; }
+  if (s.sabotage.kind === 'locals') { answered(s); return true; }
+  // The inspector leaves without his fine. The proof shown is spent, and none is gained.
+  s.proofs -= 1;
+  if (!s.sabotage.answered) s.rep += REP.sabotage;
+  s.sabotage.answered = true;
+  s.sabotage.left = 0;
+  return true;
+}
+// The fine of the inspector: never more than what is in the till.
+export const fine = (s) => Math.min(s.coins, SABOTAGE.inspector.fine * fullIncome(s));
+// The clock of the sabotages, for dt seconds of play (never of time away). Returns what
+// happened, for the screen: 'warned' (a new one is announced), 'began', 'ended', or null.
+// `fined` is set on the sabotage when the inspector took his fine.
+export function sabotageTick(s, dt, rand = Math.random) {
+  if (!sabotageOn(s)) { s.sabotage = null; s.sabotageIn = 0; return null; }
+  const now = s.sabotage;
+  if (!now) {
+    if (s.sabotageIn <= 0) { s.sabotageIn = sabotageGap(s); return null; }
+    if ((s.sabotageIn -= dt) > 0) return null;
+    s.sabotageIn = 0;
+    return startSabotage(s, rand) ? 'warned' : null;
+  }
+  if (now.warn > 0) { now.warn -= dt; return now.warn <= 0 ? 'began' : null; }
+  if ((now.left -= dt) > 0) return null;
+  if (now.kind === 'inspector' && !now.answered) { now.fined = fine(s); spend(s, now.fined); }
+  s.sabotage = null;
+  s.sabotageIn = sabotageGap(s);
+  s.last = now;                // what just ended, for the screen to say
+  return 'ended';
+}
+
+/* ---- Scenes ---------------------------------------------------------------- */
+// The call of each company is its own scene: the same four calls come again past the last.
+export const callId = (s, level = s.rival.level) => `call:${level}`;
+export const sawScene = (s, id) => Object.hasOwn(s.scenes, id);
+// A scene was played (or a call rang out): once, and the first answer is the one that counts.
+export function seeScene(s, id, reply = 0) {
+  if (sawScene(s, id)) return false;
+  s.scenes[id] = reply;
+  return true;
 }
 
 /* ---- Display ------------------------------------------------------------- */

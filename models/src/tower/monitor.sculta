@@ -1,7 +1,15 @@
 # A desk monitor, still on: it falls when someone brushes the desk. Z up, its foot on
 # z = 0, the screen faces -Y.
 black = (0.05, 0.05, 0.06)
-monitor = box(0.24, 0.17, 0.02, z0=0) | mat("monitor", color=black, roughness=0.4)
-  | add(box(0.05, 0.04, 0.15, at=(0, 0.02, 0), z0=0.02) | mat("monitor", color=black, roughness=0.4))
-  | add(box(0.56, 0.035, 0.34, at=(0, 0, 0), z0=0.13) | mat("monitor", color=black, roughness=0.4))
-  | add(box(0.5, 0.01, 0.28, at=(0, -0.022, 0), z0=0.16) | mat("screen", color=(0.2, 0.7, 0.28), emissive=(0.1, 0.5, 0.16), roughness=0.3))
+lit = (0.2, 0.7, 0.28)
+monitor = box(0.26, 0.18, 0.012, z0=0) | bevel(vertical, 0.04, segs=2) | mat("monitor", color=black, roughness=0.4)
+  | add(box(0.05, 0.03, 0.17, at=(0, 0.03, 0), z0=0.01) | bevel(vertical, 0.01) | mat("monitor", color=black, roughness=0.4))
+  # the case, thicker in the middle of its back, and the edge around the screen
+  | add(box(0.56, 0.022, 0.34, at=(0, 0, 0), z0=0.13) | bevel(vertical, 0.008) | mat("monitor", color=black, roughness=0.4))
+  | add(box(0.34, 0.03, 0.2, at=(0, 0.022, 0), z0=0.2) | bevel(vertical, 0.012) | mat("monitor", color=black, roughness=0.4))
+  | add(box(0.56, 0.012, 0.03, at=(0, -0.014, 0), z0=0.13) | mat("monitor_trim", color=(0.12, 0.12, 0.13), roughness=0.5))
+  | add(box(0.012, 0.008, 0.006, at=(0.25, -0.021, 0), z0=0.142) | mat("screen", color=lit, emissive=(0.1, 0.5, 0.16), roughness=0.3))
+  # the screen: the company's green, with a window and a few lines of text
+  | add(box(0.53, 0.008, 0.29, at=(0, -0.013, 0), z0=0.168) | mat("screen", color=lit, emissive=(0.1, 0.5, 0.16), roughness=0.3))
+  | add(box(0.3, 0.006, 0.17, at=(-0.08, -0.018, 0), z0=0.24) | mat("screen_dark", color=(0.03, 0.12, 0.05), roughness=0.3))
+  | add([box(0.24 - (i % 3) * 0.05, 0.004, 0.012, at=(-0.2 + (0.24 - (i % 3) * 0.05) / 2, -0.022, 0), z0=0.375 - i * 0.026) for i in range(5)] | mat("screen", color=lit, emissive=(0.1, 0.5, 0.16), roughness=0.3))

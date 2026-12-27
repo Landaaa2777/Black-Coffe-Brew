@@ -70,6 +70,12 @@ export function createSound() {
     roar() { tone({ len: 0.7, gain: 0.25, from: 62, to: 140, type: 'sawtooth' }); noise({ len: 0.7, gain: 0.12, from: 300, to: 900, q: 2, type: 'bandpass' }); },
     ding() { tone({ len: 0.9, gain: 0.16, from: 1320 }); tone({ at: 0.14, len: 1.1, gain: 0.14, from: 1760 }); },
     thunder() { noise({ len: 0.12, gain: 0.3, from: 3000, to: 600, type: 'bandpass' }); noise({ at: 0.25, len: 2.8, gain: 0.5, from: 480, to: 40 }); },
+    // A robot switches on; water on its circuits; the speakers come on; a sack lands.
+    boot() { tone({ len: 0.16, gain: 0.07, from: 320, to: 880, type: 'square' }); tone({ at: 0.14, len: 0.1, gain: 0.05, from: 1320, type: 'square' }); },
+    zap() { noise({ len: 0.07, gain: 0.12, from: 7000, to: 2500, q: 3, type: 'bandpass' }); },
+    speakers() { noise({ len: 0.12, gain: 0.07, from: 1800, to: 900, q: 4, type: 'bandpass' }); tone({ at: 0.1, len: 0.5, gain: 0.07, from: 660 }); tone({ at: 0.3, len: 0.7, gain: 0.07, from: 520 }); },
+    down() { tone({ len: 0.5, gain: 0.12, from: 520, to: 60, type: 'square' }); },
+    sack() { tone({ len: 0.22, gain: 0.45, from: 90, to: 35 }); noise({ len: 0.3, gain: 0.22, from: 900, to: 120 }); },
     alarm() { for (let k = 0; k < 3; k++) tone({ at: k * 0.5, len: 0.45, gain: 0.1, from: 620, to: 930, type: 'square' }); },
     // The jet is one sound held for as long as it sprays.
     jet(on) {

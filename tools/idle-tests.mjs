@@ -1,9 +1,10 @@
 // Tests of the café economy and its save. No browser needed:
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
-import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL } from '../kitchen/idle/config.js';
+import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY } from '../kitchen/idle/config.js';
+import { STORY, tale, SCENES, callFor, NOTE, BETO_SAYS } from '../kitchen/idle/story.js';
 import * as E from '../kitchen/idle/economy.js';
-import { encode, decode, secondsAway, SAVE_VERSION } from '../kitchen/idle/save.js';
+import { encode, decode, secondsAway, SAVE_VERSION, exportText, importText } from '../kitchen/idle/save.js';
 
 let failed = 0;
 function test(name, fn) {
@@ -40,7 +41,7 @@ test('the tip falls to nothing at twice par and with mistakes', () => {
 
 test('an order of a locked method pays nothing', () => {
   const s = E.newState();
-  assert.deepEqual(E.serve(s, 1, 10), { pay: 0, tip: 0 });
+  assert.deepEqual(E.serve(s, 1, 10), { pay: 0, tip: 0, full: false });
   assert.equal(s.coins, 0);
 });
 
@@ -277,12 +278,675 @@ test('people, branches and the rival survive a save; a version 1 save gains them
   assert.equal(old.state.coins, 12);
   assert.equal(old.state.methods[0].n, 3);
   assert.equal(old.state.staff, 0);
-  assert.deepEqual(old.state.rival, { age: 0, paid: false, floor: 0, bought: false });
+  assert.deepEqual(old.state.rival, { age: 0, paid: false, floor: 0, bought: false, level: 0, perks: [] });
   // A damaged save cannot hold tower floors without the takeover, nor a company bought early.
   const bad = decode(JSON.stringify({ v: SAVE_VERSION, staff: -3, branches: 'x', rival: { age: -1, paid: false, floor: 9, bought: true }, methods: {} }));
   assert.equal(bad.state.staff, 0);
   assert.equal(bad.state.branches, 0);
-  assert.deepEqual(bad.state.rival, { age: 0, paid: false, floor: 0, bought: false });
+  assert.deepEqual(bad.state.rival, { age: 0, paid: false, floor: 0, bought: false, level: 0, perks: [] });
+});
+
+test('the upgrade tree: each one once, after the one it needs, and never on credit', () => {
+  const ids = TECH.map((d) => d.id);
+  assert.equal(new Set(ids).size, ids.length, 'no id twice');
+  TECH.forEach((d, i) => assert.ok(!d.needs || ids.indexOf(d.needs) < i, `${d.id} is listed after what it needs`));
+  const s = E.newState();
+  assert.equal(E.buyTech(s, 'grinder'), false, 'no coins');
+  s.coins = 1e9;
+  assert.equal(E.canTech(s, 'boilers'), false, 'the grinder comes first');
+  assert.equal(E.buyTech(s, 'boilers'), false);
+  assert.equal(E.buyTech(s, 'nothing'), false, 'an upgrade that does not exist');
+  assert.equal(E.buyTech(s, 'grinder'), true);
+  near(s.coins, 1e9 - TECH[0].price);
+  assert.equal(E.buyTech(s, 'grinder'), false, 'only once');
+  assert.equal(E.buyTech(s, 'boilers'), true);
+});
+
+test('what each upgrade gives', () => {
+  const s = E.newState();
+  s.coins = 1e12;
+  E.buyRig(s, 0); E.buyStation(s, 0); E.hire(s);
+  const all = (id) => { const d = TECH.find((x) => x.id === id); if (d.needs && !E.hasTech(s, d.needs)) all(d.needs); assert.equal(E.buyTech(s, id), true, id); };
+  let rate = E.income(s);
+  all('roaster');
+  near(E.income(s), rate * 1.25 * 1.5 * 2, 'stations');
+  const pay = E.orderPay(s, 0);
+  all('menu');
+  near(E.orderPay(s, 0), pay * 1.5, 'orders');
+  all('loyalty');
+  near(E.maxTip(s), ORDERS.maxTip * 2);
+  const { pay: p, tip } = E.serve(s, 0, 1);
+  near(tip, p * ORDERS.maxTip * 2, 'tips');
+  rate = E.income(s);
+  const before = E.staffMult(s);
+  all('school');
+  near(E.staffMult(s), 1 + STAFF.bonus * 2, 'people');
+  near(E.income(s), rate * E.staffMult(s) / before);
+  const price = E.stationCost(s, 0);
+  all('supplier');
+  near(E.stationCost(s, 0), price * 0.85, 'prices');
+  rate = E.income(s);
+  all('night');
+  near(E.away(s, 3600), rate * 3600 * OFFLINE.efficiency * 1.5, 'away');
+  all('safe');
+  const r = E.newState().rival.age;
+  near(E.away(s, 30 * 86400), rate * OFFLINE.capHours * 2 * 3600 * OFFLINE.efficiency * 1.5, 'hours');
+  assert.equal(s.tech.length, TECH.length);
+  // The rival's clock keeps the plain 8 hours at half speed.
+  const fresh = E.newState(); fresh.tech = [...s.tech];
+  E.away(fresh, 30 * 86400);
+  near(fresh.rival.age, r + OFFLINE.capHours * 3600 * OFFLINE.efficiency);
+});
+
+test('upgrades survive a save, an older save has none, and a new café starts the tree again', () => {
+  const s = E.newState();
+  s.coins = 1e9; s.lifetime = 1e11;
+  E.buyTech(s, 'grinder'); E.buyTech(s, 'night');
+  const back = decode(encode(s)).state;
+  assert.deepEqual(back.tech, ['grinder', 'night']);
+  const old = decode(JSON.stringify({ v: 2, coins: 5, methods: {} }));
+  assert.deepEqual(old.state.tech, []);
+  // A save cannot skip the tree: "safe" without "night", an unknown id, a text where the list goes.
+  const bad = decode(JSON.stringify({ v: SAVE_VERSION, tech: ['safe', 'grinder', 'warp', 'grinder'], methods: {} }));
+  assert.deepEqual(bad.state.tech, ['grinder']);
+  assert.deepEqual(decode(JSON.stringify({ v: SAVE_VERSION, tech: 'grinder', methods: {} })).state.tech, []);
+  assert.deepEqual(E.newCafe(s).tech, []);
+});
+
+test('after one company, the next: bigger, and each one bought multiplies the income', () => {
+  const s = E.newState();
+  assert.equal(E.rivalName(s), RIVALS[0]);
+  assert.equal(E.nextRival(s), false, 'the first one is not bought yet');
+  const worth = E.rivalWorth(s);
+  s.rival.paid = true;
+  for (let f = 1; f <= RIVAL.floors; f++) E.clearFloor(s, f);
+  s.rival.perks = ['hp'];
+  near(E.rivalMult(s), RIVAL.bonus);
+  assert.equal(E.nextRival(s), true);
+  assert.deepEqual(s.rival, { age: 0, paid: false, floor: 0, bought: false, level: 1, perks: [] });
+  assert.equal(E.rivalName(s), RIVALS[1]);
+  near(E.rivalWorth(s), worth * RIVAL.nextWorth);
+  near(E.rivalMult(s), RIVAL.bonus, 'the first company stays bought');
+  assert.ok(E.marketShare(s) < 1);
+  s.rival.paid = true;
+  for (let f = 1; f <= RIVAL.floors; f++) E.clearFloor(s, f);
+  near(E.rivalMult(s), RIVAL.bonus ** 2);
+  assert.equal(E.rivalName(s, RIVALS.length), RIVALS[0] + ' 2', 'the list starts again with a number');
+  const back = decode(encode(s)).state;
+  assert.equal(back.rival.level, 1);
+  assert.equal(E.newCafe(s).rival.level, 1);
+});
+
+test('every company has its story: its news, ten floors, a way in and an end', () => {
+  assert.equal(STORY.length, RIVALS.length);
+  for (const d of STORY) {
+    assert.equal(d.news.length, RIVAL.news.length);
+    assert.equal(d.memos.length, RIVAL.floors);
+    assert.ok(d.intro && d.won.includes('{x}'));
+  }
+  assert.equal(tale(RIVALS.length + 1), STORY[1], 'the stories start again with the names');
+  assert.deepEqual([...RIVAL.news].sort((x, y) => x - y), RIVAL.news);
+  assert.ok(RIVAL.news.at(-1) < RIVAL.share, 'all the news comes before the takeover');
+});
+
+test('the special of the day: once a day, many orders, and a streak', () => {
+  const s = E.newState();
+  s.methods[1].unlocked = true;
+  const day = 20000;
+  assert.equal(E.dailyOpen(s, day), true);
+  assert.notEqual(E.dailyMethod(s, day), E.dailyMethod(s, day + 1), 'another method the next day');
+  assert.ok(s.methods[E.dailyMethod(s, day)].unlocked);
+  near(E.dailyPay(s, day), DAILY.pay);
+  assert.equal(E.serveDaily(s, day), true);
+  assert.equal(E.serveDaily(s, day), false, 'only once a day');
+  assert.equal(E.dailyOpen(s, day), false);
+  near(E.dailyPay(s, day), DAILY.pay, 'what it paid today');
+  near(E.dailyPay(s, day + 1), DAILY.pay * (1 + DAILY.streak));
+  E.serveDaily(s, day + 1);
+  assert.equal(s.daily.streak, 2);
+  near(E.dailyPay(s, day + 3), DAILY.pay, 'a day missed: the streak is gone');
+  E.serveDaily(s, day + 3);
+  assert.equal(s.daily.streak, 1);
+  s.daily = { day, streak: 30 };
+  near(E.dailyPay(s, day + 1), DAILY.pay * (1 + DAILY.streak * DAILY.maxStreak), 'the streak stops counting');
+  const base = E.newState(), busy = E.newState();
+  const { pay } = E.serve(base, 0, 1);
+  near(E.serve(busy, 0, 1, 0, 10).pay, pay * 10, 'serve pays as many times as it is told');
+  assert.deepEqual(decode(encode(s)).state.daily, { day, streak: 30 });
+  assert.deepEqual(E.newCafe(s).daily, { day, streak: 30 });
+});
+
+test('achievements: reached once, they add to the income and stay in a new café', () => {
+  const ids = FEATS.map((d) => d.id);
+  assert.equal(new Set(ids).size, ids.length);
+  const s = E.newState();
+  assert.deepEqual(E.checkFeats(s), []);
+  s.coins = 1e12;
+  E.buyRig(s, 0); E.buyStation(s, 0);
+  const rate = E.income(s);
+  for (let k = 0; k < FEAT.team; k++) E.hire(s);
+  const hired = E.income(s);
+  assert.deepEqual(E.checkFeats(s), ['team']);
+  near(E.income(s), hired * (1 + FEAT.bonus));
+  assert.deepEqual(E.checkFeats(s), [], 'only once');
+  assert.equal(E.grant(s, 'untouched'), true);
+  assert.equal(E.grant(s, 'untouched'), false);
+  assert.equal(E.grant(s, 'nothing'), false);
+  near(E.featMult(s), 1 + 2 * FEAT.bonus);
+  s.served = FEAT.regular;
+  assert.deepEqual(E.checkFeats(s), ['regular']);
+  assert.ok(rate > 0);
+  const back = decode(encode(s)).state;
+  assert.deepEqual(back.feats.sort(), ['regular', 'team', 'untouched']);
+  assert.equal(back.served, FEAT.regular);
+  const fresh = E.newCafe(s);
+  assert.deepEqual(fresh.feats, s.feats);
+  assert.equal(fresh.served, s.served);
+  const bad = decode(JSON.stringify({ v: SAVE_VERSION, feats: ['team', 'warp', 'team'], served: -4, daily: { day: 'x', streak: 3 }, rival: { paid: true, floor: 2, perks: ['hp', 'a b', 7, 'tank', 'cup'], level: 1.7 }, methods: {} })).state;
+  assert.deepEqual(bad.feats, ['team']);
+  assert.equal(bad.served, 0);
+  assert.deepEqual(bad.daily, { day: 0, streak: 0 });
+  assert.deepEqual(bad.rival.perks, ['hp', 'tank'], 'no more perks than floors cleared');
+  assert.equal(bad.rival.level, 1);
+  const old = decode(JSON.stringify({ v: 3, coins: 1, tech: ['grinder'], rival: { age: 9, paid: true, floor: 4 }, methods: {} })).state;
+  assert.deepEqual(old.rival, { age: 9, paid: true, floor: 4, bought: false, level: 0, perks: [] });
+  assert.deepEqual([old.feats, old.served, old.tech], [[], 0, ['grinder']]);
+});
+
+test('the save as a text: out and back in, and what is not a save', () => {
+  const s = E.newState();
+  s.coins = 1234.5; s.earned = 5000; s.lifetime = 9000; s.staff = 2;
+  s.methods[0] = { unlocked: true, rig: true, n: 7 };
+  const text = exportText(s, 4000);
+  assert.match(text, /^BCB1\.[A-Za-z0-9+/=]+$/, 'one line, safe to paste anywhere');
+  const back = importText(`  ${text.slice(0, 20)}\n${text.slice(20)}  `);          // pasted with a line break and spaces
+  assert.equal(back.savedAt, 4000);
+  assert.equal(back.state.coins, 1234.5);
+  assert.equal(back.state.staff, 2);
+  assert.equal(back.state.methods[0].n, 7);
+  assert.equal(importText(encode(s, 4000)).state.coins, 1234.5, 'the bare JSON of a save is taken too');
+  for (const junk of ['', '   ', 'hello', 'BCB1.', 'BCB1.!!!', 'BCB1.aGVsbG8=', null, undefined]) assert.equal(importText(junk), null, String(junk));
+});
+
+test('the scenes: well formed, played once, kept in a new café and in the save', () => {
+  // Every scene: a title, lines of a face and a text, six at most before the replies, and an answer to each reply.
+  for (const scene of [SCENES.opening, ...SCENES.calls]) {
+    assert.ok(scene.title && scene.who, 'a title and somebody');
+    assert.ok(scene.lines.length >= 1 && scene.lines.length <= 6, `${scene.title}: one to six lines`);
+    for (const [face, text] of [...scene.lines, ...(scene.after ?? []).flat()]) assert.ok(['calm', 'worried', 'angry', NOTE].includes(face) && text.length > 3, `${scene.title}: ${face}`);
+    if (scene.replies) {
+      assert.ok(scene.replies.length >= 2 && scene.replies.length <= 3, 'two or three replies');
+      assert.equal(scene.after.length, scene.replies.length, 'each reply is answered');
+      assert.ok(scene.quiet >= 1 && scene.quiet <= scene.replies.length, 'one reply is saying nothing');
+    }
+  }
+  assert.equal(SCENES.calls.length, RIVALS.length, 'one call for each company');
+  assert.equal(callFor(SCENES.calls.length + 1), SCENES.calls[1], 'past the last company the calls start again');
+
+  const s = E.newState();
+  assert.equal(E.sawScene(s, 'opening'), false);
+  assert.equal(E.seeScene(s, 'opening'), true);
+  assert.equal(E.seeScene(s, 'opening', 2), false, 'a scene counts once');
+  assert.equal(s.scenes.opening, 0);
+  assert.equal(E.callId(s), 'call:0');
+  E.seeScene(s, E.callId(s), 1);
+  s.rival.level = 5;
+  E.seeScene(s, E.callId(s), -1);
+  assert.deepEqual(s.scenes, { opening: 0, 'call:0': 1, 'call:5': -1 });
+  s.lifetime = 1e12;
+  assert.deepEqual(E.newCafe(s).scenes, s.scenes, 'a new café does not forget what was said');
+  assert.deepEqual(decode(encode(s)).state.scenes, s.scenes);
+
+  // A save from before the scenes: one that has earned is past the opening, one that has not is not.
+  const old = (lifetime) => JSON.stringify({ v: 4, coins: 0, earned: 0, lifetime, stars: 0, methods: {} });
+  assert.deepEqual(decode(old(500)).state.scenes, { opening: 0 });
+  assert.deepEqual(decode(old(0)).state.scenes, {});
+  const bad = decode(JSON.stringify({ v: SAVE_VERSION, scenes: { opening: 0, 'call:1': 2, 'a b': 1, 'call:2': 9, 'call:3': 1.5, 'call:4': '1', ['x'.repeat(30)]: 0 }, methods: {} })).state;
+  assert.deepEqual(bad.scenes, { opening: 0, 'call:1': 2 }, 'only plain names and small whole numbers');
+  assert.deepEqual(decode(JSON.stringify({ v: SAVE_VERSION, scenes: ['opening'], methods: {} })).state.scenes, {});
+});
+
+test('Beto\'s logistics: five levels a line, each dearer, kept in a new café and in the save', () => {
+  const s = E.newState();
+  assert.equal(E.buyLogistics(s, 'routes'), false, 'nothing on credit');
+  s.coins = 1e12;
+  assert.equal(E.logisticsCost(s, 'routes'), 2e3);
+  assert.equal(E.buyLogistics(s, 'routes'), true);
+  assert.equal(E.logisticsCost(s, 'routes'), 2e3 * 40);
+  assert.equal(E.buyLogistics(s, 'warp'), false);
+  // The second level asks for reputation 1, the fifth for 8.
+  assert.equal(E.logisticsRep(s, 'routes'), 1);
+  assert.equal(E.buyLogistics(s, 'routes'), false, 'not without the reputation');
+  s.rep = E.repFor(7);
+  for (let k = 0; k < 9; k++) E.buyLogistics(s, 'routes');
+  assert.equal(s.logistics.routes, 4);
+  s.rep = E.repFor(8);
+  for (let k = 0; k < 9; k++) E.buyLogistics(s, 'routes');
+  assert.equal(s.logistics.routes, LOGISTICS.levels, 'no level past the last');
+  assert.equal(E.logisticsCost(s, 'routes'), null);
+  // Routes: every station earns a tenth more for each level.
+  s.methods[0].rig = true; s.methods[0].n = 1;
+  const plain = E.newState(); plain.methods[0].rig = true; plain.methods[0].n = 1;
+  near(E.income(s), E.income(plain) * 1.5);
+  E.buyLogistics(s, 'stock'); E.buyLogistics(s, 'eyes'); E.buyLogistics(s, 'eyes');
+  near(E.stockShare(s), 0.85);
+  assert.equal(E.warning(s), 35);
+  s.lifetime = 1e12; s.proofs = 3;
+  assert.deepEqual(E.newCafe(s).logistics, { routes: 5, stock: 1, eyes: 2 }, 'they belong to the chain');
+  assert.equal(E.newCafe(s).proofs, 3);
+  const back = decode(encode(s)).state;
+  assert.deepEqual(back.logistics, s.logistics);
+  assert.equal(back.proofs, 3);
+  const old = decode(JSON.stringify({ v: 5, coins: 5, methods: {} })).state;
+  assert.deepEqual(old.logistics, { routes: 0, stock: 0, eyes: 0 }, 'a save from before has none');
+  const bad = decode(JSON.stringify({ v: SAVE_VERSION, logistics: { routes: 99, stock: -2, eyes: 'x', warp: 3 }, proofs: -4, methods: {} })).state;
+  assert.deepEqual(bad.logistics, { routes: 5, stock: 0, eyes: 0 });
+  assert.equal(bad.proofs, 0);
+});
+
+// A café far enough for the rival to act: espresso and moka with stations, a tenth of the market.
+function grown() {
+  const s = E.newState();
+  for (let i = 0; i <= 3; i++) s.methods[i].unlocked = true;
+  s.methods[0].rig = true; s.methods[0].n = 10;
+  s.methods[3].rig = true; s.methods[3].n = 2;
+  s.lifetime = E.rivalWorth(s) * 0.2;
+  s.coins = 1e9;
+  return s;
+}
+test('the sabotages: from the first news, never while away, one at a time, sooner near the takeover', () => {
+  const s = grown();
+  s.lifetime = 0;
+  assert.equal(E.sabotageOn(s), false, 'not before the first piece of news');
+  assert.equal(E.sabotageTick(s, 1e6), null);
+  assert.equal(E.startSabotage(s, () => 0), null);
+  s.lifetime = E.rivalWorth(s) / 8.99;     // just past a tenth of the market
+  assert.equal(E.sabotageOn(s), true);
+  assert.ok(E.sabotageGap(s) > 419 && E.sabotageGap(s) <= 420, String(E.sabotageGap(s)));
+  s.lifetime = E.rivalWorth(s);            // half
+  near(E.sabotageGap(s), 180);
+  assert.equal(E.sabotageTick(s, 0.25), null, 'the first tick only sets the clock');
+  assert.equal(s.sabotageIn, 180);
+  assert.equal(E.sabotageTick(s, 179), null);
+  assert.equal(E.sabotageTick(s, 2, () => 0), 'warned');
+  assert.equal(s.sabotage.kind, 'supply', 'MegaBrew cuts supplies most of the time');
+  assert.equal(s.sabotage.warn, 15);
+  assert.equal(E.startSabotage(s), null, 'one at a time');
+  const rate = E.income(s);
+  assert.equal(E.sabotageTick(s, 14), null);
+  near(E.income(s), rate, 'nothing happens during the warning');
+  assert.equal(E.sabotageTick(s, 2), 'began');
+  assert.ok(E.income(s) < rate);
+  // Time away ends it and pays as if nothing were stopped.
+  const before = s.coins;
+  E.away(s, 100);
+  assert.equal(s.sabotage, null);
+  near(s.coins - before, rate * 100 * 0.5);
+  // Each company has its favourite; the last one has none.
+  for (const [level, kind] of [[1, 'reviews'], [2, 'inspector']]) {
+    const x = grown(); x.rival.level = level; x.lifetime = E.rivalWorth(x);
+    assert.equal(E.startSabotage(x, () => 0).kind, kind);
+  }
+  const bought = grown(); bought.rival.paid = true; bought.rival.floor = 10; bought.rival.bought = true;
+  assert.equal(E.sabotageOn(bought), false, 'a company bought does nothing');
+  // Nothing to hit, nothing comes: no stations, no supply cut; no flame, no blackout.
+  const small = E.newState(); small.lifetime = E.rivalWorth(small);
+  assert.deepEqual(E.sabotageKinds(small), ['reviews', 'prices']);
+  assert.deepEqual(E.sabotageKinds(grown()), SABOTAGES.filter((k) => k !== 'locals'), 'no café left behind, no trouble there');
+  assert.equal(decode(encode(s)).state.sabotage, null, 'a sabotage is not saved');
+});
+
+test('each sabotage: what it takes, how it is answered, and the proof it leaves', () => {
+  const begin = (kind, s = grown()) => { assert.equal(E.startSabotage(s, () => 0, kind).kind, kind); assert.equal(E.sabotageTick(s, 15), 'began'); return s; };
+  // Fake reviews: no tip until three flawless orders.
+  let s = begin('reviews');
+  assert.equal(E.serve(s, 0, 1).tip, 0);
+  E.serve(s, 0, 1e6);                                  // a slow one does not count
+  assert.equal(s.sabotage.done, 1);
+  E.serve(s, 0, 1); E.serve(s, 0, 1);
+  assert.equal(s.proofs, 1);
+  assert.equal(E.sabotageTick(s, 0.25), 'ended');
+  assert.ok(E.serve(s, 0, 1).tip > 0, 'the tips are back');
+  assert.equal(s.last.answered, true);
+  // ...or they pass by themselves, and leave nothing.
+  s = begin('reviews');
+  assert.equal(E.sabotageTick(s, 179), null);
+  assert.equal(E.sabotageTick(s, 2), 'ended');
+  assert.equal(s.proofs, 0);
+  assert.equal(s.sabotageIn, E.sabotageGap(s), 'the clock of the next one starts');
+
+  // Supply cut: the method that earns most stops; Beto's other road costs 45 s of the whole income.
+  s = grown();
+  const whole = E.income(s), moka = E.methodRate(s, 3);
+  begin('supply', s);
+  assert.equal(s.sabotage.method, 3);
+  near(E.income(s), whole - moka);
+  near(E.sabotagePrice(s), 45 * whole);
+  const had = s.coins;
+  assert.equal(E.answerSabotage(s), true);
+  near(had - s.coins, 45 * whole);
+  near(E.income(s), whole);
+  assert.equal(s.proofs, 1);
+  const poor = begin('supply'); poor.coins = 0;
+  assert.equal(E.answerSabotage(poor), false, 'not on credit');
+  // The stockroom shortens it.
+  const stocked = grown(); stocked.logistics.stock = 2;
+  E.startSabotage(stocked, () => 0, 'supply');
+  near(stocked.sabotage.left, 150 * 0.7);
+
+  // Blackout: only the flame brews, and an order on it pays double and leaves a proof, once.
+  s = grown();
+  const flame = E.methodRate(s, 3), order = E.orderPay(s, 3);
+  begin('blackout', s);
+  near(E.income(s), flame);
+  assert.equal(E.serve(s, 0, 1e6).pay > 0, true);
+  assert.equal(s.proofs, 0, 'an espresso is not brewed on a flame');
+  near(E.serve(s, 3, 1e6).pay, 2 * order * (E.orderPay(s, 3) / order));
+  E.serve(s, 3, 1e6);
+  assert.equal(s.proofs, 1);
+  assert.ok(E.active(s, 'blackout'), 'it runs its time');
+
+  // The inspector: a fine of 90 s of income when he leaves, never more than the till; a proof stops it and is spent.
+  s = grown();
+  begin('inspector', s);
+  assert.equal(E.canAnswer(s), false, 'no proof to show');
+  const fine = E.fine(s), coins = s.coins;
+  near(fine, 90 * E.income(s));
+  assert.equal(E.sabotageTick(s, 31), 'ended');
+  assert.ok(Math.abs(coins + E.income(s) * 0 - s.coins - fine) < 1e-3);
+  assert.equal(s.last.fined, fine);
+  s = grown(); s.coins = 5;
+  begin('inspector', s);
+  assert.equal(E.fine(s), 5);
+  s = grown(); s.proofs = 2;
+  begin('inspector', s);
+  const kept = s.coins;
+  assert.equal(E.answerSabotage(s), true);
+  assert.equal(s.proofs, 1, 'the proof shown is spent, and none is gained');
+  assert.equal(E.sabotageTick(s, 0.25), 'ended');
+  assert.equal(s.coins, kept);
+
+  // Price war: the rival's clock runs four times faster; a branch or the special ends it.
+  s = begin('prices');
+  const age = s.rival.age;
+  E.tick(s, 10);
+  near(s.rival.age - age, 40);
+  s.staff = 5; s.coins = 1e12;
+  assert.equal(E.openBranch(s), true);
+  assert.equal(s.proofs, 1);
+  assert.equal(E.sabotageTick(s, 0.25), 'ended');
+  s = begin('prices');
+  E.serveDaily(s, 20000);
+  assert.equal(s.proofs, 1);
+  const paid = grown(); paid.rival.paid = true;
+  assert.equal(E.startSabotage(paid, () => 0, 'prices'), null, 'no price war once the takeover is paid');
+});
+
+test('Beto explains each sabotage once: a scene for each kind', () => {
+  assert.deepEqual(Object.keys(BETO_SAYS).sort(), [...SABOTAGES].sort());
+  for (const scene of Object.values(BETO_SAYS)) {
+    assert.equal(scene.who, 'beto');
+    assert.ok(scene.title && scene.lines.length >= 2 && scene.lines.length <= 4);
+    for (const [face, text] of scene.lines) assert.ok(['calm', 'worried', 'angry'].includes(face) && text.length > 3);
+  }
+});
+
+test('reputation: from what is done by hand, in levels, never lost', () => {
+  assert.deepEqual([1, 2, 3, 4, 10].map(E.repFor), [25, 75, 150, 250, 1375]);
+  const s = E.newState();
+  assert.equal(E.repLevel(s), 0);
+  E.serve(s, 0, 1);                    // the whole tip: two points
+  E.serve(s, 0, 1e6);                  // no tip: one
+  assert.equal(s.rep, 3);
+  s.methods[0].rig = true; s.methods[0].n = 50;
+  E.tick(s, 1e6);
+  assert.equal(s.rep, 3, 'the stations give none');
+  s.rep = 24; assert.equal(E.repLevel(s), 0);
+  s.rep = 25; assert.equal(E.repLevel(s), 1);
+  s.rep = 50; near(E.repShare(s), 0.5);
+  // A floor of a tower, a sabotage answered, a new café.
+  const t = grown(); t.rival.paid = true;
+  E.clearFloor(t, 1);
+  assert.equal(t.rep, REP.floor);
+  assert.equal(E.clearFloor(t, 1), false);
+  assert.equal(t.rep, REP.floor, 'a floor counts once');
+  const u = grown(); u.staff = 5; u.coins = 1e12;
+  E.startSabotage(u, () => 0, 'prices'); E.sabotageTick(u, 15); E.openBranch(u);
+  assert.equal(u.rep, REP.sabotage);
+  s.lifetime = 1e12;
+  assert.equal(E.newCafe(s).rep, 50 + REP.cafe);
+  assert.equal(decode(encode(s)).state.rep, 50);
+  // A save from before: the reputation of its orders and its floors.
+  const old = decode(JSON.stringify({ v: 6, served: 40, rival: { paid: true, floor: 3 }, methods: {} })).state;
+  assert.equal(old.rep, 40 + 3 * REP.floor);
+  assert.equal(decode(JSON.stringify({ v: SAVE_VERSION, rep: -5, methods: {} })).state.rep, 0);
+});
+
+test('the five coffee machines: in order, by reputation, and what each gives', () => {
+  assert.equal(MACHINES.length, 5);
+  const s = E.newState();
+  s.coins = 1e30;
+  assert.equal(E.machineOpen(s), false);
+  assert.equal(E.buyMachine(s), false, 'not without the reputation');
+  s.rep = E.repFor(2);
+  const par = E.par(s, 0), pay = E.orderPay(s, 0);
+  assert.equal(E.machineCost(s), 5e5);
+  assert.equal(E.buyMachine(s), true);
+  near(E.par(s, 0), par * 1.25, 'the semi-automatic gives time');
+  assert.equal(E.buyMachine(s), false, 'the two groups ask for reputation 4');
+  s.rep = E.repFor(7);
+  E.buyMachine(s);
+  near(E.orderPay(s, 0), pay * 1.5, 'two groups: an order pays half as much again');
+  // One mistake costs a tenth of the tip, until the multi-boiler forgives it.
+  near(E.serve(s, 0, 1, 1).tip, E.orderPay(s, 0) * E.maxTip(s) * 0.9);
+  E.buyMachine(s);
+  assert.equal(s.machine.model, 3);
+  assert.equal(E.serve(s, 0, 1, 1).full, true);
+  assert.equal(E.serve(s, 0, 1, 2).full, false);
+  // The last one also asks for a company bought.
+  s.rep = E.repFor(10);
+  assert.equal(E.buyMachine(s), false);
+  s.rival.paid = true; s.rival.floor = 10; s.rival.bought = true;
+  assert.equal(E.buyMachine(s), true);
+  near(E.orderPay(s, 0) / E.rivalMult(s), pay * 2.5);
+  assert.equal(E.machineCost(s), null);
+  assert.equal(E.buyMachine(s), false);
+  const poor = E.newState(); poor.rep = E.repFor(2);
+  assert.equal(E.buyMachine(poor), false, 'nothing on credit');
+});
+
+test('the fittings of a machine, and what a new café keeps of it', () => {
+  const s = E.newState();
+  s.coins = 1e30; s.rep = E.repFor(4);
+  assert.deepEqual([0, 1, 2].map(() => { const c = E.fittingCost(s); E.buyFitting(s); return c; }), [2e3, 6e3, 18e3]);
+  assert.equal(E.fittingCost(s), null);
+  assert.equal(E.buyFitting(s), false);
+  near(E.machinePar(s), 1.24);
+  E.buyMachine(s);
+  assert.equal(s.machine.fittings, 0, 'a new machine comes bare');
+  near(E.fittingCost(s), 5e5 * 0.1);
+  E.buyFitting(s);
+  near(E.machinePar(s), 1.25 * 1.08);
+  E.buyMachine(s);
+  assert.deepEqual(decode(encode(s)).state.machine, { model: 2, fittings: 0, best: 2 });
+  // A new café: the lever again, and the models bought before at half their price.
+  s.lifetime = 1e12;
+  const next = E.newCafe(s);
+  assert.deepEqual(next.machine, { model: 0, fittings: 0, best: 2 });
+  next.coins = 1e30;
+  assert.equal(E.machineCost(next), 5e5 * MACHINE.again);
+  E.buyMachine(next); E.buyMachine(next);
+  assert.equal(E.machineCost(next), 1e12, 'the one never bought costs its whole price');
+  const bad = decode(JSON.stringify({ v: SAVE_VERSION, machine: { model: 99, fittings: 9, best: -1 }, methods: {} })).state;
+  assert.deepEqual(bad.machine, { model: 4, fittings: 3, best: 4 });
+  assert.deepEqual(decode(JSON.stringify({ v: 6, methods: {} })).state.machine, { model: 0, fittings: 0, best: 0 });
+});
+
+test('the cafés left behind stay open: a rent, their people, somebody in charge', () => {
+  const s = E.newState();
+  s.methods[0].rig = true; s.methods[0].n = 10;
+  s.staff = 4; s.lifetime = 1e12;
+  const was = E.stationIncome(s);
+  near(E.income(s), was, 'no rent with no café left');
+  const next = E.newCafe(s);
+  assert.equal(next.staff, 0, 'new people are hired in the new café');
+  assert.deepEqual(next.locals, [{ rent: LOCAL.rent * was, staff: 4, lead: true }]);
+  near(E.income(next), LOCAL.rent * was, 'the rent comes in from the first second');
+  assert.equal(E.stationIncome(next), 0);
+  near(E.orderPay(next, 0), E.orderPay(Object.assign(E.newState(), { stars: next.stars }), 0), 'the rent does not make an order worth more');
+  assert.equal(E.people(next), 4, 'they still work for the chain');
+  const before = next.coins;
+  E.tick(next, 10);
+  near(next.coins - before, 10 * LOCAL.rent * was);
+  // Nobody hired, nobody in charge: half the rent, until one of the new people is sent.
+  next.methods[0].rig = true; next.methods[0].n = 10;
+  const worth = E.stationIncome(next);
+  const third = E.newCafe(next);
+  assert.equal(third.locals[1].lead, false);
+  const half = E.localRent(third, third.locals[1]);
+  near(half, third.locals[1].rent * LOCAL.noLead);
+  assert.equal(E.sendLead(third, 1), false, 'nobody to send');
+  third.staff = 2;
+  assert.equal(E.sendLead(third, 0), false, 'that one has somebody');
+  assert.equal(E.sendLead(third, 1), true);
+  assert.equal(third.staff, 1);
+  assert.equal(third.locals[1].staff, 1);
+  near(E.localRent(third, third.locals[1]), 2 * half);
+  assert.equal(E.sendLead(third, 7), false);
+  // The rent of a café is what its own stations earned, not the rents it was collecting.
+  near(third.locals[1].rent, LOCAL.rent * worth);
+  // Beto's routes raise it.
+  const plain = E.rent(third);
+  third.logistics.routes = 2;
+  near(E.rent(third), plain * 1.2);
+  // Saved, repaired, and an older save has none.
+  assert.deepEqual(decode(encode(third)).state.locals, third.locals);
+  assert.deepEqual(decode(JSON.stringify({ v: 7, methods: {} })).state.locals, []);
+  const bad = decode(JSON.stringify({ v: SAVE_VERSION, locals: [{ rent: -4, staff: 2.7, lead: 1 }, null, 'x', { rent: 3 }], methods: {} })).state;
+  assert.deepEqual(bad.locals, [{ rent: 0, staff: 2, lead: true }, { rent: 3, staff: 0, lead: false }]);
+  // Past forty they are counted together, and nothing is lost.
+  let many = E.newState(), total = 0; many.lifetime = 1e12;
+  for (let k = 0; k < LOCAL.kept + 5; k++) { many.methods[0].rig = true; many.methods[0].n = 1; many.staff = 1; total += LOCAL.rent * E.stationIncome(many); many = E.newCafe(many); }
+  assert.equal(many.locals.length, LOCAL.kept);
+  assert.equal(E.people(many), LOCAL.kept + 5);
+  near(E.rent(many), total);
+});
+
+test('trouble at the cafés left: the rent stops until Beto is sent, and it costs nothing', () => {
+  const s = grown();
+  assert.equal(E.startSabotage(s, () => 0, 'locals'), null, 'not with no café left');
+  s.locals = [{ rent: 100, staff: 3, lead: true }];
+  const whole = E.income(s);
+  E.startSabotage(s, () => 0, 'locals');
+  E.sabotageTick(s, 15);
+  near(E.income(s), whole - 100);
+  assert.equal(E.canAnswer(s), true);
+  const coins = s.coins;
+  assert.equal(E.answerSabotage(s), true);
+  assert.equal(s.coins, coins);
+  near(E.income(s), whole);
+  assert.equal(s.proofs, 1);
+  assert.deepEqual(s.locals, [{ rent: 100, staff: 3, lead: true }], 'a café is never closed or taken');
+});
+
+test('harder customers: a longer queue, patience, conditions', () => {
+  const s = E.newState();
+  s.methods[0].rig = true; s.methods[0].n = 1;
+  assert.equal(E.queueSize(s), 3);
+  assert.equal(E.patience(s), null, 'nobody leaves at first');
+  assert.equal(E.rollGuest(s, () => 0), null, 'and they are all alike');
+  s.rep = E.repFor(3);
+  assert.equal(E.queueSize(s), 4);
+  assert.equal(E.patience(s), 4);
+  s.locals = Array.from({ length: 4 }, () => ({ rent: 0, staff: 0, lead: false }));
+  near(E.patience(s), 3.4, 'shorter with each café left');
+  s.locals = Array.from({ length: 30 }, () => ({ rent: 0, staff: 0, lead: false }));
+  assert.equal(E.patience(s), GUESTS.patience.min);
+  s.locals = [];
+  s.rep = E.repFor(6);
+  assert.equal(E.queueSize(s), 5);
+  // The conditions: what each changes of the par and the pay.
+  const par = E.par(s, 0), plain = E.orderPay(s, 0);
+  const pays = (cond, seconds, mistakes = 0) => { const c = E.newState(); Object.assign(c, JSON.parse(JSON.stringify(s))); return E.serve(c, 0, seconds, mistakes, 1, { kind: 'plain', cond, signs: [] }); };
+  near(E.guestPar(s, 0, { cond: 'togo' }), 0.7 * par);
+  near(E.guestPar(s, 0, null), par);
+  near(pays('double', 1).pay, 1.5 * plain);
+  assert.equal(pays('double', 0.8 * par).full, true);
+  assert.equal(pays('double', par).full, false, 'a double leaves less time');
+  assert.equal(pays('togo', 0.75 * par).full, false);
+  near(pays('togo', 1).pay, 1.2 * plain);
+  assert.equal(pays('perfect', 2 * par).full, true, 'no rush');
+  assert.equal(pays('perfect', 1, 1).tip, 0, 'but perfect');
+  assert.equal(pays(null, 1, 1).tip > 0, true);
+  // One condition at most, and only on plain customers.
+  s.rep = E.repFor(1);
+  for (let k = 0; k < 200; k++) { const g = E.rollGuest(s); assert.equal(g.kind, 'plain'); assert.ok(g.cond === null || GUESTS.conds.some((c) => c.id === g.cond)); }
+  assert.equal(E.rollGuest(s, () => 0.99).cond, null);
+});
+
+test('the critic: a perfect cup gives a lot of reputation, anything less none', () => {
+  const s = E.newState();
+  s.methods[0].rig = true; s.methods[0].n = 1;
+  s.rep = E.repFor(4);
+  const seq = (list) => { let k = 0; return () => list[Math.min(k++, list.length - 1)]; };
+  assert.equal(E.rollGuest(s, seq([0.01, 0.99])).kind, 'critic');
+  s.rep = E.repFor(3);
+  assert.equal(E.rollGuest(s, seq([0.01, 0.99])).kind, 'plain', 'not before reputation 4');
+  const critic = { kind: 'critic', cond: null, signs: [false, false, false] };
+  let had = s.rep;
+  assert.equal(E.serve(s, 0, 1, 0, 1, critic).full, true);
+  assert.equal(s.rep - had, GUESTS.critic.gain);
+  had = s.rep;
+  E.serve(s, 0, 1000, 0, 1, critic);
+  assert.equal(s.rep, had, 'a bad one gives nothing');
+});
+
+test('the infiltrator: its signs, turned away, served, and a person turned away by mistake', () => {
+  const s = grown();
+  s.rep = E.repFor(2);
+  assert.equal(E.spiesOn(s), true);
+  const seq = (list) => { let k = 0; return () => list[Math.min(k++, list.length - 1)]; };
+  const spy = E.rollGuest(s, seq([0.01, 0.5, 0.9]));
+  assert.equal(spy.kind, 'spy');
+  assert.deepEqual(spy.signs, [true, true, true]);
+  assert.deepEqual(E.rollGuest(s, seq([0.01, 0.5, 0.1])).signs, [true, false, true], 'two odd signs at least');
+  for (let k = 0; k < 300; k++) {
+    const g = E.rollGuest(s), odd = g.signs.filter(Boolean).length;
+    assert.equal(odd >= GUESTS.spy.odd, g.kind === 'spy', 'the signs never lie');
+  }
+  // No rival that acts, no infiltrators.
+  const calm = E.newState(); calm.rep = E.repFor(5);
+  assert.equal(E.spiesOn(calm), false);
+  for (let k = 0; k < 100; k++) assert.notEqual(E.rollGuest(calm).kind, 'spy');
+  // Turned away: a proof and reputation.
+  let rep = s.rep;
+  assert.equal(E.refuse(s, spy), 'caught');
+  assert.equal(s.proofs, 1);
+  assert.equal(s.rep - rep, GUESTS.spy.gain);
+  // Served: it is paid like anybody, and the rival gets ahead.
+  const age = s.rival.age;
+  assert.ok(E.serve(s, 0, 1, 0, 1, spy).pay > 0);
+  assert.equal(s.rival.age - age, GUESTS.spy.ahead);
+  // A person turned away costs reputation, never the level reached.
+  s.rep = E.repFor(2) + 25;
+  assert.equal(E.refuse(s, { kind: 'plain', cond: null, signs: [true, false, false] }), 'wrong');
+  assert.equal(s.rep, E.repFor(2) + 15);
+  s.rep = E.repFor(2) + 4;
+  E.refuse(s, null);
+  assert.equal(s.rep, E.repFor(2));
+  assert.equal(E.repLevel(s), 2);
+});
+
+test('the city: where each café stands, who runs it, how much of it is yours', () => {
+  assert.deepEqual(E.cafePlace(0), { district: 0, number: 1, lead: 'Rosa' });
+  assert.deepEqual(E.cafePlace(9), { district: 1, number: 2, lead: 'Yolanda' });
+  assert.equal(new Set(CITY.districts.map((d) => d.id)).size, 8);
+  const s = E.newState();
+  assert.equal(E.cityHeld(s), 0);
+  s.lifetime = E.rivalWorth(s);
+  near(E.cityHeld(s), 4, 'half the market, half the districts');
+  s.rival.bought = true;
+  assert.equal(E.cityHeld(s), 8);
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

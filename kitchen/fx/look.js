@@ -301,6 +301,53 @@ export class KitchenLookPass extends Pass {
   }
 }
 
+// The lens stage on its own, for a scene with none of the kitchen's daylight or
+// reflections (the tower): the same scattering, metering and curve. `shadows` is how
+// dark the curve leaves the darkest parts; the kitchen's own is .56.
+// As the last pass it also tone-maps and encodes for the screen (the two chunks at the
+// end of its shader do nothing into a target), so no OutputPass is needed after it.
+export class LensPass extends Pass {
+  constructor(shadows=.56) {
+    super();
+    this.lit={value:null};
+    this.pyramid=hdrTarget({minFilter:THREE.LinearMipmapLinearFilter,generateMipmaps:true});
+    this.exposure=[hdrTarget(),hdrTarget()];
+    const pyramid={value:this.pyramid.texture};
+    this.reduce=screenQuad({radiance:this.lit,offset:{value:new THREE.Vector2()}},reduceShader);
+    this.meter=screenQuad({pyramid,previous:{value:null},elapsed:{value:0}},meterShader);
+    this.lens=screenQuad({pyramid,radiance:this.lit,exposure:{value:null},radius:{value:1},shadows:{value:shadows}},
+      lensShader.replace('uniform float radius;','uniform float radius,shadows;').replace('mix(.56,1.15,lift)','mix(shadows,1.15,lift)')
+        .replace('gl_FragColor=vec4(c,source.a);','gl_FragColor=vec4(c,source.a);\n    #include <tonemapping_fragment>\n    #include <colorspace_fragment>'));
+    this.dt=0;
+  }
+  update(dt){ this.dt=Math.min(.1,this.dt+dt); }
+  setSize(w,h) {
+    const divisor=3;
+    this.pyramid.setSize(Math.ceil(w/divisor),Math.ceil(h/divisor));
+    this.reduce.material.uniforms.offset.value.set(.25*divisor/w,.25*divisor/h);
+    this.lens.material.uniforms.radius.value=Math.max(0,Math.log2(Math.min(w,h)/(125*divisor)));
+  }
+  render(renderer,write,read) {
+    this.lit.value=read.texture;
+    renderer.setRenderTarget(this.pyramid);
+    this.reduce.render(renderer);
+    const [current,previous]=this.exposure;
+    this.meter.material.uniforms.previous.value=previous.texture;
+    this.meter.material.uniforms.elapsed.value=this.dt;
+    this.dt=0;
+    renderer.setRenderTarget(current);
+    this.meter.render(renderer);
+    this.lens.material.uniforms.exposure.value=current.texture;
+    this.exposure.reverse();
+    renderer.setRenderTarget(this.renderToScreen?null:write);
+    this.lens.render(renderer);
+  }
+  dispose() {
+    for(const rt of [this.pyramid,...this.exposure])rt.dispose();
+    for(const q of [this.reduce,this.meter,this.lens]){q.material.dispose();q.dispose();}
+  }
+}
+
 // Soften each footprint independently as the object lifts off the counter.
 // Piggyback on its existing shadow receiver, without another draw or light.
 export function installContactPenumbra(scene,nodes) {

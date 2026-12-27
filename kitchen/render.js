@@ -974,7 +974,7 @@ export async function createKitchen(
   // 1. WebGLRenderer (AgX tone mapping, sRGB output, pixelRatio capped at <= 1.5)
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: false,   // only a flat triangle is drawn to the canvas: the scene is smoothed in the composer's target
     powerPreference: 'high-performance',
   });
   const initWidth = Math.max(1, canvas.clientWidth || canvas.width || window.innerWidth || 1280);

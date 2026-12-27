@@ -77,13 +77,26 @@ literals(between(site, 'const states = [', ';')).forEach((s) => add(s, 'main.js'
 // The tower: its own t(…) calls, the story of each floor and the texts of its panel.
 const tower = read('tower/game.js');
 for (const text of calls(tower, 't')) if (text) add(text, 'tower/game.js');
-literals(between(tower, 'const MEMOS', '];')).forEach((s) => add(s, 'tower/game.js'));
+// The story of each company: what reaches the kitchen, and the panels and the floors of its tower.
+literals(between(read('kitchen/idle/story.js'), 'export const STORY', '\n];')).forEach((s) => add(s, 'story.js'));
 literals(between(tower, 'const texts = {', '}[mode]')).forEach((s) => add(s, 'tower/game.js'));
+// The scenes: their titles, their lines and their replies; what the dialogue writes itself.
+literals(between(read('kitchen/idle/story.js'), 'export const SCENES', '\n};')).forEach((s) => add(s, 'story.js'));
+// Beto, the first time each kind of sabotage comes.
+literals(between(read('kitchen/idle/story.js'), 'export const BETO_SAYS', '\n};')).forEach((s) => add(s, 'story.js'));
+literals(between(read('kitchen/idle/story.js'), 'export const GUEST_SAYS', '\n};')).forEach((s) => add(s, 'story.js'));
+// What is heard in a tower: the speakers, the recorded voice, Beto.
+literals(between(read('kitchen/idle/story.js'), 'export const TOWER', '\n};')).forEach((s) => add(s, 'story.js'));
+for (const text of calls(read('kitchen/idle/dialogue.js'), 't')) if (text) add(text, 'dialogue.js');
+literals(between(cafe, 'const SCENES_SAID', ';')).forEach((s) => add(s, 'cafe.js'));
 for (const [, text] of cafe.matchAll(/data-cafe-t="([^"]+)"/g)) add(text, 'cafe.js');
 literals(between(game, 'againText = paid', ';')).forEach((s) => add(s, 'game.js'));
 literals(between(cafe, 'const keys =', ';')).forEach((s) => add(s, 'cafe.js'));
 literals(between(read('kitchen/quality.js'), 'const CHOICES', ';')).forEach((s) => add(s, 'quality.js'));
-for (const [, text] of read('kitchen/idle/config.js').matchAll(/^  \['\w+', '([^']+)', \d+\]/gm)) add(text, 'config.js');
+for (const [, text] of read('kitchen/idle/config.js').matchAll(/^  \['\w+', '([^']+)', \d+(?:, \d+)?\]/gm)) add(text, 'config.js');
+// The upgrades and the achievements of the café, and what is picked between two floors of the tower.
+for (const file of ['kitchen/idle/config.js', 'tower/config.js'])
+  for (const [, name, text] of read(file).matchAll(/\{ id: '\w+', name: '([^']+)'(?:, text: '([^']+)')?/g)) { add(name, file); if (text) add(text, file); }
 for (const [, text] of cooler.matchAll(/done\('([^']+)'\)/g)) add(text, 'cooler.js');
 for (const [, text] of cooler.matchAll(/\['\w+',-?[\d.]+,'([^']+)'\]/g)) add(text, 'cooler.js');
 // physics.js names the loose things from their node: run its own function on its own list.
