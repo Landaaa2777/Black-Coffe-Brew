@@ -423,11 +423,11 @@ Los siete pasos del [orden propuesto](#orden-propuesto) están en código (2026-
 
 ## La tercera tanda (2026-12-26): la cafetería entera
 
-Lo que pidió el dueño, tal como manda a partir de aquí. Todo **[en curso]** por fases; `main` solo al final.
+Lo que pidió el dueño, tal como manda a partir de aquí. Hecho por fases; el estado de cada una está al final de esta sección.
 
 **Un solo estilo.** Todo el juego se ve como la cocina: mismos materiales, misma luz horneada, mismo cuidado. Nada de dos estilos. Si pesa más, se asume. Los modelos nuevos se hacen en Blender (`tools/blender/`), con los materiales de `kitchen.glb`.
 
-**El salón.** Fuera de la cocina hay una cafetería de verdad: una barra en el medio donde sentarse, mesas de dos pegadas a la pared, mesas de cuatro en el medio y una zona grande para seis. Los clientes entran por la puerta principal, se sientan y piden. La cocina se ve a medias: la separa una barra divisoria grande y una media puerta de vaivén. Los clientes no entran a la cocina. Los NPCs que estaban parados en la cocina sin hacer nada se quitan.
+**El salón.** Fuera de la cocina hay una cafetería de verdad: una barra en el medio donde sentarse, mesas de dos pegadas a la pared, mesas de cuatro en el medio y una zona grande para seis: dos sillones cara a cara con una mesa baja y larga en medio. El jugador se puede sentar en sillas y sillones con E. Los clientes entran por la puerta principal, se sientan y piden. La cocina se ve a medias: la separa una barra divisoria grande y una media puerta de vaivén. Los clientes no entran a la cocina. Los NPCs que estaban parados en la cocina sin hacer nada se quitan.
 
 **Pedidos.** El cliente se sienta, pide, y el pedido llega a la cocina. La cantidad de pedidos va medida, porque preparar lleva tiempo.
 
@@ -453,15 +453,17 @@ Lo que pidió el dueño, tal como manda a partir de aquí. Todo **[en curso]** p
 
 ### Fases
 
-1. **El salón y la barra divisoria.** Construido en Blender con los materiales de la cocina y luz horneada.
-2. **Clientes que entran, se sientan y piden; el mozo.** Fuera los NPCs parados.
-3. **El exterior:** el barranco, la Costa Verde, el mar.
-4. **Recetas de cuatro o cinco pasos** y el utensilio que parpadea.
-5. **El almacén, Beto y el personal** (mozos, baristas).
-6. **Cinemática de apertura** y la nueva escena de Don Anselmo; **el enviado** a las tres cafeterías.
-7. **El televisor** y los clientes que comentan.
-8. **De cafetería en bancarrota a cafetería viva.**
-9. **La torre y sus personajes** al estilo de la cocina.
+1. **El salón y la barra divisoria.** [en código] `tools/blender/cafe_build.py` → `models/cafe.glb`, con los materiales de la cocina y luz horneada.
+2. **Clientes que entran, se sientan y piden; el mozo.** [en código] `kitchen/idle/customers.js` y `people.js` (`models/person.glb`). Fuera los NPCs parados. El jugador se sienta con E en sillas, taburetes y sillones.
+3. **El exterior:** el barranco, la Costa Verde, el mar. [en código] `tools/blender/vista_build.py` → `models/vista.glb`. La terraza se pisa; del barranco no se cae.
+4. **Recetas de cuatro o cinco pasos** y el utensilio que parpadea. [en código] Los pasos de preparación vienen hechos (granos en la tolva, vasito en su sitio) y los que no deciden nada se hacen solos; lo que toca usar lleva un borde blanco que late.
+5. **El almacén, Beto y el personal.** [en código] El almacén está junto a la cocina, con su puerta al salón. Beto está ahí y se le habla con E. Con 2 contratados hay barista en la barra del salón; con 4 y con 9, un segundo y un tercer mozo.
+6. **Cinemática de apertura** y la nueva escena de Don Anselmo; **el enviado** a las tres cafeterías. [en código] `kitchen/idle/world.js` (las películas) y `story.js` (los textos).
+7. **El televisor** y los clientes que comentan. [en código] Tres programas y, cada tres, unas palabras de Hugo Brandt; al acabar, alguien sentado dice algo de la marca.
+8. **De cafetería en bancarrota a cafetería viva.** [en código] El salón empieza en penumbra, con sábanas sobre los muebles, cajas y periódicos en los vidrios. Cada cosa se despeja con E y queda en la partida; al despejar, el salón recupera su luz.
+9. **La torre y sus personajes** al estilo de la cocina. [en código] Los robots, el guardia, el gerente, Brandt y Beto son el mismo cuerpo que la gente de la cafetería (`tower/people.js`).
+
+**Por confirmar** [por confirmar]: qué hace la ventana cerrada; si despejar el salón debe dar reputación; más cosas que comprar para el salón.
 
 ## La idea original
 

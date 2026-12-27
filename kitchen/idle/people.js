@@ -23,6 +23,10 @@ export const LOOKS = {
   waiter: { seed: 11, top: 0xe6e1d6, long: true, bottom: 0x15161a, shoes: 0x0c0c0c, opts: ['opt_apron'], apron: 0x1a1512, hair: 'hair_side', hairColor: 0x1c120c, skin: 0xc98f68 },
   anselmo: { seed: 23, top: 0x6b5d49, long: true, bottom: 0x39424e, shoes: 0x3a2414, opts: ['opt_open', 'opt_moustache', 'opt_glasses'], accent: 0x4a3b2a, hair: 'hair_bald', hairColor: 0xb9b2a6, skin: 0xc98f68, scale: 0.96, stoop: 0.1 },
   beto: { seed: 37, top: 0x5a5a4c, long: false, bottom: 0x4a4436, shoes: 0x2a2018, opts: ['opt_beard', 'opt_apron'], apron: 0x4b4032, accent: 0x55503f, hair: 'hair_cap', hairColor: 0x2a1c12, skin: 0xa9714b, scale: 0.98, stoop: 0.22 },
+  waiter2: { seed: 61, top: 0xe6e1d6, long: true, bottom: 0x15161a, shoes: 0x0c0c0c, opts: ['opt_apron'], apron: 0x1a1512, hair: 'hair_bun', hairColor: 0x2b1a10, skin: 0xa9714b, scale: 0.95 },
+  waiter3: { seed: 67, top: 0xe6e1d6, long: true, bottom: 0x15161a, shoes: 0x0c0c0c, opts: ['opt_apron', 'opt_glasses'], apron: 0x1a1512, hair: 'hair_curly', hairColor: 0x3a2414, skin: 0xe0b08c },
+  barista: { seed: 71, top: 0x2f3b33, long: false, bottom: 0x1c1d21, shoes: 0x0c0c0c, opts: ['opt_apron'], apron: 0x6b4a2a, hair: 'hair_short', hairColor: 0x1c120c, skin: 0x8a5a3c, scale: 1.0 },
+  brandt: { seed: 53, top: 0x1b1d24, long: true, bottom: 0x1b1d24, shoes: 0x0a0a0a, opts: ['opt_suit'], accent: 0x8a1010, hair: 'hair_side', hairColor: 0xd8d4cc, skin: 0xd9a988, scale: 1.02 },
   envoy: { seed: 41, top: 0x121317, long: true, bottom: 0x121317, shoes: 0x08080a, opts: ['opt_suit', 'opt_shades'], accent: 0x6e1414, hair: 'hair_side', hairColor: 0x0c0c0c, skin: 0xe0b08c, scale: 1.04 },
 };
 
@@ -145,3 +149,55 @@ export function handAt(p, side = 'r') {
   p.holder.updateMatrixWorld(true);
   return p.j[`fore_${side}`].localToWorld(tmp.set(0, -0.3, 0.05)).clone();
 }
+
+/* A still of somebody's face for the talks (dialogue.js, tower/game.js): taken once from the
+   model on a small canvas of its own, and kept. `who` is a name of LOOKS; `guise` is what
+   Hugo Brandt wears to pass for somebody else. Returns a data URL, or '' when it cannot. */
+const FACES = { calm: [0, 0], worried: [-0.3, 0.07], angry: [0.34, -0.03] };   // brows: the frown of pose(), and the head's nod
+const BACKS = { brandt: 0x1c1416, envoy: 0x24262b, beto: 0x3a3128 };
+const photos = new Map();
+let booth = null;
+export function snap(model, who, face = 'calm', guise = '') {
+  const key = `${who}:${face}:${guise}`;
+  if (photos.has(key)) return photos.get(key);
+  const base = LOOKS[who];
+  if (!model || !base) return '';
+  try {
+    if (!booth) {
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
+      renderer.setSize(300, 360, false);
+      const room = new THREE.Scene();
+      room.add(new THREE.HemisphereLight(0xfff1dc, 0x2a1c12, 1.5));
+      const key1 = new THREE.DirectionalLight(0xffe2b8, 2.6);
+      key1.position.set(-1.4, 1.2, 2.2);
+      const rim = new THREE.DirectionalLight(0x9db4d8, 1.1);
+      rim.position.set(1.8, 0.8, -1.6);
+      room.add(key1, rim);
+      const cam = new THREE.PerspectiveCamera(24, 300 / 360, 0.1, 10);
+      cam.layers.enableAll();
+      booth = { renderer, room, cam };
+    }
+    const look = { ...base, opts: [...(base.opts ?? [])] };
+    if (guise === 'moustache') look.opts.push('opt_moustache');
+    if (guise === 'hat') look.hair = 'hair_cap';
+    const p = makePerson(model, look);
+    pose(p, 0.016, {});
+    const [tilt, nod] = FACES[face] ?? FACES.calm;
+    if (p.j.brow_l) p.j.brow_l.rotation.y = -tilt;
+    if (p.j.brow_r) p.j.brow_r.rotation.y = tilt;
+    if (p.j.head) p.j.head.rotation.x += nod;
+    p.holder.rotation.y = -0.32;
+    booth.room.background = new THREE.Color(BACKS[who] ?? 0x4b3a2c);
+    booth.room.add(p.holder);
+    p.holder.updateMatrixWorld(true);
+    const head = (p.j.head ?? p.holder).getWorldPosition(new THREE.Vector3());
+    booth.cam.position.set(head.x + 0.1, head.y + 0.1, head.z + 1.45);
+    booth.cam.lookAt(head.x, head.y + 0.06, head.z);
+    booth.renderer.render(booth.room, booth.cam);
+    const url = booth.renderer.domElement.toDataURL('image/jpeg', 0.86);
+    booth.room.remove(p.holder);
+    photos.set(key, url);
+    return url;
+  } catch { return ''; }
+}
+

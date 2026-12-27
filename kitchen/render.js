@@ -45,6 +45,15 @@ const LIGHTMAP_INTENSITY_K = 0.68;
 const LIGHTMAP_METAL_INTENSITY_K = 0.30;
 
 const DYNAMIC_ROOT_NAMES = new Set([
+  'Cafe_Mess_1_SheetA',
+  'Cafe_Mess_1_SheetB',
+  'Cafe_Mess_1_Boxes',
+  'Cafe_Mess_2_Newspapers',
+  'Cafe_Mess_2_SheetTable',
+  'Cafe_Mess_3_Corner',
+  'Cafe_Mess_3_SheetBar',
+  'Cafe_ForSale',
+  'Cafe_ForSale_Board',
   'Cafe_SwingDoor_0',
   'Cafe_SwingDoor_1',
   'BeanJar',
@@ -952,6 +961,38 @@ function createDynamicContactShadows({ scene, nodes, DYNAMIC_LAYER, THREE }) {
 }
 
 
+// The afternoon sky over the bay, as an equirectangular picture for scene.background.
+function paintSky(sun, w = 1024, h = 512) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d'), img = g.createImageData(w, h), px = img.data;
+  const mix = (a, b, t) => a + (b - a) * t, step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const haze = [255, 226, 190], mid = [214, 226, 244], high = [96, 150, 232], sea = [70, 116, 128], shore = [236, 220, 196];
+  for (let y = 0; y < h; y += 1) {
+    const el = (0.5 - (y + 0.5) / h) * Math.PI, dy = Math.sin(el), ce = Math.cos(el);
+    for (let x = 0; x < w; x += 1) {
+      const az = ((x + 0.5) / w - 0.5) * 2 * Math.PI, dx = ce * Math.cos(az), dz = ce * Math.sin(az);
+      const i = (y * w + x) * 4;
+      let r, gg, b;
+      if (dy < 0) {
+        const t = Math.min(1, -dy * 4);
+        r = mix(shore[0], sea[0], t); gg = mix(shore[1], sea[1], t); b = mix(shore[2], sea[2], t);
+      } else {
+        const up = Math.sqrt(dy), a = step(0, 0.34, up), bb = step(0.3, 1, up);
+        r = mix(mix(haze[0], mid[0], a), high[0], bb); gg = mix(mix(haze[1], mid[1], a), high[1], bb); b = mix(mix(haze[2], mid[2], a), high[2], bb);
+        const d = Math.max(0, dx * sun.x + dy * sun.y + dz * sun.z), glow = d ** 20 * 0.8, disc = step(0.9992, 0.9998, d);
+        r += 255 * (glow + disc); gg += 190 * glow + 250 * disc; b += 110 * glow + 225 * disc;
+      }
+      px[i] = Math.min(255, r); px[i + 1] = Math.min(255, gg); px[i + 2] = Math.min(255, b); px[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export async function createKitchen(
   canvas,
   {
@@ -961,7 +1002,8 @@ export async function createKitchen(
     irradianceUrl = './models/kitchen_irradiance.json',
     // The rest of the café, built round the kitchen (tools/blender/cafe_build.py): each has its
     // geometry and its own lightmaps; its materials are the kitchen's, taken by name.
-    extras = [{ glbUrl: './models/cafe.glb', lightmapsUrl: './models/cafe_lightmaps.json' }],
+    extras = [{ glbUrl: './models/cafe.glb', lightmapsUrl: './models/cafe_lightmaps.json' },
+      { glbUrl: './models/vista.glb', lightmapsUrl: './models/vista_lightmaps.json' }],
     quality = 'high',
   } = {}
 ) {
@@ -997,8 +1039,10 @@ export async function createKitchen(
   // 2. Scene & Camera
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#EADCC6');
+  // Haze over the bay: nothing within a room is far enough to show it.
+  scene.fog = new THREE.FogExp2('#e9dccb', 0.0011);
 
-  const camera = new THREE.PerspectiveCamera(58, initWidth / initHeight, 0.05, 900);   // far enough for the sea
+  const camera = new THREE.PerspectiveCamera(58, initWidth / initHeight, 0.05, 15000);   // far enough for the sea and its sky
   camera.position.set(0, 1.65, -0.18);
   camera.layers.enable(STATIC_LAYER);
   camera.layers.enable(DYNAMIC_LAYER);
@@ -1078,6 +1122,7 @@ export async function createKitchen(
   // 5b. The rest of the café. Its files carry no textures: a material named like one of the
   // kitchen's (before `__LM_`) becomes a copy of it, so that every room is made of the same things.
   const extraManifests = [];
+  const vista = [];             // what moves in the far view: the sea, its foam, the gliders
   {
     const byBase = new Map();
     gltf.scene.traverse((obj) => {
@@ -1100,6 +1145,31 @@ export async function createKitchen(
         obj.userData.cafe = true;
         if (obj.name.startsWith('col_')) { obj.visible = false; return; }
         if (!obj.isMesh) return;
+        // The far view is drawn as it is, without the rooms' light: sky, sea, foam, gliders, the island.
+        if (/^Vista_(Sky|Sea|Foam|Glider|Island)/.test(obj.name)) {
+          const from = obj.material, sky = obj.name === 'Vista_Sky';
+          if (sky) {
+            // The sky is the scene's background, painted once from the sun's place: haze low, blue
+            // high, a glow round the sun. (A dome so far away confuses the ambient occlusion.)
+            const sun = item.extra.scene.getObjectByName('anc_vista_sun')?.position.clone().normalize() ?? new THREE.Vector3(-0.3, 0.37, 0.88);
+            scene.background = paintSky(sun);
+            obj.visible = false;
+            return;
+          }
+          const flat = new THREE.MeshBasicMaterial({ name: from.name, map: from.map ?? from.emissiveMap ?? null, fog: !sky, depthWrite: !sky && !obj.name.startsWith('Vista_Foam') });
+          if (!flat.map) flat.color.copy(from.emissive?.getHex() ? from.emissive : from.color);
+          if (obj.name.startsWith('Vista_Foam')) { flat.transparent = true; flat.opacity = 0.85; }
+          if (obj.name.startsWith('Vista_Glider')) flat.side = THREE.DoubleSide;
+          if (obj.name === 'Vista_Sea') flat.color.setScalar(1.7);      // the afternoon on the water
+          flat.userData.warmed = true;
+          obj.material = flat;
+          obj.userData.backdrop = true;
+          obj.raycast = () => {};
+          vista.push(obj);
+          return;
+        }
+        if (obj.name.startsWith('Vista_')) { obj.userData.backdrop = true; obj.raycast = () => {}; }
+        if (obj.name.startsWith('Cafe_ForSale')) obj.visible = false;      // the first day only (kitchen/idle/scenes)
         const own = obj.material;
         if (!made.has(own)) {
           const src = byBase.get(baseMatName(own.name));
@@ -1687,9 +1757,28 @@ export async function createKitchen(
   }
 
   // 10. Frame Update (called externally by the game loop)
+  let vistaTime = 0;
+  function updateVista(step) {
+    vistaTime += step;
+    for (const o of vista) {
+      if (o.name === 'Vista_Sea' && o.material.map) { o.material.map.offset.set(vistaTime * 0.004, vistaTime * 0.0025); }
+      else if (o.name.startsWith('Vista_Foam')) {
+        const n = Number(o.name.at(-1)) || 0;
+        if (o.material.map && n === 0) o.material.map.offset.x = vistaTime * 0.006;
+        o.position.z = Math.sin(vistaTime * 0.35 + n * 2.1) * 2.5;       // the wash comes in and goes out
+      } else if (o.name.startsWith('Vista_Glider')) {
+        const n = Number(o.name.at(-1)) || 0;
+        o.userData.home ??= o.position.clone();
+        const a = vistaTime * (0.05 + n * 0.012) + n * 2.2;
+        o.position.set(o.userData.home.x + Math.sin(a) * (45 + n * 12), o.userData.home.y + Math.sin(a * 2.3) * 5, o.userData.home.z + Math.sin(a * 2) * 9);
+        o.rotation.y = Math.cos(a) > 0 ? Math.PI / 2 : -Math.PI / 2;
+      }
+    }
+  }
   function update(dt = 0.016) {
     const step = Math.min(Math.max(Number(dt) || 0, 0), 0.1);
     if (step <= 0) return;
+    updateVista(step);
 
     lookPass.update(step);
     updateCaustics();

@@ -171,15 +171,19 @@ export function createCustomers(k) {
     if (!o.name.startsWith('seat_') || !o.userData.face) return;
     const v = o.getWorldPosition(new THREE.Vector3());
     const [fx, fy] = o.userData.face;
-    const bar = o.name.includes('Stool');
-    seats.push({ name: o.name, x: v.x, z: v.z, top: v.y, yaw: Math.atan2(fx, -fy), fx, fz: -fy, bar, table: bar ? 1.068 : 0.757, reach: bar ? 0.5 : 0.44, by: null });
+    const bar = o.name.includes('Stool'), sofa = o.name.includes('Sofa');
+    seats.push({ name: o.name, x: v.x, z: v.z, top: v.y, yaw: Math.atan2(fx, -fy), fx, fz: -fy, bar, sofa, table: bar ? 1.068 : sofa ? 0.422 : 0.757, reach: bar ? 0.5 : sofa ? 0.68 : 0.44, by: null });
   });
   outside = spot('anc_door_main', outside);
   pass = spot('anc_pass', pass);
 
   let queue = [];             // those whose order is on the rail, the one in hand first
   let others = [];            // served and drinking, or on their way out
-  let waiter = null;
+  let waiter = null;            // the first of the crew: the one who stayed with the café
+  const crew = [];              // everybody who waits the tables
+  let barista = null;           // behind the bar of the room, once somebody is hired for it
+  let hired = 0;
+  let hushed = false;           // a film wants the room empty for a moment
   const jobs = [];            // what the waiter has to do, in order
   let born = 0;
 
@@ -220,7 +224,7 @@ export function createCustomers(k) {
     return p;
   }
   function customer() {
-    const open = seats.filter((s) => !s.by);
+    const open = seats.filter((s) => !s.by && !s.covered);
     if (!open.length) return null;
     // People like a table of their own: seats whose neighbours are free first.
     const alone = open.filter((s) => !seats.some((o) => o.by && Math.hypot(o.x - s.x, o.z - s.z) < 1.3));
@@ -252,11 +256,65 @@ export function createCustomers(k) {
   loadPeople().then((scene) => {
     model = scene;
     routes = createRoutes(k.scene);
-    waiter = makePerson(model, LOOKS.waiter);
-    waiter.x = pass[0]; waiter.z = pass[1]; waiter.yaw = 0; waiter.state = 'idle';
-    waiter.tray = cup(); waiter.tray.visible = false;
-    group.add(waiter.holder, waiter.tray);
+    waiter = serve(LOOKS.waiter, 0);
   }).catch(() => { /* no customers: the rail still says who waits */ });
+
+  // One more to wait the tables: each has a place of their own along the pass.
+  const HOMES = [0, -1.0, 0.9];
+  function serve(look, i) {
+    const w = makePerson(model, look);
+    w.home = [pass[0] + HOMES[i], pass[1]];
+    w.x = i ? outside[0] : w.home[0]; w.z = i ? outside[1] + 1.5 : w.home[1]; w.yaw = i ? Math.PI : 0; w.state = 'idle';
+    w.tray = cup(); w.tray.visible = false;
+    group.add(w.holder, w.tray);
+    crew.push(w);
+    return w;
+  }
+  // The people hired show: a barista at the bar of the room, then a second and a third waiter.
+  function staff(n) {
+    if (!model || n === hired) return;
+    hired = n;
+    const want = 1 + (n >= 4 ? 1 : 0) + (n >= 9 ? 1 : 0);
+    while (crew.length < want) serve(LOOKS[crew.length === 1 ? 'waiter2' : 'waiter3'], crew.length);
+    while (crew.length > want) { const w = crew.pop(); if (w.job) jobs.unshift(w.job); group.remove(w.holder, w.tray); }
+    if (n >= 2 && !barista) {
+      const stools = seats.filter((s) => s.bar);
+      if (stools.length) {
+        const x = stools.reduce((a, s) => a + s.x, 0) / stools.length, z = stools.reduce((a, s) => a + s.z, 0) / stools.length;
+        const s0 = stools[0];
+        barista = makePerson(model, LOOKS.barista);
+        barista.x = x; barista.z = z + s0.fz * 1.25; barista.x += s0.fx * 1.25;
+        barista.yaw = Math.atan2(-s0.fx, -s0.fz);
+        group.add(barista.holder);
+      }
+    } else if (n < 2 && barista) { group.remove(barista.holder); barista = null; }
+  }
+
+  // A few words over somebody's head, for a moment.
+  function words(text) {
+    const c = document.createElement('canvas');
+    c.width = 640; c.height = 192;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f6efe2';
+    g.beginPath(); g.roundRect(6, 6, 628, 150, 28); g.fill();
+    g.beginPath(); g.moveTo(290, 154); g.lineTo(320, 190); g.lineTo(350, 154); g.fill();
+    g.fillStyle = '#2a1c12'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let size = 40, lines = [];
+    do {
+      size -= 3; g.font = `600 ${size}px sans-serif`;
+      lines = [''];
+      for (const w of text.split(' ')) { const last = lines[lines.length - 1], next = last ? `${last} ${w}` : w; if (g.measureText(next).width > 590 && last) lines.push(w); else lines[lines.length - 1] = next; }
+    } while (lines.length * size * 1.2 > 136 && size > 16);
+    lines.forEach((line, i) => g.fillText(line, 320, 81 + (i - (lines.length - 1) / 2) * size * 1.2));
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthWrite: false, transparent: true, toneMapped: false, fog: false }));
+    sp.scale.set(1.05, 0.315, 1);
+    sp.layers.set(DYNAMIC_LAYER);
+    sp.raycast = () => {};
+    return sp;
+  }
+  let talk = null;              // { p, sprite, left }: what one of them is saying
 
   function place(p) {
     p.holder.position.set(p.x, 0, p.z);
@@ -264,17 +322,16 @@ export function createCustomers(k) {
     p.bubble?.position.set(0, (p.sit > 0.5 ? p.seat.top + 1.02 : 1.95), 0);
   }
 
-  function runWaiter(dt) {
-    const w = waiter;
+  function runWaiter(w, dt) {
     let moving = false;
     if (w.state === 'idle') {
       const job = jobs.shift();
       if (job) { w.job = job; w.state = 'to'; w.tray.visible = job.kind === 'bring'; go(w, beside(job.p.seat)); }
-      else if (Math.hypot(w.x - pass[0], w.z - pass[1]) > 0.05) { if (!w.path?.length) go(w, pass); moving = !follow(w, dt); }
+      else if (Math.hypot(w.x - w.home[0], w.z - w.home[1]) > 0.05) { if (!w.path?.length) go(w, w.home); moving = !follow(w, dt); }
       else { w.yaw += Math.atan2(Math.sin(0 - w.yaw), Math.cos(0 - w.yaw)) * Math.min(1, dt * 6); }   // faces the room
     } else if (w.state === 'to') {
       // Whoever was waited on may have left meanwhile.
-      if (w.job.p.state === 'up' || w.job.p.state === 'out') { w.state = 'idle'; w.tray.visible = false; }
+      if (w.job.p.state === 'up' || w.job.p.state === 'out') { w.state = 'idle'; w.job = null; w.tray.visible = false; }
       else if (follow(w, dt)) { w.state = 'at'; w.wait = w.job.kind === 'bring' ? 0.7 : 1.6; }
       else moving = true;
     } else if (w.state === 'at') {
@@ -284,6 +341,7 @@ export function createCustomers(k) {
       w.wait -= dt;
       if (w.wait <= 0) {
         w.job.done();
+        w.job = null;
         w.tray.visible = false;
         w.state = 'idle';
       }
@@ -296,9 +354,10 @@ export function createCustomers(k) {
   return {
     group,
     // wait: how long the order in hand has waited, in pars (cafe.js › mood). open: there are orders (not free play).
-    update(dt, wait, open, count = 3) {
-      group.visible = open;
-      if (!model || !open) return;
+    update(dt, wait, open, count = 3, people = 0) {
+      group.visible = open && !hushed;
+      if (!model || !open || hushed) return;
+      staff(people);
       dt = Math.min(dt, 0.1);
       while (queue.length < count) {
         const p = customer();
@@ -342,7 +401,14 @@ export function createCustomers(k) {
         if (p.gone) group.remove(p.holder);
       }
       others = others.filter((p) => !p.gone);
-      if (waiter) runWaiter(dt);
+      for (const w of crew) runWaiter(w, dt);
+      if (barista) { pose(barista, dt, { talk: Math.sin(barista.t * 0.23) > 0.6 }); barista.holder.position.set(barista.x, 0, barista.z); barista.holder.rotation.y = barista.yaw; }
+      if (talk) {
+        talk.left -= dt;
+        const p = talk.p;
+        talk.sprite.position.set(p.x, (p.seat?.top ?? 0.5) + 1.2, p.z);
+        if (talk.left <= 0 || p.state !== 'has') { group.remove(talk.sprite); talk.sprite.material.map.dispose(); talk = null; }
+      }
     },
     // The order in hand was paid: the waiter takes the cup over; they stay to drink it, glad if
     // the tip was good (share, 0 to 1). With share 0 and nothing made, they were left waiting: they go.
@@ -364,6 +430,38 @@ export function createCustomers(k) {
       p.state = p.state === 'in' ? 'in' : 'asked';
       if (waiter) jobs.push({ kind: 'bring', p, done: give }); else give();
     },
+    /* The player's own seat. `near` gives the free seat in front of the eye, if one is in reach:
+       (x, z) of the eye and the way it looks. `take` keeps customers off it, `free` gives it back. */
+    seatNear(x, z, dx, dz, reach = 1.7) {
+      let best = null, bestScore = Infinity;
+      for (const s of seats) {
+        if (s.by || s.covered) continue;
+        const ox = s.x - x, oz = s.z - z, d = Math.hypot(ox, oz);
+        if (d > reach || d < 0.05) continue;
+        const facing = (ox * dx + oz * dz) / d;
+        if (facing < 0.75) continue;
+        const score = d - facing;
+        if (score < bestScore) { bestScore = score; best = s; }
+      }
+      return best && { name: best.name, x: best.x, z: best.z, top: best.top, fx: best.fx, fz: best.fz };
+    },
+    hush(on) { hushed = on; },
+    // Seats inside these boxes are not to be sat on (something lies over them: idle/world.js).
+    cover(boxes) { for (const s of seats) s.covered = boxes.some((b) => s.x >= b.minX && s.x <= b.maxX && s.z >= b.minZ && s.z <= b.maxZ); },
+    seat(name) { return seats.find((o) => o.name === name) ?? null; },
+    // One of those sitting with a cup says `text` for a few seconds. False when nobody can.
+    say(text, secs = 6) {
+      const able = others.filter((p) => p.state === 'has' && p.sit > 0.9);
+      if (talk || !able.length) return false;
+      const p = able[Math.floor(Math.random() * able.length)];
+      talk = { p, sprite: words(text), left: secs };
+      group.add(talk.sprite);
+      return true;
+    },
+    saying: () => (talk ? { x: talk.p.x, z: talk.p.z } : null),
+    crew: () => ({ waiters: crew.length, barista: Boolean(barista) }),
+    take(name) { const s = seats.find((o) => o.name === name); if (s && !s.by) { s.by = 'player'; return true; } return false; },
+    free(name) { const s = seats.find((o) => o.name === name); if (s?.by === 'player') s.by = null; },
     // For the tests: who is where, and how the first one looks.
     list: () => queue.map((p) => ({ x: p.x, z: p.z, look: p.look, state: p.state, seat: p.seat?.name })),
     others: () => others.map((p) => ({ x: p.x, z: p.z, state: p.state, seat: p.seat?.name, cup: Boolean(p.cup) })),

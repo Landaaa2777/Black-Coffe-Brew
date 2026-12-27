@@ -7,11 +7,21 @@
   "LM_Salon": {
    "file": "cafe_lightmaps/LM_Salon.webp",
    "resolution": 2048,
-   "intensity": 1.7932,
+   "intensity": 1.9242,
    "stats": {
-    "p90": 0.3709,
-    "p997": 1.7932,
-    "max": 30.1185
+    "p90": 0.9209,
+    "p997": 1.9242,
+    "max": 36.192
+   }
+  },
+  "LM_Store": {
+   "file": "cafe_lightmaps/LM_Store.webp",
+   "resolution": 1024,
+   "intensity": 1.6046,
+   "stats": {
+    "p90": 1.235,
+    "p997": 1.6046,
+    "max": 17.5602
    }
   }
  },
@@ -27,8 +37,24 @@
   "SeatFabric__LM_Salon": "LM_Salon",
   "Crema3__LM_Salon": "LM_Salon",
   "SeatFabricOlive__LM_Salon": "LM_Salon",
+  "SofaLeather__LM_Salon": "LM_Salon",
+  "LoungeRug__LM_Salon": "LM_Salon",
   "Bar Chair__LM_Salon": "LM_Salon",
   "Chalkboard__LM_Salon": "LM_Salon",
-  "TerraceStone__LM_Salon": "LM_Salon"
+  "TerraceStone__LM_Salon": "LM_Salon",
+  "StoreConcrete__LM_Store": "LM_Store",
+  "ClayPlaster__LM_Store": "LM_Store",
+  "KitchenWood__LM_Store": "LM_Store",
+  "Brass__LM_Store": "LM_Store",
+  "StoreSteel__LM_Store": "LM_Store",
+  "StoreCardboard__LM_Store": "LM_Store",
+  "StoreBurlap__LM_Store": "LM_Store",
+  "StoreBurlapPale__LM_Store": "LM_Store",
+  "StoreCrate__LM_Store": "LM_Store",
+  "EspressoDark__LM_Store": "LM_Store",
+  "StoreLedger__LM_Store": "LM_Store",
+  "StorePaper__LM_Store": "LM_Store",
+  "Crema3__LM_Store": "LM_Store",
+  "StoreLampGreen__LM_Store": "LM_Store"
  }
 }

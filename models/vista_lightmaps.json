@@ -1,0 +1,62 @@
+{
+ "version": 4.1,
+ "channel": 1,
+ "colorSpace": "srgb",
+ "encoding": "linear_scaled_srgb",
+ "atlases": {
+  "LM_Terrace": {
+   "file": "vista_lightmaps/LM_Terrace.webp",
+   "resolution": 2048,
+   "intensity": 2.282,
+   "stats": {
+    "p90": 2.2169,
+    "p997": 2.282,
+    "max": 2.3031
+   }
+  },
+  "LM_Vista": {
+   "file": "vista_lightmaps/LM_Vista.webp",
+   "resolution": 2048,
+   "intensity": 2.2418,
+   "stats": {
+    "p90": 1.6498,
+    "p997": 2.2418,
+    "max": 2.3954
+   }
+  }
+ },
+ "materials": {
+  "VistaGrass__LM_Terrace": "LM_Terrace",
+  "VistaCliff__LM_Terrace": "LM_Terrace",
+  "VistaPlaster__LM_Terrace": "LM_Terrace",
+  "VistaWalnut__LM_Terrace": "LM_Terrace",
+  "VistaIron__LM_Terrace": "LM_Terrace",
+  "VistaBrass__LM_Terrace": "LM_Terrace",
+  "VistaAwning__LM_Terrace": "LM_Terrace",
+  "VistaCanvas__LM_Terrace": "LM_Terrace",
+  "VistaSteel__LM_Terrace": "LM_Terrace",
+  "VistaHedge__LM_Terrace": "LM_Terrace",
+  "VistaPalmTrunk__LM_Terrace": "LM_Terrace",
+  "VistaPalmLeaf__LM_Terrace": "LM_Terrace",
+  "VistaStone__LM_Terrace": "LM_Terrace",
+  "VistaFlowerRed__LM_Terrace": "LM_Terrace",
+  "VistaFlowerYellow__LM_Terrace": "LM_Terrace",
+  "VistaCity__LM_Vista": "LM_Vista",
+  "VistaGrass__LM_Vista": "LM_Vista",
+  "VistaCliff__LM_Vista": "LM_Vista",
+  "VistaKerb__LM_Vista": "LM_Vista",
+  "VistaAsphalt__LM_Vista": "LM_Vista",
+  "VistaSand__LM_Vista": "LM_Vista",
+  "VistaRoadLine__LM_Vista": "LM_Vista",
+  "VistaIron__LM_Vista": "LM_Vista",
+  "VistaCar0__LM_Vista": "LM_Vista",
+  "VistaCar1__LM_Vista": "LM_Vista",
+  "VistaCar2__LM_Vista": "LM_Vista",
+  "VistaCar3__LM_Vista": "LM_Vista",
+  "VistaCar4__LM_Vista": "LM_Vista",
+  "VistaTower0__LM_Vista": "LM_Vista",
+  "VistaTower1__LM_Vista": "LM_Vista",
+  "VistaTower2__LM_Vista": "LM_Vista",
+  "VistaHeadland__LM_Vista": "LM_Vista"
+ }
+}

@@ -7,9 +7,9 @@ Cinco cosas que dan motivos para volver y para seguir después del final: client
 ## Reglas
 
 ### Clientes
-1. Tres clientes hacen cola entre la isla y la puerta. El primero espera el pedido que tienes en la mano.
-2. Su cara dice cuánto lleva esperando, medido contra el tiempo par del pedido: tranquilo, luego golpea el suelo con el pie (al llegar al par), luego cruza los brazos (al doble del par, cuando la propina ya es cero).
-3. Al cobrar, el primero se va por la puerta, contento si la propina pasó de la mitad, y entra otro.
+1. Los clientes del salón son los de los tickets del riel: sus reglas están en [el salón](../salon/design.md). El primero espera el pedido que tienes en la mano.
+2. Su cara dice cuánto lleva esperando, medido contra el tiempo par del pedido: tranquilo, luego tamborilea (al llegar al par), luego cruza los brazos (al doble del par).
+3. Al cobrar, el mozo le lleva la taza; se queda un rato y se va, contento si la propina pasó de la mitad.
 4. Son solo imagen de lo que ya cuenta `cafe.js`: no pagan ni cambian nada. No estorban el paso y el clic los atraviesa.
 
 ### Especial del día

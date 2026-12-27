@@ -15,7 +15,7 @@ export function createGrindFx(context){
     stop(){active=false;grounds.stop();},
     reset(keep){active=false;beans.reset(keep);grounds.reset(keep);},
     update(dt){beans.update(dt);grounds.update(dt);},
-    setJarOpen:beans.setOpen, setHopperOpen:beans.hopperOpen, refillJar:beans.refill,
+    setJarOpen:beans.setOpen, setHopperOpen:beans.hopperOpen, refillJar:beans.refill, fillHopper:(grams)=>beans.fillHopper(grams*10),
     grade:grounds.grade,basket:grounds.basket,transfer:grounds.transfer,fill:grounds.fill,restock:grounds.restock,
     // Align the mass before and after grinding (one unit is about 0.1 g).
     coffeeKg(name){

@@ -47,7 +47,7 @@ check('the robots of floor 1 wait switched off', first.enemies.length === 3 && f
 await tower((d) => d.step(0.1));
 const pa = await tower((d) => d.said());
 check('Hugo Brandt speaks over the speakers as the floor starts', pa.now?.who === 'speakers' && /over the speakers/.test(pa.shown?.name) && /no appointment/.test(pa.shown?.text), JSON.stringify(pa));
-check('with his picture beside the line', await p.evaluate(() => Boolean(document.querySelector('.tower__say svg[data-who=brandt]'))));
+check('with his picture beside the line', await p.evaluate(() => Boolean(document.querySelector('.tower__say [data-who=brandt]'))));
 await wait(300);
 await p.screenshot({ path: `${outDir}/tower-story-asleep.png` });
 const woke = await tower((d) => {
@@ -115,7 +115,7 @@ check('it cannot be lost: at the end of their health, Beto comes up', held.mode 
 check('the robots that were too many are off, the rest knocked over, some light back', held.extra === 0 && held.n === 10 && held.stunned === 10 && held.dark < 1, JSON.stringify(held));
 await tower((d) => d.step(0.1));
 const line = await tower((d) => d.said());
-check('Beto says his line, with his picture', line.now?.who === 'beto' && /Twenty years/.test(line.shown?.text) && line.shown?.name === 'Beto' && await p.evaluate(() => Boolean(document.querySelector('.tower__say svg[data-who=beto]'))), JSON.stringify(line));
+check('Beto says his line, with his picture', line.now?.who === 'beto' && /Twenty years/.test(line.shown?.text) && line.shown?.name === 'Beto' && await p.evaluate(() => Boolean(document.querySelector('.tower__say [data-who=beto]'))), JSON.stringify(line));
 check('meeting him is saved', (await saved()).scenes.beto === 0, JSON.stringify((await saved()).scenes));
 await wait(300);
 await p.screenshot({ path: `${outDir}/tower-story-beto.png` });
