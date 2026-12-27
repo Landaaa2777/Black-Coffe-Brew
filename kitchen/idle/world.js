@@ -81,6 +81,27 @@ export function createWorld(k, { t, customers, root, restore }) {
   const walkTo = (p, to, then) => { const r = customers.routes(); p.path = r ? r.path([p.x, p.z], to) : [to]; p.state = 'walk'; p.then = then; };
   const headOf = (p) => v3(p.x, (p.sit > 0.5 && p.seat ? p.seat.top + 0.62 : 1.56 * (p.holder.scale.y || 1)), p.z);
 
+  /* ---- The regulars ------------------------------------------------------ */
+  // Don Lucho takes a stool at the bar; Doña Carmen a table by the wall, once the room is half
+  // cleared. They sit as long as the café is open, and can be talked to (cafe.js › talkTo).
+  const REGULARS = [{ id: 'lucho', want: /Stool/, from: 0 }, { id: 'carmen', want: /T2/, from: 4 }];
+  let seating = 0;
+  function runRegulars(dt, on, tidied) {
+    if ((seating -= dt) > 0) return;
+    seating = 2;
+    for (const r of REGULARS) {
+      const here = people.get(r.id);
+      if (!on || tidied < r.from) { if (here) drop(r.id); continue; }
+      if (here) continue;
+      const free = customers.seats().filter((s) => !s.taken && r.want.test(s.name) && !customers.seat(s.name)?.covered);
+      const pick = free[free.length - 1];
+      if (!pick || !customers.take(pick.name)) continue;
+      const seat = customers.seat(pick.name);
+      const p = cast(r.id, LOOKS[r.id], seat.x, seat.z, seat.yaw);
+      Object.assign(p, { seat, state: 'sit', sit: 1, talks: true });
+    }
+  }
+
   /* ---- The photos -------------------------------------------------------- */
   const photo = (who, face, guise) => (model ? snap(model, who, face, guise) : '');
 
@@ -395,11 +416,12 @@ export function createWorld(k, { t, customers, root, restore }) {
   }
 
   return {
-    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false } = {}) {
+    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false } = {}) {
       dt = Math.min(dt, 0.1);
       for (let i = timers.length - 1; i >= 0; i -= 1) if ((timers[i].left -= dt) <= 0) timers.splice(i, 1)[0].done();
       setTidy(open ? tidy : mess.map((m) => m.name), dt);     // free play: a clean room
       tv.rival = rival; tv.onAd = onAd;
+      if (model && !film) runRegulars(dt, open && regulars, tidy.length);
       if (model) runCast(dt);
       runTv(dt);
       if (opened && !win.open && !film) setWindow(true, true);       // opened on another day

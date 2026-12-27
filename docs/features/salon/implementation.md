@@ -15,6 +15,7 @@
 | Reparto, películas, fotos, televisor, despejar | `kitchen/idle/world.js` |
 | La planta del rival, su humo y la mancha en el mar | `kitchen/idle/shore.js` (hecha en código, sin Blender) |
 | La ventana que se abre y su película | `kitchen/idle/world.js` (`setWindow`, `FILMS.window`), piezas sueltas `Cafe_Window_Leaf_0/1` y `Cafe_Window_Back` en `cafe.glb` |
+| Los habituales: dónde se sientan y qué dicen | `kitchen/idle/world.js` (`runRegulars`), `story.js` (`REGULARS`), `cafe.js` (`talkTo`, `SEA_MID`, `SEA_CLEAN`), `people.js` (`LOOKS.lucho`, `LOOKS.carmen`) |
 | Palanca y teclas táctiles | `kitchen.html` (`.pad`), `kitchen/game.js` (`pad`, `push`), `styles.css` (`.is-touch`) |
 | Textos de las escenas | `kitchen/idle/story.js` (`SCENES.opening`, `SCENES.envoy`, `BETO_HELLO`, `GOSSIP`) |
 | Cuándo empieza cada escena, qué se guarda | `kitchen/idle/cafe.js` (`film`, `talkTo`, `tidy`) |

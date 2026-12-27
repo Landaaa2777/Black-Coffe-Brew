@@ -29,7 +29,7 @@
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
 import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY } from './config.js';
-import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS, BETO_HELLO, GOSSIP } from './story.js';
+import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS, BETO_HELLO, GOSSIP, REGULARS } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
 import { restore, store, erase, secondsAway, exportText, importText } from './save.js';
@@ -43,6 +43,8 @@ const FEAT_SHOWN = 7;       // seconds an achievement stays on the screen
 const SAID_SHOWN = 9;        // seconds the end of a sabotage stays on the screen
 const NEWS_SHOWN = 12;      // seconds a piece of news about the rival stays on the screen
 // The tests of the kitchen turn the scenes off (tools/kitchen-tests/keep-mouse.mjs): none starts by itself.
+// The market share from which the regulars speak of the water as getting better, and as clean.
+const SEA_MID = 0.25, SEA_CLEAN = 0.6;
 const ENVOY_AT = 3;          // cafés, counting the one in play, when the rival sends somebody
 const SCENES_OFF = (() => { try { return localStorage.getItem('black-coffee-brew.scenes') === 'off'; } catch { return false; } })();
 // Today as a whole number of days, in local time: the special of the day changes at midnight.
@@ -417,7 +419,16 @@ export function createCafe(root, hooks) {
   }
   // The player walks up to somebody and talks (game.js › use).
   function talkTo(who) {
-    if (who !== 'beto' || talk.open() || filming) return false;
+    if (talk.open() || filming) return false;
+    // A regular: the first talk once; after it, a line that goes with the water.
+    const regular = REGULARS[who];
+    if (regular) {
+      if (!E.sawScene(state, `${who}:hello`)) return tell(regular.first, `${who}:hello`);
+      const share = E.marketShare(state);
+      const lines = state.rival.bought ? regular.won : share >= SEA_CLEAN ? regular.clean : share >= SEA_MID ? regular.mid : regular.dirty;
+      return tell(lines[Math.floor(Math.random() * lines.length)], null);
+    }
+    if (who !== 'beto') return false;
     if (!E.sawScene(state, 'beto:hello')) return tell(BETO_HELLO.first, 'beto:hello');
     return tell(BETO_HELLO.again[Math.floor(Math.random() * BETO_HELLO.again.length)], null);
   }
@@ -1033,7 +1044,7 @@ export function createCafe(root, hooks) {
     staff: () => state.staff,
     // `sea`: how much of the market is the rival's, which is how far its plant stains the water.
     world: () => ({ tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip,
-      sea: state.rival.bought ? 0 : 1 - E.marketShare(state), window: E.sawScene(state, 'window') }),
+      sea: state.rival.bought ? 0 : 1 - E.marketShare(state), window: E.sawScene(state, 'window'), regulars: E.sawScene(state, 'opening') }),
     talkTo, tidy, openWindow,
     // There is a café to show: the game is on and it is not free play.
     open: () => !hud.hidden && !off,

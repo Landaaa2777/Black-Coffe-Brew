@@ -466,10 +466,11 @@ Lo que pidió el dueño, tal como manda a partir de aquí. Hecho por fases; el e
 10. **Más ligero.** [en código] La vista lejana se carga con el juego ya en marcha; la gente ya no obliga a redibujar las sombras; la mira solo prueba lo que está al alcance.
 11. **El celular.** [en código] Palanca para caminar, teclas E, X y R en pantalla, tarjeta de receta plegada, pantalla ordenada en vertical y en horizontal.
 12. **La planta del rival en el mar y la ventana.** [en código] A lo lejos, a la izquierda de la terraza, la planta bota desperdicios al mar; la mancha y el humo crecen con la parte del mercado que tiene el rival. La ventana del salón se abre con E: película, y Beto cuenta que su padre pescaba ahí.
+13. **Los habituales.** [en código] Don Lucho, pescador, en la barra; Doña Carmen, maestra jubilada, junto a la pared cuando el salón está medio despejado. Lo que dicen cambia con el agua: sucia, mejorando, limpia o con la planta parada.
 
 **Por confirmar** [por confirmar]: si despejar el salón debe dar reputación; más cosas que comprar para el salón; si el mar sucio debe quitar clientes.
 
-**Ideas para darle más fondo** [por confirmar], habladas el 2026-12-27 y aún sin hacer: clientes habituales con nombre (un pescador, una vecina) que cuentan la historia a pedazos; decisiones con consecuencia (qué se le responde al enviado, aceptar granos baratos del rival); los conteos de Beto como prueba contra la empresa; el día con mañana, tarde, noche y cierre de caja.
+**Ideas para darle más fondo** [por confirmar], habladas el 2026-12-27 y aún sin hacer: decisiones con consecuencia (qué se le responde al enviado, aceptar granos baratos del rival); los conteos de Beto como prueba contra la empresa; el día con mañana, tarde, noche y cierre de caja.
 
 ## La idea original
 

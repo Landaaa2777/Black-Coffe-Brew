@@ -10,6 +10,7 @@
 | `node tools/i18n-tests.mjs` | Todos los textos nuevos tienen español y portugués. |
 | `node tools/kitchen-tests/world.mjs <carpeta>` | La película de apertura y su escena, las siete cosas que se despejan con E y la luz que vuelve, Beto, el anuncio del televisor y el comentario, el enviado, el personal que se ve. |
 | `node tools/kitchen-tests/shore.mjs <carpeta>` | La vista lejana llega después y la planta está en la orilla; la ventana se abre con E, corre su película, Beto habla, queda abierta y se guarda. |
+| `node tools/kitchen-tests/regulars.mjs <carpeta>` | Don Lucho está en la barra desde el primer día y Doña Carmen llega con el salón despejado; la primera charla se guarda y después dicen una frase. |
 | `node tools/kitchen-tests/touch.mjs [foto]` | Teléfono emulado: la palanca camina, un segundo dedo mira, E toma lo que se apunta, salen X y R, la tarjeta se pliega. Con `PORTRAIT=1`, en vertical. |
 | `node tools/kitchen-tests/perf.mjs [foto]` | Cuánto se dibuja por cuadro desde cinco lugares, y que el exterior llega después. |
 | `node tools/kitchen-tests/methods.mjs <carpeta>` | Los métodos de la isla se completan con los pasos acortados. |

@@ -155,7 +155,7 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 
 **0.18 (2026-12-26):** [clientes más difíciles](features/guests/design.md) (D-026, cambia D-018): cola de hasta cinco, condiciones, paciencia, crítico e infiltrado.
 
-**0.20 (2026-12-27):** más ligero y jugable en el celular (la vista lejana se carga después, la gente no redibuja las sombras, palanca y teclas táctiles); la planta del rival en el mar, con la mancha que crece con su parte del mercado, y la ventana del salón que se abre. Ver [el salón](features/salon/design.md), reglas 27 a 35.
+**0.20 (2026-12-27):** más ligero y jugable en el celular (la vista lejana se carga después, la gente no redibuja las sombras, palanca y teclas táctiles); la planta del rival en el mar, con la mancha que crece con su parte del mercado, y la ventana del salón que se abre; dos habituales, Don Lucho y Doña Carmen, que cuentan cómo está el agua. Ver [el salón](features/salon/design.md), reglas 27 a 39.
 
 **0.19 (2026-12-27):** [el salón, el malecón y su gente](features/salon/design.md): un solo aspecto para todo el juego. Salón con barra, mesas y sillones; almacén; terraza y vista al mar; gente nueva (clientes, mozos, barista, Beto, Don Anselmo, el enviado); películas; televisor; salón abandonado que se despeja; recetas más cortas con borde blanco. La gente de la torre usa el mismo cuerpo.
 

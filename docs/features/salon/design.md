@@ -61,6 +61,12 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 34. La tarjeta de la receta muestra solo el paso actual; un toque en su título la abre entera.
 35. Las películas y las charlas siguen con un toque.
 
+### Los habituales
+36. Don Lucho, pescador, se sienta en un taburete de la barra desde el primer día. Doña Carmen, maestra jubilada, toma una mesa junto a la pared cuando se han despejado al menos cuatro cosas del salón.
+37. Con E se les habla. La primera vez cuentan quiénes son; queda en la partida.
+38. Después dicen una frase cada vez, según el agua: sucia (menos del 25 % del mercado es del jugador), mejorando (del 25 al 60 %), limpia (más del 60 %) o con la planta parada (la empresa rival comprada).
+39. No piden ni pagan: su asiento no cuenta para los pedidos.
+
 ## Fuera de alcance
 
 - Que el mar sucio quite clientes o reputación: por ahora solo se ve.

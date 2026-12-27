@@ -252,6 +252,71 @@ export const BETO_HELLO = {
     { who: BETO, title: 'Beto, in the storeroom', lines: [[CALM, 'Do you need a sack? I have sacks.']] },
   ],
 };
+// The regulars (idle/world.js): each has a first talk, and then one line at a time that goes
+// with the water. `dirty`: the rival holds most of the market; `mid`; `clean`: the player does;
+// `won`: the rival is bought and its plant stands still.
+const LUCHO = 'lucho', CARMEN = 'carmen';
+const one = (who, title, face, text) => ({ who, title, lines: [[face, text]] });
+export const REGULARS = {
+  lucho: {
+    first: {
+      who: LUCHO, title: 'Don Lucho, at the bar',
+      lines: [
+        [CALM, 'Black, no sugar. Anselmo knew. You will learn.'],
+        [CALM, 'Forty years on a boat under this cliff. Sole, sea bass, the odd octopus.'],
+        [WORRIED, 'Then the plant came. Now I fish for plastic, and I am good at it.'],
+        [CALM, 'I come for the view. Out of habit. Do not tell me it has changed.'],
+      ],
+    },
+    dirty: [
+      one(LUCHO, 'Don Lucho, at the bar', WORRIED, 'The water was brown again this morning. Brown like their coffee.'),
+      one(LUCHO, 'Don Lucho, at the bar', CALM, 'I took the boat out. I brought it back. That is all I caught.'),
+      one(LUCHO, 'Don Lucho, at the bar', WORRIED, 'Do you know what a pelican does when it gives up? It moves to another beach.'),
+    ],
+    mid: [
+      one(LUCHO, 'Don Lucho, at the bar', CALM, 'I saw the bottom near the rocks today. First time in years.'),
+      one(LUCHO, 'Don Lucho, at the bar', CALM, 'Less smoke this week. Or my eyes are going. One of the two.'),
+      one(LUCHO, 'Don Lucho, at the bar', WORRIED, 'A boy asked me if there were ever fish here. I showed him a photograph.'),
+    ],
+    clean: [
+      one(LUCHO, 'Don Lucho, at the bar', CALM, 'Two sea bass this morning. Two. I threw one back to be polite.'),
+      one(LUCHO, 'Don Lucho, at the bar', CALM, 'The pelicans are back. Loud, greedy, beautiful.'),
+      one(LUCHO, 'Don Lucho, at the bar', CALM, 'Keep selling coffee. Every cup of yours is one they do not sell.'),
+    ],
+    won: [
+      one(LUCHO, 'Don Lucho, at the bar', CALM, 'The stacks are cold. I rowed past to make sure.'),
+      one(LUCHO, 'Don Lucho, at the bar', CALM, 'My grandson wants to learn the nets. I told him to ask the sea first.'),
+    ],
+  },
+  carmen: {
+    first: {
+      who: CARMEN, title: 'Doña Carmen, by the wall',
+      lines: [
+        [CALM, 'So the lights are on again. I live across the park. I notice things.'],
+        [CALM, 'I taught at the school on the hill for thirty years. Half this district learnt to read from me.'],
+        [WORRIED, 'The children cough more now. Nobody writes that down, so I do.'],
+        [CALM, 'A cortado, when you can. I am in no hurry. I never was.'],
+      ],
+    },
+    dirty: [
+      one(CARMEN, 'Doña Carmen, by the wall', WORRIED, 'Three more children home sick this week. I keep a list.'),
+      one(CARMEN, 'Doña Carmen, by the wall', ANGRY, 'They painted the plant white. As if that were the problem.'),
+      one(CARMEN, 'Doña Carmen, by the wall', WORRIED, 'I wrote to the council again. They sent me a leaflet about recycling.'),
+    ],
+    mid: [
+      one(CARMEN, 'Doña Carmen, by the wall', CALM, 'The air was better on Sunday. I opened my windows.'),
+      one(CARMEN, 'Doña Carmen, by the wall', CALM, 'They talk about your coffee at the market. I say nothing. I only smile.'),
+    ],
+    clean: [
+      one(CARMEN, 'Doña Carmen, by the wall', CALM, 'I could see the island from my kitchen today. I had forgotten it was there.'),
+      one(CARMEN, 'Doña Carmen, by the wall', CALM, 'My list is shorter this month. That is the only number I care about.'),
+    ],
+    won: [
+      one(CARMEN, 'Doña Carmen, by the wall', CALM, 'The plant is quiet. I slept with the window open.'),
+      one(CARMEN, 'Doña Carmen, by the wall', CALM, 'I gave my list to a journalist. It was time somebody read it.'),
+    ],
+  },
+};
 // What somebody at a table says after the rival has been on the television ({name}: the company).
 export const GOSSIP = [
   'They say {name} is opening another one down the road.',
