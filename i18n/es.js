@@ -204,6 +204,7 @@
   'Leave the kitchen': 'Salir de la cocina',
 
   /* ---- The game (kitchen/game.js) ---- */
+  'Getting the kitchen ready… {n} %': 'Preparando la cocina… {n} %',
   'Loading the kitchen…': 'Cargando la cocina…',
   'The kitchen could not load. Check your connection and try again.': 'No se pudo cargar la cocina. Revisa tu conexión e inténtalo de nuevo.',
   'The kitchen could not load. Check your connection and reload the page.': 'No se pudo cargar la cocina. Revisa tu conexión y recarga la página.',

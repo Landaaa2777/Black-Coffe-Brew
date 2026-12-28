@@ -559,7 +559,7 @@ export function initKitchen(root) {
     await k.fx.shatter?.prepare?.(phys?.breakables() ?? [], phys?.apart(), (batch) => pieces.push(...batch));
     k.resize?.();
     fire?.sim.warm();
-    await k.warm?.(pieces);
+    await k.warm?.(pieces, (part) => { status.textContent = t('Getting the kitchen ready… {n} %', { n: Math.round(part * 100) }); });
   }
 
   function pivotAtBase(name) {
@@ -2581,7 +2581,8 @@ export function initKitchen(root) {
     hud.hidden = false;
     root.classList.add('is-playing', 'was-playing');
     k.resize();
-    k.fit?.();
+    await k.fit?.();
+    if (!running) return;                       // left while the picture was being fitted
     quality.restart();
     last = performance.now();
     requestAnimationFrame(frame);

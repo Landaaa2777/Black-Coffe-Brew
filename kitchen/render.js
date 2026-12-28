@@ -958,7 +958,7 @@ function createDynamicContactShadows({ scene, nodes, DYNAMIC_LAYER, THREE }) {
     receiverMat.dispose();
   }
 
-  return { setQuality, update, dispose, receiverMesh };
+  return { setQuality, update, dispose, receiverMesh, light: shadowLight };
 }
 
 
@@ -1034,6 +1034,8 @@ export async function createKitchen(
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.localClippingEnabled = true;
+  // Asking for the errors of a shader makes the browser wait for it: only while developing.
+  renderer.debug.checkShaderErrors = Boolean(import.meta.env?.DEV);
   renderer.toneMappingExposure = TONE_MAPPING_EXPOSURE;
   renderer.shadowMap.enabled = preset.shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1727,10 +1729,12 @@ export async function createKitchen(
       return qualityTier;
     },
     set quality(val) {
-      applyQualityTier(val);
+      share = 1;
+      changeTier(val);
     },
     setQuality(val) {
-      applyQualityTier(val);
+      share = 1;
+      return changeTier(val);
     },
     get lightmapsLoaded() {
       return lightmapsLoaded;
@@ -1845,28 +1849,38 @@ export async function createKitchen(
     if (o.isInstancedMesh && !o.instanceColor && /instanceColor/.test(o.material.vertexShader ?? '')) o.setColorAt(0, new THREE.Color(1, 1, 1));
     return o;
   };
-  // Draw everything once while the loading text is still up: what is behind the player, what
-  // is still hidden and the pieces that things will break into. Otherwise each material is
-  // compiled, and each texture sent to the graphics card, the first time it comes into view,
-  // and the picture stops for up to 150 ms.
-  async function warm(extra = []) {
-    const hidden = [], culled = [], stage = new THREE.Group();
-    for (const mesh of extra) { mesh.layers.set(DYNAMIC_LAYER); stage.add(mesh); }
-    fxGroup.add(stage);
-    // Compile side by side, on the graphics driver's own threads, and wait without blocking.
+  // Compile every material side by side, on the graphics driver's own threads, and wait without blocking.
+  // `onProgress` is told how much of it is ready, from 0 to 1.
+  async function compileAll(around = (start) => start(), onProgress = null) {
     const passes = [[staticPass.scene, STATIC_LAYER], [dynamicPass.scene, DYNAMIC_LAYER], [glassPass.view, GLASS_LAYER]];
     const mask = camera.layers.mask, target = renderer.getRenderTarget();
     renderer.setRenderTarget(composer.readBuffer);
-    for (const [view, layer] of passes) {
+    around(() => { for (const [view, layer] of passes) {
       camera.layers.set(layer);
       const meshes = [];
       scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.layers.test(camera.layers)) meshes.push(tinted(o)); });
       renderer.compile({ traverse: (f) => meshes.forEach(f), traverseVisible() {} }, camera, view);
-    }
+    } });
     camera.layers.mask = mask;
     renderer.setRenderTarget(target);
     const patience = performance.now() + 30000;
-    while (renderer.info.programs.some((p) => !p.isReady()) && performance.now() < patience) await new Promise((done) => setTimeout(done, 15));
+    for (;;) {
+      const all = renderer.info.programs.length, left = renderer.info.programs.filter((p) => !p.isReady()).length;
+      onProgress?.(all ? 1 - left / all : 1);
+      if (!left || performance.now() > patience) return;
+      await new Promise((done) => setTimeout(done, 30));
+    }
+  }
+  // Draw everything once while the loading text is still up: what is behind the player, what
+  // is still hidden and the pieces that things will break into. Otherwise each material is
+  // compiled, and each texture sent to the graphics card, the first time it comes into view,
+  // and the picture stops for up to 150 ms.
+  async function warm(extra = [], onProgress = null) {
+    const hidden = [], culled = [], stage = new THREE.Group();
+    for (const mesh of extra) { mesh.layers.set(DYNAMIC_LAYER); stage.add(mesh); }
+    fxGroup.add(stage);
+    await compileAll(undefined, onProgress);
+    await new Promise((done) => setTimeout(done, 30));   // let the last figure be painted before the long draw
     scene.traverse((o) => {
       // Not the spare lights: with them on, every material of the room is compiled again, for nothing.
       if (!o.visible && !o.isLight) { hidden.push(o); o.visible = true; }
@@ -1896,17 +1910,45 @@ export async function createKitchen(
     draw();
     return performance.now() - t;
   }
+  const TIER_ORDER = ['high', 'medium', 'low', 'lowest'];
   let level = 0;
+  // The levels lighter than what is drawn now. The game may start at a lower tier (quality.js):
+  // going "down" from there must never turn the shadows back on.
+  const lighter = () => {
+    const at = TIER_ORDER.indexOf(qualityTier);
+    return LEVELS.map((_, n) => n).filter((n) => {
+      const rank = TIER_ORDER.indexOf(LEVELS[n][0]);
+      return rank > at || (rank === at && LEVELS[n][1] < share);
+    });
+  };
+  // With and without shadows every material is another program. Compile the ones about to be
+  // needed first, off the frame: switched at once, the picture stops for half a minute on a slow card.
+  let changing = Promise.resolve();
+  function changeTier(tier) {
+    const next = QUALITY_PRESETS[tier] ? tier : 'high';
+    changing = changing.then(async () => {
+      if (QUALITY_PRESETS[next].shadows !== preset.shadows) {
+        const lights = [studioKeyLight, contactShadows.light], was = lights.map((l) => l.castShadow), on = renderer.shadowMap.enabled;
+        const swap = (enabled, cast) => { renderer.shadowMap.enabled = enabled; lights.forEach((l, n) => { l.castShadow = cast[n]; }); };
+        await compileAll((start) => {
+          swap(!on, lights.map(() => !on));
+          try { start(); } finally { swap(on, was); }
+        });
+      }
+      applyQualityTier(next);
+    });
+    return changing;
+  }
   function setLevel(n) {
     level = Math.min(LEVELS.length - 1, n);
     share = LEVELS[level][1];
-    applyQualityTier(LEVELS[level][0]);
+    return changeTier(LEVELS[level][0]);
   }
-  function fit(limit = 13) {
+  async function fit(limit = 13) {
     for (;;) {
-      const ms = cost();
-      if (ms <= limit || level === LEVELS.length - 1) return { level, ms };
-      setLevel(level + (ms > limit * 4 ? 2 : 1));
+      const ms = cost(), next = lighter();
+      if (ms <= limit || !next.length) return { level, ms };
+      await setLevel(next[Math.min(next.length - 1, ms > limit * 4 ? 1 : 0)]);
     }
   }
   // While playing: `ms` is how long a frame took and `work` how much of it was the game's own
@@ -1921,9 +1963,9 @@ export async function createKitchen(
     pace.n++;
     if (ms > 21 && work < ms * .4) pace.slow++;
     if (pace.t < 1500) return;
-    const slow = pace.slow > pace.n * .6 && level < LEVELS.length - 1;
+    const slow = pace.slow > pace.n * .6 && lighter().length > 0;
     pace.slow = pace.t = pace.n = 0;
-    if (slow) { fit(18); pace.t = -8000; }
+    if (slow) { pace.t = -Infinity; fit(18).finally(() => { pace.t = -8000; }); }
   }
 
   // 12. Resize Handler
