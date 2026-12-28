@@ -188,19 +188,20 @@ export const SCENES = {
   },
   // The contract, signed: what it takes away, one thing at a time (cafe.js › pactStep).
   pact: [
-    { sfx: DOOR, title: 'A crate at the door', lines: [
-      [NOTE, 'The money has doubled, as promised. This morning a crate came with it.'],
-      [NOTE, 'Inside, a machine that carries cups. It does not greet anybody. It does not drop anything.'],
-      [NOTE, 'Tomás reads the letter twice. He hangs up the apron, takes his bicycle and does not look back.'],
+    { who: TOMAS, sfx: DOOR, title: 'A crate at the door', lines: [
+      [WORRIED, 'The money doubled, like they said. And this came with it. A machine that carries cups.'],
+      [WORRIED, 'It does not greet anybody. It does not drop anything. There was a letter too, with my name on it.'],
+      [CALM, 'The apron is on its hook. My bicycle is outside. Do not call me.'],
     ] },
-    { sfx: DOOR, title: 'Two more crates', lines: [
-      [NOTE, 'One machine for the bar. Rosa watches it pull a shot, counts two pumps of something, and leaves her keys on the counter.'],
-      [NOTE, 'One machine for the storeroom. The man in the cap is gone before it is unpacked. The sacks are in perfect order.'],
+    { who: ROSA, sfx: DOOR, title: 'Two more crates', lines: [
+      [WORRIED, 'One machine for the bar. I watched it pull a shot. Then two pumps of something. I counted, the way I used to.'],
+      [CALM, 'My keys are on the counter. I trained one of those once. I will not do it twice.'],
+      [NOTE, 'The other crate was for the storeroom. It is empty already. The sacks are in perfect order.'],
     ] },
-    { title: 'An empty stool', lines: [
-      [NOTE, 'Don Lucho has not come in for a week. Doña Carmen crossed the street yesterday so as not to pass the door.'],
-      [NOTE, 'The café is full all the same. They queue before it opens. Their hands shake until the first cup.'],
-      [NOTE, 'From the window, the water is darker than it has ever been.'],
+    { who: CARMEN, title: 'An empty stool', lines: [
+      [WORRIED, 'Lucho does not come in any more. I only came to bring back the cup I took home.'],
+      [WORRIED, 'They queue before you open now. Look at their hands until the first cup. I taught half of them to read.'],
+      [CALM, 'I will cross the street from now on. Look out of your window, when you have a moment.'],
     ] },
   ],
   replaced: {
@@ -249,18 +250,20 @@ export const SCENES = {
     who: ENVOY, title: 'Mr. Vidal, without his briefcase', sfx: PAPER,
     lines: [
       [WORRIED, 'Do not get up. I am not here. I was never here.'],
+      [WORRIED, 'My wife queues at one of ours before it opens. Every morning. I used to think she liked the coffee.'],
       [WORRIED, 'Nine years I have worked for Mr. Brandt. I have never been in a room with him. Nobody has. Only the screen.'],
       [WORRIED, 'These are the purchase orders for the additive. And the complaints they paid to close. My signature is on half of them.'],
       [NOTE, 'He leaves an envelope under the saucer and goes without finishing his cup.'],
     ],
   },
   scandal: {
-    title: 'The television in the room', sfx: STING,
+    who: ROSA, title: 'The television in the room', sfx: STING,
     lines: [
       [NOTE, 'The match is cut short. A journalist is holding up a school notebook.'],
       [NOTE, '"Forty-one names from one street. Purchase orders for a compound that is not coffee. Sacks that do not add up."'],
-      [NOTE, 'MegaBrew does not fall: its customers will queue tomorrow as they did today. But its shareholders are people, and people can be taken to court.'],
-      [NOTE, 'By night they want out. No serious investor will touch it. A cooperative of the baristas it dismissed will: with you.'],
+      [WORRIED, 'They will queue at MegaBrew tomorrow all the same. They cannot help it.'],
+      [CALM, 'But the people who own it can read. And they can be taken to court. By tonight they will want out.'],
+      [CALM, 'Nobody serious will buy that. We will. Everybody they sent home, with you in front.'],
       [NOTE, 'The company can be bought now: in the shop.'],
     ],
   },

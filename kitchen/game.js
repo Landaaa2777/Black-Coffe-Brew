@@ -2411,7 +2411,7 @@ export function initKitchen(root) {
     title.textContent = t('New order');
     ended = () => t('A new order is on the screen. Press Enter, or click the order screen, to take it.');
     flash(ended(), 0);
-    againText = 'Take the order'; again.textContent = t(againText);
+    againText = 'Take the order'; again.textContent = t('Take the order');
     again.hidden = false;
     refresh();
   }

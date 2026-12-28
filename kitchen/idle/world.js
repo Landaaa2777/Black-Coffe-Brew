@@ -654,11 +654,11 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       begin(t('Floor 7 was a laboratory. The notes were still on the bench.'));
       const out = v3(win.at.x - 1, 1.7, win.at.z);
       await fly(v3(win.at.x - 60, 26, win.at.z + 24), () => shore.tower, 5);
-      captionEl.textContent = t('Compound 7 does nothing for the taste. It makes the body ask for the next cup, sooner each time.');
+      captionEl.textContent = t('"Compound 7. No effect on taste. Subjects ask for the next cup sooner each time."');
       await fly(v3(shore.tower.x + 120, 40, shore.tower.z + 90), () => shore.tower, 7);
-      captionEl.textContent = t('Without it: no sleep, shaking hands, a headache that only one thing cures. They measured it. They called it loyalty.');
+      captionEl.textContent = t('"Without it: no sleep, tremor, a headache that only the product relieves. Internal name: loyalty."');
       await fly(v3(shore.tower.x + 60, 18, shore.tower.z + 110), () => shore.tower, 7);
-      captionEl.textContent = t('It is made here, by the tonne. What is left over goes into the sea.');
+      captionEl.textContent = t('"Output: by the tonne. Residue: to the outfall. No action needed."');
       await fly(v3(shore.tower.x + 30, 9, shore.tower.z + 70), () => v3(shore.tower.x + 40, -60, shore.tower.z + 40), 7);
       await fade(1);
       captionEl.textContent = '';
@@ -674,10 +674,8 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       await fly(from, () => out, 1.2);
       setWindow(true);
       await wait(1.9);
-      captionEl.textContent = t('The shutters had not been opened in years.');
       const high = v3(win.at.x - 60, 26, win.at.z + 24);
       await fly(high, (u) => v3(0, 0, 0).lerpVectors(out, shore.tower, ease(u)), 6.5);
-      captionEl.textContent = t('That plant was not there when the café opened. The water was another colour too.');
       await wait(4.5);
       captionEl.textContent = '';
       await talk();
