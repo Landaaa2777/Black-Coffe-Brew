@@ -36,7 +36,7 @@ const mess = await dbg((k) => k.world().mess());
 const made = mess.filter((m) => /Grime|Bulb|Boards/.test(m.name));
 check('grime in four places, two dead bulbs and the boards across the door', made.filter((m) => /Grime/.test(m.name)).length === 4 && made.filter((m) => /Bulb/.test(m.name)).length === 2 && made.some((m) => /Boards/.test(m.name)) && made.every((m) => m.there), made.map((m) => m.name).join());
 const boards = made.find((m) => /Boards/.test(m.name));
-await dbg((k, c, m) => k.standAt(m.x, m.z - 2.6, m.x, 1.2, m.z), boards);
+await dbg((k, c, m) => k.standAt(m.x + 0.8, m.z - 2.6, m.x + 0.6, 1.2, m.z), boards);
 await wait(2500);
 await shot('x1-boards');
 const grime = made.find((m) => /Grime_1/.test(m.name));

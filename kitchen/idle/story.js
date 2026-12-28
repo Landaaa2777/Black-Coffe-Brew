@@ -168,11 +168,12 @@ export const SCENES = {
   },
   // Eight cafés: the tower sends for the player. Nobody in the lobby; a screen in the meeting room.
   summons: {
-    who: BRANDT, title: 'The meeting room, floor 40',
+    who: BRANDT, title: 'The meeting room, floor 10',
     lines: [
       [NOTE, 'The screen comes on. A man in a grey suit, sitting very straight. He does not blink.'],
       [CALM, 'Good evening. Thank you for coming. Thank you for coming.'],
       [CALM, 'Eight cafés. Nobody in this city has done that since we arrived. We have measured it.'],
+      [CALM, 'Mr. Vidal told you his offer was the last one. Mr. Vidal is often wrong.'],
       [CALM, 'I propose an alliance. Your name stays on the door. We supply the coffee, the machines and the hours.'],
       [CALM, 'Your income doubles from the first day. It is a good contract. It is the only one we offer.'],
       [NOTE, 'A sheet of paper slides out of a slot in the table. There is a pen beside it.'],
@@ -181,7 +182,7 @@ export const SCENES = {
     after: [
       [[CALM, 'Correct. A contract with us is not broken. You will see that it does not need to be.'], [NOTE, 'The screen goes dark before you have put the pen down.']],
       [[CALM, 'I see.'],
-        [CALM, 'The closed cafés you drove past. The ones with paper on the windows. Each of their owners sat in that chair.'],
+        [CALM, 'The closed cafés you drove past. The ones with the shutters down. Each of their owners sat in that chair.'],
         [CALM, 'I know your suppliers. I know your landlord. I know who inspects the kitchens of this city. Good evening.'],
         [NOTE, 'The lift is already open when you turn round.']],
     ],
@@ -199,7 +200,7 @@ export const SCENES = {
       [NOTE, 'The other crate was for the storeroom. It is empty already. The sacks are in perfect order.'],
     ] },
     { who: CARMEN, title: 'An empty stool', lines: [
-      [WORRIED, 'Lucho does not come in any more. I only came to bring back the cup I took home.'],
+      [WORRIED, 'Lucho does not come in any more. Anselmo came by yesterday. He did not come in.'],
       [WORRIED, 'They queue before you open now. Look at their hands until the first cup. I taught half of them to read.'],
       [CALM, 'I will cross the street from now on. Look out of your window, when you have a moment.'],
     ] },
@@ -215,7 +216,7 @@ export const SCENES = {
   lab: {
     who: ROSA, title: 'Rosa, at the bar',
     lines: [
-      [WORRIED, 'Two pumps in every cup. Three years I pumped it myself.'],
+      [WORRIED, 'Two pumps in every cup. Three years I watched it go in.'],
       [CALM, 'It wears off. Twelve days, the notes say. Twelve bad days.'],
       [CALM, 'Somebody has to be open when they come looking for a real coffee.'],
     ],
@@ -250,7 +251,7 @@ export const SCENES = {
     who: ENVOY, title: 'Mr. Vidal, without his briefcase', sfx: PAPER,
     lines: [
       [WORRIED, 'Do not get up. I am not here. I was never here.'],
-      [WORRIED, 'My wife queues at one of ours before it opens. Every morning. I used to think she liked the coffee.'],
+      [WORRIED, 'My wife queues at one of ours before it opens. I told her not to drink it. She cannot stop now.'],
       [WORRIED, 'Nine years I have worked for Mr. Brandt. I have never been in a room with him. Nobody has. Only the screen.'],
       [WORRIED, 'These are the purchase orders for the additive. And the complaints they paid to close. My signature is on half of them.'],
       [NOTE, 'He leaves an envelope under the saucer and goes without finishing his cup.'],
@@ -274,6 +275,7 @@ export const SCENES = {
     lines: [
       [NOTE, 'Beto has come out of the storeroom. He looks at the open window for a while.'],
       [CALM, 'Don Anselmo shut it the year that plant went up. He said the view put people off their coffee.'],
+      [CALM, 'That is not their tower. That is where they make it.'],
       [WORRIED, 'My old man fished off that beach. The nets come up brown now.'],
       [CALM, 'Anyway. The sacks will not count themselves.'],
     ],
@@ -470,7 +472,7 @@ export const REGULARS = {
     ],
     won: [
       one(CARMEN, 'Doña Carmen, by the wall', CALM, 'The plant is quiet. I slept with the window open.'),
-      one(CARMEN, 'Doña Carmen, by the wall', CALM, 'I gave my list to a journalist. It was time somebody read it.'),
+      one(CARMEN, 'Doña Carmen, by the wall', CALM, 'My list was on the television. It was time somebody read it.'),
     ],
   },
 };

@@ -562,7 +562,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     camera.position.copy(T.at(T.X, 1.5, -0.9));
     const screen = () => T.at(T.X, 1.75, -12.6);
     film.run = () => camera.lookAt(screen());
-    captionEl.textContent = first ? t('Floor 40. A long table. Every chair pushed in exactly.') : t('The same room. The screen is off.');
+    captionEl.textContent = first ? t('Floor 10. A long table. Every chair pushed in exactly.') : t('The same room. The screen is off.');
     await fade(0, 0.6);
     await fly(T.at(T.X, 1.32, first ? -2.2 : -7.5), screen, first ? 4.5 : 3);
     captionEl.textContent = '';
@@ -605,12 +605,12 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       const head = () => headOf(double);
       camera.position.set(door.x - 2.4, 2.1, door.z - 1.2);
       film.run = () => camera.lookAt(bar.x, 1.3, bar.z);
-      captionEl.textContent = t('The café opens at six. It has never been so full.');
+      captionEl.textContent = t('The café opens at six. They were queuing already.');
       await fade(0, 2.5);
       await fly(v3(door.x - 1.2, 1.7, door.z - 4.2), () => v3(bar.x, 1.3, bar.z), 6);
       captionEl.textContent = t('Nobody waits. Nobody talks. Every cup is the same.');
       await fly(v3(bar.x - 0.7 + Math.sin(face) * 2.6, 1.6, bar.z + Math.cos(face) * 2.6), head, 6);
-      captionEl.textContent = t('Behind the bar there is somebody who looks like you.');
+      captionEl.textContent = t('At the bar there is somebody who looks like you.');
       await fly(v3(bar.x - 0.7 + Math.sin(face) * 1.25, 1.6, bar.z + Math.cos(face) * 1.25), head, 5);
       captionEl.textContent = t('It is not you.');
       await wait(4.5);
@@ -868,7 +868,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   /* ---- The mess ---------------------------------------------------------- */
   const mess = [];
   scene.traverse((o) => { if (/^Cafe_Mess_\d+_/.test(o.name) && !mess.some((m) => m.node === o.parent)) mess.push({ node: o, name: o.name, mid: new THREE.Box3().setFromObject(o).getCenter(v3(0, 0, 0)) }); });
-  // More of what the closed years left, made here: grime on the floor, dead bulbs, boards across the door.
+  // More of what the closed years left, made here: grime on the floor, dead bulbs, boards over a pane by the door.
   {
     const far = { minX: 1e6, maxX: 1e6, minZ: 1e6, maxZ: 1e6 };      // nothing of this keeps anybody from a seat
     const add = (name, node, mid, real = null) => {
@@ -911,8 +911,9 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.15, 0.03), new THREE.MeshBasicMaterial({ color: lean > 0 ? 0x7a5a3c : 0x6b4d32 }));
       plank.rotation.z = lean; boards.add(plank);
     }
-    boards.position.set(door.x, 1.15, door.z - 0.16);
-    add('Cafe_Mess_22_Boards', boards, v3(door.x, 0, door.z - 0.5));
+    // On the pane beside the door, not across it: people come in from the first day.
+    boards.position.set(door.x - 1.5, 1.25, door.z - 0.16);
+    add('Cafe_Mess_22_Boards', boards, v3(door.x - 1.5, 0, door.z - 0.5));
   }
   for (const m of mess) { if (m.made) { m.box = m.made; continue; } const b = new THREE.Box3().setFromObject(m.node); m.box = { minX: b.min.x - 0.25, maxX: b.max.x + 0.25, minZ: b.min.z - 0.25, maxZ: b.max.z + 0.25 }; }
   // The room's materials and the light they have when it is clean. The baked light comes in

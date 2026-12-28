@@ -98,7 +98,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 59. Una partida nueva abre con el jugador manejando por una avenida: todas las cafeterías cerradas, cada una de un color y con su nombre, la persiana abajo y un papel de «cerrado» o «se alquila»; en cada esquina, un quiosco de MegaBrew con una máquina y una cola que no se mueve. Cuatro frases; una tecla lo salta. Después sigue la llegada a la cafetería, como antes.
 
 ### Lo que faltaba de la versión 3
-60. Hay más que arreglar al llegar, además de lo que trae el modelo: polvo en el piso en cuatro sitios, dos focos quemados sobre la barra (al cambiarlos se encienden) y dos tablas clavadas en cruz en la puerta. Se despejan igual, con E, y ninguno le quita el asiento a nadie. Don Anselmo vuelve cuando todo está despejado.
+60. Hay más que arreglar al llegar, además de lo que trae el modelo: polvo en el piso en cuatro sitios, dos focos quemados sobre la barra (al cambiarlos se encienden) y dos tablas clavadas en cruz sobre el vidrio junto a la puerta. Se despejan igual, con E, y ninguno le quita el asiento a nadie. Don Anselmo vuelve cuando todo está despejado.
 61. El expediente tiene su tablero de corcho, de pie junto a Beto desde que se abre: cada parte se clava al llegar (tarjetas por las pruebas, el cuaderno de Carmen, la hoja de cifras, el sobre de Vidal y palitos de cinco en cinco por los clientes), unidas por un hilo rojo.
 62. Tras rechazar el contrato, cerca de un tercio de los clientes tiembla en su sitio. Con el contrato firmado y los habituales idos, casi todos.
 63. Desde que sale el reportaje hasta que se compra la empresa, el televisor solo muestra el informe especial.
@@ -108,6 +108,13 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 65. La página de inicio (`index.html`, `menu.js`) es el menú del juego: inicio, cómo se juega, seis niveles, crecer y tu avance. Lee la partida guardada: el botón dice Continuar, cada nivel aparece hecho, en curso o bloqueado, y los cuatro números son los del jugador. La web de café de la que salió está entera en `web-cafeteria/` (comparte `images/` e `i18n/`).
 66. El juego empieza solo, con el primer pedido de la pantalla: nadie elige un café. `kitchen.html?menu` abre el menú de práctica (métodos, modo libre, controles), al que también lleva el botón «Practicar o modo libre».
 67. Las comandas están en una pantalla en la pared de la cocina, junto a la máquina: una tarjeta por pedido con su número, la mesa y el método. La tarjeta está gris mientras toman el pedido en la mesa y se enciende, con un timbre, cuando el mozo lo registra en su tablet (sin mozo contratado, la mesa lo registra sola). La primera tarjeta es el pedido en mano.
+
+### Pedidos con reloj
+68. Un pedido espera en la pantalla hasta que se toma: con Enter, con el botón de la tarjeta o mirando la pantalla de comandas y haciendo clic. Hasta entonces la tarjeta dice «Nuevo pedido», sin receta, y no corre ningún reloj.
+69. Al tomarlo, la receta sale en la tarjeta y los utensilios que usa se pintan de blanco en la cocina; el del paso en curso late. Es una segunda piel sobre cada pieza: no cambia sus materiales.
+70. El pedido en mano tiene reloj: una barra bajo las comandas y en su tarjeta de la pantalla, verde, ámbar y roja. Los tres primeros pedidos de una partida no tienen reloj; hasta reputación 3 el cliente espera 6 veces el tiempo de una preparación limpia, y desde ahí lo de antes (4, menos con cada cafetería).
+71. El cliente que se va sin su pedido quita 2 puntos de reputación (nunca por debajo de cero): es lo único que la baja, y puede bajar de nivel.
+72. La historia la cuentan sus personajes: el contrato firmado lo dicen Tomás, Rosa y Doña Carmen; el reportaje lo comenta Rosa; Vidal dice por qué cambia de lado; las notas del laboratorio son las del laboratorio.
 
 ## Fuera de alcance
 

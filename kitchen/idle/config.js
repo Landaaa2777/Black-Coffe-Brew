@@ -156,7 +156,7 @@ export const REP = {
   cafe: 10,              // a new café opened
   sabotage: 5,           // a sabotage answered
   floor: 5,              // a floor of a tower cleared
-  walkout: 4,            // lost when a customer leaves without the order: the one thing that takes reputation away
+  walkout: 2,            // lost when a customer leaves without the order: the one thing that takes reputation away
 };
 
 // The coffee machine of the bar: five models, bought in order with coins once the

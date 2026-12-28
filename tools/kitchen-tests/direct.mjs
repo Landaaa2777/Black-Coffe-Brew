@@ -65,6 +65,8 @@ await dbg((k, c) => c.tired(100000));
 await wait(800);
 const rep1 = await dbg((k, c) => c.state().rep);
 check('a customer who leaves takes reputation away', rep1 < rep0, `${rep0} -> ${rep1}`);
+const after = await p.evaluate(() => ({ waiting: document.querySelector('.kitchen__card').classList.contains('is-waiting'), clock: document.querySelector('[data-cafe-clock]').hidden, hint: document.querySelector('[data-kitchen-hint]').textContent }));
+check('the next order waits to be taken, and the line says why', after.waiting && after.clock && /left without paying/.test(after.hint), JSON.stringify(after));
 // The practice menu is still there for whoever asks for it.
 await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys());

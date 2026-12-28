@@ -126,7 +126,7 @@ await wait(2500);
 await shot('w12-envoy-talk');
 await p.keyboard.press('Enter'); await wait(150); await p.keyboard.press('Enter'); await wait(150);
 await p.keyboard.press('Enter'); await wait(400);
-check('the envoy: he speaks', (await talking())?.name === 'Mr. Vidal', JSON.stringify(await talking()));
+check('the envoy: he speaks', (await talking())?.name === 'Vidal', JSON.stringify(await talking()));
 await through();
 await p.waitForFunction(() => !document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 180000 });
 check('the envoy: gone, and it is in the save', await p.evaluate(() => 'envoy' in JSON.parse(localStorage.getItem('black-coffee-brew.cafe')).scenes));

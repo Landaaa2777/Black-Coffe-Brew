@@ -618,7 +618,10 @@ export function createCafe(root, hooks) {
     if ((now - order.t0) / 1000 <= pars * E.guestPar(state, order.i, order.g)) return;
     const lost = E.walkOut(state);
     gone();
-    say(lost ? t('The customer got tired of waiting and left without paying. Reputation −{n}', { n: lost }) : t('The customer got tired of waiting and left without paying.'));
+    const line = lost ? t('The customer got tired of waiting and left without paying. Reputation −{n}', { n: lost }) : t('The customer got tired of waiting and left without paying.');
+    say(line);
+    // The next order waits on the screen until it is taken: its clock does not start by itself.
+    hooks.hold?.(line);
   }
   // The clock of the order in hand: the share of the customer's patience that is left, 1 to 0; null with no clock.
   function clock(now = performance.now()) {
@@ -726,7 +729,8 @@ export function createCafe(root, hooks) {
       <button type="button" data-cafe-tales>${t('Open')}</button></li>` : ''; };
 
   function shopRows() {
-    const rows = [newCafeRow(), rivalRow(), chainRows(), techRow(), machineRow(), freightRow(), chainRow(), featRow(), taleRow()];
+    // What a young café buys first comes first: its methods, then the rest.
+    const rows = [], rest = [newCafeRow(), rivalRow(), chainRows(), techRow(), machineRow(), freightRow(), chainRow(), featRow(), taleRow()];
     for (let i = 0; i < METHODS.length; i++) {
       const d = METHODS[i], m = state.methods[i];
       const can = (price) => (state.coins >= price ? '' : ' disabled');
@@ -748,7 +752,7 @@ export function createCafe(root, hooks) {
         <span>${t('{n} owned · {rate} a second', { n: m.n, rate: perSecond(E.methodRate(state, i)) })}${goal ? ` · ${t('twice as fast at {n}', { n: goal })}` : ''}</span></div>
         <button type="button" data-buy="station" data-i="${i}"${can(price)} title="+${perSecond(each)} ${t('a second')}">${t('Buy')} · ${E.format(price)}</button></li>`);
     }
-    return rows.join('');
+    return [...rows, ...rest].join('');
   }
 
   function draw() {

@@ -613,7 +613,8 @@ export function initKitchen(root) {
   // The room's floor plan: the edges of the floor bound it, and anything standing on the
   // floor (counters, island, stools) blocks the way. What is hidden does not: the effects
   // keep invisible meshes in the middle of the room to prepare their shaders.
-  const padded = (name, box) => ({ name, minX: box.min.x - RADIUS, maxX: box.max.x + RADIUS, minZ: box.min.z - RADIUS, maxZ: box.max.z + RADIUS });
+  const padded = (name, box, r = RADIUS) => ({ name, minX: box.min.x - r, maxX: box.max.x + r, minZ: box.min.z - r, maxZ: box.max.z + r });
+  const SLIM = 0.2;         // ...and for the furniture of the room, whose aisles are narrow
   function buildColliders() {
     k.scene.updateMatrixWorld(true);          // the fridge door has only just been hung
     const floor = new THREE.Box3().setFromObject(k.nodes.Kitchen_Floor ?? k.scene), edge = RADIUS + 0.05;
@@ -625,7 +626,7 @@ export function initKitchen(root) {
     k.scene.traverse((o) => {
       const r = o.userData.rect;
       if (o.name.startsWith('walk_') && r) rooms.push({ minX: r[0], maxX: r[2], minZ: -r[3], maxZ: -r[1] });
-      if (o.isMesh && o.name.startsWith('col_')) { box.setFromObject(o); blocks.push(padded(o.name, box)); return; }
+      if (o.isMesh && o.name.startsWith('col_')) { box.setFromObject(o); blocks.push(padded(o.name, box, SLIM)); return; }
       if (o.userData.cafe) return;
       if (!o.isMesh || o.userData.backdrop || !shown(o)) return;
       for(let p=o;p;p=p.parent)if(p.name.startsWith('Kitchen_BarStool_'))return;
@@ -639,7 +640,7 @@ export function initKitchen(root) {
   function moreColliders() {
     const box = new THREE.Box3();
     k.scene.updateMatrixWorld(true);
-    k.scene.traverse((o) => { if (o.isMesh && o.name.startsWith('col_') && !blocks.some((b) => b.name === o.name)) { box.setFromObject(o); blocks.push(padded(o.name, box)); } });
+    k.scene.traverse((o) => { if (o.isMesh && o.name.startsWith('col_') && !blocks.some((b) => b.name === o.name)) { box.setFromObject(o); blocks.push(padded(o.name, box, SLIM)); } });
   }
   // What blocks the way right now: the furniture, and the stools wherever they are.
   function solids() {
@@ -883,11 +884,12 @@ export function initKitchen(root) {
     const done = new Set();
     for (const [tool, node] of toolsOf(recipe)) {
       node.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.shell || done.has(o) || !o.geometry?.attributes?.position) return;
+        if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.name.startsWith('FX_') || done.has(o) || !o.geometry?.attributes?.position) return;
         if (o.material?.transparent && (o.material.opacity ?? 1) < 0.05) return;      // a helper nobody sees
         done.add(o);
         const shell = new THREE.Mesh(o.geometry, glow.used);
         shell.userData.shell = true;
+        shell.name = 'FX_glow';
         shell.layers.mask = o.layers.mask;
         shell.raycast = () => {};
         shell.renderOrder = 5;
@@ -2276,6 +2278,7 @@ export function initKitchen(root) {
     paid: (coins, share) => { sound.till(); till?.pay(3 + Math.round(share * 9)); customers?.served(share, true); },
     // The customer in front left without the order.
     gone: () => customers?.served(0, false),
+    hold: (why) => hold(why),
     // The films and the faces of the talks (idle/world.js).
     film: (name, talk) => (world ? world.play(name, talk) : talk()),
     photo: (who, face, guise) => world?.photo(who, face, guise) ?? '',
@@ -2402,14 +2405,14 @@ export function initKitchen(root) {
   }
   // An order is on the screen and nobody has taken it: no recipe on the card and no clock yet.
   // Enter, the button of the card or a click on the order screen takes it (nextOrder).
-  function hold() {
+  function hold(why = '') {
     if (!running || recipe.free || !cafe.open()) return;
     unpaint();
     step = recipe.steps.length;
     cafe.hold();
     card.classList.add('is-waiting');
     title.textContent = t('New order');
-    ended = () => t('A new order is on the screen. Press Enter, or click the order screen, to take it.');
+    ended = () => `${why ? `${why} ` : ''}${t('A new order is on the screen. Press Enter, or click the order screen, to take it.')}`;
     flash(ended(), 0);
     againText = 'Take the order'; again.textContent = t('Take the order');
     again.hidden = false;

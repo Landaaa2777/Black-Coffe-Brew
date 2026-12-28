@@ -799,3 +799,7 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 @keyframes clock-hurry { to { opacity: 0.55; } }
 /* An order is on the screen and has not been taken: no recipe yet (game.js › hold). */
 .kitchen__card.is-waiting .kitchen__facts, .kitchen__card.is-waiting .kitchen__steps, .kitchen__card.is-waiting .kitchen__dial, .kitchen__card.is-waiting [data-kitchen-restart] { display: none; }
+
+/* A scene inside a film: its last row stays above the low black bar, and the bar's own hint is for the flights only. */
+.kitchen.is-film .talk { padding-bottom: calc(9vh + var(--space-md)); }
+.kitchen.is-film:has(.talk:not([hidden])) .film__bar { color: transparent; }
