@@ -44,7 +44,7 @@ const save = (floor) => ({
 
 try {
 /* ---- The kitchen shop: people, a branch, the takeover ----------------------- */
-await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
+await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
 await p.evaluate((key) => localStorage.removeItem(key), KEY);
 await p.reload({ waitUntil: 'networkidle2' });
 await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 90000 });

@@ -29,7 +29,7 @@ async function kitchen() {
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await p.setViewport({ width: +w, height: +h });
-  await p.goto('http://localhost:5180/kitchen.html');
+  await p.goto('http://localhost:5180/kitchen.html?menu');
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 180000 });
   loads.push(Math.round((Date.now() - t0) / 1000));
   await p.evaluate(async () => {

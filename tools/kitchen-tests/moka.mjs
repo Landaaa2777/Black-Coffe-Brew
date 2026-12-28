@@ -22,7 +22,7 @@ if (process.env.GLB_OVERRIDE) {
     r.continue();
   });
 }
-await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
+await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
 await new Promise(r => setTimeout(r, 7000));
 await p.evaluate(() => document.querySelector('[data-method=moka]').click());
 await new Promise(r => setTimeout(r, 6000));

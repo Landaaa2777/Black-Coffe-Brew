@@ -19,7 +19,7 @@ try {
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await p.setViewport({ width: 640, height: 400 });
-  await p.goto('http://localhost:5180/kitchen.html');
+  await p.goto('http://localhost:5180/kitchen.html?menu');
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 90000 });
   await p.evaluate(() => document.querySelector('[data-method="espresso"]').click());
   await p.waitForFunction(() => document.querySelector('[data-kitchen]').classList.contains('is-playing'), { timeout: 60000 });

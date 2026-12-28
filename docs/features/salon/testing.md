@@ -16,6 +16,7 @@
 | `node tools/kitchen-tests/tower-truth.mjs <carpeta>` | La última torre: Brandt cae, se levanta, nada lo hiere mientras tanto, habla y vuelve a pelear; la segunda vez se apaga. En las otras cae una vez. |
 | `PART=1 node tools/kitchen-tests/films.mjs <carpeta>` (y `PART=2`) | El recorrido por la avenida que abre la partida (1) y la película del aditivo al volver del piso 7 (2): sus frases, y que siguen a su escena. |
 | `node tools/kitchen-tests/fixes.mjs <carpeta>` (`ONLY=1` o `ONLY=2` para una parte) | Polvo, focos y tablas se despejan y se guardan; el tablero junto a Beto; clientes que tiemblan; el informe en el televisor. |
+| `node tools/kitchen-tests/direct.mjs <carpeta>` | El juego empieza solo con el primer pedido; la pantalla de comandas; la tablet del mozo; `?menu` abre la práctica. |
 | `node tools/kitchen-tests/back.mjs <carpeta>` | El primer día no hay nadie; Tomás y Beto vuelven con su película y se quedan; una partida anterior los conserva. |
 | `node tools/kitchen-tests/touch.mjs [foto]` | Teléfono emulado: la palanca camina, un segundo dedo mira, E toma lo que se apunta, salen X y R, la tarjeta se pliega. Con `PORTRAIT=1`, en vertical. |
 | `node tools/kitchen-tests/perf.mjs [foto]` | Cuánto se dibuja por cuadro desde cinco lugares, y que el exterior llega después. |

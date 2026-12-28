@@ -28,7 +28,7 @@ function check(name, good, detail = '') {
   if (good) passed++; else ok = false;
 }
 async function open(pick = '[data-method=espresso]') {
-  await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
+  await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 90000 });
   await p.evaluate((sel) => document.querySelector(sel).click(), pick);
   // Play has started (the café's screen is up) and the model of the till has loaded.

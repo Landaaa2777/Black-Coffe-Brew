@@ -752,7 +752,10 @@
     const css = getComputedStyle(root);
     const stops = ['--bean-raw', '--bean-dry', '--bean-cinnamon', '--bean-medium', '--bean-dark']
       .map((name) => hexToRgb(css.getPropertyValue(name).trim()));
+    // The game's menu (index.html) names its own five steps.
     const states = ['Raw and green', 'Dried and pale', 'Roasting brown', 'Ground, deep brown', 'Brewed, fully roasted'];
+    const own = section.dataset.states?.split('|');
+    if (own) states.splice(0, states.length, ...own);
     let state = states[0];
     onLanguage(() => { stateLabel.textContent = t(state); });
 

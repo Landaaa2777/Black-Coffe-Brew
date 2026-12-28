@@ -524,7 +524,7 @@ export function initKitchen(root) {
     extinguisher=k.fx.extinguisher=createSuppression(k,fire);
     buildColliders();
     // After the colliders: nobody bumps into the customers or into what the upgrades add.
-    customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:()=>applyLook(),sfx:{shot:(n)=>sound.story(n),bed:(n)=>sound.bed(n)}});
+    customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:()=>applyLook(),sfx:{shot:(n)=>(n==='order'?sound.ring([[1568,0,0.16],[2093,0.12,0.3]],0.05):sound.story(n)),bed:(n)=>sound.bed(n)}});
     // The rest of the café comes in while the game is already on: what it blocks, and the ways round it.
     k.loadLater().then(()=>{moreColliders();customers?.reroute();});upgrades=createUpgrades(k);
     placePlayer();
@@ -2453,14 +2453,16 @@ export function initKitchen(root) {
   }
 
   /* ---- Entering and leaving --------------------------------------------- */
-  let starting = false;
-  async function play(key) {
+  let starting = false, wentFull = false;
+  // `asked`: the player pressed something (a full screen and the sound need that). The page
+  // itself starts the game with the first order of the screen, with no press.
+  async function play(key, asked = true) {
     if (running || starting) return;
     starting = true;
-    sound.unlock();
+    if (asked) sound.unlock();
     method = key;
     recipe = recipeFor(key);
-    goFull();                                   // must run inside the click, before any await
+    if (asked) goFull();                        // must run inside the click, before any await
     try { await load(); } catch (err) {
       setStatus('The kitchen could not load. Check your connection and try again.');
       console.error(err);
@@ -2472,13 +2474,13 @@ export function initKitchen(root) {
     placePlayer();
     showRecipe(recipe);
     hud.hidden = false;
-    root.classList.add('is-playing');
+    root.classList.add('is-playing', 'was-playing');
     k.resize();
     k.fit?.();
     quality.restart();
     last = performance.now();
     requestAnimationFrame(frame);
-    if (matchMedia('(pointer: fine)').matches) lockPointer();
+    if (asked && matchMedia('(pointer: fine)').matches) lockPointer();
   }
   function stop() {
     running = false;
@@ -2517,6 +2519,17 @@ export function initKitchen(root) {
   picker.addEventListener('click', (e) => {
     const b = e.target.closest('[data-method], [data-free]');
     if (b && !b.disabled) play(b.dataset.method ?? 'free');
+  });
+  // The first press of anything: the sound may start now.
+  addEventListener('pointerdown', () => sound.unlock(), { once: true });
+  addEventListener('keydown', () => sound.unlock(), { once: true });
+  // The game starts by itself, with the order the screen shows first: nobody picks a coffee.
+  // kitchen.html?menu opens on the practice menu instead (methods, free play, the controls).
+  const direct = !new URLSearchParams(location.search).has('menu');
+  root.classList.toggle('is-direct', direct);
+  load().then(() => { if (direct && !running) play(cafe.next(), false); }).catch(() => {});
+  canvas.addEventListener('click', () => {
+    if (running && !document.fullscreenElement && direct && !wentFull) { wentFull = true; goFull(); }
   });
   restart.addEventListener('click', () => { startOver(); lockPointer(); });
   again.addEventListener('click', () => { nextOrder(); lockPointer(); });

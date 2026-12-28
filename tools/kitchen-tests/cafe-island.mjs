@@ -35,7 +35,7 @@ const ISLAND = [['electric', 'Filter machine'], ['switch', 'Hario Switch'], ['co
   ['napoletana', 'Cuccumella'], ['cold', 'Cold brew'], ['kyoto', 'Kyoto cold drip']];
 
 try {
-  await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
+  await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 90000 });
   await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
   await p.waitForFunction(() => document.querySelectorAll('[data-kitchen-steps] li').length > 0, { timeout: 90000 });

@@ -71,7 +71,7 @@ try {
   check('English comes back as it was written', await text('#brew-title') === 'Six ways to brew' && await text('.nav__play') === 'Play the kitchen');
   await p.evaluate(() => I18N.set('es'));
 
-  await p.goto(BASE + 'kitchen.html', { waitUntil: 'networkidle2' });
+  await p.goto(BASE + 'kitchen.html?menu', { waitUntil: 'networkidle2' });
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 90000 });
   await wait(500);
   check('the kitchen keeps the language chosen on the website', await text('.kitchen__ask') === '¿Cómo quieres tu café?');

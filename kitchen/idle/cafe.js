@@ -1109,6 +1109,8 @@ export function createCafe(root, hooks) {
     world: () => (settled(), { tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip,
       sea: E.pact(state) ? Math.min(1, 0.7 + pactStage() * 0.1) : E.seaDirt(state), window: E.sawScene(state, 'window'),
       regulars: E.sawScene(state, 'opening') && pactStage() < 3, robots: Math.min(2, pactStage()),
+      // The rail, for the screen on the kitchen wall: the ticket itself (to number it), its method and who asked.
+      orders: tickets.map((x, at) => ({ ref: x, name: METHODS[x.i].name, special: at === 0 && special, critic: x.g?.kind === 'critic', note: x.g?.kind === 'critic' ? '' : tag(x.g) })),
       // The file on its board, the report on the television, and the customers who shake.
       file: E.sawScene(state, 'file') && state.rival.level === 0 ? { proofs: Math.min(state.proofs, FILE.proofs), carmen: E.sawScene(state, 'carmen:list'), beto: E.sawScene(state, 'beto:count'), vidal: E.sawScene(state, 'vidal:papers'), quit: Math.min(state.quit, FILE.quit) } : null,
       news: E.sawScene(state, 'scandal') && state.rival.level === 0 && !state.rival.paid,

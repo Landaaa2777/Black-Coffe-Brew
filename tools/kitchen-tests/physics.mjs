@@ -23,7 +23,7 @@ try {
   p.on('pageerror', (e) => errors.push(String(e.message)));
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
   await p.setViewport({ width: +w, height: +h });
-  await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
+  await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.kitchen(), { timeout: 90000 });
   await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
   await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.phys() && document.querySelector('[data-kitchen]').classList.contains('is-playing'), { timeout: 60000 });

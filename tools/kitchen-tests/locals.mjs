@@ -38,7 +38,7 @@ await p.evaluate((k, v) => localStorage.setItem(k, JSON.stringify(v)), KEY, {
   daily: { day: 0, streak: 0 }, scenes: { opening: 0, 'call:0': -1, 'beto:locals': 0 }, logistics: {}, proofs: 0, rep: 0, machine: {}, locals: [],
   rival: { age: 0, paid: false, floor: 0, bought: false, level: 0, perks: [] }, methods: { espresso: rig(20), moka: rig(5) },
 });
-await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
+await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
 await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 180000 });
 await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
 await p.waitForFunction(() => !document.querySelector('[data-kitchen-hud]').hidden, { timeout: 180000 });

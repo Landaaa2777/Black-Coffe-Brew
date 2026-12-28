@@ -271,7 +271,14 @@ export function createCustomers(k) {
     w.home = [pass[0] + HOMES[i], pass[1]];
     w.x = i ? outside[0] : w.home[0]; w.z = i ? outside[1] + 1.5 : w.home[1]; w.yaw = i ? Math.PI : 0; w.state = 'idle';
     w.tray = cup(); w.tray.visible = false;
-    group.add(w.holder, w.tray);
+    // The tablet the order is written on (it shows on the kitchen's screen: idle/world.js).
+    w.pad = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.012, 0.24), new THREE.MeshBasicMaterial({ color: 0x1c1d22 }));
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.22), new THREE.MeshBasicMaterial({ color: 0xbfe3ff }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.007;
+    w.pad.add(glow);
+    w.pad.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; });
+    w.pad.visible = false;
+    group.add(w.holder, w.tray, w.pad);
     crew.push(w);
     return w;
   }
@@ -283,13 +290,13 @@ export function createCustomers(k) {
     // Other people altogether: everybody goes, and who is wanted now comes.
     if (machines !== wasMachines) {
       wasMachines = machines;
-      while (crew.length) { const w = crew.pop(); if (w.job) jobs.unshift(w.job); group.remove(w.holder, w.tray); }
+      while (crew.length) { const w = crew.pop(); if (w.job) jobs.unshift(w.job); group.remove(w.holder, w.tray, w.pad); }
       if (barista) { group.remove(barista.holder); barista = null; }
     }
     hired = key;
     const want = home ? 1 + (n >= 4 ? 1 : 0) + (n >= 9 ? 1 : 0) : 0;
     while (crew.length < want) serve(LOOKS[machines ? 'robot' : crew.length === 0 ? 'waiter' : crew.length === 1 ? 'waiter2' : 'waiter3'], crew.length);
-    while (crew.length > want) { const w = crew.pop(); if (w.job) jobs.unshift(w.job); group.remove(w.holder, w.tray); }
+    while (crew.length > want) { const w = crew.pop(); if (w.job) jobs.unshift(w.job); group.remove(w.holder, w.tray, w.pad); }
     waiter = crew[0] ?? null;
     if (n >= 2 && !barista) {
       const stools = seats.filter((s) => s.bar);
@@ -365,6 +372,8 @@ export function createCustomers(k) {
     pose(w, dt, { moving, carry: w.tray.visible, talk: w.state === 'at' && w.job.kind === 'ask' });
     place(w);
     if (w.tray.visible) { const h = handAt(w); w.tray.position.set(h.x, h.y - 0.02, h.z); }
+    w.pad.visible = Boolean(w.job) && w.job.kind === 'ask';
+    if (w.pad.visible) { w.pad.position.set(w.x + Math.sin(w.yaw) * 0.26, 1.12, w.z + Math.cos(w.yaw) * 0.26); w.pad.rotation.set(-0.5, w.yaw, 0, 'YXZ'); }
   }
 
   return {
@@ -487,6 +496,9 @@ export function createCustomers(k) {
     take(name) { const s = seats.find((o) => o.name === name); if (s && !s.by) { s.by = 'player'; return true; } return false; },
     free(name) { const s = seats.find((o) => o.name === name); if (s?.by === 'player') s.by = null; },
     // For the tests: who is where, and how the first one looks.
+    // The orders as the kitchen's screen shows them, in the order of the rail: which table, and
+    // whether it has been taken down yet (the waiter's tablet, or the table's own with nobody hired).
+    orders: () => queue.map((p) => ({ table: /_T(\d+)_/.exec(p.seat?.name ?? '')?.[1] ?? '', asked: p.state !== 'in' && p.state !== 'sit' })),
     list: () => queue.map((p) => ({ x: p.x, z: p.z, look: p.look, state: p.state, seat: p.seat?.name })),
     others: () => others.map((p) => ({ x: p.x, z: p.z, state: p.state, seat: p.seat?.name, cup: Boolean(p.cup) })),
     leaving: () => others.filter((p) => p.state === 'up' || p.state === 'out').length,

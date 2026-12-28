@@ -766,3 +766,26 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
   .kitchen.is-touch .kitchen__card.is-open ~ .cafe, .kitchen.is-touch:has(.kitchen__card.is-open) .cafe { display: none; }
   .kitchen.is-touch .kitchen__hint { top: auto; bottom: 10rem; right: auto; left: 50%; transform: translateX(-50%); max-width: calc(100% - 2 * var(--space-md)); }
 }
+
+/* ---------- The game's menu (index.html, menu.js) ---------- */
+.menu__go { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+.menu__go .btn, .menu__save .btn { display: inline-flex; align-items: center; gap: 0.5em; }
+.menu__more { background: transparent; color: inherit; box-shadow: inset 0 0 0 2px currentColor; }
+.menu__more:hover { transform: translateY(-2px); }
+.menu__saved { margin-top: var(--space-sm); font-weight: 600; }
+.menu__save { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; padding-block: var(--space-lg); }
+.menu__save .facts__sources { flex-basis: 100%; margin: 0; }
+.tabs__tab[data-level] b { opacity: 0.6; margin-right: 0.15em; }
+.tabs__tab[data-state="locked"] { opacity: 0.55; }
+.tabs__tab[data-state="done"] b::after { content: " ✓"; }
+.tabs__tab[data-state="now"] { box-shadow: inset 0 -3px 0 currentColor; }
+.level__state { display: inline-block; margin: 0 0 var(--space-xs); padding: 0.2em 0.8em; border-radius: 99px; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; background: var(--espresso); color: var(--cream); }
+.level__state[data-state="locked"] { background: transparent; color: inherit; box-shadow: inset 0 0 0 1.5px currentColor; opacity: 0.6; }
+.level__state[data-state="done"] { opacity: 0.75; }
+.level__need { font-size: 1rem; }
+
+/* The game starts by itself (kitchen/game.js): until the kitchen is loaded the picker is only a title and a line. */
+.kitchen__loading { display: none; font-size: 1.2rem; }
+.kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__menu, .kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__ask, .kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__sub { display: none; }
+.kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__loading { display: block; }
+.tone-dark .menu__save .btn--primary { background: var(--cream); color: var(--black-coffee); }

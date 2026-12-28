@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Black Coffee Brew | Brew it black at home</title>
-  <meta name="description" content="Specialty coffee, scene by scene: grind, pour and sip, what a cup does for you, six brew methods and the journey from green bean to cup.">
+  <title>Black Coffee Brew | The game</title>
+  <meta name="description" content="A first-person café game: read the order screen, brew by hand, bring a closed café back and take the street from the chain that put you out.">
 
   <!-- Adds the "js" class at once, so animations only hide content when JavaScript is running. -->
   <script>document.documentElement.classList.add('js');</script>
@@ -114,6 +114,7 @@
   </svg>
 
   <!-- ===================================================================== NAVBAR -->
+  <!-- The game's menu. The coffee site this page grew from is kept whole in web-cafeteria/. -->
   <header class="nav" data-nav>
     <div class="container nav__bar">
       <a class="wordmark" href="#top" aria-label="Black Coffee Brew, back to the top">Black Coffee Brew</a>
@@ -121,50 +122,52 @@
       <div class="nav__menu" id="nav-menu">
         <nav aria-label="Sections">
           <ul class="nav__links">
-            <li><a href="#benefits" data-nav-link>Benefits</a></li>
-            <li><a href="#brew" data-nav-link>Brew methods</a></li>
-            <li><a href="#journey" data-nav-link>Bean to cup</a></li>
-            <li><a href="#facts" data-nav-link>Facts</a></li>
+            <li><a href="#how" data-nav-link>How to play</a></li>
+            <li><a href="#levels" data-nav-link>Levels</a></li>
+            <li><a href="#grow" data-nav-link>Growing</a></li>
+            <li><a href="#progress" data-nav-link>Your progress</a></li>
           </ul>
         </nav>
         <button class="motion-toggle" type="button" aria-pressed="false" data-motion-toggle>Pause motion</button>
         <select class="lang" data-lang aria-label="Language"></select>
       </div>
-      <!-- The kitchen game lives on its own full-screen page. -->
-      <a class="btn btn--primary nav__play" href="kitchen.html" aria-label="Play the kitchen game"><svg class="nav__play-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg><span>Play<span class="nav__play-more"> the kitchen</span></span></a>
+      <a class="btn btn--primary nav__play" href="kitchen.html" aria-label="Play the game"><svg class="nav__play-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg><span data-play-label>Play</span></a>
     </div>
   </header>
 
   <main id="main">
 
-    <!-- ============================================================ SCENE · GRIND -->
-    <!-- Scroll plays frames cut from a Gemini video (tools/key-grind.py). -->
+    <!-- ============================================================ START -->
     <section class="scene scene--grind" id="top" aria-labelledby="grind-title" data-scene="grind" data-frames="110" data-shift="3.5">
       <div class="scene__pin">
-        <div class="scene__word" aria-hidden="true" data-scene-word data-i18n="verb">Grind</div>
+        <div class="scene__word" aria-hidden="true" data-scene-word>Open</div>
         <div class="scene__stage">
           <img class="scene__still" src="images/seq/grind/0077.webp" width="840" height="1725" alt="A stainless steel burr grinder with walnut trim, its glass hopper full of roasted coffee beans" fetchpriority="high">
           <canvas class="scene__canvas" aria-hidden="true"></canvas>
         </div>
         <div class="container scene__copy" data-scene-copy>
-          <h1 class="scene__title" id="grind-title">Brew it <br>black</h1>
-          <p class="scene__lede">Fresh-ground beans and hot water at the right ratio.</p>
-          <a class="btn btn--primary" href="#brew">Pick a brew method</a>
+          <h1 class="scene__title" id="grind-title">Take the <br>street back</h1>
+          <p class="scene__lede">A machine took your job. An old café by the sea is for sale.</p>
+          <div class="menu__go">
+            <a class="btn btn--primary" href="kitchen.html"><svg class="nav__play-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg><span data-play-label>Play</span></a>
+            <a class="btn menu__more" href="#how">How to play</a>
+          </div>
+          <p class="menu__saved" data-menu-saved hidden></p>
         </div>
-        <ol class="scene__notes" aria-label="Inside the grinder">
-          <li data-from="0.1" data-to="0.48">Whole roasted beans fill the hopper.</li>
-          <li data-from="0.55" data-to="1.01">Two burrs crush them evenly. Grind just before you brew.</li>
+        <ol class="scene__notes" aria-label="Where it starts">
+          <li data-from="0.1" data-to="0.48">The café has been closed for two years.</li>
+          <li data-from="0.55" data-to="1.01">Open it again, one cup at a time.</li>
         </ol>
       </div>
     </section>
 
-    <!-- ========================================================= HEALTH BENEFITS -->
-    <section class="section benefits tone-paper" id="benefits" aria-labelledby="benefits-title">
+    <!-- ============================================================ HOW TO PLAY -->
+    <section class="section benefits tone-paper" id="how" aria-labelledby="how-title">
       <div class="container">
         <header class="sec-head sec-head--center" data-reveal>
           <div class="frame frame--head">
-            <h2 class="frame__title frame__title--center" id="benefits-title"><span>What a cup does for you</span></h2>
-            <p class="sec-head__sub">What the research supports, at moderate doses.</p>
+            <h2 class="frame__title frame__title--center" id="how-title"><span>How to play</span></h2>
+            <p class="sec-head__sub">Six things to know. The game teaches the rest as you go.</p>
           </div>
         </header>
 
@@ -172,24 +175,24 @@
           <ul class="benefits__col" role="list">
             <li class="card" data-reveal style="--i: 0">
               <div class="card__head">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
-                <h3 class="card__title">Antioxidants</h3>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+                <h3 class="card__title">1. Read the order screen</h3>
               </div>
-              <p class="card__text">Mostly chlorogenic acids; light roasts keep more.</p>
+              <p class="card__text">The waiter takes the order on a tablet. It shows up on the screen in your kitchen.</p>
             </li>
             <li class="card" data-reveal style="--i: 1">
               <div class="card__head">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-                <h3 class="card__title">Focus and alertness</h3>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg>
+                <h3 class="card__title">2. Brew it by hand</h3>
               </div>
-              <p class="card__text">Blocks the tiredness signal for about five hours.</p>
+              <p class="card__text">The recipe card lists the steps. Walk, pick up, pour: the counter has everything.</p>
             </li>
             <li class="card" data-reveal style="--i: 2">
               <div class="card__head">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
-                <h3 class="card__title">Physical performance</h3>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.75 1.75 0 0 1 0 3.5h-3a1.75 1.75 0 0 0 0 3.5h4"/></svg>
+                <h3 class="card__title">3. Serve and get paid</h3>
               </div>
-              <p class="card__text">3 to 6&nbsp;mg per kg makes effort feel easier.</p>
+              <p class="card__text">A clean brew in good time earns the full tip. The next order is already waiting.</p>
             </li>
           </ul>
 
@@ -209,94 +212,93 @@
                   <path class="annot__path" d="M178 474 H249.1 V444.6"/>
                   <path class="annot__dot" d="M178 168 h0 M249.1 212.1 h0 M404 336 h0 M334.2 302.6 h0 M178 474 h0 M249.1 444.6 h0"/>
                 </svg>
-                <p class="annot__label annot__label--end" style="--x: 31.8%; --y: 26.3%"><b>Espresso</b><span>63&nbsp;mg caffeine</span></p>
-                <p class="annot__label annot__label--start" style="--x: 72.1%; --y: 52.5%"><b>Polyphenols</b><span>Antioxidants</span></p>
-                <p class="annot__label annot__label--end" style="--x: 31.8%; --y: 74.1%"><b>Milk</b><span>Protein, calcium</span></p>
+                <p class="annot__label annot__label--end" style="--x: 31.8%; --y: 26.3%"><b>The order</b><span>What they asked for</span></p>
+                <p class="annot__label annot__label--start" style="--x: 72.1%; --y: 52.5%"><b>The recipe</b><span>Step by step</span></p>
+                <p class="annot__label annot__label--end" style="--x: 31.8%; --y: 74.1%"><b>The tip</b><span>Clean and on time</span></p>
                 <!-- /callouts -->
               </div>
-              <figcaption class="frame__caption">Iced latte, annotated</figcaption>
+              <figcaption class="frame__caption">One order, start to finish</figcaption>
             </div>
           </figure>
+
 
           <ul class="benefits__col" role="list">
             <li class="card" data-reveal style="--i: 0">
               <div class="card__head">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                <h3 class="card__title">Liver health</h3>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 11 9-9"/><path d="M14.6 12.6c.8.8.9 2.1.2 3L10 22l-8-8 6.4-4.8c.9-.7 2.2-.6 3 .2Z"/><path d="m6.8 10.4 6.8 6.8"/></svg>
+                <h3 class="card__title">4. Fix up the café</h3>
               </div>
-              <p class="card__text">Less cirrhosis and liver cancer in regular drinkers.</p>
+              <p class="card__text">Sheets, dust, dead bulbs, a boarded door. Clear them and the room fills.</p>
             </li>
             <li class="card" data-reveal style="--i: 1">
               <div class="card__head">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>
-                <h3 class="card__title">Type 2 diabetes risk</h3>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <h3 class="card__title">5. Buy machines, hire people</h3>
               </div>
-              <p class="card__text">Lower risk with each daily cup, decaf too.</p>
+              <p class="card__text">Press B for the shop. Stations brew while you are busy, or away.</p>
             </li>
             <li class="card" data-reveal style="--i: 2">
               <div class="card__head">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg>
-                <h3 class="card__title">Mood</h3>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg>
+                <h3 class="card__title">6. Open more cafés</h3>
               </div>
-              <p class="card__text">Less depression; too much raises anxiety.</p>
+              <p class="card__text">Sell at the top and start the next one faster. The chain will notice.</p>
             </li>
           </ul>
         </div>
 
-        <aside class="moderation" aria-label="Caffeine guidance" data-reveal>
-          <p class="moderation__note">Up to ~400&nbsp;mg of caffeine a day is safe for most healthy adults (FDA).</p>
-          <p class="moderation__disclaimer">Not medical advice.</p>
+        <aside class="moderation" aria-label="Controls" data-reveal>
+          <p class="moderation__note">Mouse to look, W A S D to walk, E to use, B for the shop, T for another order.</p>
+          <p class="moderation__disclaimer">On a phone: a stick to walk and three buttons.</p>
         </aside>
       </div>
     </section>
 
-    <!-- ============================================================ SCENE · POUR -->
-    <!-- Scroll plays the frames rendered in Blender (blender/render_sequences.py). -->
+    <!-- ============================================================ SCENE · ORDERS -->
     <section class="scene scene--pour" aria-labelledby="pour-title" data-scene="pour" data-frames="120" data-shift="6">
       <div class="scene__pin">
-        <div class="scene__word" aria-hidden="true" data-scene-word>Pour</div>
+        <div class="scene__word" aria-hidden="true" data-scene-word>Brew</div>
         <div class="scene__stage">
           <img class="scene__still" src="images/seq/pour/0060.webp" width="1500" height="1350" alt="A gooseneck kettle pouring hot water over a V60 dripper into a glass server" loading="lazy">
           <canvas class="scene__canvas" aria-hidden="true"></canvas>
         </div>
         <div class="container scene__copy" data-scene-copy>
-          <h2 class="scene__title scene__title--s" id="pour-title">Pour in slow spirals</h2>
+          <h2 class="scene__title scene__title--s" id="pour-title">Orders come in. You brew.</h2>
           <dl class="scene__facts">
-            <div><dt>Ratio</dt><dd>1:16</dd></div>
-            <div><dt>Water</dt><dd>94&nbsp;°C</dd></div>
-            <div><dt>Time</dt><dd>3&nbsp;min</dd></div>
+            <div><dt>Methods</dt><dd>15</dd></div>
+            <div><dt>Levels</dt><dd>6</dd></div>
+            <div><dt>Endings</dt><dd>2</dd></div>
           </dl>
         </div>
-        <ol class="scene__notes" aria-label="A pour over, step by step">
-          <li data-from="0.0" data-to="0.3">Bloom first: 30&nbsp;g of water wakes the grounds.</li>
-          <li data-from="0.34" data-to="0.8">Then pour in slow spirals up to 250&nbsp;g.</li>
-          <li data-from="0.84" data-to="1.01">Let it drain. About 3 minutes in all.</li>
+        <ol class="scene__notes" aria-label="An order, step by step">
+          <li data-from="0.0" data-to="0.3">Nobody picks from a menu here: you brew what the table asked for.</li>
+          <li data-from="0.34" data-to="0.8">Every method is the real recipe: dose, grind, water, time.</li>
+          <li data-from="0.84" data-to="1.01">Get it wrong and the tip goes. Get it right and they come back.</li>
         </ol>
       </div>
     </section>
 
-    <!-- ============================================================ BREW METHODS -->
-    <section class="section brew tone-well" id="brew" aria-labelledby="brew-title">
+    <!-- ============================================================ LEVELS -->
+    <section class="section brew tone-well" id="levels" aria-labelledby="levels-title">
       <div class="container">
         <header class="sec-head" data-reveal>
           <div class="frame frame--head">
-            <h2 class="frame__title" id="brew-title"><span>Six ways to brew</span></h2>
-            <p class="sec-head__sub">Pick a method to see its ratio, grind, heat, time and steps.</p>
+            <h2 class="frame__title" id="levels-title"><span>Six levels</span></h2>
+            <p class="sec-head__sub">Pick a level to see what opens it and what to do there.</p>
           </div>
         </header>
 
         <div class="tabs" data-tabs>
-          <div class="tabs__list" role="tablist" aria-label="Brew methods">
-            <button class="tabs__tab" role="tab" type="button" id="tab-espresso" aria-controls="panel-espresso" aria-selected="true">Espresso</button>
-            <button class="tabs__tab" role="tab" type="button" id="tab-v60" aria-controls="panel-v60" aria-selected="false" tabindex="-1">Pour over (V60)</button>
-            <button class="tabs__tab" role="tab" type="button" id="tab-press" aria-controls="panel-press" aria-selected="false" tabindex="-1">French press</button>
-            <button class="tabs__tab" role="tab" type="button" id="tab-aero" aria-controls="panel-aero" aria-selected="false" tabindex="-1">AeroPress</button>
-            <button class="tabs__tab" role="tab" type="button" id="tab-moka" aria-controls="panel-moka" aria-selected="false" tabindex="-1">Moka pot</button>
-            <button class="tabs__tab" role="tab" type="button" id="tab-cold" aria-controls="panel-cold" aria-selected="false" tabindex="-1">Cold brew</button>
+          <div class="tabs__list" role="tablist" aria-label="Levels">
+            <button class="tabs__tab" role="tab" type="button" id="tab-one" aria-controls="panel-one" aria-selected="true" data-level="0"><b>1</b> <span>The closed café</span></button>
+            <button class="tabs__tab" role="tab" type="button" id="tab-two" aria-controls="panel-two" aria-selected="false" tabindex="-1" data-level="1"><b>2</b> <span>The old crew</span></button>
+            <button class="tabs__tab" role="tab" type="button" id="tab-three" aria-controls="panel-three" aria-selected="false" tabindex="-1" data-level="2"><b>3</b> <span>Three cafés</span></button>
+            <button class="tabs__tab" role="tab" type="button" id="tab-four" aria-controls="panel-four" aria-selected="false" tabindex="-1" data-level="3"><b>4</b> <span>The call from the tower</span></button>
+            <button class="tabs__tab" role="tab" type="button" id="tab-five" aria-controls="panel-five" aria-selected="false" tabindex="-1" data-level="4"><b>5</b> <span>The file</span></button>
+            <button class="tabs__tab" role="tab" type="button" id="tab-six" aria-controls="panel-six" aria-selected="false" tabindex="-1" data-level="5"><b>6</b> <span>The tower</span></button>
           </div>
 
-          <!-- ---------- Espresso ---------- -->
-          <div class="method" role="tabpanel" id="panel-espresso" aria-labelledby="tab-espresso" tabindex="0">
+          <div class="method" role="tabpanel" id="panel-one" aria-labelledby="tab-one" tabindex="0" data-level-panel="0">
             <figure class="method__figure">
               <!-- render:espresso -->
               <div class="render" data-loop data-frames="168">
@@ -309,30 +311,23 @@
               <!-- /render -->
             </figure>
             <div class="method__info">
-              <h3 class="method__name">Espresso</h3>
-              <p class="method__flavour">Syrupy body, dark chocolate and caramel.</p>
+              <p class="level__state" data-level-state>Locked</p>
+              <h3 class="method__name">The closed café</h3>
+              <p class="method__flavour">Two years shut. Dust, sheets over the chairs, dead bulbs.</p>
               <dl class="stats-row">
-                <div><dt>Ratio</dt><dd>1:2</dd></div>
-                <div><dt>Water</dt><dd>93&nbsp;°C</dd></div>
-                <div><dt>Time</dt><dd>25 to 30&nbsp;s</dd></div>
+                <div><dt>Level</dt><dd>1</dd></div>
+                <div><dt>Opens with</dt><dd class="level__need">From your first cup</dd></div>
               </dl>
-              <div class="grind" style="--g: 0.1">
-                <p class="grind__label">Grind <b>Fine</b></p>
-                <div class="grind__track" role="img" aria-label="Grind size: fine, on a scale from fine to coarse"><span class="grind__fill"></span></div>
-                <p class="grind__ends" aria-hidden="true"><span>Fine</span><span>Coarse</span></p>
-              </div>
               <ol class="steps">
-                <li>Dose 18&nbsp;g of fine coffee into the basket.</li>
-                <li>Level the bed, then tamp it firmly and evenly.</li>
-                <li>Lock in the portafilter and start the shot.</li>
-                <li>Stop at about 36&nbsp;g, 25 to 30 seconds in.</li>
-                <li>Taste it: sour means grind finer, bitter means coarser.</li>
+                <li>Serve your first espressos by hand.</li>
+                <li>Buy the espresso rig, then a station that brews by itself.</li>
+                <li>Clear away what the closed years left: look at it and press E.</li>
+                <li>Open the shutters. Look at what is across the bay.</li>
               </ol>
             </div>
           </div>
 
-          <!-- ---------- Pour over (V60) ---------- -->
-          <div class="method" role="tabpanel" id="panel-v60" aria-labelledby="tab-v60" tabindex="0">
+          <div class="method" role="tabpanel" id="panel-two" aria-labelledby="tab-two" tabindex="0" hidden data-level-panel="1">
             <figure class="method__figure">
               <!-- render:v60 -->
               <div class="render" data-loop data-frames="64">
@@ -346,30 +341,23 @@
               <!-- /render -->
             </figure>
             <div class="method__info">
-              <h3 class="method__name">Pour over (V60)</h3>
-              <p class="method__flavour">Clean, bright and tea-like, with clear fruit notes.</p>
+              <p class="level__state" data-level-state>Locked</p>
+              <h3 class="method__name">The old crew</h3>
+              <p class="method__flavour">The people who worked here see the lights on again.</p>
               <dl class="stats-row">
-                <div><dt>Ratio</dt><dd>1:16</dd></div>
-                <div><dt>Water</dt><dd>94&nbsp;°C</dd></div>
-                <div><dt>Time</dt><dd>About 3&nbsp;min</dd></div>
+                <div><dt>Level</dt><dd>2</dd></div>
+                <div><dt>Opens with</dt><dd class="level__need">A café that is tidy and busy</dd></div>
               </dl>
-              <div class="grind" style="--g: 0.45">
-                <p class="grind__label">Grind <b>Medium fine</b></p>
-                <div class="grind__track" role="img" aria-label="Grind size: medium fine, on a scale from fine to coarse"><span class="grind__fill"></span></div>
-                <p class="grind__ends" aria-hidden="true"><span>Fine</span><span>Coarse</span></p>
-              </div>
               <ol class="steps">
-                <li>Rinse the paper filter and warm the dripper.</li>
-                <li>Add 15&nbsp;g of medium-fine coffee and level the bed.</li>
-                <li>Bloom with 30&nbsp;g of water for 30 to 45 seconds.</li>
-                <li>Pour in slow spirals until the scale reads 250&nbsp;g.</li>
-                <li>Let it drain; the whole brew takes about 3 minutes.</li>
+                <li>Keep clearing the room and serving.</li>
+                <li>Unlock pour over, French press and the moka pot.</li>
+                <li>Hire people: each one adds to what the café earns.</li>
+                <li>Listen to those who come back. They know the place.</li>
               </ol>
             </div>
           </div>
 
-          <!-- ---------- French press ---------- -->
-          <div class="method" role="tabpanel" id="panel-press" aria-labelledby="tab-press" tabindex="0">
+          <div class="method" role="tabpanel" id="panel-three" aria-labelledby="tab-three" tabindex="0" hidden data-level-panel="2">
             <figure class="method__figure">
               <!-- render:press -->
               <div class="render" data-loop data-frames="120">
@@ -382,30 +370,23 @@
               <!-- /render -->
             </figure>
             <div class="method__info">
-              <h3 class="method__name">French press</h3>
-              <p class="method__flavour">Full body, rich and round, a little silty.</p>
+              <p class="level__state" data-level-state>Locked</p>
+              <h3 class="method__name">Three cafés</h3>
+              <p class="method__flavour">The chain on every corner has noticed you.</p>
               <dl class="stats-row">
-                <div><dt>Ratio</dt><dd>1:15</dd></div>
-                <div><dt>Water</dt><dd>95&nbsp;°C</dd></div>
-                <div><dt>Time</dt><dd>4&nbsp;min</dd></div>
+                <div><dt>Level</dt><dd>3</dd></div>
+                <div><dt>Opens with</dt><dd class="level__need">Three cafés open</dd></div>
               </dl>
-              <div class="grind" style="--g: 0.82">
-                <p class="grind__label">Grind <b>Coarse</b></p>
-                <div class="grind__track" role="img" aria-label="Grind size: coarse, on a scale from fine to coarse"><span class="grind__fill"></span></div>
-                <p class="grind__ends" aria-hidden="true"><span>Fine</span><span>Coarse</span></p>
-              </div>
               <ol class="steps">
-                <li>Warm the press and add 30&nbsp;g of coarse coffee.</li>
-                <li>Pour in 450&nbsp;g of water and wet every ground.</li>
-                <li>Put the lid on and steep for 4 minutes.</li>
-                <li>Break the crust and skim off the foam.</li>
-                <li>Press slowly, then pour it all out at once.</li>
+                <li>Sell the café well and open the next one.</li>
+                <li>A man in a suit sits down. Hear him out.</li>
+                <li>Expect trouble: bad reviews, prices cut next door.</li>
+                <li>Answer each one in time and keep what it proves.</li>
               </ol>
             </div>
           </div>
 
-          <!-- ---------- AeroPress ---------- -->
-          <div class="method" role="tabpanel" id="panel-aero" aria-labelledby="tab-aero" tabindex="0">
+          <div class="method" role="tabpanel" id="panel-four" aria-labelledby="tab-four" tabindex="0" hidden data-level-panel="3">
             <figure class="method__figure">
               <!-- render:aeropress -->
               <div class="render" data-loop data-frames="162">
@@ -418,30 +399,23 @@
               <!-- /render -->
             </figure>
             <div class="method__info">
-              <h3 class="method__name">AeroPress</h3>
-              <p class="method__flavour">Smooth and sweet, with low bitterness.</p>
+              <p class="level__state" data-level-state>Locked</p>
+              <h3 class="method__name">The call from the tower</h3>
+              <p class="method__flavour">An invitation, with a car waiting outside.</p>
               <dl class="stats-row">
-                <div><dt>Ratio</dt><dd>1:15</dd></div>
-                <div><dt>Water</dt><dd>85&nbsp;°C</dd></div>
-                <div><dt>Time</dt><dd>2&nbsp;min</dd></div>
+                <div><dt>Level</dt><dd>4</dd></div>
+                <div><dt>Opens with</dt><dd class="level__need">Eight cafés open</dd></div>
               </dl>
-              <div class="grind" style="--g: 0.38">
-                <p class="grind__label">Grind <b>Medium fine</b></p>
-                <div class="grind__track" role="img" aria-label="Grind size: medium fine, on a scale from fine to coarse"><span class="grind__fill"></span></div>
-                <p class="grind__ends" aria-hidden="true"><span>Fine</span><span>Coarse</span></p>
-              </div>
               <ol class="steps">
-                <li>Rinse a paper filter in the cap.</li>
-                <li>Add 15&nbsp;g of medium-fine coffee to the chamber.</li>
-                <li>Pour 225&nbsp;g of water at 85&nbsp;°C and stir for 10 seconds.</li>
-                <li>Fit the plunger and steep for 1 minute 30.</li>
-                <li>Press down gently for about 30 seconds.</li>
+                <li>Reach eight cafés.</li>
+                <li>Go up when they send for you.</li>
+                <li>Read the contract.</li>
+                <li>Sign or refuse. One of the two cannot be undone.</li>
               </ol>
             </div>
           </div>
 
-          <!-- ---------- Moka pot ---------- -->
-          <div class="method" role="tabpanel" id="panel-moka" aria-labelledby="tab-moka" tabindex="0">
+          <div class="method" role="tabpanel" id="panel-five" aria-labelledby="tab-five" tabindex="0" hidden data-level-panel="4">
             <figure class="method__figure">
               <!-- render:moka -->
               <div class="render" data-loop data-frames="144">
@@ -455,30 +429,23 @@
               <!-- /render -->
             </figure>
             <div class="method__info">
-              <h3 class="method__name">Moka pot</h3>
-              <p class="method__flavour">Bold and intense, close to espresso.</p>
+              <p class="level__state" data-level-state>Locked</p>
+              <h3 class="method__name">The file</h3>
+              <p class="method__flavour">What you know is not enough. What you can prove is.</p>
               <dl class="stats-row">
-                <div><dt>Ratio</dt><dd>1:7</dd></div>
-                <div><dt>Water</dt><dd>Just off the boil</dd></div>
-                <div><dt>Time</dt><dd>4 to 5&nbsp;min</dd></div>
+                <div><dt>Level</dt><dd>5</dd></div>
+                <div><dt>Opens with</dt><dd class="level__need">After the tower</dd></div>
               </dl>
-              <div class="grind" style="--g: 0.24">
-                <p class="grind__label">Grind <b>Fine to medium</b></p>
-                <div class="grind__track" role="img" aria-label="Grind size: fine to medium, on a scale from fine to coarse"><span class="grind__fill"></span></div>
-                <p class="grind__ends" aria-hidden="true"><span>Fine</span><span>Coarse</span></p>
-              </div>
               <ol class="steps">
-                <li>Fill the base with hot water up to the valve.</li>
-                <li>Fill the basket with coffee; level it, do not tamp.</li>
-                <li>Screw it together and set it on medium heat, lid open.</li>
-                <li>Take it off the heat as soon as it starts to sputter.</li>
-                <li>Cool the base under a cold tap to stop the brew.</li>
+                <li>Keep three proofs from the sabotages you answered.</li>
+                <li>Talk to your people: each one has a piece.</li>
+                <li>Win customers back, cup by cup.</li>
+                <li>Reach ten cafés and wait for the evening news.</li>
               </ol>
             </div>
           </div>
 
-          <!-- ---------- Cold brew ---------- -->
-          <div class="method" role="tabpanel" id="panel-cold" aria-labelledby="tab-cold" tabindex="0">
+          <div class="method" role="tabpanel" id="panel-six" aria-labelledby="tab-six" tabindex="0" hidden data-level-panel="5">
             <figure class="method__figure">
               <!-- render:coldbrew -->
               <div class="render" data-loop data-frames="86">
@@ -491,24 +458,18 @@
               <!-- /render -->
             </figure>
             <div class="method__info">
-              <h3 class="method__name">Cold brew</h3>
-              <p class="method__flavour">Mellow and chocolatey, with very low acidity.</p>
+              <p class="level__state" data-level-state>Locked</p>
+              <h3 class="method__name">The tower</h3>
+              <p class="method__flavour">Buy the company. Then go up, floor by floor.</p>
               <dl class="stats-row">
-                <div><dt>Ratio</dt><dd>1:8</dd></div>
-                <div><dt>Water</dt><dd>Cold, 4&nbsp;°C</dd></div>
-                <div><dt>Time</dt><dd>12 to 18&nbsp;h</dd></div>
+                <div><dt>Level</dt><dd>6</dd></div>
+                <div><dt>Opens with</dt><dd class="level__need">Ten cafés and the file complete</dd></div>
               </dl>
-              <div class="grind" style="--g: 0.95">
-                <p class="grind__label">Grind <b>Extra coarse</b></p>
-                <div class="grind__track" role="img" aria-label="Grind size: extra coarse, on a scale from fine to coarse"><span class="grind__fill"></span></div>
-                <p class="grind__ends" aria-hidden="true"><span>Fine</span><span>Coarse</span></p>
-              </div>
               <ol class="steps">
-                <li>Grind 100&nbsp;g of coffee extra coarse.</li>
-                <li>Stir it into 800&nbsp;g of cold, filtered water.</li>
-                <li>Cover and steep in the fridge for 12 to 18 hours.</li>
-                <li>Strain through a paper filter or fine cloth.</li>
-                <li>Dilute 1:1 with water or milk and serve over ice.</li>
+                <li>Buy MegaBrew in the shop.</li>
+                <li>Walk into the tower: every floor is defended.</li>
+                <li>Find the office on the top floor.</li>
+                <li>Meet the founder.</li>
               </ol>
             </div>
           </div>
@@ -516,14 +477,14 @@
       </div>
     </section>
 
-    <!-- ============================================================= BEAN TO CUP -->
-    <section class="journey tone-clay" id="journey" aria-labelledby="journey-title" data-journey>
+    <!-- ============================================================ GROWING -->
+    <section class="journey tone-clay" id="grow" aria-labelledby="grow-title" data-journey data-states="One cup at a time|One step a cup|Brewing by itself|A full room|A chain of your own">
       <div class="journey__pin">
         <div class="container journey__inner">
           <header class="sec-head" data-reveal>
             <div class="frame frame--head">
-              <h2 class="frame__title" id="journey-title"><span>From cherry to cup</span></h2>
-              <p class="sec-head__sub">Five stages from green seed to your cup.</p>
+              <h2 class="frame__title" id="grow-title"><span>From one cup to a chain</span></h2>
+              <p class="sec-head__sub">Five steps every café of yours goes through.</p>
             </div>
           </header>
 
@@ -536,35 +497,35 @@
                 <img src="images/renders/bean-medium.webp" width="600" height="720" alt="" loading="lazy">
                 <img src="images/renders/bean-dark.webp" width="600" height="720" alt="" loading="lazy">
               </div>
-              <p class="journey__state" data-bean-state>Raw and green</p>
+              <p class="journey__state" data-bean-state>One cup at a time</p>
             </figure>
 
             <div class="journey__viewport" data-journey-viewport>
               <ol class="journey__track" data-journey-track>
                 <li class="stage" style="--stage-bean: var(--bean-raw)">
                   <img class="stage__bean" src="images/renders/bean-raw.webp" width="600" height="720" alt="" loading="lazy">
-                  <h3 class="stage__title">Harvest</h3>
-                  <p class="stage__text">Only the ripe red cherries are picked, tree by tree.</p>
+                  <h3 class="stage__title">By hand</h3>
+                  <p class="stage__text">Every cup is yours: grind, tamp, pull the shot. Slow, and well paid.</p>
                 </li>
                 <li class="stage" style="--stage-bean: var(--bean-dry)">
                   <img class="stage__bean" src="images/renders/bean-dry.webp" width="600" height="720" alt="" loading="lazy">
-                  <h3 class="stage__title">Processing</h3>
-                  <p class="stage__text">The fruit comes off; the beans dry to about 11% moisture.</p>
+                  <h3 class="stage__title">The rig</h3>
+                  <p class="stage__text">One purchase and the method brews in a single step.</p>
                 </li>
                 <li class="stage" style="--stage-bean: var(--bean-cinnamon)">
                   <img class="stage__bean" src="images/renders/bean-cinnamon.webp" width="600" height="720" alt="" loading="lazy">
-                  <h3 class="stage__title">Roasting</h3>
-                  <p class="stage__text">Ten to fifteen minutes. Near 196&nbsp;°C they crack audibly.</p>
+                  <h3 class="stage__title">Stations</h3>
+                  <p class="stage__text">Machines that brew by themselves, even while you are away.</p>
                 </li>
                 <li class="stage" style="--stage-bean: var(--bean-medium)">
                   <img class="stage__bean" src="images/renders/bean-medium.webp" width="600" height="720" alt="" loading="lazy">
-                  <h3 class="stage__title">Grinding</h3>
-                  <p class="stage__text">Grind just before you brew; the aroma fades fast.</p>
+                  <h3 class="stage__title">People</h3>
+                  <p class="stage__text">Waiters, a second barista, somebody for the storeroom.</p>
                 </li>
                 <li class="stage" style="--stage-bean: var(--bean-dark)">
                   <img class="stage__bean" src="images/renders/bean-dark.webp" width="600" height="720" alt="" loading="lazy">
-                  <h3 class="stage__title">Brewing</h3>
-                  <p class="stage__text">Water at 90 to 96&nbsp;°C pulls out the flavour.</p>
+                  <h3 class="stage__title">More cafés</h3>
+                  <p class="stage__text">Sell at the top, open the next one with a star, and start faster.</p>
                 </li>
               </ol>
             </div>
@@ -577,10 +538,8 @@
       </div>
     </section>
 
-    <!-- ============================================================ COFFEE FACTS -->
-    <section class="facts tone-dark" id="facts" aria-labelledby="facts-title">
-      <!-- Roasted beans pour down and land where the continents are (Gemini video, tools/clip-frames.py).
-           The map fills the screen and holds while it builds; the title and the four numbers sit on it. -->
+    <!-- ============================================================ YOUR PROGRESS -->
+    <section class="facts tone-dark" id="progress" aria-labelledby="progress-title">
       <div class="facts__world facts__fall" data-fall="world" data-frames="167">
         <div class="fall__stage">
           <img class="fall__still" src="images/seq/world/0167.webp" width="1920" height="1080" loading="lazy"
@@ -590,38 +549,40 @@
         <div class="container facts__over">
           <header class="sec-head" data-reveal>
             <div class="frame frame--head">
-              <h2 class="frame__title" id="facts-title"><span>The world runs on it</span></h2>
-              <p class="sec-head__sub">Four numbers, each with its source below.</p>
+              <h2 class="frame__title" id="progress-title"><span>Your progress</span></h2>
+              <p class="sec-head__sub" data-menu-where>No game saved yet on this device.</p>
             </div>
           </header>
           <dl class="stats" data-reveal>
-            <div class="stat"><dt>cups of coffee drunk every day worldwide</dt><dd><span data-count="2.25" data-decimals="2">2.25</span><span class="stat__unit"> billion</span></dd></div>
-            <div class="stat"><dt>countries that grow coffee</dt><dd><span data-count="70">70</span>+</dd></div>
-            <div class="stat"><dt>aroma compounds found in roasted coffee</dt><dd><span data-count="800">800</span>+</dd></div>
-            <div class="stat"><dt>of caffeine in one shot of espresso</dt><dd><span data-count="63">63</span><span class="stat__unit">&nbsp;mg</span></dd></div>
+            <div class="stat"><dt>level you are on, of six</dt><dd><span data-count="1" data-stat="level">1</span></dd></div>
+            <div class="stat"><dt>cafés open</dt><dd><span data-count="1" data-stat="cafes">1</span></dd></div>
+            <div class="stat"><dt>orders served by hand</dt><dd><span data-count="0" data-stat="served">0</span></dd></div>
+            <div class="stat"><dt>coins earned in all</dt><dd><span data-count="0" data-stat="coins">0</span><span class="stat__unit" data-stat="unit"></span></dd></div>
           </dl>
         </div>
       </div>
-      <div class="container">
-        <p class="facts__sources">Sources: 2.25 billion is a widely cited industry estimate; 70+ counts producing countries listed by the National Coffee Association; 800+ from Flament, Coffee Flavor Chemistry (2002); 63&nbsp;mg from USDA FoodData Central, one 30&nbsp;ml shot.</p>
+      <div class="container menu__save">
+        <a class="btn btn--primary" href="kitchen.html"><svg class="nav__play-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg><span data-play-label>Play</span></a>
+        <button class="btn menu__more" type="button" data-menu-erase hidden>Start over</button>
+        <p class="facts__sources">The game is saved by itself in this browser. Starting over erases it.</p>
       </div>
     </section>
 
-    <!-- ============================================================ SCENE · SIP -->
-    <!-- Scroll plays the frames of a Gemini video, keyed from blue (tools/key-scene.py). -->
+    <!-- ============================================================ SCENE · GO -->
     <section class="scene scene--sip" aria-labelledby="sip-title" data-scene="sip" data-frames="96">
       <div class="scene__pin">
-        <div class="scene__word" aria-hidden="true" data-scene-word>Sip</div>
+        <div class="scene__word" aria-hidden="true" data-scene-word>Serve</div>
         <div class="scene__stage">
           <img class="scene__still" src="images/seq/sip/0024.webp" width="1920" height="1080" alt="A drop of coffee falling into a full white cup on a saucer, with ripples and steam" loading="lazy">
           <canvas class="scene__canvas" aria-hidden="true"></canvas>
         </div>
         <div class="container scene__copy" data-scene-copy>
-          <h2 class="scene__title" id="sip-title">Taste it black first</h2>
-          <p class="scene__lede">Then decide if it needs anything.</p>
+          <h2 class="scene__title" id="sip-title">The first order is waiting</h2>
+          <p class="scene__lede">One espresso, table four.</p>
+          <a class="btn btn--primary" href="kitchen.html"><svg class="nav__play-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg><span data-play-label>Play</span></a>
         </div>
         <ol class="scene__notes" aria-label="The last step">
-          <li data-from="0.0" data-to="0.5">One drop, and the ripples run to the rim.</li>
+          <li data-from="0.0" data-to="0.5">The game goes straight to the kitchen.</li>
         </ol>
       </div>
     </section>
@@ -634,12 +595,12 @@
         <a class="wordmark wordmark--lg" href="#top" aria-label="Black Coffee Brew, back to the top">Black Coffee Brew</a>
         <p class="footer__line">Beans, water, time.</p>
       </div>
-      <nav class="footer__nav" aria-label="Quick links">
+      <nav class="footer__nav" aria-label="Links">
         <ul>
-          <li><a href="#benefits">Benefits</a></li>
-          <li><a href="#brew">Brew methods</a></li>
-          <li><a href="#journey">Bean to cup</a></li>
-          <li><a href="#facts">Facts</a></li>
+          <li><a href="kitchen.html">Play</a></li>
+          <li><a href="web-cafeteria/index.html">The coffee site</a></li>
+          <li><a href="https://github.com/Landaaa2777/Black-Coffe-Brew/blob/main/historia.md">The story</a></li>
+          <li><a href="https://github.com/Landaaa2777/Black-Coffe-Brew">The code</a></li>
         </ul>
       </nav>
       <p class="footer__credits" data-credits>Brewers, iced latte, coffee beans and the grinder, pour-over and cup animations made with Gemini. Falling beans modelled, animated and rendered in Blender for this page. The kitchen is modelled by Gemini in Blender, with textures, light and props from Poly Haven (CC0).</p>
@@ -655,6 +616,7 @@
   <!-- GSAP + ScrollTrigger for the scroll animations (the page still works if these fail to load). -->
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+  <script src="menu.js" defer></script>
   <script src="main.js" defer></script>
 
 

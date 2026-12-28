@@ -23,7 +23,7 @@ const dbg = (fn, ...a) => p.evaluate(`(${fn})(document.querySelector('[data-kitc
 const start = async (save) => {
   await p.goto('http://localhost:5180/tools/kitchen-tests/blank.html', { waitUntil: 'domcontentloaded' });
   await p.evaluate((s) => { localStorage.clear(); if (s) localStorage.setItem('black-coffee-brew.cafe', s); }, save);
-  await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
+  await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 240000 });
   await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
   await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world()?.loaded(), { timeout: 240000 });
@@ -73,7 +73,7 @@ for (const m of mess) {
 const after = await dbg((k) => k.world().mess());
 check('the mess: all of it cleared with E', after.every((m) => !m.there), after.filter((m) => m.there).map((m) => m.name).join(' '));
 check('the room has its light back', dim === 0 && await dbg((k) => k.world().life()) === 1, `${dim}`);
-check('what was cleared is in the save', await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('black-coffee-brew.cafe')).scenes).filter((x) => x.startsWith('tidy:')).length) === 7);
+check('what was cleared is in the save', await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('black-coffee-brew.cafe')).scenes).filter((x) => x.startsWith('tidy:')).length) === 14);
 await dbg((k) => k.standAt(1.1, 9.3, -1.5, 1.0, 3.0));
 await wait(2000);
 await shot('w5-room-clean');

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 // main.js and i18n/ (plain scripts), the scroll frames, the kitchen model and the kitchen's textures and sounds are loaded
 // at run time by path, so the build copies them into dist/ as they are.
-const STATIC_DIRS = ['main.js', 'i18n', 'images', 'models', 'kitchen/assets'];
+const STATIC_DIRS = ['main.js', 'menu.js', 'web-cafeteria/main.js', 'i18n', 'images', 'models', 'kitchen/assets'];
 
 function copyStaticDirs() {
   let outDir = 'dist';
@@ -31,6 +31,7 @@ export default defineConfig({
         main: resolve(__dirname, 'index.html'),
         kitchen: resolve(__dirname, 'kitchen.html'),
         tower: resolve(__dirname, 'tower.html'),
+        cafeteria: resolve(__dirname, 'web-cafeteria/index.html'),
       },
     },
   },

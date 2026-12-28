@@ -18,7 +18,7 @@ try {
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.setViewport({ width: 1440, height: 960 });
-  await p.goto('http://localhost:5180/kitchen.html');
+  await p.goto('http://localhost:5180/kitchen.html?menu');
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.kitchen(), { timeout: 90000 });
   await new Promise((r) => setTimeout(r, 4000));
   // [file, node to look at, eye offset from it, aim offset, field of view]

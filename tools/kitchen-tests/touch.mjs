@@ -11,7 +11,7 @@ await p.emulate({ viewport: process.env.PORTRAIT ? { width: 390, height: 844, de
 p.setDefaultNavigationTimeout(240000); p.setDefaultTimeout(240000);
 await p.goto('http://localhost:5180/tools/kitchen-tests/blank.html', { waitUntil: 'domcontentloaded' });
 await p.evaluate(() => { localStorage.setItem('black-coffee-brew.scenes', 'off'); localStorage.setItem('black-coffee-brew.cafe', JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 100, scenes: { opening: 0 }, methods: { espresso: { unlocked: true } } })); });
-await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'domcontentloaded' });
+await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(() => document.querySelector('[data-method=espresso]') && document.querySelector('[data-kitchen]')?.kitchenDebug?.phys());
 await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
 await p.waitForFunction(() => !document.querySelector('[data-kitchen-hud]').hidden);

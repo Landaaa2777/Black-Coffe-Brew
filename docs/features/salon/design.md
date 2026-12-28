@@ -104,6 +104,11 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 63. Desde que sale el reportaje hasta que se compra la empresa, el televisor solo muestra el informe especial.
 64. Las escenas y películas de la historia tienen sonido propio: el carro del recorrido, el zumbido de la torre, el ascensor, la pantalla, el golpe, la puerta o el timbre de bici de quien llega, papel, chinche y la cortina del reportaje. Salen de paquetes CC0 de Kenney (`tools/story-sfx.py`).
 
+### Empezar de frente y la pantalla de comandas
+65. La página de inicio (`index.html`, `menu.js`) es el menú del juego: inicio, cómo se juega, seis niveles, crecer y tu avance. Lee la partida guardada: el botón dice Continuar, cada nivel aparece hecho, en curso o bloqueado, y los cuatro números son los del jugador. La web de café de la que salió está entera en `web-cafeteria/` (comparte `images/` e `i18n/`).
+66. El juego empieza solo, con el primer pedido de la pantalla: nadie elige un café. `kitchen.html?menu` abre el menú de práctica (métodos, modo libre, controles), al que también lleva el botón «Practicar o modo libre».
+67. Las comandas están en una pantalla en la pared de la cocina, junto a la máquina: una tarjeta por pedido con su número, la mesa y el método. La tarjeta está gris mientras toman el pedido en la mesa y se enciende, con un timbre, cuando el mozo lo registra en su tablet (sin mozo contratado, la mesa lo registra sola). La primera tarjeta es el pedido en mano.
+
 ## Fuera de alcance
 
 - Que el mar sucio quite clientes o reputación: por ahora solo se ve.

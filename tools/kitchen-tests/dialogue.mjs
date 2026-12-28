@@ -39,7 +39,7 @@ function check(name, good, detail = '') {
   if (good) passed++; else ok = false;
 }
 async function open() {
-  await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
+  await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
   await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.phys(), { timeout: 180000 });
   await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
   await p.waitForFunction(() => !document.querySelector('[data-kitchen-hud]').hidden, { timeout: 180000 });

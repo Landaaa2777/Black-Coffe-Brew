@@ -35,6 +35,7 @@ Lo que ya se puede jugar de la versión 3. Ojo: cuenta parte de la historia.
 - El jefe final ahora tiene dos partes, y en la segunda se descubre qué es Hugo Brandt.
 
 **Además**
+- La página de inicio ahora es el menú del juego (cómo se juega, niveles, tu avance) y la web de café quedó guardada en `web-cafeteria/`. El juego empieza de frente y los pedidos llegan a una pantalla de comandas en la cocina, registrados por el mozo en su tablet.
 - Sonidos propios para la historia, un tablero de corcho donde se va clavando el expediente, más cosas que arreglar al llegar (polvo, focos, la puerta tapiada), clientes que tiemblan y el reportaje en el televisor del salón.
 - Controles táctiles para jugar en el celular y un juego más ligero: lo lejano se carga después.
 

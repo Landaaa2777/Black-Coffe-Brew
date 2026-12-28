@@ -23,7 +23,7 @@ const shot = async (name) => { if (outDir) await p.screenshot({ path: `${outDir}
 const start = async (save) => {
   await p.goto('http://localhost:5180/tools/kitchen-tests/blank.html', { waitUntil: 'domcontentloaded' });
   await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('black-coffee-brew.cafe', s); }, save);
-  await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'domcontentloaded' });
+  await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => document.querySelector('[data-method=espresso]') && document.querySelector('[data-kitchen]')?.kitchenDebug?.phys());
   await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
   await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world()?.loaded());

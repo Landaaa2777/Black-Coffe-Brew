@@ -36,7 +36,7 @@ const save = JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100
   locals: Array(9).fill({ rent: 1, staff: 1, lead: true }), methods: { espresso: { unlocked: true, rig: true, n: 3 } } });
 await p.goto('http://localhost:5180/tools/kitchen-tests/blank.html', { waitUntil: 'domcontentloaded' });
 await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('black-coffee-brew.cafe', s); }, save);
-await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'domcontentloaded' });
+await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(() => document.querySelector('[data-method=espresso]') && document.querySelector('[data-kitchen]')?.kitchenDebug?.phys());
 await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
 await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world()?.loaded());

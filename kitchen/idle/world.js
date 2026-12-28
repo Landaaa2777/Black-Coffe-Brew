@@ -110,6 +110,91 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   }
   let arriving = '';
 
+  /* ---- The order screen ---------------------------------------------------- */
+  // On the kitchen wall, over the counter: one card for each ticket of the rail. A card is grey
+  // while the order is still being taken at the table, and lights up, with a bell, once the
+  // waiter has it on the tablet. The first card is the one in hand.
+  const kds = { canvas: document.createElement('canvas'), key: '', seen: new WeakMap(), count: 0, lit: new WeakSet(), age: 0 };
+  {
+    kds.canvas.width = 1024; kds.canvas.height = 448;
+    kds.map = new THREE.CanvasTexture(kds.canvas);
+    kds.map.colorSpace = THREE.SRGBColorSpace;
+    const node = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.56, 0.04), new THREE.MeshBasicMaterial({ color: 0x17181c }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.5), new THREE.MeshBasicMaterial({ map: kds.map }));
+    face.position.z = 0.021;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.14), new THREE.MeshBasicMaterial({ color: 0x17181c }));
+    arm.position.set(0, 0.05, -0.08);
+    node.add(frame, face, arm);
+    const espresso = k.nodes?.Espresso, hob = k.nodes?.Hob;
+    const a = espresso ? new THREE.Box3().setFromObject(espresso) : null, b = hob ? new THREE.Box3().setFromObject(hob) : null;
+    // Beside the machine, above the shelf, leaning down toward whoever is brewing.
+    node.position.set(a ? a.max.x + 0.36 : 0.65, 2.18, a ? a.min.z + 0.02 : -1.83);
+    node.rotation.x = 0.2;
+    node.name = 'Cafe_OrderScreen';
+    node.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; });
+    scene.add(node);
+    kds.node = node;
+  }
+  function drawOrders(list, dt) {
+    kds.age += dt;
+    const at = customers.orders?.() ?? [];
+    const cards = list.slice(0, 4).map((o, n) => {
+      if (!kds.seen.has(o.ref)) kds.seen.set(o.ref, (kds.count += 1));
+      const taken = n === 0 || (at[n]?.asked ?? true);
+      if (taken && !kds.lit.has(o.ref)) { kds.lit.add(o.ref); if (kds.age > 4 && n > 0) sfx?.shot('order'); }
+      return { n: kds.seen.get(o.ref), name: t(o.name), table: o.special ? t('Special of the day') : at[n]?.table ? t('Table {n}', { n: at[n].table }) : t('Bar'), taken, now: n === 0, critic: o.critic, note: o.note };
+    });
+    const key = JSON.stringify(cards);
+    kds.node.visible = list.length > 0;
+    if (key === kds.key) return;
+    kds.key = key;
+    const g = kds.canvas.getContext('2d'), W = 1024, H = 448;
+    g.fillStyle = '#0d1117'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#1b2430'; g.fillRect(0, 0, W, 62);
+    g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.font = '800 30px sans-serif'; g.fillStyle = '#f3ead9'; g.fillText(t('ORDERS'), 24, 32);
+    g.textAlign = 'right'; g.font = '600 24px sans-serif'; g.fillStyle = '#8fa3ba';
+    g.fillText(t('{n} waiting', { n: cards.length }), W - 24, 32);
+    const w = 236, gap = 12, x0 = 22;
+    cards.forEach((c, i) => {
+      const x = x0 + i * (w + gap), y = 78, h = 346;
+      g.fillStyle = !c.taken ? '#222a35' : c.now ? '#f3ead9' : '#e2d6bf';
+      g.fillRect(x, y, w, h);
+      g.fillStyle = !c.taken ? '#39434f' : c.now ? '#c8862b' : c.critic ? '#7b3fa0' : '#5a4632';
+      g.fillRect(x, y, w, 54);
+      g.textAlign = 'left'; g.font = '800 30px sans-serif'; g.fillStyle = '#ffffff';
+      g.fillText(`#${String(c.n).padStart(2, '0')}`, x + 12, y + 28);
+      g.textAlign = 'right'; g.font = '700 25px sans-serif';
+      g.fillText(c.table, x + w - 12, y + 28, w - 96);
+      g.textAlign = 'left';
+      const ink = c.taken ? '#1c1410' : '#7d8894';
+      g.fillStyle = ink;
+      if (!c.taken) {
+        g.font = '600 28px sans-serif';
+        wrap(g, t('Taking the order…'), x + 14, y + 104, w - 28, 34);
+        return;
+      }
+      g.font = '800 40px sans-serif';
+      const y1 = wrap(g, c.name, x + 14, y + 104, w - 28, 44);
+      g.font = '600 24px sans-serif'; g.fillStyle = '#5c5146';
+      if (c.note) wrap(g, c.note, x + 14, y1 + 8, w - 28, 28);
+      g.font = '800 26px sans-serif'; g.fillStyle = c.now ? '#b3541e' : '#5c5146';
+      g.fillText(c.now ? t('IN HAND') : c.critic ? t('CRITIC') : t('WAITING'), x + 14, y + h - 28);
+    });
+    kds.map.needsUpdate = true;
+  }
+  // Text on several lines; returns where the next line would go.
+  function wrap(g, text, x, y, max, line) {
+    let row = '';
+    for (const word of String(text).split(' ')) {
+      const next = row ? `${row} ${word}` : word;
+      if (row && g.measureText(next).width > max) { g.fillText(row, x, y); y += line; row = word; } else row = next;
+    }
+    if (row) { g.fillText(row, x, y); y += line; }
+    return y;
+  }
+
   /* ---- The file, on its board ---------------------------------------------- */
   // A cork board on two legs beside Beto, once the contract is refused: each part of the file is
   // pinned to it as it comes (cafe.js › fileParts), and a red thread goes from one to the next.
@@ -862,13 +947,14 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   }
 
   return {
-    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, file = null, news = false, hooked = 0 } = {}) {
+    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, file = null, news = false, hooked = 0, orders = [] } = {}) {
       dt = Math.min(dt, 0.1);
       for (let i = timers.length - 1; i >= 0; i -= 1) if ((timers[i].left -= dt) <= 0) timers.splice(i, 1)[0].done();
       setTidy(open ? tidy : mess.map((m) => m.name), dt);     // free play: a clean room
       tv.rival = rival; tv.onAd = onAd; tv.news = open && news;
       drawBoard(open && back.beto ? file : null);
       customers.hooked?.(open ? hooked : 0);
+      drawOrders(open ? orders : [], dt);
       if (model) runBack(open ? who : { beto: true, tomas: true }, open ? robots : 0);      // free play: everybody is there
       if (model && !film) runRegulars(dt, open && regulars, tidy.length);
       if (model) runCast(dt);

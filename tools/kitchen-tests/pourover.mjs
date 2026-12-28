@@ -9,7 +9,7 @@ const errors = [];
 p.on('pageerror', (e) => errors.push(String(e.message)));
 p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
 await p.setViewport({ width: +w, height: +h });
-await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'networkidle2' });
+await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
 await new Promise(r => setTimeout(r, 6000));
 await p.evaluate(() => document.querySelector('[data-method=pourover]').click());
 await new Promise(r => setTimeout(r, 6000));

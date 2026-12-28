@@ -12,7 +12,7 @@ await p.setViewport({ width: 1280, height: 720 }); p.setDefaultNavigationTimeout
 await p.goto('http://localhost:5180/tools/kitchen-tests/blank.html', { waitUntil: 'domcontentloaded' });
 await p.evaluate(() => { localStorage.setItem('black-coffee-brew.cafe', JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 100, staff: 9, scenes: { opening: 0 }, methods: { espresso: { unlocked: true } } })); });
 const t0 = Date.now();
-await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'domcontentloaded' });
+await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(() => document.querySelector('[data-method=espresso]'));
 await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
 await p.waitForFunction(() => !document.querySelector('[data-kitchen-hud]').hidden);
