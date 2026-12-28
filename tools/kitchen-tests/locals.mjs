@@ -99,7 +99,7 @@ check('Beto sent: the rent is back, it cost nothing, a proof is kept, no café i
 /* ---- The save ------------------------------------------------------------------------- */
 await cafe((c) => c.save());
 const kept = await saved();
-check('the cafés left are saved', kept.v === 8 && kept.locals.length === 2 && kept.locals[1].lead === true && kept.locals[0].staff === 4, JSON.stringify(kept.locals));
+check('the cafés left are saved', kept.v === 9 && kept.locals.length === 2 && kept.locals[1].lead === true && kept.locals[0].staff === 4, JSON.stringify(kept.locals));
 } catch (err) {
   check('the test ran to its end', false, String(err.stack ?? err).slice(0, 600));
 }
