@@ -30,8 +30,8 @@ const comes = (sel) => p.waitForFunction((s) => { const el = document.querySelec
 const key = async (code) => { await p.keyboard.press(code); await wait(60); };
 
 // The first two lines of the opening (story.js › SCENES).
-const SAID = ['So it is you. Come in, come in. Mind the dust: nobody has swept in a while.',
-  'Thirty years I opened this door every morning. The sea was already there, before the first cup.'];
+const SAID = ['So it is you. Come in. Mind the dust: nobody has swept in two years.',
+  'Thirty years I opened this door. The sea was already there, before the first cup.'];
 const log = [];
 let passed = 0, ok = true;
 function check(name, good, detail = '') {
@@ -63,6 +63,10 @@ await open();
 /* ---- The opening ---------------------------------------------------------------------- */
 // First the film: the café from the sea side. Enter cuts each flight of the camera short.
 const film = await p.waitForFunction(() => document.querySelector('.film') && !document.querySelector('.film').hidden, { timeout: 30000 }).then(() => true, () => false);
+// It opens on the drive down the avenue (films.mjs); a key takes it on to the café.
+await wait(1500);
+await key('Enter');
+await p.waitForFunction(() => document.querySelector('[data-film-caption]').textContent.startsWith('A café on the cliff'), { timeout: 60000 }).catch(() => {});
 check('a new game opens with the film of the café', film && (await p.evaluate(() => document.querySelector('[data-film-caption]').textContent)).startsWith('A café on the cliff'));
 await wait(1500);
 await p.screenshot({ path: `${outDir}/film.jpg`, type: 'jpeg', quality: 88 });
@@ -153,7 +157,7 @@ await cafe((c) => { c.tell('opening'); });
 await wait(200);
 await key('Enter');
 const es = await peek();
-check('the scenes speak the language of the page', es?.text === 'Así que eres tú. Pasa, pasa. Cuidado con el polvo: hace tiempo que nadie barre.', es?.text);
+check('the scenes speak the language of the page', es?.text === 'Así que eres tú. Pasa. Cuidado con el polvo: nadie barre desde hace dos años.', es?.text);
 await key('Enter'); await key('Enter');
 await wait(200);
 await p.screenshot({ path: `${outDir}/spanish.jpg`, type: 'jpeg', quality: 88 });
