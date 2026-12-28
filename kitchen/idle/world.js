@@ -25,7 +25,7 @@ const DIM = 0.2;              // the room's light with all the mess still there 
 const ease = (u) => u * u * (3 - 2 * u);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export function createWorld(k, { t, customers, root, restore, thud }) {
+export function createWorld(k, { t, customers, root, restore, sfx }) {
   const scene = k.scene, camera = k.camera;
   const group = new THREE.Group();
   group.name = 'Cafe_Cast';
@@ -199,6 +199,7 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
   function end() {
     camera.position.copy(film.back);
     film = null;
+    sfx?.bed(null);
     veil.hidden = true;
     root.classList.remove('is-film');
     window.removeEventListener('keydown', onKey);
@@ -210,7 +211,7 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
   async function arrive(talk, id, look, caption) {
     begin(caption);
     arriving = id;
-    if (id === 'tomas') bike.visible = true;
+    if (id === 'tomas') { bike.visible = true; sfx?.shot('bell'); } else sfx?.shot('door');
     drop(id);
     const e = cast(`${id}:in`, look, door.x, door.z + 2.6, Math.PI);
     const head = () => headOf(e);
@@ -293,6 +294,7 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
     ];
     fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
     camera.position.set(lane, CITY_Y + 1.3, 0);
+    sfx?.bed('car');
     camera.lookAt(lane, CITY_Y + 1.4, -20);
     await wait(0.4);
     fade(0, 1.5);
@@ -309,6 +311,7 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
         if (z <= -CITY_LONG) { film.skip = null; film.run = null; done(); }
       };
     });
+    sfx?.bed(null);
     await fade(1, 0.8);
     captionEl.textContent = '';
     group.remove(city.set);
@@ -393,6 +396,7 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
     await fade(1, 0.8);
     T.welcome();
     T.set.visible = true; T.paper.visible = false;
+    sfx?.bed('tower_hum');
     T.man.holder.visible = first; T.glass.visible = first; T.dark.visible = !first;
     camera.position.copy(T.at(0, 1.62, -1.5));
     film.run = () => camera.lookAt(T.at(-0.6, 2.1, -24));
@@ -404,6 +408,7 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
     captionEl.textContent = '';
     await fly(T.at(-0.4, 1.7, -19.6), () => T.at(-0.6, 2.2, -24), first ? 3.2 : 1.6);
     await wait(first ? 2.2 : 0.4);
+    sfx?.shot('ding');
     await fade(1, 0.6);
     camera.position.copy(T.at(T.X, 1.5, -0.9));
     const screen = () => T.at(T.X, 1.75, -12.6);
@@ -422,6 +427,7 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
       const T = await toTower(true);
       await fly(T.at(T.X, 1.35, -8.6), () => T.at(T.X, 1.8, -12.6), 3.5);
       T.paper.visible = true;
+      sfx?.shot('screen');
       await talk();
       await fade(1, 0.8);
       T.set.visible = false;
@@ -438,7 +444,8 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
       // The blow: nothing is seen. Everything goes black, and stays black.
       captionEl.textContent = '';
       fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
-      thud?.();
+      sfx?.bed(null);
+      sfx?.shot('blow');
       await wait(4);
       T.set.visible = false;
       // The café, some morning after.
@@ -534,6 +541,7 @@ export function createWorld(k, { t, customers, root, restore, thud }) {
       const seats = customers.seats().filter((s) => !s.taken);
       const pick = seats.find((s) => /T4/.test(s.name)) ?? seats.find((s) => !/Stool|Sofa/.test(s.name)) ?? seats[0];
       const e = cast('envoy', LOOKS.envoy, door.x, door.z + 2.4, Math.PI);
+      sfx?.shot('door');
       const seat = pick && customers.take(pick.name) ? customers.seat(pick.name) : null;
       const head = () => headOf(e);
       await fly(v3(door.x - 2.6, 1.75, door.z - 4.6), () => v3(door.x, 1.5, door.z), 1.6);

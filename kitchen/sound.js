@@ -9,6 +9,7 @@
 // recordings: the crackle of a campfire and the breath of the flames of a log fire.
 // The extinguisher, bubbles and rinse are CC0 field recordings, edited
 // in codex/v47/prepare.py. The torch, whoosh and sizzle use filtered noise.
+// The sounds of the story are cut from CC0 packs by Kenney in tools/story-sfx.py.
 
 const SFX_V = 3;
 // From the page's address, like the model and the textures in render.js: in the built site
@@ -20,6 +21,7 @@ const LOOPS = {
   grinder: 6.5, pump: 8, kettle: 8, pour_water: 5, pour_coffee: 3.2,
   hob_hum: 8, moka_flow: 4.5, moka_sputter: 12, crackle: 30, flames: 14, torch: 4,
   extinguisher: 4.8, foam_impact: 4, foam_bubbles: 9.3, foam_wash: 5.2,
+  car: 4.4, tower_hum: 4.4,       // the films of the story (tools/story-sfx.py)
 };
 // One-shots; several takes of the same sound are picked at random.
 const SHOTS = {
@@ -27,7 +29,12 @@ const SHOTS = {
   place_ceramic: 2, place_glass: 4, place_metal: 2, drop: 5,
   shatter_glass: 3, shatter_ceramic: 3, hit_wood: 2, hit_soft: 3, whoosh: 1, sizzle: 1,
   valve_open: 1, valve_close: 1,
+  // The story (tools/story-sfx.py): the blow, a door, a bicycle bell, the lift, a screen, paper, a pin, the news.
+  blow: 1, rumble: 1, door: 1, bell: 1, ding: 1, screen: 1, paper: 1, pin: 1, sting: 1,
 };
+// How loud each sound of the story is, and each of the two beds under its films.
+const STORY = { blow: 1, rumble: 0.7, door: 0.5, bell: 0.4, ding: 0.35, screen: 0.4, paper: 0.55, pin: 0.6, sting: 0.4 };
+const BEDS = { car: 0.34, tower_hum: 0.22 };
 const FILES = [
   ...Object.keys(LOOPS),
   ...Object.entries(SHOTS).flatMap(([k, n]) => (n === 1 ? [k] : Array.from({ length: n }, (_, i) => `${k}_${i + 1}`))),
@@ -229,6 +236,9 @@ export function createSound() {
 
     // One-shots
     click() { play('click', { gain: 0.55, rate: rand(0.97, 1.03) }); },
+    // The story: a sound of its own, and the bed that runs under a film (null: none).
+    story(name) { if (name in STORY) play(name, { gain: STORY[name], late: 1.5 }); },
+    bed(name) { if (!name) { stop('bed', 1); return; } if (name in BEDS && ensure()) loop('bed', name, { gain: BEDS[name], fadeIn: 1.2 }); },
     // The till has no recording: its bell and its coins are a few sine tones that ring out.
     ring(notes, gain) {
       if (!ensure()) return;

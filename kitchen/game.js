@@ -524,7 +524,7 @@ export function initKitchen(root) {
     extinguisher=k.fx.extinguisher=createSuppression(k,fire);
     buildColliders();
     // After the colliders: nobody bumps into the customers or into what the upgrades add.
-    customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:()=>applyLook(),thud:()=>sound.hit('wood',1)});
+    customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:()=>applyLook(),sfx:{shot:(n)=>sound.story(n),bed:(n)=>sound.bed(n)}});
     // The rest of the café comes in while the game is already on: what it blocks, and the ways round it.
     k.loadLater().then(()=>{moreColliders();customers?.reroute();});upgrades=createUpgrades(k);
     placePlayer();
@@ -2212,6 +2212,7 @@ export function initKitchen(root) {
     next: (id) => nextOrder(id),
     lock: () => { if (running) lockPointer(); },
     click: () => sound.click(),
+    sfx: (name) => sound.story(name),
     // An order paid: the till rings, and the better the brew the more coins jump from it.
     paid: (coins, share) => { sound.till(); till?.pay(3 + Math.round(share * 9)); customers?.served(share, true); },
     // The customer in front left without the order.

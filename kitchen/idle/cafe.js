@@ -406,6 +406,7 @@ export function createCafe(root, hooks) {
   // time it takes, and the stations go on. `id` is saved with the answer; none when read again.
   function tell(scene, id, then) {
     if (talk.open()) return false;
+    if (scene.sfx) hooks.sfx?.(scene.sfx);        // a sound of its own (story.js)
     shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; chain.hidden = true;
     document.exitPointerLock?.();
     const t0 = performance.now();
