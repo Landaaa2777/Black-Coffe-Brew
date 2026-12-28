@@ -15,6 +15,7 @@
  *   - No OrbitControls and no internal requestAnimationFrame loop
  */
 import * as THREE from 'three';
+import { adaptVista, buildTerrace } from './fx/terrace.js';
 import { KitchenLookPass, installContactPenumbra } from './fx/look.js';
 import { createMetalEnvironment, installApplianceFinishes } from './fx/appliance-finish.js';
 import { createPanelReflection } from './fx/panel-reflection.js';
@@ -1196,6 +1197,7 @@ export async function createKitchen(
       }
     }
   }
+  if (gltf.scene.getObjectByName('walk_terrace')) buildTerrace(gltf.scene);
   gltf.scene.updateMatrixWorld(true);
 
   const nodes = {};
@@ -1951,6 +1953,7 @@ export async function createKitchen(
           const item = { x, extra: await gltfLoader.loadAsync(x.glbUrl) };
           const root = item.extra.scene;
           mountExtra(item);
+          if (nodes.Buenavista) adaptVista(root);      // its old terrace gives way to the new one
           root.visible = false;
           root.updateMatrixWorld(true);
           root.traverse(setup);

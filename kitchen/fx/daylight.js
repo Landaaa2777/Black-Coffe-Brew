@@ -243,6 +243,8 @@ export const sunlight=common+`
     light=mix(light,vec3(.84,.858,.88)+vec3(.33,.29,.23)*direct,conductor);
     // The luminous pane itself isn't a diffuse receiver.
     float pane=1.-smoothstep(-2.73,-2.72,p.x);
+    // Only the kitchen window recess. The terrace and sea also extend past x=-2.73.
+    pane*=smoothstep(-3.4,-3.05,p.x)*(1.-smoothstep(1.9,2.2,abs(p.z)));
     vec2 coord=windowUV(p)-.5;
     light=mix(light,vec3(1.06,1.14,1.28)*max(.2,.97+.95*coord.y-.49*dot(coord,coord)),pane);
     return color*light*exp(-.21*scattering)+scattering*vec3(1.24,1.026,.716);
