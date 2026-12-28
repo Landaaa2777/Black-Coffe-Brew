@@ -36,6 +36,7 @@ import { tale, TOWER } from '../kitchen/idle/story.js';
 import { portrait, NAMES } from '../kitchen/idle/portraits.js';
 import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD, PUDDLE, MANAGER, WAKE, AMBUSH, BETO, SAY, RANK, CREW, PERK, PERKS } from './config.js';
 import { createSound } from './sound.js';
+import { option, optionsCard } from '../kitchen/options.js';
 import { loadCast } from './people.js';
 
 const { t } = window.I18N;    // languages (i18n/i18n.js)
@@ -453,11 +454,11 @@ const level = new THREE.Group();      // what changes from floor to floor
 office.add(level);
 
 // The light of one floor: the higher, the more panels are dead and the more rows flicker.
-const storm = { next: 0, flash: 0, ambient: MOOD.ambient[0], beacon: 0, panel: PANEL_ON };
+const storm = { noise: 0, next: 0, flash: 0, ambient: MOOD.ambient[0], beacon: 0, panel: PANEL_ON };
 const holeMat = new THREE.MeshBasicMaterial({ color: 0x020202 });
 const cableMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.6 });
 function dress(n, mood, rand) {
-  const top = n === RIVAL.floors;
+  const top = n === RIVAL.floors, front = n <= MOOD.showcase;
   const fogColor = new THREE.Color(0x05060a).lerp(new THREE.Color(top ? 0x140404 : 0x040a05), mood);
   office.background.copy(fogColor);
   office.fog.color.copy(fogColor);
@@ -466,6 +467,7 @@ function dress(n, mood, rand) {
   storm.ambient = mix(MOOD.ambient, mood);
   storm.beacon = n >= GUARD.from ? 14 : 0;
   storm.next = time + 3 + rand() * 6;
+  storm.noise = time + 5 + Math.random() * 6;       // not from the floor’s seed: the noises do not move its furniture
   storm.flash = 0;
   storm.panel = top ? PANEL_RED : PANEL_ON;
   carpet.color.setHex(0x59636f).lerp(new THREE.Color(0x4a1512), mood);
@@ -475,12 +477,12 @@ function dress(n, mood, rand) {
   rows.forEach((r, k) => {
     let x = 0, lit = 0;
     for (const p of r.panels) {
-      p.lit = top || rand() >= mix(MOOD.deadPanels, mood);
+      p.lit = top || rand() >= mix(MOOD.deadPanels, mood) || front;
       if (p.lit) { x += p.x; lit++; }
     }
     // The row by the lift never dies whole: the way out can always be seen.
     if (!lit && k === 0) { r.panels[1].lit = true; lit = 1; x = 0; }
-    r.flickers = lit > 0 && rand() < (top ? 0.4 : mix(MOOD.flicker, mood));
+    r.flickers = lit > 0 && rand() < (top ? 0.4 : mix(MOOD.flicker, mood)) && !front;
     r.power = MOOD.lamp * lit * (top ? 0.7 : 1);
     // A dead row costs nothing: its lamp is not there for the shaders, and it casts no shadow.
     r.light.visible = r.power > 0;
@@ -569,6 +571,11 @@ function ambience(dt) {
     storm.next = time + mix(MOOD.lightning, Math.random());
     storm.flash = 1;
     sound.thunder();
+  }
+  // Now and then the building is heard by itself.
+  if (time > storm.noise) {
+    storm.noise = time + mix(MOOD.noises, Math.random());
+    if (mode === 'play' && floor < RIVAL.floors) sound[['printer', 'steps', 'lift'][Math.floor(Math.random() * 3)]]();
   }
   storm.flash *= Math.exp(-4 * dt);
   const flash = storm.flash > 0.02 ? storm.flash * (0.55 + 0.45 * Math.sin(time * 50)) : 0;
@@ -1029,6 +1036,49 @@ function furnish(d, turn, rand, mood) {
   if (rand() < 0.85) { const [x, z] = at(0.2, -0.1); addProp('monitor', x, z, turn + (rand() - 0.5) * 0.3, 0.77); }
   if (rand() < 0.8) { const [x, z] = at(-0.4, 0.08); addProp('papers', x, z, turn + (rand() - 0.5), 0.79); }
 }
+// What the people who worked here left (historia.md): a mug grown over, a letter of dismissal nobody
+// opened, a photograph of a family, a jacket on the edge of the desk. Never on the floors for visitors.
+const trace = (() => {
+  const mat = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...more });
+  const photo = paint(64, 48, (g, w, h) => {
+    g.fillStyle = '#b9c7cf'; g.fillRect(0, 0, w, h); g.fillStyle = '#7f8f62'; g.fillRect(0, h * 0.7, w, h * 0.3);
+    for (const [x, r, c] of [[18, 7, '#6b3f2a'], [33, 8, '#3b2a24'], [46, 5, '#8a5a3c']]) { g.fillStyle = c; g.beginPath(); g.arc(x, 40 - r * 2.6, r * 0.6, 0, 7); g.fill(); g.fillRect(x - r * 0.7, 40 - r * 2, r * 1.4, r * 2); }
+  });
+  const letter = paint(64, 40, (g, w, h) => { g.fillStyle = '#e9e2d2'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b8ad96'; g.beginPath(); g.moveTo(0, 0); g.lineTo(w / 2, h * 0.6); g.lineTo(w, 0); g.stroke(); g.fillStyle = '#9b2a20'; g.fillRect(w - 20, h - 14, 14, 8); });
+  const cup = new THREE.CylinderGeometry(0.04, 0.034, 0.09, 14, 1, true), mould = new THREE.CircleGeometry(0.037, 14).rotateX(-Math.PI / 2);
+  const flat = new THREE.BoxGeometry(0.22, 0.004, 0.13), frame = new THREE.BoxGeometry(0.17, 0.13, 0.012), picture = new THREE.PlaneGeometry(0.15, 0.11);
+  const cloth = new THREE.CapsuleGeometry(0.09, 0.34, 4, 10).rotateZ(Math.PI / 2).scale(1, 0.55, 1.5);
+  const m = { cup: mat(0xd9d2c4, { side: THREE.DoubleSide }), mould: mat(0x5d7a45), letter: mat(0xffffff, { map: letter }), frame: mat(0x3a2618), photo: mat(0xffffff, { map: photo }), cloth: mat(0x39424f), };
+  const part = (geo, material, y = 0, z = 0) => { const x = new THREE.Mesh(geo, material); x.position.set(0, y, z); x.castShadow = x.receiveShadow = true; return x; };
+  return {
+    cup: () => new THREE.Group().add(part(cup, m.cup, 0.045), part(mould, m.mould, 0.066)),
+    letter: () => new THREE.Group().add(part(flat, m.letter, 0.004)),
+    photo: () => { const g = new THREE.Group().add(part(frame, m.frame, 0.066), part(picture, m.photo, 0.066, 0.007)); g.children.forEach((x) => { x.rotation.x = -0.16; }); return g; },
+    jacket: () => new THREE.Group().add(part(cloth, m.cloth, 0.04)),
+  };
+})();
+function leftBehind(d, turn, rand) {
+  const at = (lx, lz) => [d.x + lx * Math.cos(turn) + lz * Math.sin(turn), d.z - lx * Math.sin(turn) + lz * Math.cos(turn)];
+  for (const [kind, share, lx, lz] of [['cup', 0.6, 0.58, 0.12], ['letter', 0.45, -0.08, 0.24], ['photo', 0.5, -0.62, -0.18], ['jacket', 0.25, 0.5, -0.24]]) {
+    const yes = rand() < share, spin = (rand() - 0.5) * 0.7;
+    if (!yes) continue;
+    const o = trace[kind](), [x, z] = at(lx, lz);
+    o.position.set(x, 0.775, z);
+    o.rotation.y = turn + spin;
+    level.add(o);
+  }
+}
+// The generator's light, from the first floor that visitors never saw: two green strips that lead to the lift.
+const strips = new THREE.Group();
+{
+  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.1, 0.5) });
+  for (const side of [-1, 1]) for (let z = -HD + 1.4; z < HD - 1; z += 2) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.9), glow);
+    dash.position.set(side * (HW - 0.03), 0.16, z);
+    strips.add(dash);
+  }
+  office.add(strips);
+}
 // Along the walls: plants nobody waters and the dispensers of the company's coffee.
 function alongWalls(rand, plants, coolers) {
   for (let k = 0; k < plants + coolers; k++) {
@@ -1056,10 +1106,11 @@ function loadFloor(n) {
   for (const m of stains) m.visible = false;
   // Two sequences: the desks and the corporates keep their places whatever is added
   // to the rest of the floor.
-  const rand = seeded(n * 7919), deco = seeded(n * 104729);
+  const rand = seeded(n * 7919), deco = seeded(n * 104729), left = seeded(n * 60013);
   const mood = (n - 1) / (RIVAL.floors - 1);
   dress(n, mood, deco);
   drawPlate(n);
+  strips.visible = n > MOOD.showcase;
   liftLamp(false);
   lift.open = 0;
 
@@ -1075,9 +1126,10 @@ function loadFloor(n) {
       level.add(mesh);
       desks.push(d);
       furnish(d, mesh.rotation.y, deco, mood);
+      if (n > MOOD.showcase) leftBehind(d, mesh.rotation.y, left);
     }
     alongWalls(deco, 2 + Math.floor(deco() * 3), 1 + Math.floor(deco() * 2));
-    for (let k = Math.round(MOOD.mess * mood); k > 0; k--) sheet((deco() - 0.5) * (ROOM.w - 1), 0.012 + k * 0.0004, (deco() - 0.5) * (ROOM.d - 1), 0, 0, 0, true);
+    for (let k = n <= MOOD.showcase ? 0 : Math.round(MOOD.mess * mood); k > 0; k--) sheet((deco() - 0.5) * (ROOM.w - 1), 0.012 + k * 0.0004, (deco() - 0.5) * (ROOM.d - 1), 0, 0, 0, true);
 
     // Who is on the floor: throwers first, then those who throw chairs, then those who
     // only hit, and security in the place of the last ones.
@@ -1952,6 +2004,7 @@ function showPanel() {
 }
 window.I18N.onChange(() => {
   showPanel();
+  settings.relabel();
   if (!hud.hidden) { memoEl.textContent = t(story.memos[floor - 1]); drawHud(); if (saying) writeSay(); }
   if (!perksEl.hidden) drawPerks();
 });
@@ -1994,6 +2047,7 @@ function buildHands() {
 }
 
 /* ---- Input ------------------------------------------------------------------------ */
+let held = false;            // the tests stop the floor between two calls (towerDebug.hold)
 const locked = () => noLock || document.pointerLockElement === canvas;
 goEl.addEventListener('click', () => { sound.wake(); start(); canvas.requestPointerLock?.(); });
 canvas.addEventListener('click', () => {
@@ -2001,6 +2055,9 @@ canvas.addEventListener('click', () => {
   if (mode === 'dead') retry();
   if (!locked() && (mode === 'play' || mode === 'dead')) canvas.requestPointerLock?.();
 });
+// Freeing the mouse is the pause of this page: the fight waits while the card is open.
+const settings = optionsCard(root, t, { free: () => document.exitPointerLock?.(), closed: () => { if (mode === 'play') canvas.requestPointerLock?.()?.catch?.(() => {}); } });
+$('options').addEventListener('click', () => { sound.wake(); settings.open(true); });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 function fire() {
   if (mode !== 'play' || player.cool > 0) return;
@@ -2016,8 +2073,8 @@ canvas.addEventListener('mousedown', (e) => {
 window.addEventListener('mouseup', (e) => { if (e.button === 2) player.spraying = false; });
 document.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== canvas || mode !== 'play') return;
-  player.yaw -= e.movementX * 0.0022;
-  player.pitch = clamp(player.pitch - e.movementY * 0.0022, -1.4, 1.4);
+  player.yaw -= e.movementX * 0.0022 * option('look');
+  player.pitch = clamp(player.pitch - e.movementY * 0.0022 * option('look'), -1.4, 1.4);
 });
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -2025,6 +2082,7 @@ document.addEventListener('keydown', (e) => {
   if (mode === 'perk' && /^(Digit|Numpad)[1-9]$/.test(e.code)) { pick(Number(e.code.slice(-1)) - 1); return; }
   if (e.code === 'KeyR') player.spraying = true;
   if (e.code === 'KeyM' && !e.repeat) sound.toggle();
+  if (e.code === 'KeyO' && !e.repeat) settings.open(true);
   keys.add(e.code);
 });
 document.addEventListener('keyup', (e) => {
@@ -2051,6 +2109,7 @@ function frame(now) {
     const a = now / 9000;
     camera.position.set(Math.sin(a) * 62, 9, Math.cos(a) * 62);
     camera.lookAt(0, 21, 0);
+    sound.music(mode === 'won' ? null : 'tower');
     draw(street);
     return;
   }
@@ -2058,7 +2117,8 @@ function frame(now) {
   camera.rotation.set(player.pitch, player.yaw, 0);
   camera.getWorldDirection(aim);
   // The game waits while the mouse is free: Esc is the pause.
-  const paused = mode === 'play' && !locked();
+  const paused = mode === 'play' && (held || !locked() || settings.shown());
+  sound.music(enemies.some((e) => !e.dead && (e.kind === 'ceo' || e.kind === 'manager')) ? 'boss' : 'tower');
   if (!paused) step(dt);
   if (paused) sound.jet(false);
   if (shake > 0) {
@@ -2115,7 +2175,7 @@ Promise.all([loadCast().then((cast) => Object.assign(models, cast)), ...['cart',
       said: () => ({ now: saying ? { who: saying.who, text: saying.text } : null, waiting: said.map((x) => x.who), shown: sayEl.hidden ? null : { name: sayName.textContent, text: sayText.textContent } }),
       sacks: () => sacks.length, alone() { if (beto) level.remove(beto.holder); beto = null; betoAt = 0; betoLamp.intensity = 0; }, wake() { for (const e of enemies) if (e.asleep) wakeUp(e); },
       gear: () => ({ ...gear }), equip, rank: () => rank, offer: () => offer.map((d) => d.id), pick, touched: () => touched,
-      start() { noLock = true; start(); },
+      start() { noLock = true; start(); }, hold(on) { held = on; },
       retry,
       step(seconds, dt = 1 / 60) { for (let s = 0; s < seconds; s += dt) step(dt); drawHud(); },
       look(x, z, y = 1) { player.yaw = Math.atan2(-(x - player.x), -(z - player.z)); player.pitch = Math.atan2(y - PLAYER.eye, Math.hypot(x - player.x, z - player.z)); camera.position.set(player.x, PLAYER.eye, player.z); camera.rotation.set(player.pitch, player.yaw, 0); camera.getWorldDirection(aim); },

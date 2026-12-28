@@ -290,6 +290,47 @@ export const SCENES = {
       [ANGRY, 'Cafés are fragile things. A supplier forgets you. An inspector remembers you. A window breaks in the night.'],
       [CALM, 'Think about it. No coffee for me, thank you. I know what goes into ours.'],
     ],
+    replies: ['This café is not for sale', 'I will think about it'], quiet: 2,
+    after: [
+      [[ANGRY, 'He will like that. He keeps a list of the people who say it.'], [NOTE, 'The two tables by the wall heard you. By tonight the street has too.']],
+      [[CALM, 'Do. He is patient. Up to a point.'], [NOTE, 'He leaves a card under the sugar bowl. For a while, nobody bothers you.']],
+    ],
+  },
+  // The cheap beans (config.js › BEANS): the offer, and the day somebody notices.
+  beans: {
+    who: BETO, title: 'Beto, with an invoice', sfx: PAPER,
+    lines: [
+      [WORRIED, 'A lorry I do not know. Forty sacks, half the price of ours. No farm on the label.'],
+      [CALM, 'The driver says it is a gift for a growing chain. I have never seen a gift with an invoice.'],
+      [WORRIED, 'We would earn more. I will put them where you say. I only carry them.'],
+    ],
+    replies: ['Take them in: stations earn a quarter more', 'Send them back'], quiet: 2,
+    after: [
+      [[WORRIED, 'As you say. I will put them at the back. I am not going to count these.']],
+      [[CALM, 'Good. I had not switched the lorry off.'], [NOTE, 'Word gets round that you sent them back.']],
+    ],
+  },
+  beansNoticed: {
+    who: CARMEN, title: 'Doña Carmen, without her cup', sfx: DOOR,
+    lines: [
+      [WORRIED, 'I did not finish it. It tastes of nothing, and I wanted another one straight away.'],
+      [WORRIED, 'I know that feeling. I have a notebook full of it.'],
+      [CALM, 'I am not asking what is in your storeroom. I am asking whether you know.'],
+    ],
+    replies: ['Throw every sack away', 'Say it is only this month'], quiet: 2,
+    after: [
+      [[CALM, 'Then I will have that coffee now. The other one.'], [NOTE, 'Beto carries the sacks out by himself. He whistles.']],
+      [[WORRIED, 'They said that too, the first month.'], [NOTE, 'You can still throw them away: in the shop.']],
+    ],
+  },
+  // The blind tasting: it is asked for in the shop, with the rival.
+  duel: {
+    who: BRANDT, dark: true, title: 'A tasting, live',
+    lines: [
+      [CALM, 'A blind tasting. Your cup and mine, on every screen in the city. How generous of you to ask.'],
+      [CALM, 'Three cups, one after another. Mine are always the same. Can you say that of yours?'],
+      [NOTE, 'Three perfect orders in a row, with no mistakes and the whole tip.'],
+    ],
   },
   calls: [
     // MegaBrew Corp.: a kind offer.

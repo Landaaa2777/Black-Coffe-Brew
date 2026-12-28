@@ -322,6 +322,28 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 .cafe__row button:hover:not(:disabled) { background: var(--black-coffee); }
 .cafe__row button:disabled { opacity: 0.4; cursor: default; }
 .cafe__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-md); margin-top: var(--space-xs); border-top: 1px solid var(--line); }
+/* Closing time (cafe.js › books): the numbers of the day, in a column. */
+.cafe__books .cafe__row { padding: var(--space-xs) 0; }
+.cafe__books .cafe__row b { font-size: var(--text-sm); font-weight: 400; }
+.cafe__books .cafe__row i { font: 600 var(--text-md)/1 var(--font-body); font-variant-numeric: tabular-nums; }
+.cafe__books .cafe__foot { margin-top: var(--space-md); }
+.cafe__day { color: var(--crema); }
+.cafe__stars[hidden] { display: none; }
+/* The light of the hour, over the kitchen and under its panels (cafe.js › phase). */
+.kitchen__hour { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0; transition: opacity 4s linear, background-color 4s linear; }
+.kitchen[data-phase="morning"] .kitchen__hour { background-color: oklch(0.93 0.05 85); opacity: 0.7; }
+.kitchen[data-phase="evening"] .kitchen__hour { background-color: oklch(0.55 0.09 265); opacity: 0.55; }
+.kitchen.is-film .kitchen__hour { opacity: 0; }
+/* The options card (kitchen/options.js), on the kitchen and the tower. */
+.options { position: absolute; z-index: 5; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; gap: var(--space-sm); width: min(26rem, calc(100% - 2 * var(--space-md))); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-card); background: color-mix(in oklab, var(--cream) 96%, transparent); color: var(--espresso); pointer-events: auto; --color-focus: var(--brass-deep); }
+.options[hidden] { display: none; }
+.options__title { font-size: var(--text-xl); line-height: 1; }
+.options__row { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--space-md); align-items: center; padding-top: var(--space-xs); border-top: 1px solid var(--line); font-size: var(--text-sm); }
+.options__row input { grid-column: 1 / -1; width: 100%; min-height: 44px; margin: 0; accent-color: var(--brass-deep); }
+.options__row output { grid-area: 1 / 2; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.options__close { min-height: 44px; border: 0; border-radius: var(--radius-pill); background: var(--espresso); color: var(--cream); font: 600 var(--text-sm)/1 var(--font-body); cursor: pointer; }
+.options__close:hover { background: var(--black-coffee); }
+.options__close:focus-visible, .options__row input:focus-visible { outline: 2px solid var(--brass-deep); outline-offset: 2px; }
 /* The save as text (cafe.js › vault). */
 .cafe__note { margin: var(--space-xs) 0 0; font-size: var(--text-xs); color: var(--ink-2); min-height: 1.2em; }
 .cafe__text { display: block; width: 100%; margin-top: var(--space-sm); padding: var(--space-xs); border: 1px solid var(--line); border-radius: var(--space-xs); background: var(--cream); color: var(--espresso); font: var(--text-xs)/1.4 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; resize: vertical; }

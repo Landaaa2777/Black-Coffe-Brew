@@ -5,10 +5,10 @@
    A save from an older version goes through MIGRATIONS, one step at a time:
    never delete a migration, or saves of that version are stranded.
    ========================================================================== */
-import { newState, methods } from './economy.js';
-import { RIVAL, TECH, FEATS, LOGISTICS, REP, MACHINES, MACHINE, LOCAL } from './config.js';
+import { newState, newShift, dayLength, methods } from './economy.js';
+import { RIVAL, TECH, FEATS, LOGISTICS, REP, MACHINES, MACHINE, LOCAL, DUEL } from './config.js';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 const KEY = 'black-coffee-brew.cafe';
 
 // MIGRATIONS[v] turns a save of version v into version v + 1.
@@ -29,6 +29,8 @@ const MIGRATIONS = {
   6: (d) => ({ ...d, v: 7, rep: (Number(d.served) || 0) * REP.order + (Number(d.rival?.floor) || 0) * REP.floor, machine: {} }),
   // 8: the cafés left behind stay open. Those of an older save were closed: it has none.
   7: (d) => ({ ...d, v: 8, locals: [] }),
+  // 9: the day of the café, the blind tasting and the cheap beans. An older café opens on its first morning.
+  8: (d) => ({ ...d, v: 9, shift: {}, duel: {}, beansAt: 0 }),
 };
 const SCENE_ID = /^[\w:]{1,24}$/;   // "opening", "call:3"
 const SCENES_KEPT = 200;
@@ -49,6 +51,8 @@ export function encode(state, now = Date.now()) {
     logistics: Object.fromEntries(LOGISTICS.lines.map((d) => [d.id, num(state.logistics[d.id])])), proofs: num(state.proofs), quit: num(state.quit),
     locals: state.locals.map((x) => ({ rent: num(x.rent), staff: num(x.staff), lead: Boolean(x.lead) })),
     rep: num(state.rep), machine: { model: num(state.machine.model), fittings: num(state.machine.fittings), best: num(state.machine.best) },
+    shift: Object.fromEntries(Object.keys(newShift(1)).map((k) => [k, num(state.shift[k])])),
+    duel: { day: num(state.duel.day), left: num(state.duel.left), won: Boolean(state.duel.won) }, beansAt: num(state.beansAt),
     rival: {
       age: num(state.rival.age), paid: Boolean(state.rival.paid), floor: num(state.rival.floor), bought: Boolean(state.rival.bought),
       level: num(state.rival.level), perks: [...state.rival.perks],
@@ -96,6 +100,13 @@ export function decode(text) {
   state.proofs = Math.floor(num(data.proofs));
   state.quit = Math.floor(num(data.quit));
   state.rep = Math.floor(num(data.rep));
+  for (const k of Object.keys(state.shift)) state.shift[k] = num(data.shift?.[k]);
+  state.shift.day = Math.max(1, Math.floor(state.shift.day));
+  state.shift.t = Math.min(dayLength(), state.shift.t);
+  for (const k of ['served', 'perfect', 'lost']) state.shift[k] = Math.floor(state.shift[k]);
+  const won = Boolean(data.duel?.won);
+  state.duel = { day: Math.floor(num(data.duel?.day)), left: won ? 0 : Math.min(DUEL.cups, Math.floor(num(data.duel?.left))), won };
+  state.beansAt = Math.floor(num(data.beansAt));
   state.locals = (Array.isArray(data.locals) ? data.locals : []).slice(-LOCAL.kept).filter((x) => x && typeof x === 'object').map((x) => ({ rent: num(x.rent), staff: Math.floor(num(x.staff)), lead: Boolean(x.lead) }));
   // The machine: a model of the list, never better than the best one bought, with its fittings.
   const model = Math.min(MACHINES.length - 1, Math.floor(num(data.machine?.model)));

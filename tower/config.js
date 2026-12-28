@@ -226,6 +226,8 @@ export const MOOD = {
   lightning: [7, 18],    // s between two flashes, shortest and longest
   lightningPower: 5,
   eyesFrom: 6,           // first floor where the visors of the robots glow green: years of the company's coffee
+  showcase: 3,           // floors kept clean for the visitors: above them, what the people left behind
+  noises: [11, 24],      // s between two sounds of the empty building
   mess: 30,              // sheets already on the floor on floor 9
   fallen: 0.5,           // share of the chairs already down on floor 9
   slowFrame: 1 / 40,     // s: with frames slower than this on average the picture gets cheaper (game.js › setTier)

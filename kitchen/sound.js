@@ -11,6 +11,9 @@
 // in codex/v47/prepare.py. The torch, whoosh and sizzle use filtered noise.
 // The sounds of the story are cut from CC0 packs by Kenney in tools/story-sfx.py.
 
+import { option, onOption } from './options.js';
+import { createMusic } from './music.js';
+
 const SFX_V = 3;
 // From the page's address, like the model and the textures in render.js: in the built site
 // this module lives in assets/ with a hashed name, so its own address would point one folder off.
@@ -99,6 +102,13 @@ export function createSound() {
   let master = null;
   let muted = false;
   let paused = false;      // the tab is hidden
+  let music = null, band = null, mood = null;     // music.js, its own volume, and what it should be playing
+  const loud = () => (muted ? 0 : 0.55 * option('volume'));
+  onOption(() => {
+    if (!ctx) return;
+    master.gain.setTargetAtTime(loud(), ctx.currentTime, 0.05);
+    band.gain.setTargetAtTime(option('music'), ctx.currentTime, 0.05);
+  });
   const loops = new Map(); // name -> { stop(fadeSecs) }
   const voices = {};
   const lastGrip = new Map();
@@ -115,7 +125,12 @@ export function createSound() {
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.55;
+    master.gain.value = loud();
+    band = ctx.createGain();
+    band.gain.value = option('music');
+    band.connect(master);
+    music = createMusic(ctx, band);
+    music.play(mood);
     // A gentle compressor keeps the loud grinder and the quiet drips in one range.
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 4;
@@ -225,9 +240,11 @@ export function createSound() {
     get muted() { return muted; },
     set muted(v) {
       muted = !!v;
-      if (master) master.gain.setTargetAtTime(muted ? 0 : 0.55, ctx.currentTime, 0.05);
+      if (master) master.gain.setTargetAtTime(loud(), ctx.currentTime, 0.05);
     },
     unlock() { ensure(); },
+    // What the music plays (music.js), or null for silence. It waits for the first click, as every sound does.
+    music(next) { if (next === mood) return; mood = next; music?.play(mood); },
     // Everything waits while the tab is hidden, as the game does, and goes on from there.
     pause(on) {
       paused = on;

@@ -20,6 +20,7 @@
        The 3D (models/kitchen.glb, kitchen/render.js) is Gemini's; kitchen/game.js is the game. -->
   <main class="kitchen" id="main" data-kitchen>
     <canvas class="kitchen__canvas" data-kitchen-canvas aria-label="The kitchen, in first person"></canvas>
+    <div class="kitchen__hour" aria-hidden="true"></div>
 
     <div class="kitchen__picker" data-kitchen-picker>
       <div class="kitchen__top">
@@ -81,6 +82,7 @@
           <button class="kitchen__text-btn" type="button" data-kitchen-restart>Restart</button>
           <button class="kitchen__text-btn" type="button" data-kitchen-full>Full screen</button>
           <button class="kitchen__text-btn" type="button" data-kitchen-sound aria-pressed="false">Sound off</button>
+          <button class="kitchen__text-btn" type="button" data-kitchen-options>Options · O</button>
           <button class="kitchen__text-btn" type="button" data-kitchen-graphics title="Auto, high, medium or low">Graphics: auto</button>
           <button class="kitchen__text-btn" type="button" data-kitchen-leave>Practice or free play</button>
           <a class="kitchen__text-btn" href="index.html">Leave the kitchen</a>

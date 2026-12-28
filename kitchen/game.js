@@ -16,6 +16,7 @@ import { createFire } from './fx/fire.js';
 import { createSuppression } from './fx/suppression.js';
 import { palette } from './fx/wares.js';
 import { createSound } from './sound.js';
+import { option, optionsCard } from './options.js';
 import { createPhysics, propLabel } from './physics.js';
 import { createPouring } from './pouring.js';
 import { createCafe } from './idle/cafe.js';
@@ -2511,6 +2512,8 @@ export function initKitchen(root) {
     lab.update(dt);
     stations.update(dt, cafe.stations());
     till?.update(dt);
+    sound.music(filming ? null : cafe.night() ? 'night' : 'salon');
+    root.dataset.phase = cafe.phase();
     customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail(), cafe.staff());
     world?.update(dt, cafe.world());
     glowTick(performance.now());
@@ -2591,6 +2594,7 @@ export function initKitchen(root) {
   }
   function stop() {
     running = false;
+    sound.music(null);
     unpaint();
     sound.stopAll(); sound.fire(0);
     letGo();
@@ -2664,8 +2668,8 @@ export function initKitchen(root) {
       return;
     }
     stroll = null;
-    look.yaw -= e.movementX * 0.0022;
-    look.pitch -= e.movementY * 0.0022;
+    look.yaw -= e.movementX * 0.0022 * option('look');
+    look.pitch -= e.movementY * 0.0022 * option('look');
     sway.vx += e.movementX * 0.004; sway.vy += e.movementY * 0.004;
     applyLook();
   });
@@ -2724,7 +2728,7 @@ export function initKitchen(root) {
     if (touch.moved >= 8 && charge.from === 'touch') charge.on = false;   // dragging to look, not throwing
     touch.x = e.clientX; touch.y = e.clientY;
     if (dx || dy) stroll = null;
-    look.yaw -= dx * 0.005; look.pitch -= dy * 0.005; applyLook();
+    look.yaw -= dx * 0.005 * option('look'); look.pitch -= dy * 0.005 * option('look'); applyLook();
     sway.vx += dx * 0.009; sway.vy += dy * 0.009;
   });
   canvas.addEventListener('pointercancel',e=>{
@@ -2819,9 +2823,16 @@ export function initKitchen(root) {
     labelSound();
     soundBtn.setAttribute('aria-pressed', String(sound.muted));
   });
+  // The volume, the music and the speed of the view (options.js).
+  const settings = optionsCard(root, t, { free: () => document.exitPointerLock?.(), closed: () => { if (running) lockPointer(); } });
+  root.querySelector('[data-kitchen-options]').addEventListener('click', () => settings.open(true));
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyO' || !running || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    e.preventDefault(); settings.open(true);
+  });
   // A new language: everything this file wrote is written again, the brew goes on.
   onLanguage(() => {
-    labelGraphics(); labelPicker(); labelDial(); labelFull(); labelSound();
+    labelGraphics(); labelPicker(); labelDial(); labelFull(); labelSound(); settings.relabel();
     cafe.relabel();
     till?.label(t('Shop'));
     again.textContent = t(againText);

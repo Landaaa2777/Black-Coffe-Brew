@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, PACT, FILE, SOFT } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, PACT, FILE, SOFT, DAY, DUEL, BEANS, ENVOY } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -43,12 +43,82 @@ export function newState(stars = 0) {
     locals: [],
     quit: 0,          // customers who came off the rival's coffee with the player's (the file)
     proofs: 0,        // proofs kept from the sabotages answered: they stay for good
+    // The day (config.js › DAY): its number, the seconds of it played, and what the till counts at closing.
+    shift: newShift(1),
+    // The blind tasting of this company: the day of the last try, cups still to pour (0: none on), and whether it is won.
+    duel: { day: 0, left: 0, won: false },
+    beansAt: 0,       // orders served when the cheap beans were taken
     // The sabotage under way, if any, and the seconds of play until the next. Neither is
     // saved: the rival acts only while the café is being played.
     sabotage: null, sabotageIn: 0,
     methods: M.map((_, i) => ({ unlocked: i === 0, rig: false, n: 0 })),
   };
 }
+
+/* ---- The day of the café ----------------------------------------------------- */
+export function newShift(day) { return { day, t: 0, served: 0, perfect: 0, lost: 0, coins: 0, tips: 0 }; }
+export const dayLength = () => DAY.parts.reduce((sum, p) => sum + p.lasts, 0);
+export const dayOver = (s) => s.shift.t >= dayLength();
+// The part of the day it is now: the last one until the till is counted.
+export function dayPart(s) {
+  let t = s.shift.t;
+  for (const p of DAY.parts) { if (t < p.lasts) return p; t -= p.lasts; }
+  return DAY.parts.at(-1);
+}
+// Seconds of play pass. True when that takes it to the next part of the day.
+export function dayTick(s, dt) {
+  const was = dayPart(s);
+  s.shift.t = Math.min(dayLength(), s.shift.t + Math.max(0, dt));
+  return dayPart(s) !== was;
+}
+export const dayGoal = (s) => Math.min(DAY.goal.most, DAY.goal.first + Math.floor((s.shift.day - 1) / DAY.goal.every));
+export const dayWon = (s) => s.shift.served >= dayGoal(s);
+export const dayPrize = (s) => Math.max(DAY.prize.seconds * stationIncome(s), DAY.prize.orders * orderPay(s, s.methods.reduce((last, m, i) => (m.unlocked ? i : last), 0)));
+// The till is counted: what the day gave, and the next one begins.
+export function closeDay(s) {
+  const won = dayWon(s), prize = won ? gain(s, dayPrize(s)) : 0;
+  if (won) s.rep += DAY.prize.rep;
+  s.shift = newShift(s.shift.day + 1);
+  return { won, prize };
+}
+
+/* ---- The blind tasting --------------------------------------------------------- */
+export const duelOpen = (s) => !s.rival.paid && !s.rival.bought && !pact(s) && marketShare(s) >= DUEL.share && !s.duel.won;
+export const canDuel = (s) => duelOpen(s) && !s.duel.left && s.duel.day !== s.shift.day;
+export function startDuel(s) {
+  if (!canDuel(s)) return false;
+  s.duel = { day: s.shift.day, left: DUEL.cups, won: false };
+  return true;
+}
+// A cup is judged, or its customer has left. Returns 'cup', 'won', 'lost', or null with no tasting on.
+function judge(s, flawless) {
+  if (!s.duel.left) return null;
+  if (!flawless) { s.duel.left = 0; return 'lost'; }
+  s.duel.left -= 1;
+  if (s.duel.left) return 'cup';
+  s.duel.won = true;
+  s.rep += DUEL.rep;
+  return 'won';
+}
+
+// A brew begun again with a mistake in it: that cup was poured, and judged.
+export const dropCup = (s) => judge(s, false);
+
+/* ---- The cheap beans ------------------------------------------------------------ */
+export const beansOn = (s) => s.scenes.beans === 1 && s.scenes['beans:gone'] === undefined;
+export const beansNoticed = (s) => beansOn(s) && s.served >= s.beansAt + BEANS.after;
+export function offerBeans(s, reply) {
+  if (reply === 1) s.beansAt = s.served; else s.rep += BEANS.refused;
+}
+// Out with them: it costs what they had earned in a while, and the street hears of it.
+export function throwBeans(s) {
+  if (!beansOn(s)) return false;
+  s.coins -= Math.min(s.coins, BEANS.seconds * stationIncome(s));
+  s.scenes['beans:gone'] = 0;
+  s.rep += BEANS.thrown;
+  return true;
+}
+export function keepBeans(s) { s.rep = Math.max(0, s.rep - BEANS.kept); }
 
 /* ---- Upgrades (the tree) -------------------------------------------------- */
 export const hasTech = (s, id) => s.tech.includes(id);
@@ -65,7 +135,10 @@ export function buyTech(s, id) {
   return true;
 }
 
-export const starMult = (s) => 1 + s.stars * PRESTIGE.bonusPerStar;
+// Stars come from the root of what was earned, and they multiply what is earned: counted whole for
+// ever, each café doubled the one before and the last methods went by in an afternoon.
+export const starsCounted = (n) => (n <= PRESTIGE.full ? n : PRESTIGE.full * (n / PRESTIGE.full) ** PRESTIGE.fade);
+export const starMult = (s) => 1 + starsCounted(s.stars) * PRESTIGE.bonusPerStar;
 // Share of income each person adds.
 export const staffBonus = (s) => STAFF.bonus * tech(s, 'staff');
 export const staffMult = (s) => 1 + s.staff * staffBonus(s);
@@ -85,7 +158,7 @@ export const nextMilestone = (n) => MILESTONES.find((x) => x > n) ?? null;
 // Coins per second from the stations of method i (optionally as if it had n stations).
 export function methodRate(s, i, n = s.methods[i].n) {
   if (stopped(s, i)) return 0;
-  return n * M[i].value * speed(n) / M[i].cycle * mult(s) * tech(s, 'stations') * routesMult(s);
+  return n * M[i].value * speed(n) / M[i].cycle * mult(s) * tech(s, 'stations') * routesMult(s) * (beansOn(s) ? BEANS.stations : 1);
 }
 // What the stations of this café earn a second.
 export const stationIncome = (s) => s.methods.reduce((sum, _, i) => sum + methodRate(s, i), 0);
@@ -154,7 +227,7 @@ export function rivalName(s, level = s.rival.level) {
 }
 // The player's part of the market, 0 to 1: coins earned in every café against the rival's worth.
 export const marketShare = (s) => (s.rival.bought ? 1 : s.lifetime / (s.lifetime + rivalWorth(s)));
-export const takeoverPrice = (s) => RIVAL.price * rivalWorth(s);
+export const takeoverPrice = (s) => RIVAL.price * rivalWorth(s) * (s.duel.won ? DUEL.price : 1);
 // How dirty the sea is, from 1 to 0: the plant works for the four companies, and each one bought stops a
 // quarter of it; before the first is bought, the market taken from it already shows a little.
 export const seaDirt = (s) => Math.max(0, 1 - (companies(s) + (s.rival.bought ? 0 : marketShare(s) * 0.5)) / RIVALS.length);
@@ -190,6 +263,7 @@ export function clearFloor(s, floor) {
 export function nextRival(s) {
   if (!s.rival.bought) return false;
   s.rival = { age: 0, paid: false, floor: 0, bought: false, level: s.rival.level + 1, perks: [] };
+  s.duel = { day: 0, left: 0, won: false };
   return true;
 }
 // The rival's clock. It stops once the takeover is paid. A price war hurries it.
@@ -219,23 +293,28 @@ export function tipShare(seconds, parSeconds, mistakes = 0) {
 export function serve(s, i, seconds, mistakes = 0, times = 1, guest = null) {
   if (!s.methods[i].unlocked) return { pay: 0, tip: 0, full: false };
   const cond = condOf(guest);
-  const pay = orderPay(s, i) * times * flamePay(s, i) * (cond?.pay ?? 1);
   const counted = Math.max(0, mistakes - MACHINES[s.machine.model].forgive);
   const share = cond?.strict && counted ? 0 : tipShare(seconds, guestPar(s, i, guest), counted);
+  const taste = guest?.kind === 'taste' && share === 1;
+  const pay = orderPay(s, i) * times * flamePay(s, i) * (cond?.pay ?? 1) * (taste ? GUESTS.taste.pay : 1);
   const tip = pay * maxTip(s) * share;
   gain(s, pay + tip);
   s.served += 1;
+  s.shift.served += 1; s.shift.coins += pay; s.shift.tips += tip;
+  if (share === 1) s.shift.perfect += 1;
+  const duel = judge(s, share === 1 && !mistakes);
+  const honest = !beansOn(s);
   // After the contract is refused, a cup with the full tip is one more who can leave the rival's.
-  if (refused(s) && s.rival.level === 0 && share === 1) s.quit += 1;
+  if (refused(s) && s.rival.level === 0 && share === 1 && honest) s.quit += 1;
   // The critic writes about a perfect cup, and about nothing else.
   if (guest?.kind === 'critic') s.rep += share === 1 ? GUESTS.critic.gain : 0;
-  else s.rep += REP.order + (share === 1 ? REP.full : 0);
+  else s.rep += REP.order + (share === 1 && honest ? REP.full + (dayPart(s).rep ?? 0) : 0) + (taste ? GUESTS.taste.gain : 0);
   // An infiltrator served went back with what it saw: the rival is that much nearer.
   if (guest?.kind === 'spy' && !s.rival.paid && !s.rival.bought) s.rival.age += GUESTS.spy.ahead;
   // Orders with the full quality bury the fake reviews; one brewed on a flame answers a blackout.
   if (active(s, 'reviews') && share === 1 && (s.sabotage.done += 1) >= SABOTAGE.reviews.orders) answered(s);
   if (active(s, 'blackout') && onFlame(i)) answered(s, false);
-  return { pay, tip, full: share === 1 };
+  return { pay, tip, full: share === 1, duel };
 }
 
 /* ---- Who orders ------------------------------------------------------------ */
@@ -251,6 +330,8 @@ export const patience = (s, early = true) => (repLevel(s) < GUESTS.patience.rep
 export function walkOut(s) {
   const lost = Math.min(s.rep, REP.walkout);
   s.rep -= lost;
+  s.shift.lost += 1;
+  judge(s, false);
   return lost;
 }
 const condOf = (guest) => GUESTS.conds.find((c) => c.id === guest?.cond) ?? null;
@@ -267,6 +348,7 @@ export function rollGuest(s, rand = Math.random) {
   let kind = 'plain';
   if (spiesOn(s) && rand() < (likes ? GUESTS.spy.liked : GUESTS.spy.chance)) kind = 'spy';
   else if (level >= GUESTS.critic.rep && rand() < GUESTS.critic.chance) kind = 'critic';
+  else if (!s.rival.bought && level >= GUESTS.taste.rep && rand() < GUESTS.taste.chance) kind = 'taste';
   const cond = kind === 'plain' && rand() < GUESTS.condChance ? GUESTS.conds[Math.min(GUESTS.conds.length - 1, Math.floor(rand() * GUESTS.conds.length))].id : null;
   // A robot shows two or three odd signs; a person one at most.
   const signs = [false, false, false];
@@ -368,6 +450,9 @@ export function newCafe(s) {
   fresh.logistics = { ...s.logistics };
   fresh.proofs = s.proofs;
   fresh.quit = s.quit;
+  fresh.shift = { ...s.shift };
+  fresh.duel = { ...s.duel, left: 0 };
+  fresh.beansAt = s.beansAt;
   // The café left stays open: its rent, its people, and one of them in charge if there is anybody.
   fresh.locals = [...s.locals.map((x) => ({ ...x })), { rent: LOCAL.rent * plainStations(s), staff: s.staff, lead: s.staff > 0 }];
   // Past LOCAL.kept the two oldest are counted as one.
@@ -512,7 +597,8 @@ export const sabotageHard = (s) => refused(s) || s.rival.paid || s.rival.level >
 // Seconds of play between two: fewer as the market share nears what a takeover needs.
 export function sabotageGap(s) {
   const near = s.rival.paid ? 1 : Math.min(1, Math.max(0, (marketShare(s) - RIVAL.news[0]) / (RIVAL.share - RIVAL.news[0])));
-  return SABOTAGE.every[0] + (SABOTAGE.every[1] - SABOTAGE.every[0]) * near;
+  const said = sawScene(s, 'summons') ? 0 : s.scenes.envoy;       // 1: not for sale. 2: thinking about it
+  return (SABOTAGE.every[0] + (SABOTAGE.every[1] - SABOTAGE.every[0]) * near) * (said === 1 ? ENVOY.no : said === 2 ? ENVOY.maybe : 1);
 }
 // The kinds that can come now: each needs something to hit, and a way to answer it.
 export function sabotageKinds(s) {
@@ -586,6 +672,12 @@ export function sabotageTick(s, dt, rand = Math.random) {
 export const callId = (s, level = s.rival.level) => `call:${level}`;
 export const sawScene = (s, id) => Object.hasOwn(s.scenes, id);
 // A scene was played (or a call rang out): once, and the first answer is the one that counts.
+// What an answer changes, once: the man from the tower, and the cheap beans.
+export function sceneAnswered(s, id, reply) {
+  if (id === 'envoy' && reply === 1) s.rep += ENVOY.rep;
+  if (id === 'beans') offerBeans(s, reply);
+  if (id === 'beans:talk') { if (reply === 1) throwBeans(s); else keepBeans(s); }
+}
 export function seeScene(s, id, reply = 0) {
   if (sawScene(s, id)) return false;
   s.scenes[id] = reply;

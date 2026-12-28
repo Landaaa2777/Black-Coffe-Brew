@@ -4,8 +4,14 @@
    Nothing plays until wake() is called from a click or a key of the player: a
    browser does not let a page start sound by itself.
    ========================================================================== */
+import { option, onOption } from '../kitchen/options.js';
+import { createMusic } from '../kitchen/music.js';
+
 export function createSound() {
   let ctx = null, out = null, hiss = null, muted = false, jet = null;
+  let music = null, band = null, mood = null;
+  const loud = () => (muted ? 0 : 0.5 * option('volume'));
+  onOption(() => { if (ctx) { out.gain.value = loud(); band.gain.value = option('music'); } });
 
   function wake() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -13,7 +19,12 @@ export function createSound() {
     if (!AC) return;
     ctx = new AC();
     out = ctx.createGain();
-    out.gain.value = muted ? 0 : 0.5;
+    out.gain.value = loud();
+    band = ctx.createGain();
+    band.gain.value = option('music');
+    band.connect(out);
+    music = createMusic(ctx, band);
+    music.play(mood);
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.ratio.value = 4;
     out.connect(comp).connect(ctx.destination);
@@ -59,7 +70,8 @@ export function createSound() {
   return {
     wake,
     // Returns whether the sound is now off.
-    toggle() { muted = !muted; if (out) out.gain.value = muted ? 0 : 0.5; return muted; },
+    toggle() { muted = !muted; if (out) out.gain.value = loud(); return muted; },
+    music(next) { if (next === mood) return; mood = next; music?.play(mood); },
     hush(on) { if (ctx) (on ? ctx.suspend() : ctx.resume()); },
     crash() { noise({ len: 0.35, gain: 0.3, from: 3200, to: 300 }); tone({ len: 0.14, gain: 0.12, from: 190, to: 60, type: 'square' }); },
     thud() { tone({ len: 0.18, gain: 0.4, from: 110, to: 40 }); noise({ len: 0.1, gain: 0.2, from: 420, to: 80 }); },
@@ -77,6 +89,10 @@ export function createSound() {
     down() { tone({ len: 0.5, gain: 0.12, from: 520, to: 60, type: 'square' }); },
     sack() { tone({ len: 0.22, gain: 0.45, from: 90, to: 35 }); noise({ len: 0.3, gain: 0.22, from: 900, to: 120 }); },
     alarm() { for (let k = 0; k < 3; k++) tone({ at: k * 0.5, len: 0.45, gain: 0.1, from: 620, to: 930, type: 'square' }); },
+    // The building with nobody in it: a printer that goes on printing, steps on the floor above, the lift that moves by itself.
+    printer() { for (let k = 0; k < 9; k++) noise({ at: k * 0.17, len: 0.13, gain: 0.035, from: k % 2 ? 2400 : 1700, to: 1300, q: 5, type: 'bandpass' }); },
+    steps() { for (let k = 0; k < 5; k++) { tone({ at: k * 0.62, len: 0.12, gain: 0.11, from: 74, to: 38 }); noise({ at: k * 0.62 + 0.02, len: 0.05, gain: 0.02, from: 900, to: 400, q: 3, type: 'bandpass' }); } },
+    lift() { tone({ len: 2.6, gain: 0.045, from: 58, to: 92, type: 'sawtooth' }); tone({ at: 2.7, len: 0.8, gain: 0.03, from: 990 }); },
     // The jet is one sound held for as long as it sprays.
     jet(on) {
       if (!ctx || Boolean(jet) === on) return;
