@@ -40,7 +40,7 @@ const can = () => dbg((k, c) => { let ok; c.edit((s, E) => { ok = E.canTakeover(
 
 // Ten cafés, half the market, the contract refused: nothing of the file yet.
 const save = JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 1.2e9, served: 60, staff: 2,
-  scenes: { opening: 0, envoy: 0, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, 'carmen:hello': 0, 'lucho:hello': 0, summons: 2 },
+  scenes: { opening: 0, envoy: 0, beans: 2, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, 'carmen:hello': 0, 'lucho:hello': 0, summons: 2 },
   locals: Array(9).fill({ rent: 1, staff: 1, lead: true }), methods: { espresso: { unlocked: true, rig: true, n: 3 } } });
 await p.goto('http://localhost:5180/tools/kitchen-tests/blank.html', { waitUntil: 'domcontentloaded' });
 await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('black-coffee-brew.cafe', s); }, save);

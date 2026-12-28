@@ -30,7 +30,7 @@ const start = async (save) => {
 };
 const local = { rent: 1, staff: 1, lead: true };
 const game = (scenes = {}) => JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 5000, served: 60, staff: 2,
-  scenes: { opening: 0, envoy: 0, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, ...scenes },
+  scenes: { opening: 0, envoy: 0, beans: 2, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, ...scenes },
   locals: Array(7).fill(local), methods: { espresso: { unlocked: true, rig: true, n: 3 } } });
 const talking = () => dbg((k, c) => c.talk.peek());
 const said = () => p.evaluate(() => document.querySelector('.talk')?.textContent ?? '');

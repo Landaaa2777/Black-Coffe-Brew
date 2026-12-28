@@ -10,7 +10,7 @@ const window = {};
 for (const lang of ['es', 'pt']) vm.runInNewContext(read(`i18n/${lang}.js`), { window });
 
 // The same word in every language, or a text that the code replaces at once.
-const SAME = new Set(['Black Coffee Brew', 'Espresso', 'AeroPress', 'Cold brew', 'Hario Switch', 'Cuccumella', 'Chemex', 'Tamper', 'mg', 'Graphics: auto']);
+const SAME = new Set(['Black Coffee Brew', 'Espresso', 'AeroPress', 'Cold brew', 'Hario Switch', 'Cuccumella', 'Chemex', 'Tamper', 'mg', 'Graphics: auto', 'Shift', 'Esc']);
 const wordless = (s) => !/\p{L}{2}/u.test(s.replace(/\d+ (ml|mg|min|bar|°C)/g, ''));
 const found = new Map();            // English text → where it was found
 const add = (text, from) => { if (!SAME.has(text) && !wordless(text) && !found.has(text)) found.set(text, from); };
@@ -54,6 +54,9 @@ for (const [file, code] of Object.entries({ 'game.js': game, 'cafe.js': cafe, 'm
   for (const name of ['t', 'low', 'setStatus']) for (const text of calls(code, name)) if (text) add(text, file);
 // doing(name, 'What to do'): the texts are after the name.
 for (const m of game.matchAll(/(?<![\w.])doing\(\w+, ([^;]+?)\);/g)) literals(m[1].replace(/===? ?'[^']*'/g, '')).forEach((s) => add(s, 'game.js'));
+// job('What to do', how, 'why not now'): the hands on the counter and the reason they cannot. And what free play is about.
+for (const text of calls(game, 'job')) if (text) add(text, 'game.js');
+for (const line of game.split('\n')) if (/(?<![\w.])job\(|^\s+: .*under the chute|^\s+const empty = |^\s+about: '/.test(line)) literals(line).filter((s) => / /.test(s) && /^[A-Z].*\.$/.test(s)).forEach((s) => add(s, 'game.js'));
 // The labels of the pouring steps, the button that pours, and the pieces of the brewing kits.
 for (const [, text] of between(game, 'function counterPours', '\n  }').matchAll(/label: '([^']+)'/g)) add(text, 'game.js');
 literals(between(game, 'const BUTTON', ';')).filter((s) => !s.startsWith('(')).forEach((s) => add(s, 'game.js'));
@@ -96,6 +99,8 @@ literals(between(read('kitchen/idle/story.js'), 'export const REGULARS', '\n};')
 // What is heard in a tower: the speakers, the recorded voice, Beto.
 literals(between(read('kitchen/idle/story.js'), 'export const TOWER', '\n};')).forEach((s) => add(s, 'story.js'));
 for (const text of calls(read('kitchen/idle/dialogue.js'), 't')) if (text) add(text, 'dialogue.js');
+for (const text of calls(read('kitchen/options.js'), 't')) if (text) add(text, 'options.js');
+literals(between(cafe, 'const PART_SAYS', ';')).filter((x) => / /.test(x)).forEach((x) => add(x, 'cafe.js'));
 literals(between(cafe, 'const SCENES_SAID', ';')).forEach((s) => add(s, 'cafe.js'));
 for (const [, text] of cafe.matchAll(/data-cafe-t="([^"]+)"/g)) add(text, 'cafe.js');
 literals(between(game, 'againText = paid', ';')).forEach((s) => add(s, 'game.js'));

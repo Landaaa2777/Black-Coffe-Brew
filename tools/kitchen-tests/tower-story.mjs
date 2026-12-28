@@ -31,7 +31,9 @@ async function openTower(save, lang = 'en') {
   await p.evaluate((key, value, l) => { localStorage.setItem(key, JSON.stringify(value)); localStorage.setItem('black-coffee-brew.lang', l); }, KEY, save, lang);
   await p.goto('http://localhost:5180/tower.html', { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => document.querySelector('[data-tower]')?.towerDebug, { timeout: 120000 });
-  await tower((d) => d.start());
+  // The floor is stopped as it starts, and moves only by step(): in real time the robots win between two calls.
+  // A stopped floor says so in its hint, so what the hint said before that is what this returns.
+  return tower((d) => { d.start(); d.hold(true); return document.querySelector('[data-tower-hint]').textContent; });
 }
 const save = (floor, more = {}) => ({
   v: 5, savedAt: Date.now(), coins: 0, earned: 0, lifetime: 1e12, stars: 0, staff: 3, branches: 0, tech: [], served: 0, feats: [],
@@ -53,7 +55,7 @@ await p.screenshot({ path: `${outDir}/tower-story-asleep.png` });
 const woke = await tower((d) => {
   d.move(0, 12);
   const still = d.enemies().map((e) => [e.x, e.z]);
-  d.step(0.5);
+  d.step(0.3);          // the first one wakes at 0.6 s (config.js › WAKE)
   const held = d.enemies().every((e, k) => e.asleep && e.x === still[k][0] && e.z === still[k][1]);
   d.step(3);
   return { held, awake: d.enemies().filter((e) => !e.asleep).length, moved: d.enemies().some((e, k) => Math.hypot(e.x - still[k][0], e.z - still[k][1]) > 0.5) };
@@ -73,11 +75,11 @@ const notice = await tower((d) => { d.wake(); for (let k = 0; k < 22 * 30; k++) 
 check('the recorded voice of the building speaks once a floor', notice.now?.who === 'voice' || notice.waiting.includes('voice'), JSON.stringify(notice));
 
 /* ---- Floor 5: the general manager ------------------------------------------------- */
-await openTower(save(4));
+const hint = await openTower(save(4));
 const fifth = await tower((d) => d.enemies());
 const boss = fifth.find((e) => e.kind === 'manager');
 check('floor 5 has a human among the robots: the general manager', fifth.length === 8 && Boolean(boss) && boss.hp === 350 && !boss.asleep, JSON.stringify(fifth.map((e) => e.kind + e.hp)));
-check('with a health bar of his own and a hint', /general manager/i.test(await text('[data-tower-boss]')) && /general manager is on this floor/.test(await text('[data-tower-hint]')));
+check('with a health bar of his own and a hint', /general manager/i.test(await text('[data-tower-boss]')) && /general manager is on this floor/.test(hint));
 const kept = await tower((d) => {
   let boosted = false, closest = 99;
   d.move(0, 11);
@@ -93,14 +95,15 @@ check('he keeps away and presses the remote: the robots run', kept.boosted && ke
 await wait(300);
 await p.screenshot({ path: `${outDir}/tower-story-manager.png` });
 const fall = await tower((d) => {
+  const was = d.mode(); d.heal();
   const before = d.enemies().length;
   d.hit(d.enemies().findIndex((e) => e.kind === 'manager'), 1e9);
   d.step(0.1);
-  return { before, after: d.enemies().length };
+  d.step(0.2);
+  return { was, before, after: d.enemies().length, hint: document.querySelector('[data-tower-hint]').textContent };
 });
 check('the manager down, every robot of the floor stops', fall.before > 1 && fall.after === 0, JSON.stringify(fall));
-await tower((d) => d.step(0.2));
-check('and the hint says so', /his robots stop/.test(await text('[data-tower-hint]')), await text('[data-tower-hint]'));
+check('and the hint says so', /his robots stop/.test(fall.hint), `${fall.was} · ${fall.hint}`);
 
 /* ---- Floor 8: the ambush and Beto ------------------------------------------------- */
 await openTower(save(7));
@@ -127,6 +130,7 @@ const help = await tower((d) => {
   d.killAll(); d.step(0.1);
   const at = d.beto();
   d.move(at.x + 1.5, at.z); d.heal(); d.hurt(30); d.fire(); d.step(1 / 30);
+  d.heal(); d.hurt(50);
   const low = d.player().hp, dry = d.player().tank;
   d.step(2);
   return { thrown, lost, low, hp: d.player().hp, dry, tank: d.player().tank, mode: d.mode() };
