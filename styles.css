@@ -803,3 +803,5 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 /* A scene inside a film: its last row stays above the low black bar, and the bar's own hint is for the flights only. */
 .kitchen.is-film .talk { padding-bottom: calc(9vh + var(--space-md)); }
 .kitchen.is-film:has(.talk:not([hidden])) .film__bar { color: transparent; }
+/* In a film the picture is the scene: it is dimmed less than the kitchen behind an ordinary one. */
+.kitchen.is-film .talk { background: linear-gradient(to top, rgb(8 5 4 / 0.82), rgb(8 5 4 / 0.18) 55%, rgb(8 5 4 / 0.05)); }

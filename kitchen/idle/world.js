@@ -263,7 +263,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   // Don Lucho takes a stool at the bar; Doña Carmen a table by the wall, once the room is half
   // cleared. They sit as long as the café is open, and can be talked to (cafe.js › talkTo).
   const REGULARS = [{ id: 'lucho', want: /Stool/, from: 0 }, { id: 'carmen', want: /T2/, from: 4 }, { id: 'anselmo', want: /T4/, from: Infinity }];
-  let seating = 0;
+  let seating = 0, settledIn = false;
   function runRegulars(dt, on, tidied) {
     if ((seating -= dt) > 0) return;
     seating = 2;
@@ -275,9 +275,18 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       const pick = free[free.length - 1];
       if (!pick || !customers.take(pick.name)) continue;
       const seat = customers.seat(pick.name);
-      const p = cast(r.id, LOOKS[r.id], seat.x, seat.z, seat.yaw);
-      Object.assign(p, { seat, state: 'sit', sit: 1, talks: true });
+      // Whoever was here when the day began is at the table already; the rest come in by the door.
+      if (!settledIn || film) {
+        const p = cast(r.id, LOOKS[r.id], seat.x, seat.z, seat.yaw);
+        Object.assign(p, { seat, state: 'sit', sit: 1, talks: true });
+      } else {
+        const p = cast(r.id, LOOKS[r.id], door.x, door.z + 1.6, Math.PI);
+        p.seat = seat;
+        sfx?.shot('door');
+        walkTo(p, [seat.x, seat.z], () => { p.talks = true; });
+      }
     }
+    if (on) settledIn = true;
   }
 
   /* ---- The photos -------------------------------------------------------- */
@@ -603,6 +612,10 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       const face = stools.length ? Math.atan2(-stools[0].fx, -stools[0].fz) : 0;
       const double = cast('double', LOOKS.double, bar.x - 0.7, bar.z, face);
       const head = () => headOf(double);
+      // Nothing of the closed years is left, and they queue from the door: every one of them standing still.
+      for (const m of mess) { m.node.visible = false; if (m.real) m.real.visible = true; }
+      const QUEUE = [LOOKS.lucho, LOOKS.waiter2, LOOKS.carmen, LOOKS.waiter3, LOOKS.tomas, LOOKS.envoy];
+      QUEUE.forEach((look, n) => cast(`queue${n}`, { ...look, seed: 101 + n * 7 }, door.x + 0.75 + (n % 2) * 0.12, door.z - 0.9 - n * 0.72, Math.PI));
       camera.position.set(door.x - 2.4, 2.1, door.z - 1.2);
       film.run = () => camera.lookAt(bar.x, 1.3, bar.z);
       captionEl.textContent = t('The café opens at six. They were queuing already.');
@@ -617,6 +630,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       await fade(1, 2.5);
       captionEl.textContent = '';
       drop('double');
+      QUEUE.forEach((look, n) => drop(`queue${n}`));
       end();
     },
     // The first day: the café from the sea side, its sign, and the man who is selling it at the door.
@@ -649,10 +663,29 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     tomas: (talk) => arrive(talk, 'tomas', LOOKS.tomas, t('Somebody has stopped outside.')),
     beto: (talk) => arrive(talk, 'beto', LOOKS.beto, t('Somebody is at the door.')),
     rosa: (talk) => arrive(talk, 'rosa', LOOKS.rosa, t('Somebody is at the door.')),
+    // The evening news: the camera goes to the television of the room, which has nothing else on.
+    async scandal(talk) {
+      begin('');
+      tv.forced = true;
+      if (tv.pane) {
+        // The picture hangs on the back wall and looks into the room (+z).
+        const at = tv.pane.position;
+        await fly(v3(at.x + 0.6, 1.7, at.z + 3.4), () => at, 2.2);
+        await fly(v3(at.x, at.y - 0.05, at.z + 1.9), () => at, 4);
+      }
+      await talk();
+      tv.forced = false;
+      end();
+    },
     // What was in the laboratory of the first tower: over the plant, what the additive is and does.
     async lab(talk) {
-      begin(t('Floor 7 was a laboratory. The notes were still on the bench.'));
+      begin('');
       const out = v3(win.at.x - 1, 1.7, win.at.z);
+      await fade(1, 0.8);
+      camera.position.set(win.at.x - 40, 20, win.at.z + 16);
+      camera.lookAt(shore.tower);
+      await fade(0, 1.2);
+      captionEl.textContent = t('Floor 7 of their tower was a laboratory. Its notes were about this place.');
       await fly(v3(win.at.x - 60, 26, win.at.z + 24), () => shore.tower, 5);
       captionEl.textContent = t('"Compound 7. No effect on taste. Subjects ask for the next cup sooner each time."');
       await fly(v3(shore.tower.x + 120, 40, shore.tower.z + 90), () => shore.tower, 7);
@@ -685,7 +718,8 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     // The third café: a man in a suit comes in, sits down and asks for the owner.
     async envoy(talk) {
       begin('');
-      const seats = customers.seats().filter((s) => !s.taken);
+      const all = customers.seats().filter((s) => !s.taken), clear = all.filter((s) => !customers.seat(s.name)?.covered);
+      const seats = clear.length ? clear : all;
       const pick = seats.find((s) => /T4/.test(s.name)) ?? seats.find((s) => !/Stool|Sofa/.test(s.name)) ?? seats[0];
       const e = cast('envoy', LOOKS.envoy, door.x, door.z + 2.4, Math.PI);
       sfx?.shot('door');
@@ -733,6 +767,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     pane.layers.set(DYNAMIC_LAYER);
     pane.raycast = () => {};
     scene.add(pane);
+    tv.pane = pane;
   }
   const words = (text, x, y, size, color = '#f3ead9', align = 'left', weight = 700, max = TV.w - 40) => {
     pen.fillStyle = color; pen.textAlign = align; pen.textBaseline = 'middle';
@@ -956,7 +991,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       dt = Math.min(dt, 0.1);
       for (let i = timers.length - 1; i >= 0; i -= 1) if ((timers[i].left -= dt) <= 0) timers.splice(i, 1)[0].done();
       setTidy(open ? tidy : mess.map((m) => m.name), dt);     // free play: a clean room
-      tv.rival = rival; tv.onAd = onAd; tv.news = open && news;
+      tv.rival = rival; tv.onAd = onAd; tv.news = open && (news || tv.forced);
       drawBoard(open && back.beto ? file : null);
       customers.hooked?.(open ? hooked : 0);
       drawOrders(open ? orders : [], dt);

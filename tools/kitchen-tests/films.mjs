@@ -54,7 +54,8 @@ if (part === 2) {
     scenes: { opening: 0, envoy: 0, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, summons: 2, file: 0, 'vidal:papers': 0, window: 0 },
     rival: { paid: true, floor: 7, level: 0, age: 0, perks: [] }, locals: Array(9).fill({ rent: 1, staff: 1, lead: true }), methods: { espresso: { unlocked: true, rig: true, n: 3 } } }));
   const seen = await watch('l', async () => Boolean(await talking()), 120);
-  check('back from floor 7: four captions over the plant', seen.length === 4 && /laboratory/.test(seen[0]) && /into the sea/.test(seen[3]), seen.join(' | ').slice(0, 200));
+  const said = seen.filter(Boolean);
+  check('back from floor 7: four captions over the plant', said.length === 4 && /laboratory/.test(said[0]) && /Residue/.test(said[3]), `${said.length}: ${said.map((x) => x.slice(0, 30)).join(' | ')}`);
   const t = await talking();
   check('Rosa closes it', t?.name === 'Rosa', JSON.stringify(t).slice(0, 90));
   for (let i = 0; i < 40 && await talking(); i += 1) { await p.keyboard.press('Enter'); await wait(200); }

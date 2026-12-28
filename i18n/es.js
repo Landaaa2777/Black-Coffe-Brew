@@ -1212,7 +1212,6 @@
   'Two pumps in every cup. Three years I watched it go in.': 'Dos chorros en cada vaso. Tres años vi cómo lo ponía.',
   'It wears off. Twelve days, the notes say. Twelve bad days.': 'Se pasa. Doce días, dicen las notas. Doce días malos.',
   'Somebody has to be open when they come looking for a real coffee.': 'Alguien tiene que tener abierto cuando vengan a buscar un café de verdad.',
-  'Floor 7 was a laboratory. The notes were still on the bench.': 'El piso 7 era un laboratorio. Las notas seguían en la mesa.',
   'CLOSED': 'CERRADO',
   'FOR RENT': 'SE ALQUILA',
   'Two years since they gave your apron to a machine.': 'Dos años desde que le dieron tu mandil a una máquina.',
@@ -1382,4 +1381,7 @@
   '"Output: by the tonne. Residue: to the outfall. No action needed."': '«Producción: por toneladas. Residuo: al desagüe. No requiere acción.»',
   'Mr. Vidal told you his offer was the last one. Mr. Vidal is often wrong.': 'El señor Vidal le dijo que su oferta era la última. El señor Vidal se equivoca seguido.',
   'That is not their tower. That is where they make it.': 'Esa no es su torre. Ahí es donde lo fabrican.',
+  'Floor 7 of their tower was a laboratory. Its notes were about this place.': 'El piso 7 de su torre era un laboratorio. Sus notas hablaban de este lugar.',
+  'This one is good. It does not hit like the one from {name}, though.': 'Este está rico. Pero no pega como el de {name}.',
+  'I had a cup here and still needed one from {name} after. Is that normal?': 'Me tomé uno aquí y después igual necesité uno de {name}. ¿Es normal?',
 };

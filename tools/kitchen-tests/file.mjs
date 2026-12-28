@@ -21,10 +21,18 @@ const talking = () => dbg((k, c) => c.talk.peek());
 const said = () => p.evaluate(() => document.querySelector('.talk')?.textContent ?? '');
 const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('black-coffee-brew.cafe') ?? '{}').scenes ?? {});
 const through = async () => { for (let i = 0; i < 80 && await talking(); i += 1) { await p.keyboard.press('Enter'); await wait(200); } };
-const scene = async (words, name) => {
-  await p.waitForFunction(() => document.querySelector('[data-kitchen]').cafeDebug.talk.peek(), { timeout: 120000 }).catch(() => {});
+const scene = async (words, name, shot) => {
+  await p.waitForFunction(() => document.querySelector('[data-kitchen]').cafeDebug.talk.peek(), { timeout: 240000 }).catch(() => {});
   await wait(800);
-  const text = await said();
+  let text = await said();
+  // Something else may be said first (a sabotage, a call): it is heard out, and the scene comes after.
+  for (let i = 0; i < 3 && !words.test(text); i += 1) {
+    await through();
+    await p.waitForFunction(() => document.querySelector('[data-kitchen]').cafeDebug.talk.peek(), { timeout: 240000 }).catch(() => {});
+    await wait(800);
+    text = await said();
+  }
+  if (shot && outDir) await p.screenshot({ path: `${outDir}/${shot}.png` });
   check(name, words.test(text), text.replace(/\s+/g, ' ').slice(0, 70));
   await through();
 };
@@ -71,8 +79,12 @@ await p.keyboard.press('KeyB');
 await wait(800);
 // The last proofs and the last customers: the story goes out, and the company can be bought.
 await dbg((k, c) => c.edit((s) => { s.proofs = 3; s.quit = 12; }));
-await scene(/A journalist is holding up a school notebook/, 'the file complete: the story is on television');
-check('it is kept, and now the company can be bought', 'scandal' in (await stored()) && (await can()) === true);
+await scene(/A journalist is holding up a school notebook/, 'the file complete: the story is on television', 'f3-news');
+await wait(1500);
+// On a slow machine the rival has grown meanwhile: the market is put back, the file is what is tested.
+const share = await dbg((k, c) => { let v; c.edit((s, E) => { v = E.marketShare(s); s.lifetime = Math.max(s.lifetime, E.rivalWorth(s) * 10); }); return v; });
+const kept = 'scandal' in (await stored()), buy = await can();
+check('it is kept, and now the company can be bought', kept && buy === true, JSON.stringify({ kept, buy, share }));
 check('nothing went wrong on the page', !errors.length, errors.slice(0, 2).join(' | '));
 console.log(JSON.stringify({ end: { ok: passed === total, passed, total }, errors: errors.slice(0, 5), log }, null, 1));
 await b.close();

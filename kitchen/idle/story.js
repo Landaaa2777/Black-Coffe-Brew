@@ -482,6 +482,8 @@ export const GOSSIP = [
   'That man from {name} again. He is on every channel.',
   'My cousin cannot start the day without one from {name}. He used to hate coffee.',
   'It is cheap at {name}, yes. But have you tasted it?',
+  'This one is good. It does not hit like the one from {name}, though.',
+  'I had a cup here and still needed one from {name} after. Is that normal?',
 ];
 
 export const BETO_SAYS = {

@@ -115,6 +115,12 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 70. El pedido en mano tiene reloj: una barra bajo las comandas y en su tarjeta de la pantalla, verde, ámbar y roja. Los tres primeros pedidos de una partida no tienen reloj; hasta reputación 3 el cliente espera 6 veces el tiempo de una preparación limpia, y desde ahí lo de antes (4, menos con cada cafetería).
 71. El cliente que se va sin su pedido quita 2 puntos de reputación (nunca por debajo de cero): es lo único que la baja, y puede bajar de nivel.
 72. La historia la cuentan sus personajes: el contrato firmado lo dicen Tomás, Rosa y Doña Carmen; el reportaje lo comenta Rosa; Vidal dice por qué cambia de lado; las notas del laboratorio son las del laboratorio.
+73. El reportaje es una película: la cámara va al televisor del salón, que da el informe mientras se habla.
+74. En el final malo el salón sale limpio y con cola desde la puerta: seis personas quietas, y el doble en la barra.
+75. Lucho, Carmen y Anselmo entran por la puerta y caminan a su sitio cuando les toca llegar; si ya estaban al abrir la partida, salen sentados.
+76. Vidal se sienta en una mesa ya descubierta, si queda alguna.
+77. Tras el reportaje del rival, los clientes también comentan que el café de la casa no «pega» como el otro.
+78. Un toque de E cuenta por la hora en que se pulsó y se soltó, no por la hora en que se atendió: en un equipo lento no se vuelve lanzamiento.
 
 ## Fuera de alcance
 

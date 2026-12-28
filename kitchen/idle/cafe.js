@@ -1049,7 +1049,7 @@ export function createCafe(root, hooks) {
       // Refused: the file begins, Mr. Vidal comes back with his papers, and the story is told on television.
       else if (E.refused(state) && !E.sawScene(state, 'file')) tell(SCENES.file, 'file');
       else if (E.refused(state) && !E.sawScene(state, 'vidal:papers') && E.cafes(state) >= FILE.vidal) film('envoy', SCENES.vidalBack, 'vidal:papers');
-      else if (E.refused(state) && !E.sawScene(state, 'scandal') && E.cafes(state) >= FILE.cafes && E.fileDone(state)) tell(SCENES.scandal, 'scandal');
+      else if (E.refused(state) && !E.sawScene(state, 'scandal') && E.cafes(state) >= FILE.cafes && E.fileDone(state)) film('scandal', SCENES.scandal, 'scandal');
       else phone(dt);
     }
     // The rival acts only while the café is played and nobody is talking. The tests start theirs by hand.

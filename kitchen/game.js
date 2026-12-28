@@ -1999,16 +1999,18 @@ export function initKitchen(root) {
     refresh();
   }
   const power = () => THREE.MathUtils.clamp((performance.now() - charge.t0 - 150) / 1100, 0.06, 1);
-  function startCharge(from) {
+  // `e`: the event of the press. Its own time is used, not the time it was handled at: on a slow
+  // machine a tap is handled late, and would count as a long press.
+  function startCharge(from, e) {
     if (!holding || busy || !phys?.has(holding) || pouring.engaged || fire?.firing || extinguisher?.firing) return false;
-    charge.on = true; charge.t0 = performance.now(); charge.from = from;
+    charge.on = true; charge.t0 = e?.timeStamp ?? performance.now(); charge.from = from;
     return true;
   }
   // Released: a long press throws, a short one is an ordinary click.
-  function endCharge() {
+  function endCharge(e) {
     if (!charge.on) return false;
     charge.on = false;
-    if (performance.now() - charge.t0 < 220) return false;
+    if ((e?.timeStamp ?? performance.now()) - charge.t0 < 220) return false;
     throwHeld(power());
     return true;
   }
@@ -2648,10 +2650,10 @@ export function initKitchen(root) {
   });
   // Hold the left button while carrying something to wind up a throw.
   canvas.addEventListener('mousedown', (e) => {
-    if (e.button === 0 && running && document.pointerLockElement === canvas) startCharge('mouse');
+    if (e.button === 0 && running && document.pointerLockElement === canvas) startCharge('mouse', e);
   });
   document.addEventListener('mouseup', (e) => {
-    if (e.button === 0 && charge.on && charge.from === 'mouse' && endCharge()) charge.swallowClick = true;
+    if (e.button === 0 && charge.on && charge.from === 'mouse' && endCharge(e)) charge.swallowClick = true;
   });
   document.addEventListener('mousemove', (e) => {
     if (!running || document.pointerLockElement !== canvas) return;
@@ -2800,13 +2802,13 @@ export function initKitchen(root) {
     if (e.code === 'KeyR') { tilting = true; return; }
     if (e.code === 'KeyE' || e.code === 'Space') {
       if (e.repeat) return;
-      if (!startCharge('key')) use();          // something in hand: a short press uses, a long one throws
+      if (!startCharge('key', e)) use();          // something in hand: a short press uses, a long one throws
     } else keys.add(e.code);
   });
   document.addEventListener('keyup', (e) => {
     keys.delete(e.code);
     if (e.code === 'KeyR') tilting = false;
-    if ((e.code === 'KeyE' || e.code === 'Space') && charge.on && charge.from === 'key' && !endCharge() && running) use();
+    if ((e.code === 'KeyE' || e.code === 'Space') && charge.on && charge.from === 'key' && !endCharge(e) && running) use();
   });
   // Sound on and off from the recipe card.
   const soundBtn = root.querySelector('[data-kitchen-sound]');
