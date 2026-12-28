@@ -46,6 +46,9 @@ const LIGHTMAPS = asset('models/kitchen_lightmaps.json');
 const EYE = 1.65;          // eye height in metres
 const REACH = 2.3;         // how far the player can reach
 const SPEED = 1.8;         // walking speed, m/s
+const RUN = 1.8;           // ...times this with Shift held
+const JUMP = 3.1;          // m/s upwards when Space is pressed: about half a metre
+const GRAVITY = 9.8;
 const RADIUS = 0.32;       // the player's body, for walls and counters
 
 /* ---- Recipes: one per method. Espresso, pour over, French press, moka. --
@@ -475,17 +478,31 @@ export function initKitchen(root) {
   /* ---- Loading: starts as soon as the page opens, behind the picker ----- */
   let loading = null, statusText = '';
   function setStatus(text) { statusText = text; status.textContent = t(text); }
+  // How much of the game is in, from 0 to 1: the bar and its figure, which never go back.
+  const bar = root.querySelector('[data-kitchen-progress]');
+  let inPart = 0;
+  function progress(part) {
+    clearInterval(window.bootTick);
+    inPart = Math.max(inPart, Math.min(1, part));
+    if (!bar) return;
+    bar.style.setProperty('--part', inPart.toFixed(3));
+    bar.setAttribute('aria-valuenow', String(Math.round(inPart * 100)));
+    bar.lastElementChild.textContent = `${Math.round(inPart * 100)} %`;
+  }
+  progress(0.06);
   function load() {
     if (!loading) loading = build().catch((err) => { loading = null; throw err; });
     return loading;
   }
   async function build() {
-    setStatus('Loading the kitchen…');
+    const alone = root.classList.contains('is-direct');      // the bar says it: no second line under it
+    if (!alone) setStatus('Loading the kitchen…');
     // A new game opens on a film of the café from outside: then all of it is loaded at once.
     // Otherwise the far view waits until the game is on (render.js › loadLater).
     let seen = false;
     try { seen = Object.hasOwn(JSON.parse(localStorage.getItem('black-coffee-brew.cafe') ?? '{}').scenes ?? {}, 'opening') || localStorage.getItem('black-coffee-brew.scenes') === 'off'; } catch { /* a new game */ }
-    k = await createKitchen(canvas, { glbUrl: GLB, hdrUrl: HDR, lightmapsUrl: LIGHTMAPS, quality: quality.tier, defer: seen });
+    k = await createKitchen(canvas, { glbUrl: GLB, hdrUrl: HDR, lightmapsUrl: LIGHTMAPS, quality: quality.tier, defer: seen, onProgress: (part) => progress(0.06 + 0.5 * part) });
+    progress(0.57);
     if (!k.camera.parent) k.scene.add(k.camera);
     if (k.fx?.liquid?.setFill) FILLS = ['V60_Slurry'];
     // The beans, the grounds and the coffee grow from their base: give each a pivot there.
@@ -529,17 +546,26 @@ export function initKitchen(root) {
     extinguisher=k.fx.extinguisher=createSuppression(k,fire);
     buildColliders();
     // After the colliders: nobody bumps into the customers or into what the upgrades add.
-    customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:()=>applyLook(),sfx:{shot:(n)=>(n==='order'?sound.ring([[1568,0,0.16],[2093,0.12,0.3]],0.05):sound.story(n)),bed:(n)=>sound.bed(n)}});
+    customers=createCustomers(k);world=createWorld(k,{t,customers,root,restore:(place)=>{
+      // A film may leave the player somewhere else (the first one: outside the door).
+      if(place){const p=k.camera.position;upstairs=false;p.set(place.x,EYE+(k.nodes.Terrace_Turf?terraceHeight(place.x,place.z):0),place.z);
+        if(place.look){look.yaw=Math.atan2(-(place.look[0]-p.x),-(place.look[2]-p.z));look.pitch=Math.atan2(place.look[1]-p.y,Math.hypot(place.look[0]-p.x,place.look[2]-p.z));}}
+      applyLook();},sfx:{shot:(n)=>(n==='order'?sound.ring([[1568,0,0.16],[2093,0.12,0.3]],0.05):sound.story(n)),bed:(n)=>sound.bed(n)}});
     // The rest of the café comes in while the game is already on: what it blocks, and the ways round it.
-    k.loadLater().then(()=>{moreColliders();customers?.reroute();});upgrades=createUpgrades(k);
+    upgrades=createUpgrades(k);
     placePlayer();
+    progress(0.63);
     await initPhysics();
+    progress(0.7);
     fire.prepare(phys);
     pouring=createPouring({k,lab,glassware,cold,sound,physics:()=>phys,label:(name)=>labelOf(name),onDone:poured,say:flash,
       v60Busy:()=>recipe===RECIPES.pourover});
     k.fx.shatter?.films?.prepare(pouring.vessels,phys?.apart());
     cold.connect({phys,vessels:pouring.vessels,below:pouring.below,overflow:pouring.overflow,glass:lab.iceGlass()});
     await warmUp();
+    // Only now, with the game about to be on: asked for sooner, the street and the sea were read
+    // and sent to the graphics card in the middle of the loading, and made it a third longer.
+    k.loadLater().then(()=>{moreColliders();customers?.reroute();});
     setStatus('');
     return k;
   }
@@ -556,11 +582,15 @@ export function initKitchen(root) {
   // The slow work, done once while the loading text is up: cut everything that can break and
   // draw the whole kitchen, so nothing is compiled or sent to the graphics card mid-game.
   async function warmUp() {
-    const pieces = [];
-    await k.fx.shatter?.prepare?.(phys?.breakables() ?? [], phys?.apart(), (batch) => pieces.push(...batch));
+    const pieces = [], alone = root.classList.contains('is-direct'), t0 = performance.now();
+    const say = (part) => { progress(part); if (!alone) status.textContent = t('Getting the kitchen ready… {n} %', { n: Math.round((part - 0.7) / 0.3 * 100) }); };
+    const cut = await k.fx.shatter?.prepare?.(phys?.breakables() ?? [], phys?.apart(), (batch) => pieces.push(...batch), (part) => say(0.7 + 0.1 * part));
+    const t1 = performance.now();
     k.resize?.();
     fire?.sim.warm();
-    await k.warm?.(pieces, (part) => { status.textContent = t('Getting the kitchen ready… {n} %', { n: Math.round(part * 100) }); });
+    await k.warm?.(pieces, (part) => say(0.8 + 0.2 * part));
+    progress(1);
+    console.info(`[kitchen] ready: ${cut?.count ?? 0} things cut in ${Math.round(t1 - t0)} ms (the slowest, ${cut?.worst ?? ''}: ${Math.round(cut?.most ?? 0)} ms), drawn once in ${Math.round(performance.now() - t1)} ms`);
   }
 
   function pivotAtBase(name) {
@@ -583,6 +613,7 @@ export function initKitchen(root) {
   /* ---- Player: look with the mouse (or a finger), walk with WASD -------- */
   const look = { yaw: 0, pitch: 0 };
   const keys = new Set();
+  let fast = false;             // Shift is held: the player runs
   let bounds = null, rooms = [];
   let upstairs = false;
   const blocks = [];
@@ -716,6 +747,8 @@ export function initKitchen(root) {
     return customers.seatNear(p.x, p.z, dx, dz);
   }
   // Somebody to talk to, or something left in the room to clear away (idle/world.js).
+  // The three goes at the light board of the logistics room (idle/world.js › mend).
+  const boardSays = (step) => [t('E: open the light board'), t('E: change the blown fuses'), t('E: throw the main switch')][step];
   function thingAhead() {
     if (upstairs || sitting || carrying || holding || !world || !cafe.open()) return null;
     const p = k.camera.position, [dx, dz] = gaze();
@@ -745,29 +778,44 @@ export function initKitchen(root) {
       p.y += (sitting.top + 0.74 - p.y) * a;
       return;
     }
-    if (upstairs) p.y = EYE + lookoutHeight(p.x,p.z);
-    else p.y += (EYE + (k.nodes.Terrace_Turf ? terraceHeight(p.x,p.z) : 0) - p.y) * a;
+    const ground = EYE + (upstairs ? lookoutHeight(p.x,p.z) : k.nodes.Terrace_Turf ? terraceHeight(p.x,p.z) : 0);
+    if (hop.up > 0 || hop.v > 0) {
+      // A jump: up and down again over the floor, wherever the feet have gone meanwhile.
+      hop.v -= GRAVITY * dt;
+      hop.up = Math.max(0, hop.up + hop.v * dt);
+      if (hop.up === 0) { hop.v = 0; sound.step?.(); }
+      p.y = ground + hop.up;
+    } else if (upstairs) p.y = ground;
+    else p.y += (ground - p.y) * a;
     const near = thingAhead(), seat = near ? null : seatAhead();
-    const told = near ? near.talk ?? near.tidy ?? 'window' : seat?.name ?? '';
-    if (told && seatTold !== told && !hint.textContent) flash(near?.talk ? t('E: talk') : near?.window ? t('E: open the shutters') : near ? t('E: clear this away') : t('E: sit down'), 1800);
+    const told = near ? near.talk ?? near.tidy ?? (near.board !== undefined ? `board${near.board}` : 'window') : seat?.name ?? '';
+    if (told && seatTold !== told && !hint.textContent) flash(near?.talk ? t('E: talk') : near?.window ? t('E: open the shutters') : near?.board !== undefined ? boardSays(near.board) : near ? t('E: clear this away') : t('E: sit down'), 1800);
     seatTold = told;
   }
 
+  // Space: a small jump. It clears nothing (the walls and the counters stand as they are).
+  const hop = { up: 0, v: 0 };
+  function jump() {
+    if (sitting || hop.up > 0 || hop.v > 0 || cardOpen?.()) return;
+    hop.v = JUMP;
+  }
   function walk(dt) {
     if (sitting) { if (moving()) standUp(); return; }
+    const pace = SPEED * (fast || pad.run ? RUN : 1);        // Shift, or the stick pushed past its ring: run
     const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - pad.y;
     const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + pad.x;
     if (!f && !s) return;
     const sin = Math.sin(look.yaw), cos = Math.cos(look.yaw);
     const len = Math.max(1, Math.hypot(f, s));      // the stick can ask for less than a full step
-    const dx = ((-sin * f) + (cos * s)) / len * SPEED * dt;
-    const dz = ((-cos * f) - (sin * s)) / len * SPEED * dt;
+    const dx = ((-sin * f) + (cos * s)) / len * pace * dt;
+    const dz = ((-cos * f) - (sin * s)) / len * pace * dt;
     const p = k.camera.position, solid = solids();
     // Check each axis for sliding, using only the obstacles on the current storey.
     function stepTo(x,z) {
       const action = k.nodes.Lookout_Stairs ? lookoutStep(upstairs,p.z,x,z) : 'ground';
       if (action === 'blocked') return;
       if (action === 'ground' && !canStep(solid,p.x,p.z,x,z)) return;
+      if (action === 'ground' && world?.blocks(p.x,p.z,z)) return;      // the half door, for the moment it takes to push it
       upstairs = action === 'stay' || action === 'enter';
       p.x = x;
       p.z = z;
@@ -866,12 +914,11 @@ export function initKitchen(root) {
       'hob-on': 'Hob_Button' }[id] ?? null;
   }
 
-  /* ---- The tools of the order, in white --------------------------------- */
-  // Once an order is taken, everything its recipe uses is washed in white, and the tool of the
-  // step in hand pulses. The wash is a second skin over each mesh: no material of the kitchen
-  // is touched, so what the brew does to them (coffee, soot, cracks) goes on as before.
+  /* ---- The tool of the step, in white ----------------------------------- */
+  // Only the tool of the step in hand is washed in white, and it pulses: the next one lights up
+  // when its step comes. The wash is a second skin over each mesh: no material of the kitchen is
+  // touched, so what the brew does to them (coffee, soot, cracks) goes on as before.
   const glow = { shells: [], on: false,
-    used: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, fog: false }),
     now: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, fog: false }) };
   const STEP_TOOL = { heat: 'Kettle', grind: 'Grinder_Button', 'grind-cup': 'Grinder_Button', 'grind-coarse': 'Grinder_Button', 'grind-lab': 'Grinder_Button',
     brew: 'Espresso_Button', tare: 'Scale', steep: 'FrenchPress', plunge: 'FrenchPress', 'moka-open': 'MokaPot', 'moka-close': 'MokaPot', 'hob-on': 'Hob_Button', dial: 'Grinder' };
@@ -904,8 +951,9 @@ export function initKitchen(root) {
         if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.name.startsWith('FX_') || done.has(o) || !o.geometry?.attributes?.position) return;
         if (o.material?.transparent && (o.material.opacity ?? 1) < 0.05) return;      // a helper nobody sees
         done.add(o);
-        const shell = new THREE.Mesh(o.geometry, glow.used);
-        shell.userData.shell = true;
+        const shell = new THREE.Mesh(o.geometry, glow.now);
+        shell.visible = false;
+        shell.userData.shell = tool;
         shell.name = 'FX_glow';
         shell.layers.mask = o.layers.mask;
         shell.raycast = () => {};
@@ -920,7 +968,8 @@ export function initKitchen(root) {
     if (!glow.on) return;
     const want = wanted(), alias = want && PARTS[want]?.alias;
     glow.now.opacity = 0.42 + 0.22 * Math.sin(time * 0.006);
-    for (const s of glow.shells) s.shell.material = s.tool === want || s.tool === alias || (want === 'Grinder' && s.tool === 'Grinder_Button') ? glow.now : glow.used;
+    const on = running && !recipe?.free && step < recipe.steps.length;
+    for (const s of glow.shells) s.shell.visible = on && (s.tool === want || (Boolean(alias) && s.tool === alias) || (want === 'Grinder' && s.tool === 'Grinder_Button'));
   }
 
   const labelOf = (name) => t(PARTS[name]?.label || propLabel(name));
@@ -998,6 +1047,7 @@ export function initKitchen(root) {
       if (near?.talk) { cafe.talkTo(near.talk); return; }
       if (near?.tidy) { if (cafe.tidy(near.tidy)) sound.click(); return; }
       if (near?.window) { if (cafe.openWindow()) sound.click(); return; }
+      if (near?.board !== undefined) { sound.click(); if (world.mend()) { sound.story('screen'); cafe.mend(); if (running && card.classList.contains('is-waiting')) hold(); } seatTold = ''; return; }
       const seat = seatAhead();
       if (seat && sitDown(seat)) return;
     }
@@ -2289,6 +2339,8 @@ export function initKitchen(root) {
   }
   const cafe = createCafe(root, {
     rigReady: Object.keys(RIGS),
+    // The light is mended and the boards are off: the first order can be taken.
+    opened: () => { if (running && card.classList.contains('is-waiting')) hold(); },
     next: (id) => nextOrder(id),
     lock: () => { if (running) lockPointer(); },
     click: () => sound.click(),
@@ -2320,6 +2372,7 @@ export function initKitchen(root) {
   // Start an order: the given method, or the first ticket. False while an action is running.
   function nextOrder(key) {
     if (!running || busy) return false;
+    if (cafe.open() && (cafe.shut() || cafe.quiet())) { hold(); return false; }
     const to = key ?? cafe.next(method), moved = to !== method;
     method = to;
     recipe = recipeFor(method);
@@ -2430,6 +2483,15 @@ export function initKitchen(root) {
     step = recipe.steps.length;
     cafe.hold();
     card.classList.add('is-waiting');
+    // Not open yet: no light, or the boards still on the front. No order to take.
+    if (cafe.shut() || cafe.quiet()) {
+      title.textContent = cafe.shut() ? t('The café is shut') : t('The café is open');
+      ended = () => (!cafe.shut() ? t('No orders yet. The first customer is on the way.') : cafe.lit() ? t('The light is on. Take the boards off the front window and the café opens.') : t('No light. The light board is in the logistics room, behind the room: mend it.'));
+      flash(ended(), 0);
+      again.hidden = true;
+      refresh();
+      return;
+    }
     title.textContent = t('New order');
     ended = () => `${why ? `${why} ` : ''}${t('A new order is on the screen. Press Enter, or click the order screen, to take it.')}`;
     flash(ended(), 0);
@@ -2491,6 +2553,7 @@ export function initKitchen(root) {
   let last = 0;
   function frame(now) {
     if (!running) return;
+    if (paused) { last = now; requestAnimationFrame(frame); return; }
     // A frame can be stamped earlier than the moment the game started: time never runs back.
     const took = Math.max(0, now - last || 0), dt = Math.min(0.05, took / 1000), began = performance.now();
     quality.frame(took / 1000);
@@ -2512,7 +2575,10 @@ export function initKitchen(root) {
     lab.update(dt);
     stations.update(dt, cafe.stations());
     till?.update(dt);
-    sound.music(filming ? null : cafe.night() ? 'night' : 'salon');
+    // Lift music in the kitchen; in the room, the café's own, and the voices of whoever is in it.
+    const here = k.camera.position, inKitchen = here.z < 1.95 && here.x > -2.9 && here.x < 2.6;
+    sound.music(filming ? null : cafe.open() && cafe.shut() ? null : inKitchen ? 'kitchen' : cafe.night() ? 'night' : 'salon');
+    sound.murmur(filming || !cafe.open() || cafe.shut() ? 0 : Math.min(1, (customers?.count?.() ?? 3) / 6) * (inKitchen ? 0.35 : 1));
     root.dataset.phase = cafe.phase();
     customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail(), cafe.staff());
     world?.update(dt, cafe.world());
@@ -2560,8 +2626,25 @@ export function initKitchen(root) {
     if (k.render) k.render(); else k.renderer.render(k.scene, k.camera);
   }
 
+  /* ---- The pause menu ---------------------------------------------------- */
+  // Esc: the game stands still (the brew, the walk, the customers' patience) and the menu comes up.
+  // With the mouse taken, the browser keeps that key for itself and only lets the mouse go: that is
+  // the sign (pointerlockchange), unless a card of the café or a scene asked for the mouse.
+  const menu = root.querySelector('[data-kitchen-menu]');
+  let paused = false;
+  const cardOpen = () => Boolean(world?.filming() || root.querySelector('.cafe__shop:not([hidden]), .talk:not([hidden]), .options:not([hidden]), .ending:not([hidden])'));
+  function pause(on) {
+    if (paused === on || (on && !running)) return;
+    paused = on;
+    menu.hidden = !on;
+    cafe.pause(on);
+    sound.pause(on);
+    if (on) { letGo(); document.exitPointerLock?.(); menu.querySelector('[data-kitchen-resume]').focus(); }
+    else { settings.open(false); if (running) lockPointer(); }
+  }
+
   /* ---- Entering and leaving --------------------------------------------- */
-  let starting = false, wentFull = false;
+  let starting = false;
   // `asked`: the player pressed something (a full screen and the sound need that). The page
   // itself starts the game with the first order of the screen, with no press.
   async function play(key, asked = true) {
@@ -2570,7 +2653,7 @@ export function initKitchen(root) {
     if (asked) sound.unlock();
     method = key;
     recipe = recipeFor(key);
-    if (asked) goFull();                        // must run inside the click, before any await
+    // Full screen is the player's to ask for (the pause menu, Esc): the game never takes it by itself.
     try { await load(); } catch (err) {
       setStatus('The kitchen could not load. Check your connection and try again.');
       console.error(err);
@@ -2593,6 +2676,7 @@ export function initKitchen(root) {
     if (!asked) hold();
   }
   function stop() {
+    if (paused) { running = false; pause(false); }
     running = false;
     sound.music(null);
     unpaint();
@@ -2613,7 +2697,8 @@ export function initKitchen(root) {
   function goFull() {
     const el = document.documentElement;
     if (document.fullscreenElement || !el.requestFullscreen) return;
-    try { el.requestFullscreen({ navigationUI: 'hide' })?.catch?.(() => {}); } catch { /* the button can try again */ }
+    // In full screen the page may keep Esc for its menu; holding it still leaves (where the browser allows).
+    try { el.requestFullscreen({ navigationUI: 'hide' })?.then?.(() => navigator.keyboard?.lock?.(['Escape'])).catch?.(() => {}); } catch { /* the button can try again */ }
   }
   if (!document.documentElement.requestFullscreen) full.hidden = true;   // iPhone Safari has none
   full.addEventListener('click', () => {
@@ -2640,10 +2725,8 @@ export function initKitchen(root) {
   const direct = !new URLSearchParams(location.search).has('menu');
   root.classList.toggle('is-direct', direct);
   load().then(() => { if (direct && !running) play(cafe.next(), false); }).catch(() => {});
-  canvas.addEventListener('click', () => {
-    if (running && !document.fullscreenElement && direct && !wentFull) { wentFull = true; goFull(); }
-  });
-  restart.addEventListener('click', () => { startOver(); lockPointer(); });
+
+  restart.addEventListener('click', () => { pause(false); startOver(); });
   again.addEventListener('click', () => { nextOrder(); lockPointer(); });
   leave.addEventListener('click', stop);
 
@@ -2692,13 +2775,26 @@ export function initKitchen(root) {
   // The window has lost the keyboard and the mouse (Alt+Tab, another tab, Esc): no release will
   // arrive, so nothing is held down any more. In another tab the sound waits too.
   function letGo() {
-    keys.clear(); fingers.clear(); touch = null; rest();
+    keys.clear(); fingers.clear(); touch = null; rest(); fast = false;
     tilting = touchTilt = charge.on = false;
     sound.extinguisher(false);
   }
   window.addEventListener('blur', letGo);
-  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) letGo(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); sound.pause(document.hidden); });
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement === canvas) return;
+    letGo();
+    // A card opens in the same breath as it lets the mouse go: look once it had time to.
+    setTimeout(() => { if (running && !document.pointerLockElement && !cardOpen()) pause(true); }, 60);
+  });
+  menu.querySelector('[data-kitchen-resume]').addEventListener('click', () => pause(false));
+  root.querySelector('[data-kitchen-pause]').addEventListener('click', () => pause(true));
+  // Before anybody else hears the key: a card that is open closes itself with it, and is left to.
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape' || e.repeat || !running || cardOpen()) return;
+    e.preventDefault(); e.stopPropagation();
+    pause(!paused);
+  }, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); sound.pause(document.hidden || paused); });
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse') return;
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -2761,11 +2857,12 @@ export function initKitchen(root) {
     const r = stick.getBoundingClientRect(), half = r.width / 2;
     let x = (e.clientX - r.left - half) / (half * 0.7), y = (e.clientY - r.top - half) / (half * 0.7);
     const far = Math.hypot(x, y);
+    pad.run = far > 1.35;         // the finger well past the ring: run
     if (far > 1) { x /= far; y /= far; }
     pad.x = Math.abs(x) < 0.12 ? 0 : x; pad.y = Math.abs(y) < 0.12 ? 0 : y;
     knob.style.transform = `translate(${x * half * 0.7}px, ${y * half * 0.7}px)`;
   }
-  function rest() { pad.x = pad.y = 0; if (knob) knob.style.transform = ''; stickId = null; }
+  function rest() { pad.x = pad.y = 0; pad.run = false; if (knob) knob.style.transform = ''; stickId = null; }
   let stickId = null;
   if (stick) {
     stick.addEventListener('pointerdown', (e) => { e.preventDefault(); stickId = e.pointerId; try { stick.setPointerCapture(e.pointerId); } catch { /* gone already */ } stroll = null; push(e); });
@@ -2781,12 +2878,14 @@ export function initKitchen(root) {
     key('[data-kitchen-use]', () => { if (!startCharge('pad')) use(); }, (done) => { if (charge.on && charge.from === 'pad' && !endCharge() && done) use(); });
     key('[data-kitchen-drop]', () => { if (carrying) { tilting = false; clearGrip(); } });
     key('[data-kitchen-tilt]', () => { tilting = true; }, () => { tilting = false; });
+    key('[data-kitchen-jump]', () => jump());
     // The recipe card folds to the step in hand; a tap on its title opens it.
     root.querySelector('[data-kitchen-recipe]').addEventListener('click', () => { if (root.classList.contains('is-touch')) card.classList.toggle('is-open'); });
   }
 
   const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyE', 'Space', 'KeyR', 'KeyF', 'KeyX'];
   document.addEventListener('keydown', (e) => {
+    fast = e.shiftKey;
     if (!running || document.pointerLockElement !== canvas) return;
     if(e.code==='KeyZ'){
       e.preventDefault();
@@ -2805,15 +2904,17 @@ export function initKitchen(root) {
       return;
     }
     if (e.code === 'KeyR') { tilting = true; return; }
-    if (e.code === 'KeyE' || e.code === 'Space') {
+    if (e.code === 'Space') { if (!e.repeat) jump(); return; }
+    if (e.code === 'KeyE') {
       if (e.repeat) return;
       if (!startCharge('key', e)) use();          // something in hand: a short press uses, a long one throws
     } else keys.add(e.code);
   });
   document.addEventListener('keyup', (e) => {
+    fast = e.shiftKey;
     keys.delete(e.code);
     if (e.code === 'KeyR') tilting = false;
-    if ((e.code === 'KeyE' || e.code === 'Space') && charge.on && charge.from === 'key' && !endCharge(e) && running) use();
+    if (e.code === 'KeyE' && charge.on && charge.from === 'key' && !endCharge(e) && running) use();
   });
   // Sound on and off from the recipe card.
   const soundBtn = root.querySelector('[data-kitchen-sound]');
@@ -2824,7 +2925,7 @@ export function initKitchen(root) {
     soundBtn.setAttribute('aria-pressed', String(sound.muted));
   });
   // The volume, the music and the speed of the view (options.js).
-  const settings = optionsCard(root, t, { free: () => document.exitPointerLock?.(), closed: () => { if (running) lockPointer(); } });
+  const settings = optionsCard(root, t, { free: () => document.exitPointerLock?.(), closed: () => { if (running && !paused) lockPointer(); } });
   root.querySelector('[data-kitchen-options]').addEventListener('click', () => settings.open(true));
   document.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyO' || !running || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;

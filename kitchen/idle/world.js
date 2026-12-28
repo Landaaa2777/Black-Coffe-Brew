@@ -17,10 +17,15 @@ import * as THREE from 'three';
 import { createShore } from './shore.js';
 import { loadPeople, makePerson, pose, snap, LOOKS } from './people.js';
 import { follow } from './customers.js';
+import { streetHeight } from '../fx/terrace-ground.js';
 
 const DYNAMIC_LAYER = 1;
 const TV = { w: 480, h: 270, each: 14, ad: 10, after: 3 };                     // s for a programme, for the ad; programmes between ads
 const DIM = 0.2;              // the room's light with all the mess still there (1 once cleared)
+const NO_LIGHT = 0.36;        // ...and with no electric light: what the glass lets in
+const NO_LIGHT_KITCHEN = 0.1; // the kitchen has one window (0.3 still read as a lit kitchen: the room is dimmed by its mess as well)
+const NO_LIGHT_STORE = 0.15;  // the logistics room has none: what comes in by its door
+const NIGHT = 0.6;            // how much of what the glass lets in is gone at night
 
 const ease = (u) => u * u * (3 - 2 * u);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -74,7 +79,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
         turn(p, near || p.speaks ? Math.atan2(eye.x - p.x, eye.z - p.z) : p.home, dt, 4);
       }
       pose(p, dt, { moving, seat: p.seat?.top ?? 0.49, talk: Boolean(p.speaks) });
-      p.holder.position.set(p.x, 0, p.z);
+      p.holder.position.set(p.x, p.lift ?? 0, p.z);
       p.holder.rotation.y = p.yaw;
     }
   }
@@ -354,7 +359,8 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onKey);
   }
-  function end() {
+  // `place`: where the player is left standing ({ x, z, look: [x, y, z] }); without it, where they were.
+  function end(place = null) {
     camera.position.copy(film.back);
     film = null;
     sfx?.bed(null);
@@ -363,7 +369,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('pointerdown', onKey);
     fadeEl.style.opacity = '0';
-    restore?.();
+    restore?.(place);
   }
 
   async function arrive(talk, id, look, caption) {
@@ -385,95 +391,118 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     end();
   }
 
-  /* ---- The drive ---------------------------------------------------------- */
-  // An avenue far below the café, for the first film: every café on it closed, each a different
-  // colour, and the rival's kiosk on every corner. Built once, flat colours, thrown away after.
-  const CITY_Y = -300, CITY_X = -160, CITY_LONG = 118;
-  function buildCity() {
-    const set = new THREE.Group();
-    set.name = 'City_Drive';
-    set.position.set(CITY_X, CITY_Y, 0);
-    const flat = (color, more = {}) => new THREE.MeshBasicMaterial({ color, fog: false, ...more });
-    const box = (w, h, d, x, y, z, color, more) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof color === 'number' ? flat(color, more) : color); m.position.set(x, y, z); set.add(m); return m; };
-    const write = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return map; };
-    const label = (text, ink, paper, w = 256, h = 64) => flat(0xffffff, { map: write(w, h, (g) => { g.fillStyle = paper; g.fillRect(0, 0, w, h); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; let size = h * 0.62; do { g.font = `700 ${size}px sans-serif`; size -= 2; } while (g.measureText(text).width > w - 24 && size > 10); g.fillText(text, w / 2, h / 2 + 2); }) });
-    // An overcast evening, the road, the pavements.
-    const sky = 0xc3cedb, deep = CITY_LONG + 80, mid = -CITY_LONG / 2;
-    box(90, 1, deep, 0, 54, mid, sky); box(90, 60, 1, 0, 24, mid - deep / 2, sky); box(90, 60, 1, 0, 24, mid + deep / 2, sky);
-    for (const side of [-1, 1]) box(1, 60, deep, side * 45, 24, mid, sky);
-    box(90, 0.1, deep, 0, -0.06, mid, 0x545a61); box(9, 0.1, CITY_LONG + 60, 0, -0.05, -CITY_LONG / 2, 0x3d4148);
-    for (let z = 6; z > -CITY_LONG - 20; z -= 6) box(0.16, 0.01, 2.6, 0, 0.005, z, 0xb9b39f);
-    for (const side of [-1, 1]) box(5, 0.22, CITY_LONG + 60, side * 7, 0.06, -CITY_LONG / 2, 0x9ba1a8);
-    const closed = label(t('CLOSED'), '#7a1d12', '#efe7d6'), rent = label(t('FOR RENT'), '#1c1c1c', '#f1d35a');
-    const NAMES_OF = ['Café Luna', 'El Tostador', 'La Taza', 'Café Sol', 'Aroma', 'Dos Granos', 'Café Central', 'La Esquina', 'Café Mar', 'El Molino', 'La Molienda', 'Café Norte'];
-    const PAINT = [0xe3a585, 0x9dbcad, 0xe8cc85, 0xa4b0d6, 0xd595a8, 0xbccf96, 0xe0bda3, 0x8cb9c8, 0xe9a977, 0xc2a8d6, 0xadcdbb, 0xd6bd8a];
-    const kiosk = flat(0xffffff, { toneMapped: false, map: write(256, 64, (g, w, h) => { g.fillStyle = '#0d1a14'; g.fillRect(0, 0, w, h); g.fillStyle = '#58e08a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 40px sans-serif'; g.fillText('MegaBrew', w / 2, h / 2 + 2); }) });
-    let n = 0;
-    for (const side of [-1, 1]) {
-      for (let z = -4; z > -CITY_LONG - 6; z -= 9, n += 1) {
-        const x = side * 11.2, face = side * 9.45, turn = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-        const sign = (mat, w, h, y, dz, tilt = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(face - side * 0.02, y, z + dz); m.rotation.set(0, turn, 0); m.rotateZ(tilt); set.add(m); };
-        if (n % 4 === 2) {
-          // The rival's kiosk: lit, a machine behind the counter, a queue that does not move.
-          box(3.4, 3.4, 8.6, x, 1.7, z, 0xe9efe9, { toneMapped: false });
-          sign(kiosk, 5.2, 1.1, 2.75, 0);
-          box(0.3, 1.1, 5, face - side * 0.5, 0.55, z, 0x1f3a2c);
-          if (model) {
-            const stand = (look, px, pz, yaw) => { const m = makePerson(model, look); pose(m, 0.016, {}); m.holder.position.set(px, 0.17, pz); m.holder.rotation.y = yaw; m.holder.traverse((o) => { if (o.isMesh) { const from = o.material; o.material = new THREE.MeshBasicMaterial({ color: from.color.clone().multiplyScalar(1.25), map: from.map ?? null, fog: false }); o.castShadow = false; } }); set.add(m.holder); };
-            stand(LOOKS.robot, face - side * 0.1, z, side > 0 ? -Math.PI / 2 : Math.PI / 2);
-            for (let q = 0; q < 4; q += 1) stand({ seed: 400 + n * 7 + q }, face - side * 1.3, z + 1.6 + q * 0.85, Math.PI);
-          }
-          continue;
-        }
-        // A café that was: its colour, its name, the shutter down, a paper on it.
-        const tall = 4.2 + (n * 37 % 5) * 0.5;
-        box(3.4, tall, 8.6, x, tall / 2, z, PAINT[n % PAINT.length]);
-        box(0.1, 2.5, 5.6, face, 1.35, z, 0xa2a8af);
-        for (let y = 0.3; y < 2.6; y += 0.3) box(0.12, 0.03, 5.6, face - side * 0.01, y, z, 0x7d838a);
-        box(0.9, 0.12, 6.4, face - side * 0.4, 2.95, z, [0x8a2f24, 0x2f5a47, 0x34506e, 0x8a6a24][n % 4]);
-        sign(label(NAMES_OF[n % NAMES_OF.length], '#f3ead9', '#2a211b'), 5.6, 0.9, 3.6, 0);
-        sign(n % 3 ? closed : rent, 1.5, 0.42, 1.55, (n % 2 ? 0.9 : -0.7), (n % 5 - 2) * 0.05);
+  /* ---- Going home ---------------------------------------------------------- */
+  // The café from the terrace with its windows lit; they go dark. Then, the long way only: the
+  // owner on the pavement behind, as far as the old car, whose lights come on.
+  let lightsOut = false;
+  async function goHome(turn, long) {
+    begin(t('Closing time.'));
+    customers.hush(true);
+    const front = v3(door.x, 1.9, door.z - 3);
+    // From the lawn in front of the door, short of the palms (one stood in the middle of the picture).
+    camera.position.set(door.x - 0.5, 1.8, door.z + 4.6);
+    camera.lookAt(front);
+    await fly(v3(door.x - 1.3, 2.3, door.z + 6.4), () => front, 2.6);
+    lightsOut = true;
+    sfx?.shot('door');
+    await wait(1.5);
+    const extras = [];
+    if (long && scene.getObjectByName('anc_car')) {
+      const car = at('anc_car', v3(-14, 0, -9.5)), ground = streetHeight(car.x, car.z);
+      await fade(1, 0.5);
+      const me = cast('owner', { seed: 77 }, -8.4, car.z + 0.2, -Math.PI / 2);
+      me.lift = ground;
+      const beam = new THREE.SpriteMaterial({ map: lampMap(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 });
+      for (const side of [-0.55, 0.55]) {
+        const lamp = new THREE.Sprite(beam);
+        lamp.position.set(car.x + 1.95, ground + 0.66, car.z - 1.75 + side);
+        lamp.scale.setScalar(1.5);
+        lamp.raycast = () => {};
+        group.add(lamp);
+        extras.push(lamp);
       }
+      camera.position.set(car.x + 9.5, ground + 1.5, car.z + 2.6);
+      camera.lookAt(car.x, ground + 1, car.z - 1.2);
+      captionEl.textContent = '';
+      fade(0, 0.6);
+      film.run = () => camera.lookAt(car.x + (me.x - car.x) * 0.4, ground + 1.1, car.z - 0.9);
+      me.path = [[car.x + 0.3, car.z + 0.1]];
+      me.state = 'walk';
+      await Promise.race([new Promise((done) => { me.then = done; }), wait(6)]);
+      sfx?.bed('car');
+      beam.opacity = 1;
+      await wait(1.6);
     }
-    // The bonnet of the car, in front of whoever drives.
-    const hood = box(1.9, 0.5, 2.2, 0, 0, 0, 0x7a3a2c);
-    set.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; if (o.isSkinnedMesh) o.frustumCulled = false; });
-    group.add(set);
-    return { set, hood };
+    await fade(1, 0.9);
+    drop('owner');
+    for (const lamp of extras) { group.remove(lamp); lamp.material.map?.dispose(); lamp.material.dispose(); }
+    await turn();
+    lightsOut = false;
+    customers.hush(false);
+    await wait(0.5);
+    end();
   }
-  // Drives down it once. A key cuts it short.
+  function lampMap() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d'), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,250,225,1)'); grad.addColorStop(0.3, 'rgba(255,232,170,0.6)'); grad.addColorStop(1, 'rgba(255,210,120,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(c);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return map;
+  }
+
+  /* ---- The drive ---------------------------------------------------------- */
+  // The first film comes in by the street behind the café (tools/blender/street.py): its shops,
+  // open and shut, the rival's kiosks with their queues, the square; the café is at the end of it.
+  // The street bends with the bay: z = off + BEND x².
+  const BEND = 0.0009, STREET = { from: -168, to: -34, lane: -11.4, far: -18.05, kiosks: [-118, -43], shops: [-109, -80, -23] };
   async function drive() {
-    const city = buildCity();
-    const lane = CITY_X + 2.1, says = [
-      t('Two years since they gave your apron to a machine.'),
-      t('Every café on the avenue, closed. One after another.'),
-      t('And on every corner, the same cup.'),
-      t('One address left on the list. An old café, by the sea.'),
+    const extras = [];
+    const stand = (look, x, off, yaw) => { const id = `street:${extras.length}`; extras.push(id); cast(id, look, x, off + BEND * x * x, yaw); };
+    // The queues at the kiosks do not move. Somebody at the door of a shop that is open.
+    STREET.kiosks.forEach((x, n) => { for (let q = 0; q < 4; q += 1) stand({ seed: 400 + n * 7 + q }, x - 1.2 + q * 0.8, STREET.far - 0.3, Math.PI); });
+    STREET.shops.forEach((x, n) => stand({ seed: 431 + n * 5 }, x, STREET.far - 0.9, n % 2 ? 0 : Math.PI));
+    // The bonnet of the car, in front of whoever drives.
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 1.9), new THREE.MeshBasicMaterial({ color: 0xd4bc70 }));
+    hood.userData.cafe = true; hood.layers.set(DYNAMIC_LAYER); hood.raycast = () => {};
+    group.add(hood);
+    const says = [
+      t('Two years ago they gave your apron to a machine.'),
+      t('Since then, the cafés of this street have closed, one after another.'),
+      t('The only coffee left comes out of a kiosk with nobody inside.'),
+      t('One address is left on your list: an old café at the end of the street, above the sea.'),
     ];
+    const long = STREET.to - STREET.from;
+    const place = (x) => {
+      const z = STREET.lane + BEND * x * x, sway = Math.sin(x * 0.05);
+      camera.position.set(x, 1.12, z);
+      camera.lookAt(x + 12, 1.55, z + 12 * 2 * BEND * x - 1.2 + sway * 4.6);
+      hood.position.set(x + 2.1, 0.42, z + 2.1 * 2 * BEND * x);
+      hood.rotation.y = -Math.atan(2 * BEND * x);
+    };
     fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
-    camera.position.set(lane, CITY_Y + 1.3, 0);
+    place(STREET.from);
     sfx?.bed('car');
-    camera.lookAt(lane, CITY_Y + 1.4, -20);
     await wait(0.4);
     fade(0, 1.5);
     await new Promise((done) => {
-      let z = 0;
-      film.skip = () => { z = -CITY_LONG; };
+      let x = STREET.from;
+      film.skip = () => { x = STREET.to; };
       film.run = (dt) => {
-        z = Math.max(-CITY_LONG, z - dt * 8.5);
-        const sway = Math.sin(z * 0.045);
-        camera.position.set(lane, CITY_Y + 1.3, z);
-        camera.lookAt(lane + sway * 5.5, CITY_Y + 1.7, z - 12);
-        city.hood.position.set(lane - CITY_X, 0.55, z - 2.1);
-        captionEl.textContent = says[Math.min(says.length - 1, Math.floor(-z / CITY_LONG * says.length))];
-        if (z <= -CITY_LONG) { film.skip = null; film.run = null; done(); }
+        x = Math.min(STREET.to, x + dt * 8.5);
+        place(x);
+        captionEl.textContent = says[Math.min(says.length - 1, Math.floor((x - STREET.from) / long * says.length))];
+        if (x >= STREET.to) { film.skip = null; film.run = null; done(); }
       };
     });
     sfx?.bed(null);
     await fade(1, 0.8);
     captionEl.textContent = '';
-    group.remove(city.set);
-    city.set.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } });
+    group.remove(hood);
+    hood.geometry.dispose(); hood.material.dispose();
+    for (const id of extras) drop(id);
   }
 
   /* ---- The tower, from the inside ---------------------------------------- */
@@ -633,32 +662,47 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       QUEUE.forEach((look, n) => drop(`queue${n}`));
       end();
     },
-    // The first day: the café from the sea side, its sign, and the man who is selling it at the door.
+    // The first day: the street, then the café from over the square, small against the sea, its
+    // sign, and the man who is selling it, waiting outside the door. He leaves; the player stays
+    // where they stood, outside, and walks in.
     async opening(talk) {
       begin('');
       customers.hush(true);         // nobody comes to a café that is for sale
-      // First, the way here: the avenue of the closed cafés.
       await drive();
       captionEl.textContent = t('A café on the cliff, above the sea. It has seen better years.');
       forSale(true);
-      const a = cast('anselmo', LOOKS.anselmo, door.x, door.z - 1.3, 0);
+      const a = cast('anselmo', LOOKS.anselmo, door.x - 0.1, door.z + 0.9, 0);
       a.speaks = true;
+      // What he hands over, at his feet until he does.
+      const box = toolbox();
+      box.position.set(door.x + 0.55, 0.06, door.z + 1.0);
+      group.add(box);
       const board = sign.length ? new THREE.Box3().setFromObject(sign[0]).getCenter(v3(0, 0, 0)) : v3(door.x, 2.2, door.z);
-      camera.position.set(door.x + 16, 10.5, door.z + 30);
-      camera.lookAt(door.x, 2.6, door.z);
+      const cafe = v3(door.x, 2.2, door.z - 4);
+      camera.position.set(-52, 14, -26);
+      camera.lookAt(cafe);
       fade(0, 1.2);
-      const face = headOf(a);
-      await fly(v3(board.x + 1.2, 1.9, board.z + 5.2), (u) => v3(0, 0, 0).lerpVectors(v3(door.x, 2.6, door.z), board, ease(Math.min(1, u * 1.4))), 9);
-      await wait(1.6);
+      await fly(v3(-19, 5.5, 26), () => cafe, 10);
+      const face = headOf(a), stand = { x: door.x + 0.35, z: door.z + 3.3 };
+      await fly(v3(board.x + 1.2, 1.9, board.z + 5.2), (u) => v3(0, 0, 0).lerpVectors(cafe, board, ease(Math.min(1, u * 1.4))), 5);
+      await wait(1.4);
       captionEl.textContent = '';
-      await fly(v3(door.x + 0.5, 1.58, door.z + 1.25), (u) => v3(0, 0, 0).lerpVectors(board, face, ease(u)), 3.2);
+      await fly(v3(stand.x, 1.58, stand.z), (u) => v3(0, 0, 0).lerpVectors(board, face, ease(u)), 3.2);
       await talk();
-      await fade(1);
+      // The toolbox is the player's now. He goes the way the player came.
+      group.remove(box);
       forSale(false);
+      a.speaks = false;
+      film.run = () => camera.lookAt(headOf(a));
+      await Promise.race([new Promise((done) => walkTo(a, [-6.6, door.z + 2.2], done)), wait(4.5)]);
       customers.hush(false);
       drop('anselmo');
-      end();
+      end({ x: stand.x, z: stand.z, look: [door.x, 1.5, door.z - 2] });
     },
+    // The day is over: the lights of the café go out and its owner goes home in the old car.
+    // `turn` is the day itself turning, done in the dark; the next morning begins at the door.
+    closing: (turn) => goHome(turn, true),
+    closingShort: (turn) => goHome(turn, false),
     // Somebody who worked here comes back: in at the door, a word, and they are part of the café.
     tomas: (talk) => arrive(talk, 'tomas', LOOKS.tomas, t('Somebody has stopped outside.')),
     beto: (talk) => arrive(talk, 'beto', LOOKS.beto, t('Somebody is at the door.')),
@@ -680,19 +724,19 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     // What was in the laboratory of the first tower: over the plant, what the additive is and does.
     async lab(talk) {
       begin('');
-      const out = v3(win.at.x - 1, 1.7, win.at.z);
+      const side = winSide(), out = v3(win.at.x + side * 1, 1.7, win.at.z);
       await fade(1, 0.8);
-      camera.position.set(win.at.x - 40, 20, win.at.z + 16);
+      camera.position.set(win.at.x + side * 40, 20, win.at.z + 16);
       camera.lookAt(shore.tower);
       await fade(0, 1.2);
       captionEl.textContent = t('Floor 7 of their tower was a laboratory. Its notes were about this place.');
-      await fly(v3(win.at.x - 60, 26, win.at.z + 24), () => shore.tower, 5);
+      await fly(v3(win.at.x + side * 60, 26, win.at.z + 24), () => shore.tower, 5);
       captionEl.textContent = t('"Compound 7. No effect on taste. Subjects ask for the next cup sooner each time."');
-      await fly(v3(shore.tower.x + 120, 40, shore.tower.z + 90), () => shore.tower, 7);
+      await fly(v3(shore.tower.x - 150, 40, shore.tower.z + 120), () => shore.tower, 7);
       captionEl.textContent = t('"Without it: no sleep, tremor, a headache that only the product relieves. Internal name: loyalty."');
-      await fly(v3(shore.tower.x + 60, 18, shore.tower.z + 110), () => shore.tower, 7);
+      await fly(v3(shore.outfall.x - 70, 18, shore.outfall.z + 40), () => shore.tower, 7);
       captionEl.textContent = t('"Output: by the tonne. Residue: to the outfall. No action needed."');
-      await fly(v3(shore.tower.x + 30, 9, shore.tower.z + 70), () => v3(shore.tower.x + 40, -60, shore.tower.z + 40), 7);
+      await fly(v3(shore.outfall.x - 40, -38, shore.outfall.z + 30), () => shore.outfall, 7);
       await fade(1);
       captionEl.textContent = '';
       camera.position.copy(out);
@@ -700,14 +744,14 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       await talk();
       end();
     },
-    // The window is opened for the first time: out over the park, to the plant on the shore.
+    // The window is opened for the first time: out along the cliff, to the plant on its headland.
     async window(talk) {
       begin('');
-      const from = v3(win.at.x + 2.2, 1.62, win.at.z), out = v3(win.at.x - 1, 1.7, win.at.z);
+      const side = winSide(), from = v3(win.at.x - side * 2.2, 1.62, win.at.z), out = v3(win.at.x + side * 1, 1.7, win.at.z);
       await fly(from, () => out, 1.2);
       setWindow(true);
       await wait(1.9);
-      const high = v3(win.at.x - 60, 26, win.at.z + 24);
+      const high = v3(win.at.x + side * 60, 26, win.at.z + 24);
       await fly(high, (u) => v3(0, 0, 0).lerpVectors(out, shore.tower, ease(u)), 6.5);
       await wait(4.5);
       captionEl.textContent = '';
@@ -862,7 +906,9 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     }
     if (tv.tick > 0) return;
     tv.tick = 0.12;
-    if (tv.news) drawNews(tv.at); else if (tv.ad) drawAd(tv.since); else SHOWS[tv.show % SHOWS.length](tv.at);
+    // With no power the television is a dark glass.
+    if (glow < 0.5) { pen.fillStyle = '#0b0c0e'; pen.fillRect(0, 0, TV.w, TV.h); }
+    else if (tv.news) drawNews(tv.at); else if (tv.ad) drawAd(tv.since); else SHOWS[tv.show % SHOWS.length](tv.at);
     tvMap.needsUpdate = true;
   }
 
@@ -876,14 +922,17 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     if (!leaf) continue;
     const b = new THREE.Box3().setFromObject(leaf), mid = b.getCenter(v3(0, 0, 0));
     win.at = win.at ? win.at.add(mid).multiplyScalar(0.5) : mid.clone();
-    // The first leaf hangs from the side nearer the sea, the second from the other.
+    // The first leaf hangs from the side nearer the sea, the second from the other. Both fold
+    // back into the room, against the wall they are on (the right one; once it was the left).
+    const right = mid.x > 0;
     const hinge = new THREE.Group();
     hinge.name = `Cafe_Window_Hinge_${n}`;
-    hinge.position.set(b.max.x, 0, n === 0 ? b.max.z : b.min.z);
+    hinge.position.set(right ? b.min.x : b.max.x, 0, n === 0 ? b.max.z : b.min.z);
     leaf.parent.add(hinge);
     hinge.attach(leaf);
-    win.leaves.push({ hinge, turn: n === 0 ? -1 : 1 });
+    win.leaves.push({ hinge, turn: (n === 0 ? -1 : 1) * (right ? -1 : 1) });
   }
+  const winSide = () => (win.at && win.at.x < 0 ? -1 : 1);      // which way is out: the window's wall
   function setWindow(open, now = false) {
     win.open = open;
     if (now) win.u = open ? 1 : 0;
@@ -899,6 +948,103 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     win.u = to > win.u ? Math.min(1, win.u + dt / 1.6) : Math.max(0, win.u - dt / 1.6);
     swing();
   }
+
+  /* ---- The toolbox --------------------------------------------------------- */
+  // What Don Anselmo hands over at the door: a dented red steel box. Seen in the first film only.
+  function toolbox() {
+    const g = new THREE.Group();
+    const red = new THREE.MeshBasicMaterial({ color: 0x9c2a1c }), dark = new THREE.MeshBasicMaterial({ color: 0x2a2623 }), steel = new THREE.MeshBasicMaterial({ color: 0xa9a59c });
+    const part = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); };
+    part(0.46, 0.2, 0.22, 0, 0.1, 0, red); part(0.47, 0.06, 0.23, 0, 0.23, 0, dark);
+    part(0.03, 0.09, 0.03, -0.12, 0.3, 0, steel); part(0.03, 0.09, 0.03, 0.12, 0.3, 0, steel); part(0.3, 0.03, 0.03, 0, 0.35, 0, steel);
+    part(0.05, 0.05, 0.01, -0.14, 0.17, 0.115, steel); part(0.05, 0.05, 0.01, 0.14, 0.17, 0.115, steel);
+    g.name = 'Cafe_Toolbox';
+    g.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; });
+    return g;
+  }
+
+  /* ---- The light board, and the light --------------------------------------- */
+  // In the logistics room (tools/blender/cafe_build.py): a steel box with its door, four old
+  // fuses and the main switch. The café has no light until the player mends it, in three goes:
+  // the door, the fuses, the switch. Its pilot lamp blinks red until then.
+  const fuses = { door: scene.getObjectByName('Store_FuseBox_Door'), fuses: [0, 1, 2, 3].map((n) => scene.getObjectByName(`Store_Fuse_${n}`)).filter(Boolean),
+    main: scene.getObjectByName('Store_Fuse_Main'), lamp: scene.getObjectByName('Store_FuseBox_Lamp'), at: at('anc_fusebox', null), step: 0, open: 0, set: 0, on: 0, blink: 0 };
+  // Its loose parts are drawn flat: in the dark they are only less bright.
+  const boardParts = [];
+  for (const o of [fuses.door, ...fuses.fuses, fuses.main]) o?.traverse((m) => {
+    if (!m.isMesh) return;
+    m.material = new THREE.MeshBasicMaterial({ color: m.material.color.clone() });
+    boardParts.push({ mat: m.material, full: m.material.color.clone() });
+  });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xff2a14, toneMapped: false });
+  if (fuses.lamp) fuses.lamp.material = lampMat;
+  // The bulbs of the rooms are dark glass with no light.
+  const bulbs = [], deadGlass = new THREE.MeshBasicMaterial({ color: 0x2a2623 });
+  scene.traverse((o) => { if (o.isMesh && /^(Cafe_Pendant_\d+_bulb|Store_Bulb(_\d+)?|Store_DeskLamp_bulb)$/.test(o.name)) bulbs.push({ node: o, lit: o.material }); });
+  let power = null, glow = 1;        // glow: 0 with no light, 1 with it; it comes up in a second, with a flicker
+  function setPower(on, now = false) {
+    if (power === on) return;
+    if (now || power === null) glow = on ? 1 : 0;
+    power = on;
+    if (on) fuses.step = 3; else if (fuses.step >= 3) fuses.step = 0;
+    if (now) { fuses.open = fuses.step >= 1 ? 1 : 0; fuses.set = fuses.on = on ? 1 : 0; }
+    for (const b of bulbs) b.node.material = on ? b.lit : deadGlass;
+    dim();
+  }
+  function runBoard(dt) {
+    const to = power ? 1 : 0;
+    if (glow !== to) { glow = to > glow ? Math.min(1, glow + dt / 1.1) : Math.max(0, glow - dt * 4); dim(); }
+    fuses.open += ((fuses.step >= 1 ? 1 : 0) - fuses.open) * Math.min(1, dt * 7);
+    fuses.set += ((fuses.step >= 2 ? 1 : 0) - fuses.set) * Math.min(1, dt * 5);
+    fuses.on += ((fuses.step >= 3 ? 1 : 0) - fuses.on) * Math.min(1, dt * 9);
+    if (fuses.door) fuses.door.rotation.y = -1.9 * fuses.open;
+    fuses.fuses.forEach((f, n) => { f.rotation.x = 0.55 * (1 - Math.min(1, Math.max(0, fuses.set * 4 - n))); });
+    if (fuses.main) fuses.main.rotation.x = 2.1 * (1 - fuses.on);
+    fuses.blink += dt * 5;
+    // In the dark the red pilot is what is seen from the door: it shines through the gloom.
+    if (power) lampMat.color.setRGB(0.2, 0.9, 0.4); else lampMat.color.setRGB(0.55 + 0.45 * Math.sin(fuses.blink), 0.1, 0.06).multiplyScalar(1 + 5 * (1 - glow));
+    const shade = 0.3 + 0.7 * glow;
+    for (const p of boardParts) p.mat.color.copy(p.full).multiplyScalar(shade);
+  }
+  // One go at the fuses. True when it was the last: the light is on.
+  function mend() {
+    if (power || !fuses.at || fuses.step >= 3) return false;
+    fuses.step += 1;
+    if (fuses.step === 1) sfx?.shot('door');
+    return fuses.step >= 3;
+  }
+
+  /* ---- The half door of the kitchen ----------------------------------------- */
+  // Two leaves hinged at the jambs (tools/blender/cafe_build.py). Whoever comes to it pushes it:
+  // it gives way from them, swings back past the middle and settles. Shut, it stops the player
+  // for the moment it takes to push it (blocks).
+  const half = { leaves: [0, 1].map((n) => scene.getObjectByName(`Cafe_SwingDoor_${n}`)).filter(Boolean), a: 0, v: 0, dir: 0, z: 1.98, x0: 1.17, x1: 2.03 };
+  if (half.leaves.length) {
+    const b = new THREE.Box3();
+    for (const l of half.leaves) b.expandByObject(l);
+    Object.assign(half, { z: (b.min.z + b.max.z) / 2, x0: b.min.x, x1: b.max.x });
+  }
+  function runSwing(dt) {
+    let push = 0;
+    const feel = (x, z) => { if (x > half.x0 - 0.12 && x < half.x1 + 0.12 && Math.abs(z - half.z) < 0.8) push = z > half.z ? 1 : -1; };
+    for (const p of people.values()) if (p.state === 'walk') feel(p.x, p.z);
+    if (!film) feel(camera.position.x, camera.position.z);
+    // It goes on the way it was pushed while somebody is in it: it does not sweep back through them.
+    if (push && half.dir) push = half.dir;
+    half.dir = push;
+    const to = push * 1.32, k = push ? 70 : 24, c = push ? 13 : 2.6;
+    for (let left = dt; left > 0; left -= 0.016) {
+      const h = Math.min(0.016, left);
+      half.v += (-(half.a - to) * k - half.v * c) * h;
+      half.a += half.v * h;
+    }
+    half.leaves.forEach((l, n) => { l.rotation.y = (n === 0 ? 1 : -1) * half.a; });
+  }
+  // Would this step take the player through it before it has given way?
+  const blocks = (x, z, nz) => half.leaves.length > 0 && x > half.x0 - 0.05 && x < half.x1 + 0.05 && (z - half.z) * (nz - half.z) <= 0 && Math.abs(half.a) < 0.7;
+
+  // The kitchen's window was a sheet of light. With the outside in, it is an opening on the street.
+  const sheet = scene.getObjectByName('Kitchen_WindowLightPlane');
 
   /* ---- The mess ---------------------------------------------------------- */
   const mess = [];
@@ -925,13 +1071,57 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       return c;
     })());
     grime.colorSpace = THREE.SRGBColorSpace;
+    const wood = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0 });
+    let dice = 31; const roll = () => (dice = (dice * 16807) % 2147483647) / 2147483647;
+    const cobweb = new THREE.CanvasTexture((() => {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.strokeStyle = 'rgba(232,228,218,0.9)'; g.lineWidth = 1;
+      for (let s = 0; s <= 6; s += 1) { const a = (s / 6) * Math.PI / 2; g.beginPath(); g.moveTo(0, 128); g.lineTo(Math.cos(a) * 128, 128 - Math.sin(a) * 128); g.stroke(); }
+      for (let r = 22; r < 128; r += 19) { g.beginPath(); for (let s = 0; s <= 6; s += 1) { const a = (s / 6) * Math.PI / 2, d = r * (s % 2 ? 0.9 : 1); if (s) g.lineTo(Math.cos(a) * d, 128 - Math.sin(a) * d); else g.moveTo(Math.cos(a) * d, 128 - Math.sin(a) * d); } g.stroke(); }
+      return c;
+    })());
+    cobweb.colorSpace = THREE.SRGBColorSpace;
+    // What has come apart, by kind: fallen plaster, a chair in pieces, slats of the ceiling, broken cups.
+    const debris = (kind, at) => {
+      const heap = new THREE.Group();
+      const put = (mesh, x, y, z, rx = 0, ry = 0, rz = 0) => { mesh.position.set(at.x + x, y, at.z + z); mesh.rotation.set(rx, ry, rz); heap.add(mesh); return mesh; };
+      if (kind % 4 === 0) {
+        const plaster = [wood(0xcbc2b0), wood(0xb3a892), wood(0x9c8f7c)];
+        for (let k = 0; k < 11; k += 1) {
+          const s = 0.05 + roll() * 0.12, a = roll() * 6.28, d = roll() * 0.5;
+          put(new THREE.Mesh(new THREE.BoxGeometry(s * 1.5, s * 0.55, s), plaster[k % 3]), Math.cos(a) * d, s * 0.3 + 0.03, Math.sin(a) * d, roll() * 0.5, roll() * 3, roll() * 0.5);
+        }
+      } else if (kind % 4 === 1) {
+        const walnut = wood(0x57391f);
+        put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.4), walnut), 0.05, 0.13, 0, 0.5, 0.4, 0.15);
+        put(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.3, 0.03), walnut), -0.3, 0.05, 0.25, 1.5, 0.9, 0);
+        for (let k = 0; k < 4; k += 1) put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.44, 0.04), walnut), -0.35 + k * 0.24, 0.05, -0.3 + roll() * 0.5, 1.57, roll() * 3, 0);
+      } else if (kind % 4 === 2) {
+        const slat = wood(0x7d6144);
+        put(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.025, 0.13), slat), 0, 0.2, 0, 0, 0.6, 0.2);
+        put(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.025, 0.13), slat), 0.15, 0.05, 0.2, 0, -0.5, 0);
+        put(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.025, 0.13), slat), -0.3, 0.08, -0.3, 0.1, 1.9, 0.05);
+      } else {
+        const china = wood(0xe6dfd2);
+        put(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.08, 12, 1, true), china), 0.1, 0.075, 0.05, 1.45, 0.4, 0).material.side = THREE.DoubleSide;
+        for (let k = 0; k < 12; k += 1) {
+          const s = 0.025 + roll() * 0.05, a = roll() * 6.28, d = 0.1 + roll() * 0.42;
+          put(new THREE.Mesh(new THREE.BoxGeometry(s, 0.006, s * 0.6), china), Math.cos(a) * d, 0.04, Math.sin(a) * d, 0, roll() * 3, roll() * 0.25);
+        }
+      }
+      return heap;
+    };
     const tables = customers.seats().filter((x) => !x.bar && Number.isFinite(x.fx));
     for (let i = 0; i < 4 && tables.length; i += 1) {
       const at = tables[Math.floor((i + 0.5) * tables.length / 4)];
       const spot = new THREE.Mesh(new THREE.CircleGeometry(0.62, 24), new THREE.MeshBasicMaterial({ map: grime, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
       spot.rotation.x = -Math.PI / 2; spot.rotation.z = i * 1.3;
       spot.position.set(at.x - at.fx * 0.75, 0.035, at.z - at.fz * 0.75);
-      add(`Cafe_Mess_20_Grime_${i}`, spot, spot.position.clone());
+      // And on each patch, something of the room that has come apart: it goes with the patch.
+      const heap = new THREE.Group();
+      heap.add(spot, debris(i, spot.position));
+      add(`Cafe_Mess_20_Grime_${i}`, heap, spot.position.clone());
     }
     for (const n of [0, 2]) {
       const real = scene.getObjectByName(`Cafe_Pendant_${n}_bulb`);
@@ -939,29 +1129,55 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       const at = new THREE.Box3().setFromObject(real).getCenter(v3(0, 0, 0));      // its node is at the origin: the place is in the mesh
       const dead = new THREE.Mesh(new THREE.SphereGeometry(0.037, 12, 8), new THREE.MeshBasicMaterial({ color: 0x2a2623 }));
       dead.position.copy(at);
-      add(`Cafe_Mess_21_Bulb_${n}`, dead, at, real);
+      // By the dead bulb a slat of the ceiling hangs by one end, with a web on it.
+      const loose = new THREE.Group(), slat = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.025, 0.13), wood(0x7d6144));
+      slat.position.set(0.6, 0, 0);
+      const web = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), new THREE.MeshBasicMaterial({ map: cobweb, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.55 }));
+      web.position.set(0.36, 0.3, 0);
+      const hang = new THREE.Group();
+      hang.add(slat, web);
+      hang.position.set(at.x + 0.45, 3.07, at.z + (n ? -0.5 : 0.5));
+      hang.rotation.set(0, n ? 2.2 : 0.7, n ? -0.95 : -0.75);
+      loose.add(dead, hang);
+      add(`Cafe_Mess_21_Bulb_${n}`, loose, at, real);
     }
     const boards = new THREE.Group();
     for (const lean of [-0.42, 0.42]) {
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.15, 0.03), new THREE.MeshBasicMaterial({ color: lean > 0 ? 0x7a5a3c : 0x6b4d32 }));
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.16, 0.03), new THREE.MeshBasicMaterial({ color: lean > 0 ? 0x7a5a3c : 0x6b4d32 }));
       plank.rotation.z = lean; boards.add(plank);
     }
-    // On the pane beside the door, not across it: people come in from the first day.
-    boards.position.set(door.x - 1.5, 1.25, door.z - 0.16);
-    add('Cafe_Mess_22_Boards', boards, v3(door.x - 1.5, 0, door.z - 0.5));
+    // On the pane beside the door, against its glass: the café opens the day they come off.
+    const pane = scene.getObjectByName('Cafe_Front_Glass_2');
+    const glass = pane ? new THREE.Box3().setFromObject(pane) : null;
+    const bx = glass ? (glass.min.x + glass.max.x) / 2 : door.x - 1.5, bz = glass ? glass.max.z + 0.05 : door.z - 1.05;
+    boards.position.set(bx, 1.45, bz);
+    add('Cafe_Mess_22_Boards', boards, v3(bx, 0, bz + 0.3));
   }
   for (const m of mess) { if (m.made) { m.box = m.made; continue; } const b = new THREE.Box3().setFromObject(m.node); m.box = { minX: b.min.x - 0.25, maxX: b.max.x + 0.25, minZ: b.min.z - 0.25, maxZ: b.max.z + 0.25 }; }
   // The room's materials and the light they have when it is clean. The baked light comes in
   // after the models (render.js), so the list is looked over again now and then.
-  const lit = new Map(), walls = [];
-  scene.traverse((o) => { if (o.isMesh && o.name.startsWith('Cafe_') && !/^Cafe_Mess_|LM_Store/.test(o.name)) walls.push(o); });
+  const lit = new Map(), walls = [], litStore = new Map(), stores = [];
+  let dusk = 0;                 // how far the night has come, from fx/hours.js
+  scene.traverse((o) => { if (o.isMesh && o.name.startsWith('Cafe_') && !/^Cafe_Mess_/.test(o.name)) (/LM_Store/.test(o.name) ? stores : walls).push(o); });
   let life = -1, looked = 0, shown = null;
-  const dim = () => { for (const [mat, full] of lit) mat.lightMapIntensity = full * (DIM + (1 - DIM) * life); };
+  // With no light (the board), the room keeps what comes in by the glass and the logistics room,
+  // which has no window, next to nothing. While it comes on, it flickers.
+  function dim() {
+    if (life < 0) return;
+    for (const [mat, full] of lit) mat.lightMapIntensity = full * (DIM + (1 - DIM) * life);
+  }
+  // How much light each room has, for fx/hours.js, which darkens whatever is in it: the room,
+  // the kitchen, the logistics room. With no power, what the glass lets in (less at night).
+  function roomLight() {
+    const on = glow * (glow > 0 && glow < 1 && Math.sin(glow * 41) < 0 ? 0.45 : 1), day = 1 - NIGHT * dusk;
+    return [NO_LIGHT * day, NO_LIGHT_KITCHEN * day, NO_LIGHT_STORE].map((dark) => dark + (1 - dark) * on);
+  }
   function setTidy(list, dt) {
     if ((looked -= dt) <= 0) {
       looked = 1;
       let more = false;
       for (const o of walls) if (o.material?.lightMap && !lit.has(o.material)) { lit.set(o.material, o.material.lightMapIntensity); more = true; }
+      for (const o of stores) if (o.material?.lightMap && !litStore.has(o.material)) { litStore.set(o.material, o.material.lightMapIntensity); more = true; }
       if (more && life >= 0) dim();
     }
     const key = list.join();
@@ -983,12 +1199,24 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     for (const p of people.values()) if (p.talks) see(p.x, p.z, { talk: p.id });
     for (const m of mess) if (m.node.visible) see(m.mid.x, m.mid.z, { tidy: m.name });
     if (win.at && !win.open && win.leaves.length) see(win.at.x, win.at.z, { window: true });
+    if (fuses.at && power === false) see(fuses.at.x, fuses.at.z, { board: fuses.step });
     return best;
   }
 
   return {
-    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, file = null, news = false, hooked = 0, orders = [] } = {}) {
+    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, file = null, news = false, hooked = 0, orders = [], power: light = true, shut = false, hour = null } = {}) {
       dt = Math.min(dt, 0.1);
+      setPower((!open || light) && !lightsOut, power === null);     // free play: the light is on
+      // The hour outdoors (fx/hours.js): the sky, the street and what the glass lets into the room.
+      if (k.hours) {
+        dusk = k.hours.night;
+        k.hours.set(open ? hour : null, { power: glow > 0.5, rooms: roomLight() });
+        k.hours.update(dt);
+      }
+      customers.hush(open && shut, 'shut');         // nobody comes in before the café opens
+      runBoard(dt);
+      runSwing(dt);
+      if (sheet?.visible && shore.there()) sheet.visible = false;
       for (let i = timers.length - 1; i >= 0; i -= 1) if ((timers[i].left -= dt) <= 0) timers.splice(i, 1)[0].done();
       setTidy(open ? tidy : mess.map((m) => m.name), dt);     // free play: a clean room
       tv.rival = rival; tv.onAd = onAd; tv.news = open && (news || tv.forced);
@@ -1005,7 +1233,10 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       film?.run?.(dt);
     },
     filming: () => Boolean(film),
-    play, photo, ahead,
+    play, photo, ahead, mend, blocks,
+    // For the tests.
+    board: () => ({ there: Boolean(fuses.at), step: fuses.step, power, glow, x: fuses.at?.x, z: fuses.at?.z }),
+    swing: () => ({ a: half.a, z: half.z, x: (half.x0 + half.x1) / 2, there: half.leaves.length }),
     // For the tests.
     cast: () => [...people.values()].map((p) => ({ id: p.id, x: p.x, z: p.z, state: p.state })),
     mess: () => mess.map((m) => ({ name: m.name, x: m.mid.x, z: m.mid.z, there: m.node.visible })),

@@ -14,23 +14,29 @@
 
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pause.css">
 </head>
 <body class="kitchen-page">
   <!-- THE KITCHEN: a first-person game on its own full-screen page.
        The 3D (models/kitchen.glb, kitchen/render.js) is Gemini's; kitchen/game.js is the game. -->
   <main class="kitchen" id="main" data-kitchen>
+    <!-- Before anything is drawn: the game starts by itself, so the practice menu must never flash. -->
+    <script>if (!/[?&]menu(=|&|$)/.test(location.search)) document.currentScript.parentElement.classList.add('is-direct');</script>
     <canvas class="kitchen__canvas" data-kitchen-canvas aria-label="The kitchen, in first person"></canvas>
     <div class="kitchen__hour" aria-hidden="true"></div>
 
     <div class="kitchen__picker" data-kitchen-picker>
       <div class="kitchen__top">
-        <a class="wordmark" href="index.html" aria-label="Black Coffee Brew, back to the site">Black Coffee Brew</a>
+        <a class="wordmark" href="index.html" aria-label="Black Coffee Brew, back to the menu">Black Coffee Brew</a>
         <select class="lang" data-lang aria-label="Language"></select>
-        <a class="kitchen__back" href="index.html">Back to the site</a>
+        <a class="kitchen__back" href="index.html">Back to the menu</a>
       </div>
       <div class="kitchen__choose">
         <h1 class="kitchen__ask">How do you want your coffee?</h1>
         <p class="kitchen__loading" data-kitchen-loading>Opening the café…</p>
+        <div class="kitchen__progress" data-kitchen-progress role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="kitchen__bar"><i></i></span><b>0 %</b></div>
+        <!-- The figure moves from the first moment, while the game's own code is still on its way. -->
+        <script>(function () { var el = document.currentScript.previousElementSibling, n = 0; window.bootTick = setInterval(function () { if (n >= 5) return; n += 1; el.style.setProperty('--part', n / 100); el.lastElementChild.textContent = n + ' %'; }, 600); })();</script>
         <p class="kitchen__sub">Pick a method, read the recipe, then brew it with what is on the counter.</p>
         <div class="kitchen__menu">
         <div class="kitchen__modes">
@@ -47,6 +53,8 @@
           <dl>
             <div><dt><kbd>Mouse</kbd></dt><dd>Look around</dd></div>
             <div><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk</dd></div>
+            <div><dt><kbd>Shift</kbd></dt><dd>Hold to run</dd></div>
+            <div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div>
             <div><dt><kbd>Click</kbd> <kbd>E</kbd></dt><dd>Use or pick up</dd></div>
             <div><dt><kbd>Shift</kbd> <kbd>E</kbd></dt><dd>Always pick up</dd></div>
             <div><dt><kbd>Right button</kbd> <kbd>R</kbd></dt><dd>Hold to pour, tilt, light the torch or spray foam</dd></div>
@@ -60,7 +68,7 @@
             <div><dt><kbd>1</kbd> – <kbd>7</kbd></dt><dd>Set the grind</dd></div>
             <div><dt><kbd>B</kbd> <kbd>T</kbd></dt><dd>Shop, another order</dd></div>
             <div><dt><kbd>Backspace</kbd></dt><dd>Restart, with everything whole</dd></div>
-            <div><dt><kbd>Esc</kbd></dt><dd>Free the mouse</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Pause and menu</dd></div>
           </dl>
         </section>
         </div>
@@ -79,15 +87,8 @@
         <p class="kitchen__about" data-kitchen-about hidden></p>
         <div class="kitchen__actions">
           <button class="btn btn--primary" type="button" data-kitchen-again hidden>Brew again</button>
-          <button class="kitchen__text-btn" type="button" data-kitchen-restart>Restart</button>
-          <button class="kitchen__text-btn" type="button" data-kitchen-full>Full screen</button>
-          <button class="kitchen__text-btn" type="button" data-kitchen-sound aria-pressed="false">Sound off</button>
-          <button class="kitchen__text-btn" type="button" data-kitchen-options>Options · O</button>
-          <button class="kitchen__text-btn" type="button" data-kitchen-graphics title="Auto, high, medium or low">Graphics: auto</button>
-          <button class="kitchen__text-btn" type="button" data-kitchen-leave>Practice or free play</button>
-          <a class="kitchen__text-btn" href="index.html">Leave the kitchen</a>
-          <select class="lang" data-lang aria-label="Language"></select>
         </div>
+        <button class="kitchen__pause" type="button" data-kitchen-pause>Menu · Esc</button>
       </aside>
       <p class="kitchen__hint" data-kitchen-hint aria-live="polite"></p>
       <!-- Touch screens: a stick to walk with, and the keys as buttons (kitchen/game.js). -->
@@ -96,10 +97,33 @@
         <div class="pad__keys">
           <button class="pad__key pad__key--carry" type="button" data-kitchen-tilt aria-label="Tilt">R</button>
           <button class="pad__key pad__key--carry" type="button" data-kitchen-drop aria-label="Let go">X</button>
+          <button class="pad__key" type="button" data-kitchen-jump aria-label="Jump">↑</button>
           <button class="pad__key pad__key--main" type="button" data-kitchen-use aria-label="Use">E</button>
         </div>
       </div>
     </div>
+
+    <!-- THE PAUSE MENU: Esc (kitchen/game.js › pause). It looks like the menu of the game (menu.css). -->
+    <section class="pause" data-kitchen-menu role="dialog" aria-label="Pause" hidden>
+      <p class="pause__word" aria-hidden="true">Pause</p>
+      <div class="pause__side">
+        <h2 class="pause__title">The coffee can wait</h2>
+        <p class="pause__note">Nothing moves while this menu is open.</p>
+        <ul class="pause__list">
+          <li><button class="pause__item" type="button" data-kitchen-resume>Continue</button></li>
+          <li><button class="pause__item" type="button" data-kitchen-restart>Restart the recipe</button></li>
+          <li><button class="pause__item" type="button" data-kitchen-options>Options</button></li>
+          <li><button class="pause__item" type="button" data-kitchen-leave>Practice or free play</button></li>
+          <li><a class="pause__item" href="index.html">Leave the kitchen</a></li>
+        </ul>
+      </div>
+      <div class="pause__foot">
+        <button class="pause__small" type="button" data-kitchen-full>Full screen</button>
+        <button class="pause__small" type="button" data-kitchen-sound aria-pressed="false">Sound off</button>
+        <button class="pause__small" type="button" data-kitchen-graphics title="Auto, high, medium or low">Graphics: auto</button>
+        <select class="lang" data-lang aria-label="Language"></select>
+      </div>
+    </section>
   </main>
 
   <!-- Languages: the texts above are the English source (i18n/i18n.js). -->

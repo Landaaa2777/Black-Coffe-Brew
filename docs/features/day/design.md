@@ -8,10 +8,10 @@ La partida tiene días: mañana, tarde, noche y cierre de caja. Dan una meta cor
 ### El día
 1. **Tres partes**, en orden: mañana, tarde y noche (`DAY.parts`). El reloj corre solo mientras se juega: ni en ausencia, ni en juego libre, ni durante una escena.
 2. **Cada parte da algo y ninguna quita nada:** por la mañana los pedidos pagan más; por la tarde los clientes esperan más; por la noche una propina completa da más reputación.
-3. **La luz y la música cambian con la hora.** La luz es un filtro de color sobre la imagen: el sol y las sombras no se mueven.
+3. **La luz y la música cambian con la hora.** Por la mañana hay un filtro cálido muy leve sobre la imagen. El resto lo hace `kitchen/fx/hours.js` (reglas 88 a 92 de [el salón](../salon/design.md)): el cielo cambia, lo de afuera se oscurece hacia la noche, se encienden los faroles y el interior conserva sus lámparas. Las sombras horneadas no se mueven.
 4. **La meta del día** es un número de pedidos servidos. Sube uno cada tres días, con un tope.
 5. **Cierre de caja:** acabada la noche, cuando no hay pedido en mano ni otra tarjeta abierta, sale la cuenta del día: pedidos, perfectos, clientes que se fueron, monedas y propinas. Cumplida la meta, hay premio en monedas y reputación. Sin cumplirla no se pierde nada.
-6. El día siguiente empieza al cerrar la tarjeta. Hasta entonces sigue siendo de noche, tarde lo que tarde el jugador.
+6. El día siguiente empieza al cerrar la tarjeta. Hasta entonces sigue siendo de noche, tarde lo que tarde el jugador. Al cerrarla se ve el cierre: las luces se apagan y, el primer día y cada cinco, el dueño va a su carro (D-034); el día cambia con la pantalla en negro.
 7. Una cafetería nueva sigue en el mismo día.
 
 ### La prueba del vaso

@@ -478,11 +478,11 @@ test('the save as a text: out and back in, and what is not a save', () => {
 });
 
 test('the scenes: well formed, played once, kept in a new café and in the save', () => {
-  // Every scene: a title, lines of a face and a text, six at most before the replies (nine for the
+  // Every scene: a title, lines of a face and a text, six at most before the replies (eleven for the
   // opening: the story of the café is told once, without hurry), and an answer to each reply.
   for (const scene of [SCENES.opening, SCENES.envoy, ...SCENES.calls]) {
     assert.ok(scene.title && scene.who, 'a title and somebody');
-    assert.ok(scene.lines.length >= 1 && scene.lines.length <= (scene === SCENES.opening ? 9 : 6), `${scene.title}: one to six lines`);
+    assert.ok(scene.lines.length >= 1 && scene.lines.length <= (scene === SCENES.opening ? 11 : 6), `${scene.title}: one to six lines`);
     for (const [face, text] of [...scene.lines, ...(scene.after ?? []).flat()]) assert.ok(['calm', 'worried', 'angry', NOTE].includes(face) && text.length > 3, `${scene.title}: ${face}`);
     if (scene.replies) {
       assert.ok(scene.replies.length >= 2 && scene.replies.length <= 3, 'two or three replies');

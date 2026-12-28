@@ -19,6 +19,7 @@
 //   cafe-methods the first four methods as orders, stations on the counter, time away
 //   cafe-island  the eleven island methods with their rigs, the shelves, a new café
 //   languages    the language switch
+//   menu         the game's menu: with and without a saved game, its panels, the way in, every size
 //   till         the cash register opens the shop, prices and pay by the coins, its drawer and coins,
 //                the steam of a station, the save as a text out and in
 //   extras       customers, the special of the day, rush hour, achievements, upgrades in the kitchen, the next company
@@ -31,6 +32,7 @@
 //   sabotage     the rival's sabotage and the deliveries
 //   world        the room beyond the kitchen: the people, the films, the mess to clear, the staff
 //   day          the parts of the day, the till counted, the cup test, the blind tasting, the cheap beans, the options
+//   arrival      the first hour of a new game: the drive down the street, the light board, the boards, the first order
 //   file, films, summons, back, regulars, fixes, direct, shore, tower-truth   the scenes of the story, each as its file says
 //   tower-story  the tower's story: robots, announcements, the manager
 // The first five are timed, so they run one after the other with nothing else going on. The
@@ -55,7 +57,7 @@ const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, 
   cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 17, tower: 61, till: 15, upgrades: 15, extras: 21,
   dialogue: 26, guests: 19, locals: 15, reputation: 12, sabotage: 20, 'tower-story': 27, world: 16,
   // null: the test counts its own checks, and all of them have to pass.
-  day: null, file: null, films: null, summons: null, regulars: null, fixes: null, direct: null, shore: null, back: null, 'tower-truth': null };
+  day: null, file: null, films: null, summons: null, regulars: null, fixes: null, direct: null, shore: null, back: null, 'tower-truth': null, menu: null, arrival: null };
 const checks = new Set(['physics', ...Object.keys(untimed)]);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 

@@ -106,6 +106,14 @@ await wait(1200);
 check('Beto: again, a line of his', (await talking())?.name === 'Beto');
 await through();
 
+// The café has no light yet, so nobody comes: the light board of the logistics room, in three goes.
+{
+  const fuse = await dbg((k) => k.world().board());
+  await dbg((k, c, x, z) => k.standAt(x - 0.2, z + 1.3, x, 1.4, z), fuse.x, fuse.z);
+  await wait(900);
+  for (let i = 0; i < 3; i += 1) { await dbg((k) => k.use()); await wait(900); }
+  await p.waitForFunction(() => !document.querySelector('[data-kitchen]').cafeDebug.shut(), { timeout: 20000 }).catch(() => {});
+}
 // 4. The television: programmes, then the rival's ad, then somebody says something about it.
 await dbg((k) => { const c = k.customers(); for (let i = 0; i < 500; i += 1) { c.update(0.1, 0, true, 4); if (i === 300) { c.served(1, true); c.served(1, true); } } });
 await dbg((k) => k.standAt(2.6, 5.2, 4.38, 1.9, 2.0));

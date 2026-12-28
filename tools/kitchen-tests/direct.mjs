@@ -29,7 +29,7 @@ check('while it loads there is no menu of coffees, only a line', await p.evaluat
 await p.waitForFunction(() => !document.querySelector('[data-kitchen-hud]').hidden);
 check('the game starts by itself', await p.evaluate(() => document.querySelector('[data-kitchen-picker]').hidden));
 // The order is on the screen, not taken: no recipe yet, no clock, nothing painted.
-const shells = () => p.evaluate(() => { let n = 0; document.querySelector('[data-kitchen]').kitchenDebug.kitchen().scene.traverse((o) => { if (o.userData.shell) n += 1; }); return n; });
+const shells = () => p.evaluate(() => { const n = new Set(); document.querySelector('[data-kitchen]').kitchenDebug.kitchen().scene.traverse((o) => { if (o.userData.shell && o.visible) n.add(o.userData.shell); }); return n.size; });
 const held = await p.evaluate(() => ({ waiting: document.querySelector('.kitchen__card').classList.contains('is-waiting'), steps: getComputedStyle(document.querySelector('[data-kitchen-steps]')).display,
   title: document.querySelector('[data-kitchen-recipe]').textContent, clock: document.querySelector('[data-cafe-clock]').hidden, button: document.querySelector('[data-kitchen-again]').textContent }));
 check('the order waits to be taken: no recipe, no clock', held.waiting && held.steps === 'none' && held.title === 'New order' && held.clock && held.button === 'Take the order', JSON.stringify(held));
@@ -39,7 +39,7 @@ await wait(1500);
 const taken = await p.evaluate(() => ({ waiting: document.querySelector('.kitchen__card').classList.contains('is-waiting'), steps: document.querySelectorAll('[data-kitchen-steps] li:not([hidden])').length, clock: document.querySelector('[data-cafe-clock]').hidden }));
 check('Enter takes it: the recipe is on the card and the clock runs', !taken.waiting && taken.steps >= 2 && !taken.clock, JSON.stringify(taken));
 const painted = await shells();
-check('the tools of the recipe are painted white', painted >= 3, String(painted));
+check('only the tool of the step is painted white', painted >= 1 && painted <= 2, String(painted));
 if (outDir) await p.screenshot({ path: `${outDir}/d0-tools.png` });
 const first = await dbg((k, c) => ({ ticket: c.tickets()[0], recipe: document.querySelector('[data-kitchen-recipe]').textContent }));
 check('with the first order of the screen', Boolean(first.ticket) && first.recipe.length > 0, JSON.stringify(first));

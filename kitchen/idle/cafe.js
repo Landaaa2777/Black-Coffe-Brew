@@ -82,7 +82,34 @@ export function createCafe(root, hooks) {
 
   // The day of the café (config.js › DAY). The tests of the kitchen stop it with the scenes, and start it by hand.
   let dayRuns = !SCENES_OFF;
-  const dayOn = () => dayRuns && !off;
+  // The café is shut until its light is mended and the boards are off its front (idle/world.js):
+  // no customers, no orders, no day. A game from before that, or one with the scenes off, is open.
+  const LIGHT = 'fix:power', BOARDS = 'tidy:Cafe_Mess_22_Boards', OPENED = 'open:doors';
+  if (state.lifetime > 0 || E.sawScene(state, 'tomas:back')) { E.seeScene(state, LIGHT); E.seeScene(state, OPENED); }
+  const lit = () => SCENES_OFF || E.sawScene(state, LIGHT);
+  const shut = () => !SCENES_OFF && !E.sawScene(state, OPENED);
+  // Just opened: no order is on the screen until the first customer has come in and asked.
+  const FIRST_ORDER = 12;       // seconds
+  let firstIn = 0;
+  const quiet = () => firstIn > 0;
+  // True if this was the moment it opened.
+  function opens() {
+    if (E.sawScene(state, OPENED) || !E.sawScene(state, LIGHT) || !E.sawScene(state, BOARDS)) return false;
+    E.seeScene(state, OPENED);
+    store(state);
+    firstIn = FIRST_ORDER;
+    say(t('Light in the windows and no boards on the glass: the café is open.'));
+    hooks.opened?.();
+    return true;
+  }
+  // The light board is mended (idle/world.js › mend).
+  function mend() {
+    if (!E.seeScene(state, LIGHT)) return false;
+    store(state);
+    if (!opens()) say(t('The light is back. The boards are still on the front window.'));
+    return true;
+  }
+  const dayOn = () => dayRuns && !off && !shut();
   // How long the customer in hand waits, in pars: longer in the afternoon.
   const waits = () => { const pars = E.patience(state, !SCENES_OFF); return pars === null ? null : pars * (dayOn() ? E.dayPart(state).wait ?? 1 : 1); };
   let duelAsked = false;      // a blind tasting was asked for: it starts with the next order
@@ -535,24 +562,37 @@ export function createCafe(root, hooks) {
     document.exitPointerLock?.();
     books.querySelector('button').focus();
   }
+  // The till is counted and the day turns. With a kitchen to film, the night is seen first: the
+  // lights go out and the owner goes home (idle/world.js › goHome), the whole of it on the first
+  // day and every fifth one. True: a film has begun, and it gives the mouse back when it ends.
   function tomorrow() {
-    if (books.hidden) return;
+    if (books.hidden) return false;
     books.hidden = true;
     hooks.click?.();
-    const { won, prize } = E.closeDay(state);
-    if (won) { float('+' + E.format(prize)); hooks.feat?.(); }
-    say(t(PART_SAYS.morning));
-    store(state);
-    draw();
+    let turned = false;
+    const turn = () => {
+      if (turned) return;
+      turned = true;
+      const { won, prize } = E.closeDay(state);
+      if (won) { float('+' + E.format(prize)); hooks.feat?.(); }
+      say(t(PART_SAYS.morning));
+      store(state);
+      draw();
+    };
+    if (!hooks.film || filming || SCENES_OFF) { turn(); return false; }
+    filming = true;
+    const long = state.shift.day % 5 === 1;
+    Promise.resolve(hooks.film(long ? 'closing' : 'closingShort', async () => turn())).finally(() => { turn(); filming = false; hooks.lock?.(); });
+    return true;
   }
-  books.addEventListener('click', (e) => { if (e.target.closest('[data-cafe-tomorrow]')) { tomorrow(); hooks.lock?.(); } });
+  books.addEventListener('click', (e) => { if (e.target.closest('[data-cafe-tomorrow]') && !tomorrow()) hooks.lock?.(); });
 
   // Something the closed years left in the room is cleared away, for good.
   const tidied = () => Object.keys(state.scenes).filter((id) => id.startsWith('tidy:')).map((id) => id.slice(5));
   function tidy(name) {
     if (!E.seeScene(state, `tidy:${name}`)) return false;
     store(state);
-    say(t('Cleared away. The room breathes a little.'));
+    if (!opens()) say(`tidy:${name}` === BOARDS && !lit() ? t('The boards are off. With no light, nobody will come in yet.') : t('Cleared away. The room breathes a little.'));
     return true;
   }
   // A game from before the café's people came back one by one: they are there, as they were.
@@ -842,10 +882,11 @@ export function createCafe(root, hooks) {
     if (looking) put(lookEl, lookText());
     lookHint.hidden = looking || !front() || !E.spiesOn(state);
     lookHint.textContent = t('V: look at the customer in front');
+    railEl.hidden = shut() || quiet();        // no orders before the café opens and somebody asks
     put(railEl, tickets.map(({ i, g }, at) =>
       `<li><button type="button" class="cafe__ticket${at === 0 ? ' is-now' : ''}${at === 0 && special ? ' is-special' : ''}${g?.kind === 'critic' ? ' is-critic' : ''}" data-ticket="${at}"${at === 0 ? ' aria-current="true"' : ''}${cond(g) ? ` title="${t(cond(g).text)}"` : g?.kind === 'taste' ? ` title="${t('A cup of the rival’s on the table, to drink beside yours')}"` : ''}><b>${t(METHODS[i].name)}</b>${tag(g) ? `<em>${tag(g)}</em>` : ''}<span>${E.format(E.orderPay(state, i) * times(at === 0 && special) * E.flamePay(state, i) * (cond(g)?.pay ?? 1))}</span></button></li>`).join(''));
     // The special of the day, until it is in hand or served.
-    const day = today(), open = E.dailyOpen(state, day) && !special;
+    const day = today(), open = E.dailyOpen(state, day) && !special && !shut() && !quiet();
     specialEl.hidden = !open;
     if (open) specialEl.textContent = `${t('Special of the day · G')}: ${t(METHODS[E.dailyMethod(state, day)].name)} ×${E.format(E.dailyPay(state, day))}${E.dailyStreak(state, day) ? ` · ${t('{n} days in a row', { n: E.dailyStreak(state, day) })}` : ''}`;
     rushEl.hidden = rush <= 0;
@@ -1092,8 +1133,8 @@ export function createCafe(root, hooks) {
   // Clicking back into the kitchen takes the mouse again: the shop closes with it.
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { tomorrow(); shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; chain.hidden = true; } });
   document.addEventListener('keydown', (e) => {
-    if (hud.hidden || off || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!books.hidden) { if (e.code === 'Enter' || e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); if (performance.now() - booksAt > BOOKS_HOLD) { tomorrow(); hooks.lock?.(); } } return; }
+    if (hud.hidden || off || paused || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!books.hidden) { if (e.code === 'Enter' || e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); if (performance.now() - booksAt > BOOKS_HOLD && !tomorrow()) hooks.lock?.(); } return; }
     // While the save is being typed or pasted, the keys are letters.
     if (!vault.hidden) { if (e.code === 'Escape') openShop(false); return; }
     // The tree closes with the keys that close the shop.
@@ -1111,21 +1152,25 @@ export function createCafe(root, hooks) {
   });
 
   /* ---- The clock: stations brew whether or not a frame is drawn ----------- */
-  let last = performance.now(), sinceSave = 0;
+  let last = performance.now(), sinceSave = 0, paused = false, pausedAt = 0;
   setInterval(() => {
     const now = performance.now();
     const dt = (now - last) / 1000;
     last = now;
+    // The pause menu: the stations go on, the people of the café stand still.
+    if (paused) { E.tick(state, Math.min(dt, AWAY_AFTER)); if ((sinceSave += dt) >= SAVE_EVERY) { sinceSave = 0; store(state); } return; }
     // A tab asleep in the background ticks rarely: past a few seconds it counts as away.
     if (dt > AWAY_AFTER) E.away(state, dt); else E.tick(state, dt);
     // The rush hour comes and goes with the time played, not with the time away.
-    if (dt <= AWAY_AFTER && !hud.hidden && !off) {
+    if (dt <= AWAY_AFTER && !hud.hidden && !off && !shut()) {
       if (rush > 0) { rush -= dt; if (rush <= 0) { rush = 0; rushIn = rushGap(); hooks.rush?.(false); } }
       else if ((rushIn -= dt) <= 0) { rush = RUSH.lasts; hooks.rush?.(true); }
     }
+    if (firstIn > 0 && dt <= AWAY_AFTER && !talk.open() && !filming && (firstIn -= dt) <= 0) { firstIn = 0; hooks.opened?.(); }
     // The scenes start only while the café is being played, and one at a time.
     if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !filming && !SCENES_OFF) {
       if (!E.sawScene(state, 'opening') && !state.lifetime) film('opening', SCENES.opening, 'opening');
+      else if (shut()) { /* nothing happens in a café that is not open yet */ }
       // The café's people come back as it comes back to life: Tomás, then Beto; Rosa with the bar.
       else if (!E.sawScene(state, 'tomas:back') && state.served >= BACK.tomas[0] && tidied().length >= BACK.tomas[1]) film('tomas', SCENES.tomas, 'tomas:back');
       else if (!E.sawScene(state, 'beto:back') && state.served >= BACK.beto[0] && tidied().length >= BACK.beto[1]) film('beto', SCENES.betoBack, 'beto:back');
@@ -1147,7 +1192,7 @@ export function createCafe(root, hooks) {
     }
     if (dt <= AWAY_AFTER && !hud.hidden && dayOn() && !talk.open() && !filming && endEl.hidden) day(dt);
     // The rival acts only while the café is played and nobody is talking. The tests start theirs by hand.
-    if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !SCENES_OFF) sabotage(dt);
+    if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !SCENES_OFF && !shut()) sabotage(dt);
     // Beto says once how to tell an infiltrator, as soon as they can come.
     if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !SCENES_OFF && E.spiesOn(state) && !E.sawScene(state, 'beto:spy')) tell(GUEST_SAYS.spy, 'beto:spy');
     if (dt <= AWAY_AFTER && !hud.hidden && !off) patience(now);
@@ -1180,6 +1225,12 @@ export function createCafe(root, hooks) {
       order = { i, t0: performance.now(), mistakes: 0, special, g: special ? null : tickets[0].g };
       if (duelAsked) { duelAsked = false; E.startDuel(state); }
       draw();
+    },
+    // The pause menu (game.js › pause): the order in hand does not count the time it is up.
+    pause(on) {
+      if (paused === on) return;
+      paused = on;
+      if (on) pausedAt = performance.now(); else if (order) order.t0 += performance.now() - pausedAt;
     },
     mistake() { if (order) order.mistakes += 1; },
     // The order is on the screen and nobody has taken it yet: no clock runs, Enter takes it.
@@ -1236,15 +1287,18 @@ export function createCafe(root, hooks) {
     // `sea`: how much of the market is the rival's, which is how far its plant stains the water.
     world: () => (settled(), { tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip,
       sea: E.pact(state) ? Math.min(1, 0.7 + pactStage() * 0.1) : E.seaDirt(state), window: E.sawScene(state, 'window'),
-      regulars: E.sawScene(state, 'opening') && pactStage() < 3, robots: Math.min(2, pactStage()),
+      regulars: E.sawScene(state, 'opening') && pactStage() < 3 && !shut(), robots: Math.min(2, pactStage()),
+      power: lit(), shut: shut(),
+      // How far the day has gone, from 0 to 1, for the light outdoors: null while no day runs.
+      hour: dayOn() ? state.shift.t / E.dayLength() : null,
       // The rail, for the screen on the kitchen wall: the ticket itself (to number it), its method and who asked.
-      orders: tickets.map((x, at) => ({ ref: x, name: METHODS[x.i].name, taken: at === 0 && Boolean(order), left: at === 0 && clock() !== null ? Math.ceil(clock() * 20) / 20 : null, special: at === 0 && special, critic: x.g?.kind === 'critic', note: x.g?.kind === 'critic' ? '' : tag(x.g) })),
+      orders: (shut() || quiet() ? [] : tickets).map((x, at) => ({ ref: x, name: METHODS[x.i].name, taken: at === 0 && Boolean(order), left: at === 0 && clock() !== null ? Math.ceil(clock() * 20) / 20 : null, special: at === 0 && special, critic: x.g?.kind === 'critic', note: x.g?.kind === 'critic' ? '' : tag(x.g) })),
       // The file on its board, the report on the television, and the customers who shake.
       file: E.sawScene(state, 'file') && state.rival.level === 0 ? { proofs: Math.min(state.proofs, FILE.proofs), carmen: E.sawScene(state, 'carmen:list'), beto: E.sawScene(state, 'beto:count'), vidal: E.sawScene(state, 'vidal:papers'), quit: Math.min(state.quit, FILE.quit) } : null,
       news: E.sawScene(state, 'scandal') && state.rival.level === 0 && !state.rival.paid,
       hooked: pactStage() >= 3 ? 0.8 : E.refused(state) && state.rival.level === 0 && !state.rival.bought ? 0.35 : 0,
       back: { tomas: E.sawScene(state, 'tomas:back'), beto: E.sawScene(state, 'beto:back') && pactStage() < 2 } }),
-    talkTo, tidy, openWindow,
+    talkTo, tidy, openWindow, mend, shut, lit, quiet,
     // The light of the hour (styles.css) and the music go with the part of the day.
     phase: () => (dayOn() ? E.dayPart(state).id : 'afternoon'),
     night: () => dayOn() && E.dayPart(state).id === 'evening',
@@ -1259,6 +1313,7 @@ export function createCafe(root, hooks) {
   if (import.meta.env?.DEV) {
     root.cafeDebug = {
       state: () => state, tickets: () => tickets.map((x) => METHODS[x.i].id), guests: () => tickets.map((x) => x.g),
+      shut, lit, quiet, view: () => cafe.world(),        // the first hour: no light, shut, open with nobody yet
       // Who is in front: put one there by hand, look, turn away, run the clock of the patience.
       guest(g) { tickets[0].g = g; if (order) order.g = g; draw(); }, look, looking: () => looking, turnAway,
       tired(seconds) { if (order) order.t0 -= seconds * 1000; patience(performance.now()); },

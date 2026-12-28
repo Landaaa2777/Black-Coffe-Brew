@@ -9,10 +9,10 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 ### El lugar
 1. La cocina da al salón por una barra divisoria muy larga y una media puerta de vaivén. Solo el personal pasa a la cocina.
 2. El salón tiene una barra en el medio con taburetes, mesas de dos contra las paredes, dos mesas de cuatro y una zona para seis: dos sillones cara a cara con una mesa baja y larga.
-3. Hay un televisor en la pared del fondo y una ventana con las contraventanas cerradas (ver «La ventana y la planta»).
+3. Hay un televisor en la pared del fondo y, en la pared derecha según se entra, una ventana con las contraventanas clavadas (ver «La ventana y la planta»). La escalera al mirador no la tapa.
 4. La puerta principal da a una terraza con mesas y sombrillas, sobre el barranco. Detrás: el parque del malecón, la bajada, la Costa Verde, la playa y el mar.
-5. El jugador camina por la cocina, el salón, el almacén y la terraza. No puede salir de ahí ni caerse.
-6. Junto a la cocina hay un almacén con sacos de café, estantes y el rincón de Beto. Se entra desde el salón.
+5. El jugador camina por la cocina, el salón, el cuarto de logística, la terraza y la calle de atrás (ver «La calle»). No puede salir de ahí ni caerse.
+6. Junto a la cocina está el cuarto de logística (el almacén): más grande que antes, con sacos de café sobre parihuelas, estantes, cajas caídas, el rincón de Beto y el tablero de luz en la pared del fondo. Se entra desde el salón.
 
 ### Sentarse
 7. Con E frente a una silla, un taburete o un sillón libre, el jugador se sienta. Con E otra vez, o al dar un paso, se levanta.
@@ -29,7 +29,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 14. Su aspecto es descuidado. El juego nunca dice qué tan importante es: eso lo juzga el jugador.
 
 ### Las películas
-15. Partida nueva: la cámara llega desde el mar, se ve el cartel de «se vende» y Don Anselmo recibe en la puerta. Cuenta por qué vende. Al terminar, el cartel ya no está.
+15. Partida nueva: el recorrido en carro por la calle de verdad (regla 79), la cámara baja hasta la cafetería con el mar y el acantilado detrás, se ve el cartel de «se vende» y Don Anselmo recibe en la puerta. Cuenta por qué vende y entrega su caja de herramientas. Al terminar, el cartel ya no está, Anselmo se va caminando y el jugador queda de pie afuera, frente a la puerta: entra cuando quiere.
 16. Con tres cafeterías (contando la que se juega) llega un enviado de Hugo Brandt: la cámara lo sigue desde la puerta, se sienta, pregunta por el dueño y amenaza. Pasa una sola vez.
 17. Una película se salta con Enter, Espacio, Esc o un clic. Mientras dura no hay tablero ni se mueve el jugador.
 18. En las charlas sale una foto fija de quien habla, tomada del modelo 3D, con el texto al lado.
@@ -46,13 +46,13 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 
 ### Preparar
 25. Un café pide como mucho cinco pasos. Lo que antes era preparación (granos en la tolva, vasito bajo el molino) viene hecho, y los pasos que no deciden nada se hacen solos.
-26. Lo que toca usar en el paso actual lleva un borde blanco que late.
+26. Solo lo que toca usar en el paso actual se pinta de blanco, y late. Lo demás de la receta no se pinta.
 
 ### La ventana y la planta
-27. A la izquierda de la terraza, sobre una plataforma en el mar, está la planta de la empresa rival: naves, tanques, dos chimeneas y una torre con las iniciales de la empresa.
-28. La planta bota sus desperdicios al mar. La mancha en el agua y el humo son tan grandes como la parte del mercado que tiene el rival: con el mercado ganado, la mancha casi no se ve.
+27. A la izquierda de la terraza mirando al mar, sobre una punta del mismo acantilado, está la planta de la empresa rival: enorme, con naves, tanques, dos chimeneas y una torre con las iniciales de la empresa. Se ve desde la terraza y desde la ventana del salón.
+28. La planta bota sus desperdicios al mar por un tubo que baja por la roca. La mancha en el agua y el humo son tan grandes como la parte del mercado que tiene el rival: con el mercado ganado, la mancha casi no se ve.
 29. Con la empresa rival comprada la planta está parada: sin humo, sin vertido, el agua limpia.
-30. La ventana del salón se abre con E, una sola vez y para siempre. La primera vez hay una película: las contraventanas se abren, la cámara sale y mira la planta, y Beto dice unas palabras.
+30. La ventana del salón se abre con E, una sola vez y para siempre. La primera vez hay una película: las contraventanas se abren, la cámara sale y mira el acantilado, la planta y el vertido. No habla nadie: son cuatro notas de lo que se ve. Beto no sale ahí; dice su nombre cuando vuelve al almacén.
 31. Abierta, la ventana queda abierta en la partida y en las cafeterías siguientes.
 
 ### En el celular
@@ -105,13 +105,13 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 64. Las escenas y películas de la historia tienen sonido propio: el carro del recorrido, el zumbido de la torre, el ascensor, la pantalla, el golpe, la puerta o el timbre de bici de quien llega, papel, chinche y la cortina del reportaje. Salen de paquetes CC0 de Kenney (`tools/story-sfx.py`).
 
 ### Empezar de frente y la pantalla de comandas
-65. La página de inicio (`index.html`, `menu.js`) es el menú del juego: inicio, cómo se juega, seis niveles, crecer y tu avance. Lee la partida guardada: el botón dice Continuar, cada nivel aparece hecho, en curso o bloqueado, y los cuatro números son los del jugador. La web de café de la que salió está entera en `web-cafeteria/` (comparte `images/` e `i18n/`).
-66. El juego empieza solo, con el primer pedido de la pantalla: nadie elige un café. `kitchen.html?menu` abre el menú de práctica (métodos, modo libre, controles), al que también lleva el botón «Practicar o modo libre».
+65. La página de inicio (`index.html`, `menu.css`, `menu.js`) es el menú del juego, en una sola pantalla: Continuar (o Jugar), Partida nueva, Niveles, Cómo se juega y Opciones. Conserva el estilo de la web de café: la palabra gigante detrás de un objeto que se mueve cuadro a cuadro; cada opción tiene su palabra y su objeto. Al entrar, la imagen cae dentro de la taza. Se maneja con el ratón, las flechas o el dedo. Lee la partida guardada y muestra día, nivel, cafeterías, pedidos y monedas. Partida nueva pide confirmación antes de borrar. **El menú no cuenta la historia:** su título y su subtítulo venden el juego, y un nivel bloqueado no enseña ni su nombre. La web de café de la que salió está entera en `web-cafeteria/` (comparte `images/` e `i18n/`), sin enlace desde el menú.
+66. El juego empieza solo y nadie elige un café en un menú. En una partida nueva no hay pedidos ni recetas hasta que la cafetería abre (reglas 84 a 87); después, cada pedido llega a la pantalla. `kitchen.html?menu` abre el menú de práctica (métodos, modo libre, controles), al que también lleva el botón «Practicar o modo libre».
 67. Las comandas están en una pantalla en la pared de la cocina, junto a la máquina: una tarjeta por pedido con su número, la mesa y el método. La tarjeta está gris mientras toman el pedido en la mesa y se enciende, con un timbre, cuando el mozo lo registra en su tablet (sin mozo contratado, la mesa lo registra sola). La primera tarjeta es el pedido en mano.
 
 ### Pedidos con reloj
 68. Un pedido espera en la pantalla hasta que se toma: con Enter, con el botón de la tarjeta o mirando la pantalla de comandas y haciendo clic. Hasta entonces la tarjeta dice «Nuevo pedido», sin receta, y no corre ningún reloj.
-69. Al tomarlo, la receta sale en la tarjeta y los utensilios que usa se pintan de blanco en la cocina; el del paso en curso late. Es una segunda piel sobre cada pieza: no cambia sus materiales.
+69. Al tomarlo, la receta sale en la tarjeta. En la cocina se pinta de blanco, y late, solo lo que se usa en el paso en curso. Es una segunda piel sobre cada pieza: no cambia sus materiales.
 70. El pedido en mano tiene reloj: una barra bajo las comandas y en su tarjeta de la pantalla, verde, ámbar y roja. Los tres primeros pedidos de una partida no tienen reloj; hasta reputación 3 el cliente espera 6 veces el tiempo de una preparación limpia, y desde ahí lo de antes (4, menos con cada cafetería).
 71. El cliente que se va sin su pedido quita 2 puntos de reputación (nunca por debajo de cero): es lo único que la baja, y puede bajar de nivel.
 72. La historia la cuentan sus personajes: el contrato firmado lo dicen Tomás, Rosa y Doña Carmen; el reportaje lo comenta Rosa; Vidal dice por qué cambia de lado; las notas del laboratorio son las del laboratorio.
@@ -121,6 +121,45 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 76. Vidal se sienta en una mesa ya descubierta, si queda alguna.
 77. Tras el reportaje del rival, los clientes también comentan que el café de la casa no «pega» como el otro.
 78. Un toque de E cuenta por la hora en que se pulsó y se soltó, no por la hora en que se atendió: en un equipo lento no se vuelve lanzamiento.
+
+### La calle
+79. Detrás de la cafetería pasa la calle de la costa, que sigue la curva de la bahía: pista, veredas, 26 locales (tiendas abiertas con vitrina y toldo, cafeterías cerradas con persiana, papel y tablas, y tres quioscos «24 H · SIN PERSONAL»), faroles, carros estacionados, un cruce peatonal y una plaza con pileta, bancas y árboles. No es un decorado de película: es el mismo lugar por el que se llega y se puede caminar.
+80. Un camino de cinco gradas anchas baja de la entrada de la cafetería a la vereda. Se camina por el camino, la vereda de enfrente de la cafetería y la plaza. Las tiendas no se abren ni responden.
+81. El carro viejo del jugador queda estacionado en la calle, con la carga en el techo.
+82. La cocina y el cuarto de logística tienen techo, con grava, un equipo de aire, ductos y un tanque: se ve desde el mirador. La ventana de la cocina da a la calle.
+83. La media puerta de la cocina es una puerta: no se atraviesa. Se empuja al caminar contra ella, se abre hacia donde se la empuja y vuelve sola.
+
+### Sin luz, cerrada, abierta
+84. Una partida nueva empieza con la cafetería sin luz: el salón solo tiene lo que entra por los vidrios y el cuarto de logística está casi a oscuras. Las partidas que ya habían servido algo siguen con luz y abiertas.
+85. La luz se arregla en el tablero del cuarto de logística, con E, en tres veces: abrir la puerta del tablero, cambiar los fusibles quemados y subir la llave general. El piloto rojo parpadea hasta entonces. Al volver, la luz titila un segundo.
+86. La cafetería abre cuando hay luz y se quitaron las tablas de la ventana del frente (regla 60). Hasta entonces no entra ningún cliente, no corre el día y la tarjeta dice qué falta.
+87. Abierta, pasan unos 12 segundos hasta el primer pedido: el primer cliente llega, se sienta y pide. El pedido aparece en la pantalla y la receta sale recién al tomarlo (regla 68).
+
+### La hora
+88. El día se ve pasar. La luz horneada es la de una tarde y no se vuelve a hornear: un pase de pantalla completa oscurece y tiñe lo que está afuera según la hora, y deja el interior con sus lámparas. Así, de noche la cafetería se ve encendida desde la calle.
+89. El cielo cambia con la hora: amanecer rosado, tarde, atardecer con el sol bajando al mar, y noche con luna sobre la punta de la planta y estrellas.
+90. De noche se encienden los faroles de la calle (un charco de luz cálida bajo cada uno) y la terraza queda a media luz si la cafetería tiene corriente. Por los vidrios entra menos luz al salón.
+91. Sin día en marcha (cafetería cerrada, modo libre, pruebas) es siempre la tarde.
+92. Al contar la caja y pasar al día siguiente hay una película corta: las ventanas se apagan y la pantalla va a negro. El primer día, y cada cinco, es la versión larga: el dueño camina por la vereda hasta su carro y se encienden los faros. Se salta como las demás. El día nuevo empieza de mañana.
+
+### El menú de pausa
+93. Esc abre un menú con el mismo aspecto que el de inicio: seguir, reiniciar el pedido, pantalla completa, sonido, opciones (gráficos automáticos incluidos), práctica o modo libre, y salir al menú. Mientras está abierto no corre nada.
+
+### El sonido de cada lugar
+94. En la cocina suena música de ascensor. En el salón y la terraza, la música del salón y el murmullo de la gente, más fuerte cuanta más gente hay; desde la cocina el murmullo se oye bajo. De noche, la música de noche. Cerrada, no suena nada.
+
+### Caminar, correr y saltar
+95. Con Shift se corre (1,8 veces el paso) y con Espacio se da un salto corto, que no pasa por encima de nada: paredes y mostradores siguen donde están. Usar es solo E. En pantalla táctil hay un botón de salto, y se corre llevando el dedo bien fuera del aro de la palanca.
+96. El juego no entra solo a pantalla completa: se entra desde el menú de pausa.
+
+### La carga
+97. Desde el primer instante hay una barra con el porcentaje, que no retrocede: archivos (con sus bytes), física, cortes de lo que se rompe y calentamiento. Al entrar de frente a la cafetería no se ve el menú de métodos ni por un cuadro.
+98. Todos los modelos se piden a la vez. Las texturas se suben a la tarjeta una por una y lo que no está a la vista se dibuja por partes, para que la página no se quede quieta. Lo que no hace falta para empezar (la vista lejana si es partida guardada) se carga después del calentamiento.
+
+### El mar y la noche
+99. El mar se mueve: seis oleajes calculados por píxel (sin mover vértices) dan la pendiente del agua, y con ella el lado claro de cada ola, el cielo reflejado (más cuanto más rasante la mirada) y el camino de destellos del sol o de la luna hasta el horizonte. Las olas más pequeñas que un píxel no se dibujan: lejos el agua es lisa y el destello ancho.
+100. De noche el aire alrededor de cada farol brilla, más hacia abajo que hacia arriba; una pared lo tapa. Los parapentes no vuelan de noche y el rayo de sol de la cocina se apaga con el sol.
+101. Lo que el abandono dejó incluye cosas rotas: yeso caído, una silla en pedazos, listones del techo en el suelo y colgando junto a los focos quemados, telarañas y tazas rotas. Cada cosa se va con la mancha o el foco al que pertenece cuando el jugador limpia.
 
 ## Fuera de alcance
 

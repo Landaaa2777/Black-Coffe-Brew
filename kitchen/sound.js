@@ -245,6 +245,8 @@ export function createSound() {
     unlock() { ensure(); },
     // What the music plays (music.js), or null for silence. It waits for the first click, as every sound does.
     music(next) { if (next === mood) return; mood = next; music?.play(mood); },
+    // How full the room sounds, 0 to 1: the voices of the people in it (music.js › murmur).
+    murmur(level) { music?.murmur(Math.round(level * 10) / 10); },
     // Everything waits while the tab is hidden, as the game does, and goes on from there.
     pause(on) {
       paused = on;

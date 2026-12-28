@@ -1,22 +1,24 @@
 /* ==========================================================================
-   BLACK COFFEE BREW · THE RIVAL'S PLANT ON THE SHORE
-   Far to the left of the terrace, on a platform in the sea: the plant where the
-   rival roasts and packs. Its outfall stains the water, and the stain is as wide
-   as the rival's share of the market: the player sees from the terrace, and from
-   the window of the room, how the fight goes.
+   BLACK COFFEE BREW · THE RIVAL'S PLANT ON THE CLIFF
+   Along the cliff from the café, on a headland of its own (tools/blender/
+   vista_build.py › head): the plant where the rival roasts and packs, too big
+   to miss. Its outfall runs down the cliff and over the coast road, and stains
+   the water; the stain is as wide as the rival's share of the market: the player
+   sees from the terrace, and from the window of the room, how the fight goes.
 
    createShore(k) → { update(dt, power, name), tower, there() }
      power   0 to 1: the rival's share of the market. 0 once it is bought: the
              plant stands still, no smoke, clear water.
      name    the rival's name: its capitals are the sign on the tower.
      tower   where the camera looks to see it (a Vector3).
-   Built here, of a few boxes and painted canvases: it is half a kilometre away.
+   Built here, of a few boxes and painted canvases: it is three hundred metres away.
    It shows once the far view is in (render.js › loadLater).
    ========================================================================== */
 import * as THREE from 'three';
 
-const AT = { x: -430, z: 205 };          // the middle of the platform
+const AT = { x: 250, z: 138 };           // the middle of its yard, on the headland
 const SEA = -62;                         // the height of the water in models/vista.glb
+const YARD = -5.9;                       // what the plant is measured from: its yard is 6 m above this, just over the grass
 const RIVAL = '#f4f6f8';                 // the rival's white
 
 function canvas(w, h, paint) {
@@ -54,7 +56,7 @@ export function createShore(k) {
   const flat = (opts) => new THREE.MeshBasicMaterial({ fog: true, ...opts });
   const add = (geo, mat, x, y, z) => {
     const m = new THREE.Mesh(geo, mat);
-    m.position.set(AT.x + x, SEA + y, AT.z + z);
+    m.position.set(AT.x + x, YARD + y, AT.z + z);
     m.userData.cafe = true; m.userData.backdrop = true;
     m.raycast = () => {};
     root.add(m);
@@ -63,9 +65,9 @@ export function createShore(k) {
   const concrete = flat({ color: '#8d8a84' }), steel = flat({ color: '#5a6066' }), dark = flat({ color: '#2c3136' });
   const hall = flat({ map: wall('#4a525a', '#ffe9b0', 18, 5, 7) });
   const glass = flat({ map: wall('#27313b', '#dfeaf2', 8, 30, 21) });
-  // The platform and the causeway back to the beach.
-  add(new THREE.BoxGeometry(170, 8, 120), concrete, 0, 2, 0);
-  add(new THREE.BoxGeometry(14, 5, 110), concrete, 60, 2.5, -105);
+  // The yard and the road in from the street.
+  add(new THREE.BoxGeometry(150, 8, 104), concrete, 0, 2, 0);
+  add(new THREE.BoxGeometry(12, 0.6, 58), dark, -20, 5.72, -80);
   // The halls, the tanks, the tower with the rival's sign, the two stacks.
   add(new THREE.BoxGeometry(96, 26, 46), hall, -18, 19, 18);
   add(new THREE.BoxGeometry(50, 18, 34), hall, 48, 15, -30);
@@ -94,16 +96,25 @@ export function createShore(k) {
   // The outfall: two pipes over the edge, and what pours from them.
   const pour = flat({ color: '#5b4a2c', transparent: true, opacity: 0.9 });
   const falls = [];
+  // Each pipe leaves the yard, goes down the face of the cliff, and on stilts over the coast road
+  // and the sand, out to the water.
+  const down = { run: 42, drop: 56.5 }, len = Math.hypot(down.run, down.drop);
   for (const x of [-30, -8]) {
-    const pipe = add(new THREE.CylinderGeometry(2.4, 2.4, 20, 12), dark, x, 4.5, 66);
-    pipe.rotation.x = Math.PI / 2;
-    falls.push(add(new THREE.BoxGeometry(3.6, 5, 2), pour, x, 2.2, 77));
+    const out = add(new THREE.CylinderGeometry(1.6, 1.6, 24, 12), dark, x, 7.4, 62);
+    out.rotation.x = Math.PI / 2;
+    const face = add(new THREE.CylinderGeometry(1.6, 1.6, len + 2, 12), dark, x, 7.4 - down.drop / 2, 74 + down.run / 2);
+    face.rotation.x = Math.atan2(down.run, -down.drop);
+    const over = add(new THREE.CylinderGeometry(1.6, 1.6, 72, 12), dark, x, 7.4 - down.drop, 151);
+    over.rotation.x = Math.PI / 2;
+    for (const z of [128, 150, 172]) add(new THREE.BoxGeometry(1.4, 6, 1.4), steel, x, 7.4 - down.drop - 3.6, z);
+    falls.push(add(new THREE.BoxGeometry(2.6, 7.4, 1.6), pour, x, SEA - YARD + 3.4, 187.6));
   }
   // The stain on the water: one blot at the pipes and a long one drifting off with the current.
   const stainMat = flat({ map: blot('rgba(58,44,22,0.95)', 'rgba(74,66,34,0.6)'), transparent: true, depthWrite: false, opacity: 0.8 });
   const stains = [];
-  for (const [x, z, w, d] of [[-20, 110, 1, 1], [60, 190, 2.2, 1.3], [190, 250, 3.2, 1.5]]) {
-    const s = add(new THREE.PlaneGeometry(120, 120), stainMat, x, 0.35 + stains.length * 0.05, z);
+  // (It drifts towards the café: that is the side it is seen from.)
+  for (const [x, z, w, d] of [[-19, 205, 0.8, 0.8], [-90, 262, 1.8, 1.1], [-215, 318, 2.6, 1.3]]) {
+    const s = add(new THREE.PlaneGeometry(120, 120), stainMat, x, SEA - YARD + 0.35 + stains.length * 0.05, z);
     s.rotation.x = -Math.PI / 2;
     s.userData.size = [w, d];
     s.renderOrder = 2;
@@ -120,10 +131,12 @@ export function createShore(k) {
     puffs.push(sp);
   }
 
-  const tower = new THREE.Vector3(AT.x + 52, SEA + 110, AT.z + 22);
+  const tower = new THREE.Vector3(AT.x + 52, YARD + 110, AT.z + 22);
   let time = 0, shown = -1, there = false;
   return {
     tower,
+    // Where the outfall pours into the sea.
+    outfall: new THREE.Vector3(AT.x - 19, SEA, AT.z + 188),
     there: () => there,
     update(dt, power = 1, name = '') {
       // Nothing to stand in before the sea is there.
@@ -142,7 +155,7 @@ export function createShore(k) {
         sp.visible = p > 0;
         if (!sp.visible) continue;
         const u = (sp.userData.t + time * 0.045) % 1, [x, z] = sp.userData.stack;
-        sp.position.set(AT.x + x + u * u * 120, SEA + 112 + u * 90, AT.z + z - u * 30);
+        sp.position.set(AT.x + x - u * u * 120, YARD + 112 + u * 90, AT.z + z - u * 30);
         sp.scale.setScalar(10 + u * (40 + 50 * p));
         sp.material.opacity = (1 - u) * (0.25 + 0.6 * p);
       }

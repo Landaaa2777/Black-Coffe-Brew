@@ -257,6 +257,8 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 .keys kbd { padding: 0.12rem 0.42rem; border: 1px solid color-mix(in oklab, var(--brass-light) 38%, transparent); border-radius: 0.3rem; background: color-mix(in oklab, var(--black-coffee) 60%, transparent); color: var(--crema); font: 600 var(--text-xs)/1.35 var(--font-body); white-space: nowrap; }
 @media (max-width: 72rem) { .kitchen__menu { grid-template-columns: minmax(0, 1fr); } .kitchen__menu .keys dl { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0 1.6rem; } }
 @media (max-height: 50rem) { .kitchen__picker { padding-bottom: var(--space-sm); } .kitchen__menu .keys h2 { margin-bottom: 0.25rem; } .kitchen__menu .keys dl > div { min-height: 1.4rem; padding: 0.06rem 0; } }
+/* A short screen (720 high): the eighteen rows of keys still fit under the methods. */
+@media (max-height: 46rem) { .kitchen__menu .keys dl > div { min-height: 1.2rem; padding: 0.02rem 0; } .kitchen__menu .keys kbd { padding: 0.02rem 0.4rem; line-height: 1.25; } .kitchen__menu .keys dd { line-height: 1.15; } }
 @media (pointer: coarse) { .keys { display: none; } }
 .kitchen__dial { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.65rem; font: 600 var(--text-xs) var(--font-body); }
 .kitchen__dial :is(select, button) { padding: 0.43rem 0.4rem; border: 1px solid var(--line); border-radius: 0.4rem; background: var(--cream); color: inherit; font: inherit; cursor: pointer; }
@@ -332,7 +334,7 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 /* The light of the hour, over the kitchen and under its panels (cafe.js › phase). */
 .kitchen__hour { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0; transition: opacity 4s linear, background-color 4s linear; }
 .kitchen[data-phase="morning"] .kitchen__hour { background-color: oklch(0.93 0.05 85); opacity: 0.7; }
-.kitchen[data-phase="evening"] .kitchen__hour { background-color: oklch(0.55 0.09 265); opacity: 0.55; }
+/* The evening is not a wash over the whole picture any more: kitchen/fx/hours.js darkens what is outdoors and leaves the rooms their lamps. */
 .kitchen.is-film .kitchen__hour { opacity: 0; }
 /* The options card (kitchen/options.js), on the kitchen and the tower. */
 .options { position: absolute; z-index: 5; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; gap: var(--space-sm); width: min(26rem, calc(100% - 2 * var(--space-md))); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-card); background: color-mix(in oklab, var(--cream) 96%, transparent); color: var(--espresso); pointer-events: auto; --color-focus: var(--brass-deep); }
@@ -772,6 +774,7 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 .pad__key--main { right: 0; bottom: 0; width: 4.6rem; height: 4.6rem; font-size: 1.4rem; }
 .pad__key[data-kitchen-drop] { right: 5.2rem; bottom: 0.3rem; }
 .pad__key[data-kitchen-tilt] { right: 9.2rem; bottom: 0.3rem; }
+.pad__key[data-kitchen-jump] { right: 0.6rem; bottom: 5.3rem; }
 .pad__key--carry { display: none; }
 .kitchen.is-carrying .pad__key--carry { display: grid; }
 /* On touch the recipe card goes to the top and shows the step in hand; a tap on its title opens it. */
@@ -810,6 +813,13 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 .kitchen__loading { display: none; font-size: 1.2rem; }
 .kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__menu, .kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__ask, .kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__sub { display: none; }
 .kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__loading { display: block; }
+/* How much of the game is in, from the first moment: a bar and its figure. */
+.kitchen__progress { display: none; width: min(22rem, 78vw); justify-items: center; gap: 0.7rem; }
+.kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__progress { display: grid; }
+.kitchen__bar { display: block; width: 100%; height: 4px; border-radius: 2px; overflow: hidden; background: color-mix(in oklch, currentColor 18%, transparent); }
+.kitchen__bar i { display: block; width: 100%; height: 100%; background: currentColor; transform-origin: left center; transform: scaleX(var(--part, 0)); transition: transform 0.4s ease-out; }
+.kitchen__progress b { font-variant-numeric: tabular-nums; font-weight: 600; font-size: var(--text-sm); }
+@media (prefers-reduced-motion: reduce) { .kitchen__bar i { transition: none; } }
 .tone-dark .menu__save .btn--primary { background: var(--cream); color: var(--black-coffee); }
 
 /* The clock of the order in hand (idle/cafe.js › drawClock): the customer's patience running out. */

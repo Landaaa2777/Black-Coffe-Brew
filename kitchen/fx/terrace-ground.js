@@ -37,8 +37,18 @@ function inside(points,x,z) {
   return hit;
 }
 
+// The street behind the café (tools/blender/street.py): its pavement and the square are at the
+// height of the turf; a path of five broad steps comes down from the gate's landing to it.
+const BEND = .0009, PATH = [-9.35,-7.45], STEP = 1.9;
+export function streetHeight(x,z) {
+  if(z <= -7.5+BEND*x*x) return TURF;
+  if(x>=PATH[0]-.2 && x<=PATH[1]+.2) return STREET-Math.min(6,Math.floor((2-z)/STEP)+1)*(STREET-TURF)/6;
+  return x<-19 ? TURF : 0;
+}
+
 export function terraceHeight(x,z) {
-  // Avoid the dining room and kitchen underneath the projecting roof.
+  // Behind the building, the street; the dining room and the kitchen are level.
+  if(z<2 && (x<-4.6 || z<-7)) return streetHeight(x,z);
   if(z<2 || (z<10 && x>=-4.49 && x<=5.34)) return 0;
   if(x<=-6.24 && z<=5.08) return STREET;
   if(x>=-8.88 && x<=-6.52 && z<first+2*tread) {
