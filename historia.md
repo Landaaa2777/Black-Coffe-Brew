@@ -35,6 +35,7 @@ Lo que ya se puede jugar de la versión 3. Ojo: cuenta parte de la historia.
 - El jefe final ahora tiene dos partes, y en la segunda se descubre qué es Hugo Brandt.
 
 **Además**
+- Sonidos propios para la historia, un tablero de corcho donde se va clavando el expediente, más cosas que arreglar al llegar (polvo, focos, la puerta tapiada), clientes que tiemblan y el reportaje en el televisor del salón.
 - Controles táctiles para jugar en el celular y un juego más ligero: lo lejano se carga después.
 
 ## La historia completa (versión 3)
@@ -138,9 +139,9 @@ Lo que importa al final se muestra antes dos veces sin explicarlo. La lista de C
 ### Fases para programarlo
 
 1. **Los textos que contradicen.** [en código] Apertura con quién eres y una sola versión de Anselmo; adicción en vez de cáncer; la lista de Carmen.
-2. **Empezar solo y que vuelva la gente.** [en código] Tomás, Beto y Rosa llegan con su escena; Anselmo vuelve como habitual. Falta: más cosas que arreglar (la puerta, los focos, la suciedad).
+2. **Empezar solo y que vuelva la gente.** [en código] Tomás, Beto y Rosa llegan con su escena; Anselmo vuelve como habitual. Y más cosas que arreglar: la puerta, los focos, el polvo.
 3. **La cita en la torre** con la elección, y **el camino del contrato** con su final. [en código]
-4. **El tramo de 8 a 10:** sabotajes por niveles, expediente, clientes desenganchados, reportaje, cooperativa y requisitos de compra. [en código] Falta el tablero de corcho en 3D: hoy el expediente se ve en la tienda.
+4. **El tramo de 8 a 10:** sabotajes por niveles, expediente, clientes desenganchados, reportaje, cooperativa y requisitos de compra. [en código] El tablero de corcho está junto a Beto.
 5. **El laboratorio** y la película del aditivo; las pistas de Brandt en cada torre; Vidal que vuelve. [en código]
 6. **El jefe final en dos partes** y el final nuevo. [en código]
 7. **El camino en carro** por la ciudad cerrada. [en código]

@@ -1235,4 +1235,9 @@
   'Every café on the avenue, closed. One after another.': 'Todas las cafeterías de la avenida, cerradas. Una tras otra.',
   'And on every corner, the same cup.': 'Y en cada esquina, el mismo vaso.',
   'One address left on the list. An old café, by the sea.': 'Queda una dirección en la lista. Una cafetería vieja, junto al mar.',
+  'SPECIAL REPORT': 'INFORME ESPECIAL',
+  '41 names from one street': '41 nombres de una sola calle',
+  'What is in the cup?': '¿Qué hay en el vaso?',
+  'LIVE': 'EN VIVO',
+  'Purchase orders for a compound that is not coffee · Shareholders want out · The company has not answered': 'Órdenes de compra de un compuesto que no es café · Los accionistas quieren salirse · La empresa no ha respondido',
 };

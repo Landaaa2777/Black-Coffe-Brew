@@ -97,6 +97,13 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 ### El recorrido
 59. Una partida nueva abre con el jugador manejando por una avenida: todas las cafeterías cerradas, cada una de un color y con su nombre, la persiana abajo y un papel de «cerrado» o «se alquila»; en cada esquina, un quiosco de MegaBrew con una máquina y una cola que no se mueve. Cuatro frases; una tecla lo salta. Después sigue la llegada a la cafetería, como antes.
 
+### Lo que faltaba de la versión 3
+60. Hay más que arreglar al llegar, además de lo que trae el modelo: polvo en el piso en cuatro sitios, dos focos quemados sobre la barra (al cambiarlos se encienden) y dos tablas clavadas en cruz en la puerta. Se despejan igual, con E, y ninguno le quita el asiento a nadie. Don Anselmo vuelve cuando todo está despejado.
+61. El expediente tiene su tablero de corcho, de pie junto a Beto desde que se abre: cada parte se clava al llegar (tarjetas por las pruebas, el cuaderno de Carmen, la hoja de cifras, el sobre de Vidal y palitos de cinco en cinco por los clientes), unidas por un hilo rojo.
+62. Tras rechazar el contrato, cerca de un tercio de los clientes tiembla en su sitio. Con el contrato firmado y los habituales idos, casi todos.
+63. Desde que sale el reportaje hasta que se compra la empresa, el televisor solo muestra el informe especial.
+64. Las escenas y películas de la historia tienen sonido propio: el carro del recorrido, el zumbido de la torre, el ascensor, la pantalla, el golpe, la puerta o el timbre de bici de quien llega, papel, chinche y la cortina del reportaje. Salen de paquetes CC0 de Kenney (`tools/story-sfx.py`).
+
 ## Fuera de alcance
 
 - Que el mar sucio quite clientes o reputación: por ahora solo se ve.

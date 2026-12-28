@@ -57,7 +57,7 @@ await wait(1500);
 
 // 2. The room as it was left: dim, with sheets and boxes. Each thing is cleared with E.
 const mess = await dbg((k) => k.world().mess());
-check('the mess: seven things left in the room', mess.length === 7 && mess.every((m) => m.there), String(mess.length));
+check('the mess: seven things from the model and seven made here (grime, bulbs, the boards on the door)', mess.length === 14 && mess.every((m) => m.there), String(mess.length));
 const dim = await dbg((k) => k.world().life());
 await dbg((k) => k.standAt(1.1, 9.3, -1.5, 1.0, 3.0));
 await wait(2000);

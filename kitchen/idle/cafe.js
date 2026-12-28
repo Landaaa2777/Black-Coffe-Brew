@@ -1109,6 +1109,10 @@ export function createCafe(root, hooks) {
     world: () => (settled(), { tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip,
       sea: E.pact(state) ? Math.min(1, 0.7 + pactStage() * 0.1) : E.seaDirt(state), window: E.sawScene(state, 'window'),
       regulars: E.sawScene(state, 'opening') && pactStage() < 3, robots: Math.min(2, pactStage()),
+      // The file on its board, the report on the television, and the customers who shake.
+      file: E.sawScene(state, 'file') && state.rival.level === 0 ? { proofs: Math.min(state.proofs, FILE.proofs), carmen: E.sawScene(state, 'carmen:list'), beto: E.sawScene(state, 'beto:count'), vidal: E.sawScene(state, 'vidal:papers'), quit: Math.min(state.quit, FILE.quit) } : null,
+      news: E.sawScene(state, 'scandal') && state.rival.level === 0 && !state.rival.paid,
+      hooked: pactStage() >= 3 ? 0.8 : E.refused(state) && state.rival.level === 0 && !state.rival.bought ? 0.35 : 0,
       back: { tomas: E.sawScene(state, 'tomas:back'), beto: E.sawScene(state, 'beto:back') && pactStage() < 2 } }),
     talkTo, tidy, openWindow,
     // There is a café to show: the game is on and it is not free play.
@@ -1127,7 +1131,7 @@ export function createCafe(root, hooks) {
       tired(seconds) { if (order) order.t0 -= seconds * 1000; patience(performance.now()); },
       tellGuest: () => tell(GUEST_SAYS.spy, 'beto:spy'),
       give(coins) { state.coins += coins; draw(); },
-      pactOrders(n) { pactOrders = n; }, ended: () => !endEl.hidden, talkTo,
+      pactOrders(n) { pactOrders = n; }, ended: () => !endEl.hidden, talkTo, tidy,
       edit(fn) { fn(state, E); draw(); },          // change the state by hand (people, the rival)
       rate: () => E.income(state), save: () => store(state), erase,
       tech(id) { const ok = E.buyTech(state, id); draw(); return ok; },

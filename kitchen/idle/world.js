@@ -110,17 +110,75 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   }
   let arriving = '';
 
+  /* ---- The file, on its board ---------------------------------------------- */
+  // A cork board on two legs beside Beto, once the contract is refused: each part of the file is
+  // pinned to it as it comes (cafe.js › fileParts), and a red thread goes from one to the next.
+  const board = { node: new THREE.Group(), canvas: document.createElement('canvas'), key: '' };
+  {
+    board.canvas.width = 512; board.canvas.height = 352;
+    board.map = new THREE.CanvasTexture(board.canvas);
+    board.map.colorSpace = THREE.SRGBColorSpace;
+    const wood = new THREE.MeshBasicMaterial({ color: 0x5a3f28 });
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.8), new THREE.MeshBasicMaterial({ map: board.map }));
+    face.position.set(0, 1.42, 0.021);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.88, 0.04), wood);
+    back.position.set(0, 1.42, 0);
+    board.node.add(back, face);
+    for (const x of [-0.5, 0.5]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.86, 0.05), wood); leg.position.set(x, 0.93, -0.03); leg.rotation.x = -0.07; board.node.add(leg); }
+    // To one side of him, turned a little toward whoever comes in.
+    const side = betoYaw + Math.PI / 2;
+    board.node.position.set(betoAt.x + Math.sin(side) * 0.95 - Math.sin(betoYaw) * 0.25, 0, betoAt.z + Math.cos(side) * 0.95 - Math.cos(betoYaw) * 0.25);
+    board.node.rotation.y = betoYaw - 0.35;
+    board.node.name = 'Cafe_FileBoard';
+    board.node.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; });
+    board.node.visible = false;
+    group.add(board.node);
+  }
+  function drawBoard(file) {
+    const key = JSON.stringify(file);
+    if (key === board.key) return;
+    board.key = key;
+    board.node.visible = Boolean(file);
+    if (!file) return;
+    const g = board.canvas.getContext('2d'), W = 512, H = 352;
+    g.fillStyle = '#b98a55'; g.fillRect(0, 0, W, H);
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 900; i += 1) { g.fillStyle = `rgba(${90 + rnd() * 60},${60 + rnd() * 40},${30 + rnd() * 20},0.35)`; g.fillRect(rnd() * W, rnd() * H, 2, 2); }
+    const pins = [];
+    const sheet = (x, y, w, h, tilt, paper, draw) => {
+      g.save(); g.translate(x, y); g.rotate(tilt);
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(-w / 2 + 3, -h / 2 + 4, w, h);
+      g.fillStyle = paper; g.fillRect(-w / 2, -h / 2, w, h);
+      draw?.(w, h);
+      g.fillStyle = '#b3261e'; g.beginPath(); g.arc(0, -h / 2 + 9, 6, 0, 7); g.fill();
+      g.restore();
+      pins.push([x - Math.sin(tilt) * (-h / 2 + 9), y + Math.cos(tilt) * (-h / 2 + 9)]);
+    };
+    const rows = (n, ink = '#3a3a3a') => (w, h) => { g.fillStyle = ink; for (let i = 0; i < n; i += 1) g.fillRect(-w / 2 + 9, -h / 2 + 22 + i * 9, (w - 18) * (0.55 + ((i * 37) % 40) / 100), 2.5); };
+    // The proofs: a card for each (a review, an invoice, the card of an inspector).
+    for (let i = 0; i < file.proofs; i += 1) sheet(70 + i * 78, 78 + (i % 2) * 14, 64, 82, (i - 1) * 0.09, ['#f1ead9', '#e9e2c8', '#dfe6ea'][i % 3], rows(5));
+    if (file.carmen) sheet(372, 96, 96, 124, 0.06, '#f4efe2', (w, h) => { g.strokeStyle = '#9db7d6'; g.lineWidth = 1; for (let y = -h / 2 + 26; y < h / 2 - 6; y += 9) { g.beginPath(); g.moveTo(-w / 2 + 6, y); g.lineTo(w / 2 - 6, y); g.stroke(); } rows(10, '#28324a')(w, h); });
+    if (file.beto) sheet(128, 246, 104, 118, -0.05, '#ece7da', (w, h) => { g.fillStyle = '#3a3a3a'; for (let c = 0; c < 4; c += 1) for (let r = 0; r < 9; r += 1) g.fillRect(-w / 2 + 10 + c * 23, -h / 2 + 24 + r * 9.5, 15, 2.5); });
+    if (file.vidal) sheet(278, 250, 112, 70, 0.04, '#d9c9a3', (w, h) => { g.strokeStyle = '#8f7d55'; g.lineWidth = 2; g.beginPath(); g.moveTo(-w / 2, -h / 2); g.lineTo(0, 2); g.lineTo(w / 2, -h / 2); g.stroke(); });
+    // Those who left the rival's coffee: a tally, five by five.
+    if (file.quit > 0) sheet(418, 262, 110, 74, -0.03, '#f1ead9', (w) => { g.strokeStyle = '#1f1f1f'; g.lineWidth = 2.4; for (let i = 0; i < file.quit; i += 1) { const five = Math.floor(i / 5), k = i % 5, x0 = -w / 2 + 12 + five * 32; g.beginPath(); if (k < 4) { g.moveTo(x0 + k * 5, -8); g.lineTo(x0 + k * 5, 18); } else { g.moveTo(x0 - 3, 14); g.lineTo(x0 + 19, -5); } g.stroke(); } });
+    // The thread, from pin to pin.
+    g.strokeStyle = '#b3261e'; g.lineWidth = 2;
+    g.beginPath(); pins.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+    board.map.needsUpdate = true;
+  }
+
   /* ---- The regulars ------------------------------------------------------ */
   // Don Lucho takes a stool at the bar; Doña Carmen a table by the wall, once the room is half
   // cleared. They sit as long as the café is open, and can be talked to (cafe.js › talkTo).
-  const REGULARS = [{ id: 'lucho', want: /Stool/, from: 0 }, { id: 'carmen', want: /T2/, from: 4 }, { id: 'anselmo', want: /T4/, from: 7 }];
+  const REGULARS = [{ id: 'lucho', want: /Stool/, from: 0 }, { id: 'carmen', want: /T2/, from: 4 }, { id: 'anselmo', want: /T4/, from: Infinity }];
   let seating = 0;
   function runRegulars(dt, on, tidied) {
     if ((seating -= dt) > 0) return;
     seating = 2;
     for (const r of REGULARS) {
       const here = people.get(r.id);
-      if (!on || tidied < r.from) { if (here) drop(r.id); continue; }
+      if (!on || tidied < Math.min(r.from, mess.length)) { if (here) drop(r.id); continue; }
       if (here) continue;
       const free = customers.seats().filter((s) => !s.taken && r.want.test(s.name) && !customers.seat(s.name)?.covered);
       const pick = free[free.length - 1];
@@ -644,6 +702,29 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     words(lines[Math.min(lines.length - 1, Math.floor(u / (TV.ad / lines.length)))], 196, 160, 24, '#fff', 'left', 700, 262);
     pen.fillStyle = '#c8302a'; pen.fillRect(0, TV.h - 34, TV.w * Math.min(1, u / TV.ad), 34);
   }
+  // The report: once the story is out, and until the company is bought, the television has nothing else.
+  function drawNews(u) {
+    pen.fillStyle = '#101826'; pen.fillRect(0, 0, TV.w, TV.h);
+    pen.fillStyle = '#1d2c44'; pen.fillRect(0, 0, TV.w, 150);
+    // A hand holding up a school notebook.
+    pen.save(); pen.translate(120, 96); pen.rotate(Math.sin(u * 1.3) * 0.03);
+    pen.fillStyle = '#f4efe2'; pen.fillRect(-52, -62, 104, 124);
+    pen.strokeStyle = '#9db7d6'; pen.lineWidth = 1;
+    for (let y = -46; y < 56; y += 9) { pen.beginPath(); pen.moveTo(-44, y); pen.lineTo(44, y); pen.stroke(); }
+    pen.fillStyle = '#28324a'; for (let i = 0; i < 10; i += 1) pen.fillRect(-42, -44 + i * 9, 50 + (i * 37) % 34, 2.5);
+    pen.restore();
+    words(t('SPECIAL REPORT'), 210, 44, 20, '#ffd766', 'left', 800, 250);
+    words(t('41 names from one street'), 210, 80, 24, '#f3ead9', 'left', 800, 250);
+    words(t('What is in the cup?'), 210, 114, 20, '#bcd0ea', 'left', 600, 250);
+    pen.fillStyle = '#b3261e'; pen.fillRect(0, 196, TV.w, 44);
+    words(tv.rival || 'MegaBrew', 16, 226, 24, '#ffffff', 'left', 800, 220);
+    words(t('LIVE'), TV.w - 16, 226, 20, '#ffffff', 'right', 800, 90);
+    pen.fillStyle = '#0b1220'; pen.fillRect(0, 240, TV.w, 30);
+    const line = t('Purchase orders for a compound that is not coffee · Shareholders want out · The company has not answered');
+    pen.font = '600 15px sans-serif'; pen.fillStyle = '#dbe6f5'; pen.textAlign = 'left';
+    const wide = pen.measureText(line).width + 80;
+    pen.fillText(line, TV.w - ((u * 60) % (wide + TV.w)), 260);
+  }
   function runTv(dt) {
     if (!screen) return;
     tv.at += dt; tv.since += dt; tv.tick -= dt;
@@ -657,7 +738,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     }
     if (tv.tick > 0) return;
     tv.tick = 0.12;
-    if (tv.ad) drawAd(tv.since); else SHOWS[tv.show % SHOWS.length](tv.at);
+    if (tv.news) drawNews(tv.at); else if (tv.ad) drawAd(tv.since); else SHOWS[tv.show % SHOWS.length](tv.at);
     tvMap.needsUpdate = true;
   }
 
@@ -698,7 +779,53 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   /* ---- The mess ---------------------------------------------------------- */
   const mess = [];
   scene.traverse((o) => { if (/^Cafe_Mess_\d+_/.test(o.name) && !mess.some((m) => m.node === o.parent)) mess.push({ node: o, name: o.name, mid: new THREE.Box3().setFromObject(o).getCenter(v3(0, 0, 0)) }); });
-  for (const m of mess) { const b = new THREE.Box3().setFromObject(m.node); m.box = { minX: b.min.x - 0.25, maxX: b.max.x + 0.25, minZ: b.min.z - 0.25, maxZ: b.max.z + 0.25 }; }
+  // More of what the closed years left, made here: grime on the floor, dead bulbs, boards across the door.
+  {
+    const far = { minX: 1e6, maxX: 1e6, minZ: 1e6, maxZ: 1e6 };      // nothing of this keeps anybody from a seat
+    const add = (name, node, mid, real = null) => {
+      node.name = name;
+      node.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; });
+      group.add(node);
+      mess.push({ node, name, mid, made: far, real });
+    };
+    const grime = new THREE.CanvasTexture((() => {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g = c.getContext('2d');
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 46; i += 1) {
+        const x = 64 + (rnd() - 0.5) * 84, y = 64 + (rnd() - 0.5) * 84, r = 8 + rnd() * 20;
+        const b = g.createRadialGradient(x, y, 0, x, y, r);
+        b.addColorStop(0, 'rgba(196,186,168,0.42)'); b.addColorStop(1, 'rgba(196,186,168,0)');
+        g.fillStyle = b; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      }
+      return c;
+    })());
+    grime.colorSpace = THREE.SRGBColorSpace;
+    const tables = customers.seats().filter((x) => !x.bar && Number.isFinite(x.fx));
+    for (let i = 0; i < 4 && tables.length; i += 1) {
+      const at = tables[Math.floor((i + 0.5) * tables.length / 4)];
+      const spot = new THREE.Mesh(new THREE.CircleGeometry(0.62, 24), new THREE.MeshBasicMaterial({ map: grime, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      spot.rotation.x = -Math.PI / 2; spot.rotation.z = i * 1.3;
+      spot.position.set(at.x - at.fx * 0.75, 0.035, at.z - at.fz * 0.75);
+      add(`Cafe_Mess_20_Grime_${i}`, spot, spot.position.clone());
+    }
+    for (const n of [0, 2]) {
+      const real = scene.getObjectByName(`Cafe_Pendant_${n}_bulb`);
+      if (!real) continue;
+      const at = real.getWorldPosition(v3(0, 0, 0));
+      const dead = new THREE.Mesh(new THREE.SphereGeometry(0.037, 12, 8), new THREE.MeshBasicMaterial({ color: 0x2a2623 }));
+      dead.position.copy(at);
+      add(`Cafe_Mess_21_Bulb_${n}`, dead, at, real);
+    }
+    const boards = new THREE.Group();
+    for (const lean of [-0.42, 0.42]) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.15, 0.03), new THREE.MeshBasicMaterial({ color: lean > 0 ? 0x7a5a3c : 0x6b4d32 }));
+      plank.rotation.z = lean; boards.add(plank);
+    }
+    boards.position.set(door.x, 1.15, door.z - 0.16);
+    add('Cafe_Mess_22_Boards', boards, v3(door.x, 0, door.z - 0.5));
+  }
+  for (const m of mess) { if (m.made) { m.box = m.made; continue; } const b = new THREE.Box3().setFromObject(m.node); m.box = { minX: b.min.x - 0.25, maxX: b.max.x + 0.25, minZ: b.min.z - 0.25, maxZ: b.max.z + 0.25 }; }
   // The room's materials and the light they have when it is clean. The baked light comes in
   // after the models (render.js), so the list is looked over again now and then.
   const lit = new Map(), walls = [];
@@ -716,7 +843,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     if (key === shown) return;
     shown = key;
     let left = 0;
-    for (const m of mess) { m.node.visible = !list.includes(m.name); if (m.node.visible) left += 1; }
+    for (const m of mess) { m.node.visible = !list.includes(m.name); if (m.real) m.real.visible = !m.node.visible; if (m.node.visible) left += 1; }
     life = mess.length ? 1 - left / mess.length : 1;
     dim();
     customers.cover(mess.filter((m) => m.node.visible).map((m) => m.box));      // nobody sits under a sheet
@@ -735,11 +862,13 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   }
 
   return {
-    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0 } = {}) {
+    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, file = null, news = false, hooked = 0 } = {}) {
       dt = Math.min(dt, 0.1);
       for (let i = timers.length - 1; i >= 0; i -= 1) if ((timers[i].left -= dt) <= 0) timers.splice(i, 1)[0].done();
       setTidy(open ? tidy : mess.map((m) => m.name), dt);     // free play: a clean room
-      tv.rival = rival; tv.onAd = onAd;
+      tv.rival = rival; tv.onAd = onAd; tv.news = open && news;
+      drawBoard(open && back.beto ? file : null);
+      customers.hooked?.(open ? hooked : 0);
       if (model) runBack(open ? who : { beto: true, tomas: true }, open ? robots : 0);      // free play: everybody is there
       if (model && !film) runRegulars(dt, open && regulars, tidy.length);
       if (model) runCast(dt);

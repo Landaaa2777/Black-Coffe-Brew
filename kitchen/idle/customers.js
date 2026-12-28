@@ -183,6 +183,7 @@ export function createCustomers(k) {
   const crew = [];              // everybody who waits the tables
   let barista = null;           // behind the bar of the room, once somebody is hired for it
   let hired = -1;
+  let hooked = 0;               // share of the customers who came off the rival's coffee and shake (the file)
   let wasMachines = 0;
   let machines = 0;             // the contract: 1, robots wait the tables; 2, a robot at the bar too
   let home = false;             // the first waiter is back with the café (idle/world.js › back)
@@ -234,6 +235,7 @@ export function createCustomers(k) {
     const alone = open.filter((s) => !seats.some((o) => o.by && Math.hypot(o.x - s.x, o.z - s.z) < 1.3));
     const seat = (alone.length ? alone : open)[Math.floor(Math.random() * (alone.length || open.length))];
     const p = enter();
+    p.hooked = Math.random() < hooked;
     p.seat = seat; seat.by = p;
     p.state = 'in';
     p.path = routes ? [outside, ...routes.path(outside, [seat.x, seat.z])] : [[seat.x, seat.z]];
@@ -329,8 +331,10 @@ export function createCustomers(k) {
   let talk = null;              // { p, sprite, left }: what one of them is saying
 
   function place(p) {
-    p.holder.position.set(p.x, 0, p.z);
-    p.holder.rotation.y = p.yaw;
+    // Somebody who has gone without the rival's cup: the hands, the knees, all of them a little.
+    const shake = p.hooked ? 0.011 * Math.sin(p.t * 41) * (0.6 + 0.4 * Math.sin(p.t * 2.3)) : 0;
+    p.holder.position.set(p.x + shake, 0, p.z - shake * 0.6);
+    p.holder.rotation.y = p.yaw + shake * 1.5;
     p.bubble?.position.set(0, (p.sit > 0.5 ? p.seat.top + 1.02 : 1.95), 0);
   }
 
@@ -460,6 +464,8 @@ export function createCustomers(k) {
       return best && { name: best.name, x: best.x, z: best.z, top: best.top, fx: best.fx, fz: best.fz };
     },
     hush(on) { hushed = on; },
+    // How many of those who come in from now on shake (0 to 1).
+    hooked(share) { if (share === hooked) return; hooked = share; for (const p of queue) p.hooked = Math.random() < share; if (share > 0 && queue.length && !queue.some((p) => p.hooked)) queue[queue.length - 1].hooked = true; }, shaking: () => queue.filter((p) => p.hooked).length,
     // The first waiter is back, or not yet: with nobody, orders are heard from the kitchen.
     back(on, robots = 0) { home = Boolean(on); machines = robots; },
     // More of the café came in (render.js › loadLater): the ways through it are found again.
