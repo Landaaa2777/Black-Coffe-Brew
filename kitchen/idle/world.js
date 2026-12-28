@@ -897,7 +897,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     for (const n of [0, 2]) {
       const real = scene.getObjectByName(`Cafe_Pendant_${n}_bulb`);
       if (!real) continue;
-      const at = real.getWorldPosition(v3(0, 0, 0));
+      const at = new THREE.Box3().setFromObject(real).getCenter(v3(0, 0, 0));      // its node is at the origin: the place is in the mesh
       const dead = new THREE.Mesh(new THREE.SphereGeometry(0.037, 12, 8), new THREE.MeshBasicMaterial({ color: 0x2a2623 }));
       dead.position.copy(at);
       add(`Cafe_Mess_21_Bulb_${n}`, dead, at, real);

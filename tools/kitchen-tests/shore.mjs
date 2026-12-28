@@ -26,6 +26,8 @@ const start = async (save) => {
   await p.waitForFunction(() => document.querySelector('[data-method=espresso]') && document.querySelector('[data-kitchen]')?.kitchenDebug?.phys());
   await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
   await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world()?.loaded());
+  // The game is on: until then it can still put the player back in the kitchen.
+  await p.waitForFunction(() => document.querySelector('[data-kitchen]').classList.contains('is-playing'));
 };
 const SAVE = JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 100, scenes: { opening: 0 }, methods: { espresso: { unlocked: true } } });
 const talking = () => dbg((k, c) => c.talk.peek());
