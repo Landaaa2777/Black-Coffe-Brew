@@ -440,7 +440,7 @@ En código (2026-12-26), con reglas y números en [Clientes más difíciles](doc
 
 ### Un edificio donde ya no trabaja nadie **[en código]** en parte
 
-En código (2026-12-25): los robots esperan apagados y despiertan, la megafonía con Brandt en cada piso y la voz grabada una vez por piso. Siguen **[diseñado]**: los rastros de la gente, los robots sentados en los escritorios y los que no se encienden nunca, la luz de emergencia desde el piso 4, los sonidos de fondo y el escaparate de los pisos 1 a 3.
+En código (2026-12-25): los robots esperan apagados y despiertan, la megafonía con Brandt en cada piso y la voz grabada una vez por piso. Desde el 2026-12-28 también: los rastros de la gente, la luz de emergencia desde el piso 4, los sonidos de fondo y el escaparate de los pisos 1 a 3. Siguen **[diseñado]**: los robots sentados en los escritorios y los que no se encienden nunca.
 
 En la torre las frases no detienen la pelea: salen abajo, con un retrato pequeño, mientras se juega.
 
@@ -498,17 +498,28 @@ La emboscada pasa una sola vez por partida: queda guardada. En las torres siguie
 
 ## Ideas para elegir **[por confirmar]**
 
-Ninguna está decidida. Están ordenadas de más barata a más cara.
+Las que no dicen **[en código]** no están decididas. Están ordenadas de más barata a más cara.
 
-1. **La prueba del vaso.** Un cliente trae un café del rival y pide el mismo método. Sirves el tuyo al lado. Paga doble y da reputación.
+1. **La prueba del vaso.** **[en código]** Un cliente trae un café del rival y pide el mismo método. Sirves el tuyo al lado. Paga doble y da reputación.
 2. **El lote de la caficultora.** Beto trae de vez en cuando un saco excepcional: los próximos pedidos pagan mucho más. Es el premio raro que hace mirar la pantalla.
 3. **Contestar que sí.** En la llamada de Brandt se puede aceptar la oferta. Pantalla de final falso: «Ahora sirves café sin café». Un botón devuelve a antes de la llamada. Es un chiste y un logro.
 4. **Robots reciclados.** Los robots de una torre ganada cargan cajas para Beto y suben un nivel de Rutas. Nunca preparan café: esa es la regla del juego entero.
 5. **La radio de la cocina.** Las noticias dejan de ser un texto junto a las monedas y salen de una radio en la encimera, entre anuncios de MegaBrew cada vez más desesperados.
-6. **Duelo de catación.** Antes de poder comprar una empresa, una cata a ciegas en directo: tu taza contra la de un robot. Tres pedidos seguidos sin error. Ganar baja el precio de compra.
+6. **Duelo de catación.** **[en código]**, con el nombre de «cata a ciegas»: no es obligatoria para comprar, solo baja el precio. Antes de poder comprar una empresa, una cata a ciegas en directo: tu taza contra la de un robot. Tres pedidos seguidos sin error. Ganar baja el precio de compra.
 7. **El turno de noche.** Con la mejora «turno de noche», la cocina se puede jugar a oscuras: menos clientes, más raros, más infiltrados, más reputación.
 
 De dónde salen: clientes con historia que hablan mientras preparas (Coffee Talk, VA-11 Hall-A); mirar a quien tienes delante antes de dejarle pasar (Papers, Please y los juegos de terror de visitantes); un premio raro que aparece de vez en cuando (Cookie Clicker); encargados que mantienen lo que dejas atrás (AdVenture Capitalist, Idle Miner Tycoon); un aliado que se une a mitad de la subida y un tablero que cuenta la historia que se ganó (Hades).
+
+## Las decisiones **[en código]**
+
+Hasta aquí solo se elegía una vez: firmar o no el contrato. Ahora hay dos decisiones antes, más pequeñas, y las dos se notan. Reglas y números en [El día](docs/features/day/design.md).
+
+- **La respuesta al enviado.** Vidal se sienta, hace su oferta y espera. «Este café no se vende»: las dos mesas de la pared lo oyen, y los sabotajes llegan antes. «Lo voy a pensar»: deja una tarjeta bajo la azucarera y por un tiempo nadie molesta. No cambia lo que pasa después en la torre.
+- **Los granos baratos.** Con cuatro cafeterías llega un camión que Beto no conoce: cuarenta sacos a mitad de precio, sin finca en la etiqueta. Beto los pone donde le digan, pero esos no los cuenta. Si se aceptan, la cafetería gana más y sus tazas dejan de significar algo. Unos pedidos después Doña Carmen deja la suya a medias: «No sabe a nada, y enseguida quise otro». Conoce esa sensación; tiene un cuaderno lleno. No acusa: pregunta si lo sabes.
+
+Lo que no puede pasar: que aceptar los sacos cierre el camino bueno. Se pueden tirar siempre.
+
+**La cata, en directo.** Brandt acepta porque cree que no puede perder: «Las mías son siempre iguales. ¿Puede decir eso de las suyas?». Es la misma idea del final, dicha antes y por él.
 
 ## El tono
 
