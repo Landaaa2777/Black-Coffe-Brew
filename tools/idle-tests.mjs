@@ -865,7 +865,16 @@ test('harder customers: a longer queue, patience, conditions', () => {
   const s = E.newState();
   s.methods[0].rig = true; s.methods[0].n = 1;
   assert.equal(E.queueSize(s), 3);
-  assert.equal(E.patience(s), null, 'nobody leaves at first');
+  assert.equal(E.patience(s), null, 'nobody leaves during the first orders');
+  s.served = GUESTS.patience.free;
+  assert.equal(E.patience(s), GUESTS.patience.early, 'then they wait long, but not for ever');
+  assert.equal(E.patience(s, false), null, 'unless the early clock is off');
+  s.rep = 10;
+  assert.equal(E.walkOut(s), REP.walkout, 'one who leaves takes reputation away');
+  assert.equal(s.rep, 10 - REP.walkout);
+  s.rep = 1;
+  assert.equal(E.walkOut(s), 1, 'never under none');
+  assert.equal(s.rep, 0);
   assert.equal(E.rollGuest(s, () => 0), null, 'and they are all alike');
   s.rep = E.repFor(3);
   assert.equal(E.queueSize(s), 4);

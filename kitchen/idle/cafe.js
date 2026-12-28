@@ -158,6 +158,7 @@ export function createCafe(root, hooks) {
       <p class="cafe__stars" data-cafe-rival></p>
     </div>
     <ol class="cafe__rail" data-cafe-rail></ol>
+    <p class="cafe__clock" data-cafe-clock hidden><i></i></p>
     <button class="cafe__special" type="button" data-cafe-special hidden></button>
     <button class="cafe__open" type="button" data-cafe-open data-cafe-t="Shop · B"></button>
     <p class="cafe__away cafe__rush" data-cafe-rush role="status" hidden></p>
@@ -235,6 +236,7 @@ export function createCafe(root, hooks) {
   const repText = box.querySelector('[data-cafe-rep-text]'), repBar = box.querySelector('[data-cafe-rep-bar]');
   const rivalEl = box.querySelector('[data-cafe-rival]');
   const railEl = box.querySelector('[data-cafe-rail]');
+  const clockEl = box.querySelector('[data-cafe-clock]');
   const awayEl = box.querySelector('[data-cafe-away]');
 
   awayEl.hidden = earnedAway < 1;
@@ -611,11 +613,29 @@ export function createCafe(root, hooks) {
   }
   // Tired of waiting: the customer in hand leaves without paying.
   function patience(now) {
-    const pars = E.patience(state);
+    const pars = E.patience(state, !SCENES_OFF);
     if (!order || pars === null || talk.open()) return;
     if ((now - order.t0) / 1000 <= pars * E.guestPar(state, order.i, order.g)) return;
+    const lost = E.walkOut(state);
     gone();
-    say(t('The customer got tired of waiting and left without paying.'));
+    say(lost ? t('The customer got tired of waiting and left without paying. Reputation −{n}', { n: lost }) : t('The customer got tired of waiting and left without paying.'));
+  }
+  // The clock of the order in hand: the share of the customer's patience that is left, 1 to 0; null with no clock.
+  function clock(now = performance.now()) {
+    const pars = E.patience(state, !SCENES_OFF);
+    if (!order || pars === null) return null;
+    return Math.max(0, 1 - (now - order.t0) / 1000 / (pars * E.guestPar(state, order.i, order.g)));
+  }
+  let clockShown = -1;
+  function drawClock() {
+    const left = hud.hidden || off ? null : clock();
+    const step = left === null ? -1 : Math.ceil(left * 100);
+    if (step === clockShown) return;
+    clockShown = step;
+    clockEl.hidden = left === null;
+    if (left === null) return;
+    clockEl.dataset.state = left > 0.5 ? 'calm' : left > 0.25 ? 'uneasy' : 'cross';
+    clockEl.firstElementChild.style.width = `${step}%`;
   }
 
   /* ---- The cafés left behind ------------------------------------------------------ */
@@ -1033,6 +1053,7 @@ export function createCafe(root, hooks) {
     // Beto says once how to tell an infiltrator, as soon as they can come.
     if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !SCENES_OFF && E.spiesOn(state) && !E.sawScene(state, 'beto:spy')) tell(GUEST_SAYS.spy, 'beto:spy');
     if (dt <= AWAY_AFTER && !hud.hidden && !off) patience(now);
+    drawClock();
     feats();
     if (restart && !hud.hidden && !off) restart = hooks.next?.(METHODS[tickets[0].i].id) === false;
     sinceSave += dt;
@@ -1061,6 +1082,9 @@ export function createCafe(root, hooks) {
       draw();
     },
     mistake() { if (order) order.mistakes += 1; },
+    // The order is on the screen and nobody has taken it yet: no clock runs, Enter takes it.
+    hold() { order = null; waiting = true; draw(); },
+    clock,
     // Every method's stations, for the copies on the counter: how many, and their cycle now.
     stations: () => state.methods.map((m, i) => ({ id: METHODS[i].id, n: m.n, cycle: METHODS[i].cycle / E.speed(m.n) })),
     // The brew is done. Returns a function that writes the line to show (in the
@@ -1110,7 +1134,7 @@ export function createCafe(root, hooks) {
       sea: E.pact(state) ? Math.min(1, 0.7 + pactStage() * 0.1) : E.seaDirt(state), window: E.sawScene(state, 'window'),
       regulars: E.sawScene(state, 'opening') && pactStage() < 3, robots: Math.min(2, pactStage()),
       // The rail, for the screen on the kitchen wall: the ticket itself (to number it), its method and who asked.
-      orders: tickets.map((x, at) => ({ ref: x, name: METHODS[x.i].name, special: at === 0 && special, critic: x.g?.kind === 'critic', note: x.g?.kind === 'critic' ? '' : tag(x.g) })),
+      orders: tickets.map((x, at) => ({ ref: x, name: METHODS[x.i].name, taken: at === 0 && Boolean(order), left: at === 0 && clock() !== null ? Math.ceil(clock() * 20) / 20 : null, special: at === 0 && special, critic: x.g?.kind === 'critic', note: x.g?.kind === 'critic' ? '' : tag(x.g) })),
       // The file on its board, the report on the television, and the customers who shake.
       file: E.sawScene(state, 'file') && state.rival.level === 0 ? { proofs: Math.min(state.proofs, FILE.proofs), carmen: E.sawScene(state, 'carmen:list'), beto: E.sawScene(state, 'beto:count'), vidal: E.sawScene(state, 'vidal:papers'), quit: Math.min(state.quit, FILE.quit) } : null,
       news: E.sawScene(state, 'scandal') && state.rival.level === 0 && !state.rival.paid,

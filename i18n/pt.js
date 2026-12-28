@@ -1374,4 +1374,9 @@
   'You are on level {n}: {name}.': 'Você está no nível {n}: {name}.',
   'Done': 'Feito',
   'Erase the saved game and start from the closed café?': 'Apagar o jogo salvo e começar da cafeteria fechada?',
+  'New order': 'Novo pedido',
+  'A new order is on the screen. Press Enter, or click the order screen, to take it.': 'Há um pedido novo na tela. Aperte Enter, ou clique na tela de pedidos, para pegá-lo.',
+  'Take the order': 'Pegar o pedido',
+  'TAKE IT: ENTER': 'PEGUE: ENTER',
+  'The customer got tired of waiting and left without paying. Reputation −{n}': 'O cliente cansou de esperar e foi embora sem pagar. Reputação −{n}',
 };

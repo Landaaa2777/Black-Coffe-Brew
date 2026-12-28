@@ -848,6 +848,62 @@ export function initKitchen(root) {
       'hob-on': 'Hob_Button' }[id] ?? null;
   }
 
+  /* ---- The tools of the order, in white --------------------------------- */
+  // Once an order is taken, everything its recipe uses is washed in white, and the tool of the
+  // step in hand pulses. The wash is a second skin over each mesh: no material of the kitchen
+  // is touched, so what the brew does to them (coffee, soot, cracks) goes on as before.
+  const glow = { shells: [], on: false,
+    used: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, fog: false }),
+    now: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, fog: false }) };
+  const STEP_TOOL = { heat: 'Kettle', grind: 'Grinder_Button', 'grind-cup': 'Grinder_Button', 'grind-coarse': 'Grinder_Button', 'grind-lab': 'Grinder_Button',
+    brew: 'Espresso_Button', tare: 'Scale', steep: 'FrenchPress', plunge: 'FrenchPress', 'moka-open': 'MokaPot', 'moka-close': 'MokaPot', 'hob-on': 'Hob_Button', dial: 'Grinder' };
+  // [the name wanted() gives, the node that carries it], the most particular first.
+  function toolsOf(r) {
+    const names = new Set();
+    for (const s of r.steps) {
+      for (const n of ERRANDS[s.id] ?? []) names.add(n);
+      const pour = s.id === 'work' ? null : (pours ??= counterPours())[s.id];
+      if (pour) { names.add(pour.source); names.add(pour.target); }
+      if (STEP_TOOL[s.id]) names.add(STEP_TOOL[s.id]);
+      if (s.id === 'work' && ['ColdWater', 'CubedIce'].includes(s.action)) names.add(s.action);
+    }
+    for (const n of [...names]) if (n.endsWith('_Button')) names.add(n.replace(/_Button$/, ''));
+    const list = [...names].filter((n) => k.nodes[n]).sort((a, b) => b.length - a.length).map((n) => [n, k.nodes[n]]);
+    if (r.kit) for (const { node } of lab.pieces(r.kit)) list.push(['BrewStation', node]);
+    return list;
+  }
+  function unpaint() {
+    for (const { shell } of glow.shells) shell.parent?.remove(shell);
+    glow.shells.length = 0;
+    glow.on = false;
+  }
+  function paint() {
+    unpaint();
+    if (!recipe || recipe.free || !k) return;
+    const done = new Set();
+    for (const [tool, node] of toolsOf(recipe)) {
+      node.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.shell || done.has(o) || !o.geometry?.attributes?.position) return;
+        if (o.material?.transparent && (o.material.opacity ?? 1) < 0.05) return;      // a helper nobody sees
+        done.add(o);
+        const shell = new THREE.Mesh(o.geometry, glow.used);
+        shell.userData.shell = true;
+        shell.layers.mask = o.layers.mask;
+        shell.raycast = () => {};
+        shell.renderOrder = 5;
+        glow.shells.push({ shell, tool, host: o });
+      });
+    }
+    for (const { shell, host } of glow.shells) host.add(shell);
+    glow.on = true;
+  }
+  function glowTick(time) {
+    if (!glow.on) return;
+    const want = wanted(), alias = want && PARTS[want]?.alias;
+    glow.now.opacity = 0.42 + 0.22 * Math.sin(time * 0.006);
+    for (const s of glow.shells) s.shell.material = s.tool === want || s.tool === alias || (want === 'Grinder' && s.tool === 'Grinder_Button') ? glow.now : glow.used;
+  }
+
   const labelOf = (name) => t(PARTS[name]?.label || propLabel(name));
   // "Label: what to do", both translated.
   const doing = (name, what) => `${labelOf(name)}: ${low(what)}`;
@@ -916,6 +972,8 @@ export function initKitchen(root) {
   function use() {
     if (busy && snatch()) return;
     if (standUp()) return;
+    // An order waiting to be taken: a click on the order screen takes it.
+    if (!busy && !again.hidden && cafe.open() && !carrying && atOrderScreen() && nextOrder()) { sound.click(); return; }
     if (!busy && !aimed()) {
       const near = thingAhead();
       if (near?.talk) { cafe.talkTo(near.talk); return; }
@@ -2095,6 +2153,7 @@ export function initKitchen(root) {
       const paid = cafe.served(), r = recipe;
       ended = paid ?? (() => (typeof r.done === 'function' ? r.done((name) => Math.round(pouring.got(name))) : t(r.done)));
       flash(ended(), 0);
+      unpaint();
       labelAgain(paid);
       again.hidden = false;
     }
@@ -2337,7 +2396,31 @@ export function initKitchen(root) {
     hint.textContent = '';
     if (recipe.rig) recipe.rig.setup(); else prepare();
     cafe.begin(method);
+    card.classList.remove('is-waiting');
+    paint();
     refresh();
+  }
+  // An order is on the screen and nobody has taken it: no recipe on the card and no clock yet.
+  // Enter, the button of the card or a click on the order screen takes it (nextOrder).
+  function hold() {
+    if (!running || recipe.free || !cafe.open()) return;
+    unpaint();
+    step = recipe.steps.length;
+    cafe.hold();
+    card.classList.add('is-waiting');
+    title.textContent = t('New order');
+    ended = () => t('A new order is on the screen. Press Enter, or click the order screen, to take it.');
+    flash(ended(), 0);
+    againText = 'Take the order'; again.textContent = t(againText);
+    again.hidden = false;
+    refresh();
+  }
+  // The order screen on the wall is in front of the eye, near enough to touch.
+  function atOrderScreen() {
+    const node = k.scene.getObjectByName('Cafe_OrderScreen');
+    if (!node?.visible) return false;
+    const to = node.getWorldPosition(new THREE.Vector3()).sub(k.camera.position), far = to.length();
+    return far < 4.5 && to.normalize().dot(k.camera.getWorldDirection(new THREE.Vector3())) > 0.93;
   }
 
   /* ---- Value animations (liquid levels, the pour sound) ----------------- */
@@ -2409,6 +2492,7 @@ export function initKitchen(root) {
     till?.update(dt);
     customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail(), cafe.staff());
     world?.update(dt, cafe.world());
+    glowTick(performance.now());
     upgrades?.update(dt, cafe.tech(), cafe.open());
     glassware.update(dt,pouring.state().into,pouring.ml);
     extinguisher.update(dt);
@@ -2481,9 +2565,11 @@ export function initKitchen(root) {
     last = performance.now();
     requestAnimationFrame(frame);
     if (asked && matchMedia('(pointer: fine)').matches) lockPointer();
+    if (!asked) hold();
   }
   function stop() {
     running = false;
+    unpaint();
     sound.stopAll(); sound.fire(0);
     letGo();
     if (document.pointerLockElement === canvas) document.exitPointerLock();

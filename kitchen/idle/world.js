@@ -143,7 +143,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       if (!kds.seen.has(o.ref)) kds.seen.set(o.ref, (kds.count += 1));
       const taken = n === 0 || (at[n]?.asked ?? true);
       if (taken && !kds.lit.has(o.ref)) { kds.lit.add(o.ref); if (kds.age > 4 && n > 0) sfx?.shot('order'); }
-      return { n: kds.seen.get(o.ref), name: t(o.name), table: o.special ? t('Special of the day') : at[n]?.table ? t('Table {n}', { n: at[n].table }) : t('Bar'), taken, now: n === 0, critic: o.critic, note: o.note };
+      return { n: kds.seen.get(o.ref), name: t(o.name), table: o.special ? t('Special of the day') : at[n]?.table ? t('Table {n}', { n: at[n].table }) : t('Bar'), taken, now: n === 0, held: n === 0 && !o.taken, left: o.left, critic: o.critic, note: o.note };
     });
     const key = JSON.stringify(cards);
     kds.node.visible = list.length > 0;
@@ -180,7 +180,13 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       g.font = '600 24px sans-serif'; g.fillStyle = '#5c5146';
       if (c.note) wrap(g, c.note, x + 14, y1 + 8, w - 28, 28);
       g.font = '800 26px sans-serif'; g.fillStyle = c.now ? '#b3541e' : '#5c5146';
-      g.fillText(c.now ? t('IN HAND') : c.critic ? t('CRITIC') : t('WAITING'), x + 14, y + h - 28);
+      g.fillText(c.held ? t('TAKE IT: ENTER') : c.now ? t('IN HAND') : c.critic ? t('CRITIC') : t('WAITING'), x + 14, y + h - (c.left === null || c.left === undefined ? 28 : 46), w - 28);
+      // The customer's patience: green, then amber, then red.
+      if (c.left !== null && c.left !== undefined) {
+        g.fillStyle = '#c9bda6'; g.fillRect(x + 14, y + h - 26, w - 28, 12);
+        g.fillStyle = c.left > 0.5 ? '#3f9b4b' : c.left > 0.25 ? '#d99a1c' : '#c8321e';
+        g.fillRect(x + 14, y + h - 26, (w - 28) * c.left, 12);
+      }
     });
     kds.map.needsUpdate = true;
   }

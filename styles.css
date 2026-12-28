@@ -789,3 +789,13 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 .kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__menu, .kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__ask, .kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__sub { display: none; }
 .kitchen.is-direct:not(.is-playing):not(.was-playing) .kitchen__loading { display: block; }
 .tone-dark .menu__save .btn--primary { background: var(--cream); color: var(--black-coffee); }
+
+/* The clock of the order in hand (idle/cafe.js › drawClock): the customer's patience running out. */
+.cafe__clock { width: min(100%, 15rem); height: 0.5rem; margin: 0; margin-left: auto; border-radius: 99px; background: rgb(0 0 0 / 0.35); overflow: hidden; }
+.cafe__clock[hidden] { display: none; }
+.cafe__clock i { display: block; height: 100%; border-radius: inherit; background: #4fb35c; transition: width 0.3s linear, background-color 0.3s; }
+.cafe__clock[data-state="uneasy"] i { background: #e0a526; }
+.cafe__clock[data-state="cross"] i { background: #d6402b; animation: clock-hurry 0.6s ease-in-out infinite alternate; }
+@keyframes clock-hurry { to { opacity: 0.55; } }
+/* An order is on the screen and has not been taken: no recipe yet (game.js › hold). */
+.kitchen__card.is-waiting .kitchen__facts, .kitchen__card.is-waiting .kitchen__steps, .kitchen__card.is-waiting .kitchen__dial, .kitchen__card.is-waiting [data-kitchen-restart] { display: none; }

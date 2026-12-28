@@ -241,9 +241,18 @@ export function serve(s, i, seconds, mistakes = 0, times = 1, guest = null) {
 /* ---- Who orders ------------------------------------------------------------ */
 // Tickets on the rail: more with reputation.
 export const queueSize = (s) => 3 + GUESTS.queue.filter((n) => repLevel(s) >= n).length;
-// Pars of its order a customer waits before leaving without paying; null while nobody leaves.
-export const patience = (s) => (repLevel(s) < GUESTS.patience.rep ? null
+// Pars of its order a customer waits before leaving without paying; null while nobody leaves
+// (the first orders of a save, which are for learning the counter). `early`: the longer wait
+// of a café with little reputation counts too.
+export const patience = (s, early = true) => (repLevel(s) < GUESTS.patience.rep
+  ? (early && s.served >= GUESTS.patience.free ? GUESTS.patience.early : null)
   : Math.max(GUESTS.patience.min, GUESTS.patience.pars - GUESTS.patience.perCafe * s.locals.length));
+// A customer left without the order: the word gets around. Returns the points lost.
+export function walkOut(s) {
+  const lost = Math.min(s.rep, REP.walkout);
+  s.rep -= lost;
+  return lost;
+}
 const condOf = (guest) => GUESTS.conds.find((c) => c.id === guest?.cond) ?? null;
 // The par of an order for who ordered it.
 export const guestPar = (s, i, guest) => par(s, i) * (condOf(guest)?.par ?? 1);

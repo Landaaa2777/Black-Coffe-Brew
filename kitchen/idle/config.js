@@ -55,7 +55,8 @@ export const ORDERS = {
 export const GUESTS = {
   queue: [3, 6],          // reputation at which the rail holds a fourth and a fifth ticket
   // A customer leaves without paying after this many pars of the order: fewer with each café left, never under `min`.
-  patience: { rep: 3, pars: 4, perCafe: 0.15, min: 2.5 },
+  // Before reputation `rep` they wait `early` pars, and the first `free` orders of a save have no clock at all.
+  patience: { rep: 3, pars: 4, perCafe: 0.15, min: 2.5, early: 6, free: 3 },
   // Orders with a condition: one at most. `par` and `pay` multiply the order's; `strict`: a mistake, no tip.
   condRep: 1, condChance: 0.3,
   conds: [
@@ -155,6 +156,7 @@ export const REP = {
   cafe: 10,              // a new café opened
   sabotage: 5,           // a sabotage answered
   floor: 5,              // a floor of a tower cleared
+  walkout: 4,            // lost when a customer leaves without the order: the one thing that takes reputation away
 };
 
 // The coffee machine of the bar: five models, bought in order with coins once the
