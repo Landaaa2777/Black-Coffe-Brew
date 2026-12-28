@@ -120,6 +120,8 @@ export const CALM = 'calm', WORRIED = 'worried', ANGRY = 'angry', NOTE = 'note';
 const MOUSTACHE = 'moustache', HAT = 'hat';
 const BETO = 'beto', TOMAS = 'tomas', ROSA = 'rosa';
 const LUCHO = 'lucho', CARMEN = 'carmen';
+// The sound a scene opens with (kitchen/sound.js › STORY).
+const DOOR = 'door', SCREEN = 'screen', PIN = 'pin', PAPER = 'paper', STING = 'sting';
 export const SCENES = {
   opening: {
     who: ANSELMO,
@@ -186,12 +188,12 @@ export const SCENES = {
   },
   // The contract, signed: what it takes away, one thing at a time (cafe.js › pactStep).
   pact: [
-    { sfx: 'door', title: 'A crate at the door', lines: [
+    { sfx: DOOR, title: 'A crate at the door', lines: [
       [NOTE, 'The money has doubled, as promised. This morning a crate came with it.'],
       [NOTE, 'Inside, a machine that carries cups. It does not greet anybody. It does not drop anything.'],
       [NOTE, 'Tomás reads the letter twice. He hangs up the apron, takes his bicycle and does not look back.'],
     ] },
-    { sfx: 'door', title: 'Two more crates', lines: [
+    { sfx: DOOR, title: 'Two more crates', lines: [
       [NOTE, 'One machine for the bar. Rosa watches it pull a shot, counts two pumps of something, and leaves her keys on the counter.'],
       [NOTE, 'One machine for the storeroom. The man in the cap is gone before it is unpacked. The sacks are in perfect order.'],
     ] },
@@ -202,7 +204,7 @@ export const SCENES = {
     ] },
   ],
   replaced: {
-    title: 'Every screen in the café', sfx: 'screen',
+    title: 'Every screen in the café', sfx: SCREEN,
     lines: [
       [NOTE, 'Every screen in the café shows the same line: "Mr. Brandt will see you at the tower. Now."'],
       [NOTE, 'The car is already outside. Nobody is driving it.'],
@@ -219,7 +221,7 @@ export const SCENES = {
   },
   // The contract refused: the file begins (cafe.js), and its parts come one by one.
   file: {
-    who: BETO, title: 'Beto, at the kitchen door', sfx: 'pin',
+    who: BETO, title: 'Beto, at the kitchen door', sfx: PIN,
     lines: [
       [CALM, 'You said no to him. Good. Now he stops being polite.'],
       [CALM, 'Everything they do to us leaves something behind. A false review, a cut invoice, the card of an inspector. Keep it. All of it.'],
@@ -228,7 +230,7 @@ export const SCENES = {
     ],
   },
   carmenList: {
-    who: CARMEN, title: 'Doña Carmen, at her table', sfx: 'paper',
+    who: CARMEN, title: 'Doña Carmen, at her table', sfx: PAPER,
     lines: [
       [CALM, 'They say you are keeping a file. Then this is yours.'],
       [NOTE, 'A school notebook. Forty-one names in the hand of a teacher: who cannot sleep, who cannot stop, since when.'],
@@ -236,7 +238,7 @@ export const SCENES = {
     ],
   },
   betoCount: {
-    who: BETO, title: 'Beto, in the storeroom', sfx: 'pin',
+    who: BETO, title: 'Beto, in the storeroom', sfx: PIN,
     lines: [
       [CALM, 'Sacks. I count sacks. It is what I do.'],
       [CALM, 'A chain their size roasts so many a week. Their plant takes in three times that. Something else goes into those cups, and it comes by the tonne.'],
@@ -244,7 +246,7 @@ export const SCENES = {
     ],
   },
   vidalBack: {
-    who: ENVOY, title: 'Mr. Vidal, without his briefcase', sfx: 'paper',
+    who: ENVOY, title: 'Mr. Vidal, without his briefcase', sfx: PAPER,
     lines: [
       [WORRIED, 'Do not get up. I am not here. I was never here.'],
       [WORRIED, 'Nine years I have worked for Mr. Brandt. I have never been in a room with him. Nobody has. Only the screen.'],
@@ -253,7 +255,7 @@ export const SCENES = {
     ],
   },
   scandal: {
-    title: 'The television in the room', sfx: 'sting',
+    title: 'The television in the room', sfx: STING,
     lines: [
       [NOTE, 'The match is cut short. A journalist is holding up a school notebook.'],
       [NOTE, '"Forty-one names from one street. Purchase orders for a compound that is not coffee. Sacks that do not add up."'],
