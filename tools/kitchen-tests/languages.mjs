@@ -46,7 +46,18 @@ function check(name, good, detail = '') {
 }
 
 try {
+  // The front page, which is the game's menu, and the café's website behind it.
   await p.goto(BASE + 'index.html', { waitUntil: 'domcontentloaded' });
+  await wait(3500);
+  for (const lang of ['es', 'pt']) {
+    await p.evaluate((l) => I18N.set(l), lang);
+    await wait(300);
+    const left = await english(), wide = await overflow();
+    check(`front page in ${lang}`, !left.length && !wide.length && await p.evaluate(() => document.documentElement.lang.slice(0, 2)) === lang, [...left, ...wide].join(' | '));
+    await shot(`front_${lang}`);
+  }
+  await p.evaluate(() => localStorage.clear());      // a first visit again
+  await p.goto(BASE + 'web-cafeteria/index.html', { waitUntil: 'domcontentloaded' });
   await wait(3500);
   check('the first visit is in the language of the browser', await text('#brew-title') === 'Seis jeitos de preparar' && await p.evaluate(() => document.documentElement.lang) === 'pt-BR', await text('#brew-title'));
   for (const [lang, title] of [['es', 'Seis formas de prepararlo'], ['pt', 'Seis jeitos de preparar']]) {

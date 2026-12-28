@@ -64,11 +64,16 @@ await wait(2000);
 await shot('w4-room-abandoned');
 for (const m of mess) {
   // Stand a step away on the side nearer the middle of the room, look at it, press E.
-  const sx = m.x + (m.x < 0.5 ? 1.2 : -1.2), sz = m.z + (m.z > 6 ? -0.9 : 0.9);
-  await dbg((k, c, sx, sz, x, z) => k.standAt(sx, sz, x, 0.8, z), sx, sz, m.x, m.z);
-  await wait(300);
-  await p.keyboard.press('KeyE');
-  await wait(300);
+  // A regular who sits nearer answers instead: hear them out and try from another side.
+  const dx = m.x < 0.5 ? 1.2 : -1.2, dz = m.z > 6 ? -0.9 : 0.9;
+  for (const [ax, az] of [[dx, dz], [-dx, dz], [dx, -dz], [-dx, -dz]]) {
+    await dbg((k, c, sx, sz, x, z) => k.standAt(sx, sz, x, 0.8, z), m.x + ax, m.z + az, m.x, m.z);
+    await wait(300);
+    await p.keyboard.press('KeyE');
+    await wait(300);
+    await through();
+    if (!(await dbg((k) => k.world().mess())).find((x) => x.name === m.name).there) break;
+  }
 }
 const after = await dbg((k) => k.world().mess());
 check('the mess: all of it cleared with E', after.every((m) => !m.there), after.filter((m) => m.there).map((m) => m.name).join(' '));

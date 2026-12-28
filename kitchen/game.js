@@ -7,6 +7,8 @@
    ========================================================================== */
 import * as THREE from 'three';
 import { createKitchen } from './render.js';
+import { lookoutHeight, lookoutStep, onLookout } from './fx/lookout.js';
+import { terraceHeight } from './fx/terrace-ground.js';
 import { createLab } from './fx/brew-lab.js';
 import { createGlassware } from './fx/glassware.js';
 import { createCooler } from './fx/cooler.js';
@@ -371,6 +373,8 @@ export function initKitchen(root) {
     stroll=null;
     const middle=(n)=>new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3());
     let points=[part==='Chiller'?cold.destination.clone():middle(o)];
+    // The kitchen's automatic pathfinder only knows the ground floor.
+    if(upstairs){ face(points[0]); return; }
     if(part==='BrewStation'){
       // The brewer in its place, or any piece of it: the player may have taken it somewhere else.
       const main=lab.kit.main.getWorldPosition(new THREE.Vector3());
@@ -579,11 +583,13 @@ export function initKitchen(root) {
   const look = { yaw: 0, pitch: 0 };
   const keys = new Set();
   let bounds = null, rooms = [];
+  let upstairs = false;
   const blocks = [];
   const stools = ['Kitchen_BarStool_1','Kitchen_BarStool_2'];
   const stoolBox = new THREE.Box3();
 
   function placePlayer() {
+    upstairs = false;
     const a = k.nodes.anc_player_start;
     const far = method === 'pourover' && k.nodes.V60_Dripper ? k.nodes.V60_Dripper
       : method === 'frenchpress' && k.nodes.FrenchPress ? k.nodes.FrenchPress
@@ -704,13 +710,13 @@ export function initKitchen(root) {
   let seatTold = '';
   const gaze = () => [-Math.sin(look.yaw), -Math.cos(look.yaw)];
   function seatAhead() {
-    if (sitting || carrying || holding || !customers?.seatNear) return null;
+    if (upstairs || sitting || carrying || holding || !customers?.seatNear) return null;
     const p = k.camera.position, [dx, dz] = gaze();
     return customers.seatNear(p.x, p.z, dx, dz);
   }
   // Somebody to talk to, or something left in the room to clear away (idle/world.js).
   function thingAhead() {
-    if (sitting || carrying || holding || !world || !cafe.open()) return null;
+    if (upstairs || sitting || carrying || holding || !world || !cafe.open()) return null;
     const p = k.camera.position, [dx, dz] = gaze();
     return world.ahead(p.x, p.z, dx, dz);
   }
@@ -738,7 +744,8 @@ export function initKitchen(root) {
       p.y += (sitting.top + 0.74 - p.y) * a;
       return;
     }
-    p.y += (EYE - p.y) * a;
+    if (upstairs) p.y = EYE + lookoutHeight(p.x,p.z);
+    else p.y += (EYE + (k.nodes.Terrace_Turf ? terraceHeight(p.x,p.z) : 0) - p.y) * a;
     const near = thingAhead(), seat = near ? null : seatAhead();
     const told = near ? near.talk ?? near.tidy ?? 'window' : seat?.name ?? '';
     if (told && seatTold !== told && !hint.textContent) flash(near?.talk ? t('E: talk') : near?.window ? t('E: open the shutters') : near ? t('E: clear this away') : t('E: sit down'), 1800);
@@ -755,8 +762,17 @@ export function initKitchen(root) {
     const dx = ((-sin * f) + (cos * s)) / len * SPEED * dt;
     const dz = ((-cos * f) - (sin * s)) / len * SPEED * dt;
     const p = k.camera.position, solid = solids();
-    if (canStep(solid, p.x, p.z, p.x + dx, p.z)) p.x += dx;     // slide along whatever blocks one axis
-    if (canStep(solid, p.x, p.z, p.x, p.z + dz)) p.z += dz;
+    // Check each axis for sliding, using only the obstacles on the current storey.
+    function stepTo(x,z) {
+      const action = k.nodes.Lookout_Stairs ? lookoutStep(upstairs,p.z,x,z) : 'ground';
+      if (action === 'blocked') return;
+      if (action === 'ground' && !canStep(solid,p.x,p.z,x,z)) return;
+      upstairs = action === 'stay' || action === 'enter';
+      p.x = x;
+      p.z = z;
+    }
+    stepTo(p.x+dx,p.z);
+    stepTo(p.x,p.z+dz);
   }
 
   /* ---- What is under the crosshair -------------------------------------- */
@@ -2853,9 +2869,13 @@ export function initKitchen(root) {
         k.scene.updateMatrixWorld(true);
       },
       // Stand somewhere (x and z of the floor) and look at a point: for pictures of the rooms.
-      standAt(x, z, lx, ly, lz) { k.camera.position.x = x; k.camera.position.z = z; if (lx !== undefined) this.aimAtPoint(lx, ly, lz); },
+      standAt(x, z, lx, ly, lz, roof = false) {
+        upstairs = roof && !!k.nodes.Lookout_Stairs && onLookout(x,z);
+        k.camera.position.set(x,EYE+(upstairs ? lookoutHeight(x,z) : k.nodes.Terrace_Turf ? terraceHeight(x,z) : 0),z);
+        if (lx !== undefined) this.aimAtPoint(lx, ly, lz);
+      },
       phys: () => phys, grab: (name) => grab(name), throwIt: (p = 1) => throwHeld(p), setDown: () => setDown(),
-      solids: () => solids(), free: (x, z) => free(x, z),
+      solids: () => solids(), free: (x, z) => upstairs ? onLookout(x,z) : free(x,z),
       tilt: (on) => { tilting = on; },
       sway: (x, y) => { sway.vx += x; sway.vy += y; },
       kitchen: () => k, fire: () => fire, stations: () => stations, till: () => till, customers: () => customers, upgrades: () => upgrades, atTill: () => { aimed(); return Boolean(till?.owns(aimedMesh)); }, quality: () => quality,
