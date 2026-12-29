@@ -7,6 +7,7 @@
    ========================================================================== */
 import * as THREE from 'three';
 import { createKitchen } from './render.js';
+import { residenceFloor } from './fx/residence.js';
 import { lookoutHeight, lookoutStep, onLookout } from './fx/lookout.js';
 import { terraceHeight } from './fx/terrace-ground.js';
 import { createLab } from './fx/brew-lab.js';
@@ -615,12 +616,32 @@ export function initKitchen(root) {
   const keys = new Set();
   let fast = false;             // Shift is held: the player runs
   let bounds = null, rooms = [];
-  let upstairs = false;
+  let upstairs = false, residence;
   const blocks = [];
   const stools = ['Kitchen_BarStool_1','Kitchen_BarStool_2'];
   const stoolBox = new THREE.Box3();
 
+  // Optional free-play inspection route. The normal story and practice
+  // entrances retain their original cameras and number-key bindings.
+  const visitPoints = [
+    [-3.91,1.25,.91,-.23,true],
+    [-5.18,-4.04,.48,-.36,true],
+    [-3.91,2.71,-2.48,-.18,true],
+    [-8.15,.82,-1.24,-.19,false],
+    [-5.34,9.84,0,.35,false],
+    [1.05,9.45,.32,-.16,false]
+  ];
+  function visit(index) {
+    const [x,z,yaw,pitch,roof] = visitPoints[index];
+    upstairs = roof;
+    const level = roof ? lookoutHeight(x,z) : (residenceFloor(x,z) ?? terraceHeight(x,z));
+    k.camera.position.set(x,EYE+level,z);
+    look.yaw = yaw;
+    look.pitch = pitch;
+    applyLook();
+  }
   function placePlayer() {
+    if (tour && method === 'free' && residence) return visit(0);
     upstairs = false;
     const a = k.nodes.anc_player_start;
     const far = method === 'pourover' && k.nodes.V60_Dripper ? k.nodes.V60_Dripper
@@ -660,6 +681,8 @@ export function initKitchen(root) {
     // The rest of the café (models/cafe.glb): more floor to walk on, as rectangles that overlap
     // (`walk_*`, in Blender's x and y), and boxes that block the way (`col_*`).
     rooms = [bounds];
+    residence = k.nodes.BuenavistaResidence?.controller;
+    if (residence) { rooms.push(...residence.rooms); blocks.push(...residence.ground); }
     const box = new THREE.Box3();
     k.scene.traverse((o) => {
       const r = o.userData.rect;
@@ -780,7 +803,7 @@ export function initKitchen(root) {
       p.y += (sitting.top + 0.74 - p.y) * a;
       return;
     }
-    const ground = EYE + (upstairs ? lookoutHeight(p.x,p.z) : k.nodes.Terrace_Turf ? terraceHeight(p.x,p.z) : 0);
+    const ground = EYE + (upstairs ? lookoutHeight(p.x,p.z) : k.nodes.Terrace_Turf ? (residenceFloor(p.x,p.z) ?? terraceHeight(p.x,p.z)) : 0);
     if (hop.up > 0 || hop.v > 0) {
       // A jump: up and down again over the floor, wherever the feet have gone meanwhile.
       hop.v -= GRAVITY * dt;
@@ -818,6 +841,7 @@ export function initKitchen(root) {
     function stepTo(x,z) {
       const action = k.nodes.Lookout_Stairs ? lookoutStep(upstairs,p.z,x,z) : 'ground';
       if (action === 'blocked') return;
+      if (action === 'stay' && residence && !residence.clear(x,z)) return;
       if (action === 'ground' && !canStep(solid,p.x,p.z,x,z)) return;
       if (action === 'ground' && world?.blocks(p.x,p.z,z)) return;      // the half door, for the moment it takes to push it
       upstairs = action === 'stay' || action === 'enter';
@@ -1047,6 +1071,7 @@ export function initKitchen(root) {
   function use() {
     if (busy && snatch()) return;
     if (standUp()) return;
+    if (upstairs && !holding && !carrying && residence?.toggle(k.camera.position,look.yaw)) { sound.story('door'); return; }
     // An order waiting to be taken: a click on the order screen takes it.
     if (!busy && !again.hidden && cafe.open() && !carrying && atOrderScreen() && nextOrder()) { sound.page(); return; }
     if (!busy && !aimed()) {
@@ -2566,6 +2591,7 @@ export function initKitchen(root) {
     // A frame can be stamped earlier than the moment the game started: time never runs back.
     const took = Math.max(0, now - last || 0), dt = Math.min(0.05, took / 1000), began = performance.now();
     quality.frame(took / 1000);
+    residence?.animate(dt);
     last = now;
     const filming = world?.filming();
     if (filming) stroll = null;
@@ -2607,10 +2633,12 @@ export function initKitchen(root) {
     if (dial.disabled !== locked) dial.disabled = locked;
     draw();
     const name = aimed();
+    const door = upstairs && !holding && !carrying && residence?.near(k.camera.position,look.yaw);
     if (charge.on && performance.now() - charge.t0 > 220) {
       const n = Math.round(power() * 10);
       target.textContent = `${t('Throw')} ${'▮'.repeat(n)}${'▯'.repeat(10 - n)}`;
-    } else target.textContent = describe(name);
+    } else if (door) target.textContent = 'E · ' + t(door.open ? 'Close door' : 'Open door');
+    else target.textContent = describe(name);
     target.classList.toggle('is-wanted', !!name && name === wanted());
     requestAnimationFrame(frame);
   }
@@ -2673,6 +2701,10 @@ export function initKitchen(root) {
     reset();
     placePlayer();
     showRecipe(recipe);
+    if (tour) card.style.display = recipe.free ? 'none' : '';
+    if (tour && recipe.free) {
+      flash(t('1 Study · 2 Bedroom · 3 Lookout · 4 Patio · 5 Stairs · 6 Café'), 7500);
+    }
     hud.hidden = false;
     root.classList.add('is-playing', 'was-playing');
     k.resize();
@@ -2731,9 +2763,11 @@ export function initKitchen(root) {
   addEventListener('keydown', () => sound.unlock(), { once: true });
   // The game starts by itself, with the order the screen shows first: nobody picks a coffee.
   // kitchen.html?menu opens on the practice menu instead (methods, free play, the controls).
-  const direct = !new URLSearchParams(location.search).has('menu');
+  const params = new URLSearchParams(location.search);
+  const tour = params.has('visita');
+  const direct = !params.has('menu') && !tour;
   root.classList.toggle('is-direct', direct);
-  load().then(() => { if (direct && !running) play(cafe.next(), false); }).catch(() => {});
+  load().then(() => { if (!running && (direct || tour)) play(tour ? 'free' : cafe.next(), false); }).catch(() => {});
 
   restart.addEventListener('click', () => { pause(false); startOver(); });
   again.addEventListener('click', () => { if (nextOrder()) sound.page(); lockPointer(); });
@@ -2896,6 +2930,11 @@ export function initKitchen(root) {
   document.addEventListener('keydown', (e) => {
     fast = e.shiftKey;
     if (!running || document.pointerLockElement !== canvas) return;
+    if (tour && recipe.free && /^Digit[1-6]$/.test(e.code) && !holding && !carrying && !busy && !sitting) {
+      e.preventDefault();
+      if (!e.repeat) visit(Number(e.code.at(-1))-1);
+      return;
+    }
     if(e.code==='KeyZ'){
       e.preventDefault();
       if(!e.repeat){k.camera.fov=k.camera.fov===normalFov?22:normalFov;k.camera.updateProjectionMatrix();}
@@ -2995,11 +3034,11 @@ export function initKitchen(root) {
       // Stand somewhere (x and z of the floor) and look at a point: for pictures of the rooms.
       standAt(x, z, lx, ly, lz, roof = false) {
         upstairs = roof && !!k.nodes.Lookout_Stairs && onLookout(x,z);
-        k.camera.position.set(x,EYE+(upstairs ? lookoutHeight(x,z) : k.nodes.Terrace_Turf ? terraceHeight(x,z) : 0),z);
+        k.camera.position.set(x,EYE+(upstairs ? lookoutHeight(x,z) : k.nodes.Terrace_Turf ? (residenceFloor(x,z) ?? terraceHeight(x,z)) : 0),z);
         if (lx !== undefined) this.aimAtPoint(lx, ly, lz);
       },
       phys: () => phys, grab: (name) => grab(name), throwIt: (p = 1) => throwHeld(p), setDown: () => setDown(),
-      solids: () => solids(), free: (x, z) => upstairs ? onLookout(x,z) : free(x,z),
+      solids: () => solids(), free: (x, z) => upstairs ? onLookout(x,z) && (!residence || residence.clear(x,z)) : free(x,z),
       tilt: (on) => { tilting = on; },
       sway: (x, y) => { sway.vx += x; sway.vy += y; },
       kitchen: () => k, fire: () => fire, stations: () => stations, till: () => till, customers: () => customers, upgrades: () => upgrades, atTill: () => { aimed(); return Boolean(till?.owns(aimedMesh)); }, quality: () => quality,

@@ -1,6 +1,9 @@
 /* Español (neutral, Latin America). English text → translation; see i18n.js. */
 (window.BREW_TEXTS ||= {}).es = {
   'Language': 'Idioma',
+  'Open door': 'Abrir puerta',
+  'Close door': 'Cerrar puerta',
+  '1 Study · 2 Bedroom · 3 Lookout · 4 Patio · 5 Stairs · 6 Café': '1 Estudio · 2 Dormitorio · 3 Mirador · 4 Patio · 5 Escalera · 6 Salón',
 
   /* ---- The website (index.html, main.js) ---- */
   'Black Coffee Brew | Brew it black at home': 'Black Coffee Brew | Prepara café negro en casa',
