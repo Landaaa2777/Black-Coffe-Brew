@@ -104,6 +104,30 @@ try {
   });
   assert.deepEqual(checks, { idle: 0, moved: true, night: false, satin: true });
 
+  const lamps = await page.evaluate(() => {
+    // The fog pass runs after the room lighting. Check the actual fuse box
+    // and fixtures, including lamps initially missing on the first day.
+    const world = d.world(), tidy = world.mess().map(m => m.name);
+    const air = k.composer.passes.find(p => p.uniforms?.uLamps);
+    const measure = (power, clean) => {
+      world.update(.1,{ open:true, hour:1, power, shut:true, tidy:clean?tidy:[] });
+      k.update(.016);
+      k.render();
+      return {count:air.uniforms.uLamps.value, enabled:air.enabled};
+    };
+    d.standAt(.59,9.23,-3.21,1.4,7.8);
+    const lit = measure(true,true);
+    const off = measure(false,true);
+    const broken = measure(true,false);
+    const restored = measure(true,true);
+    return {lit,off,broken,restored,gl:k.renderer.getContext().getError()};
+  });
+  assert.deepEqual(lamps, {
+    lit:{count:12,enabled:true}, off:{count:0,enabled:false},
+    broken:{count:10,enabled:true}, restored:{count:12,enabled:true}, gl:0,
+  });
+  console.log('Pendant halos', lamps);
+
   // Check what reaches the screen. The bedroom and workshop share the
   // electrical circuit. Neither the patio nor the lookout is an indoor room.
   await page.evaluate(() => { window.setHour = k.hours.set; });

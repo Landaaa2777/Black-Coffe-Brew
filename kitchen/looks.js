@@ -143,7 +143,7 @@ const DEPTH = /* glsl */`
   vec3 viewAt(vec2 uv) { vec4 p = uInvProj * vec4(2.0 * uv - 1.0, 2.0 * texture2D(tDepth, uv).x - 1.0, 1.0); return p.xyz / p.w; }`;
 
 /* 9. The air: a thin haze, and the light of each lamp gathered along the ray to what is seen. */
-const LAMPS = 10;
+const LAMPS = 12; // one per pendant, so walking never swaps two distant halos
 const fogShader = `
   varying vec2 vUv; uniform sampler2D tDiffuse; uniform vec3 uLamp[${LAMPS}]; uniform int uLamps; uniform float uAir, uTime; uniform vec3 uEye;
   ${DEPTH}
@@ -245,7 +245,11 @@ export function createLooks({ scene, camera, composer, gtaoPass, before, tier })
     scene.traverse((o) => {
       if (!o.isMesh || seen.has(o)) return;
       seen.add(o);
-      if (/Bulb/i.test(o.material?.name ?? '') && /^Cafe_/.test(o.name) && !/Mess/.test(o.name)) bulbs.push(o);
+      // A new game can start without power. Register the fixture even if
+      // it has dark glass today. The static centre is baked into the GLB.
+      if (/^Cafe_Pendant_\d+_bulb$/.test(o.name)) {
+        bulbs.push({ node:o, at:new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()) });
+      }
       if (!/^Cafe_/.test(o.name) || /^Cafe_Mess/.test(o.name) || o.isInstancedMesh) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         const kind = kindOf(m?.name ?? '', o.name);
@@ -256,12 +260,21 @@ export function createLooks({ scene, camera, composer, gtaoPass, before, tier })
     });
     apply();
   }
-  const box = new THREE.Box3(), mid = new THREE.Vector3();
-  function nearLamps() {
-    const at = bulbs.filter((b) => { let v = true; for (let p = b; p; p = p.parent) if (!p.visible) { v = false; break; } return v; })
-      .map((b) => box.setFromObject(b).getCenter(mid).clone()).sort((a, b) => a.distanceToSquared(camera.position) - b.distanceToSquared(camera.position));
-    fog.uniforms.uLamps.value = Math.min(LAMPS, at.length);
-    for (let i = 0; i < Math.min(LAMPS, at.length); i += 1) lamps[i].copy(at[i]);
+  // The air is composited after the room lighting. Never add light back
+  // under broken or unpowered fixtures. Only the material/visibility can
+  // change, so there are no bounds, arrays or nearest-lamp sorts per frame.
+  function updateLamps() {
+    let count = 0;
+    if (on(9) && rich()) for (const {node, at} of bulbs) {
+      if (!/Bulb/i.test(node.material.name)) continue;
+      let p = node;
+      while (p && p.visible) p = p.parent;
+      if (p) continue;
+      lamps[count++].copy(at);
+      if (count === LAMPS) break;
+    }
+    fog.uniforms.uLamps.value = count;
+    fog.enabled = count > 0;
   }
 
   const on = (n) => level >= n;
@@ -285,7 +298,7 @@ export function createLooks({ scene, camera, composer, gtaoPass, before, tier })
     SOFT.on = on(5);
     U.uLookSss.value = on(6) ? 1 : 0;
     U.uLookRim.value = on(8) ? 1 : 0;
-    fog.enabled = on(9) && rich();
+    updateLamps();
     dof.enabled = on(10) && rich() && film;
     bloom.enabled = on(11) && rich();
     grade.enabled = on(12);
@@ -302,7 +315,8 @@ export function createLooks({ scene, camera, composer, gtaoPass, before, tier })
     // Once a frame, before the picture is drawn.
     update(dt) {
       time += dt;
-      if ((looked -= dt) <= 0) { looked = 2; scan(); nearLamps(); }
+      if ((looked -= dt) <= 0) { looked = 2; scan(); }
+      else updateLamps();
       fog.uniforms.uTime.value = time;
       U.uLookSun.value.copy(U.uLookSunW.value).transformDirection(camera.matrixWorldInverse);
     },

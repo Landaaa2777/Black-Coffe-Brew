@@ -1,6 +1,6 @@
 # El salón, el malecón y su gente · Pruebas
 
-**Status:** in progress · **Actualizado:** 2026-12-28 · [Diseño](design.md)
+**Status:** in progress · **Actualizado:** 2026-12-29 · [Diseño](design.md)
 
 ## Visita sin modificar la partida
 
@@ -22,6 +22,7 @@ Inicia Vite en el puerto 5180. En la [visita al salón](http://127.0.0.1:5180/ki
 | `node tools/kitchen-tests/residence-geometry.mjs` y `node tools/kitchen-tests/residence.mjs` | Revisan la geometría, la escalera, los pasos y las correderas superiores. |
 | `node tools/kitchen-tests/daylight.mjs` | Mide el haz durante el movimiento y verifica los cambios de calidad, hora y suministro eléctrico. |
 | `node tools/kitchen-tests/scene-perf.mjs http://127.0.0.1:5180/ high 180 5` | Genera JSON con cinco series de 180 fotogramas por vista. Repetir con `low` y con la versión de referencia por separado, en el mismo equipo. |
+| `node tools/kitchen-tests/scene-memory.mjs http://127.0.0.1:5180/ 10` | Repite diez rondas de 22 entregas y comprueba la reutilización de la vajilla, los asientos y las tareas al vaciar el local. |
 | `node tools/idle-tests.mjs` | Las escenas están bien formadas (la apertura puede tener hasta nueve líneas). |
 | `node tools/i18n-tests.mjs` | Todos los textos nuevos tienen español y portugués. |
 | `node tools/kitchen-tests/world.mjs <carpeta>` | La película de apertura y su escena, los catorce elementos que se despejan con E y la luz que vuelve, Beto, el anuncio del televisor y el comentario, el enviado, el personal que se ve. |
@@ -55,6 +56,14 @@ node tools/kitchen-tests/scene-perf.mjs http://127.0.0.1:5180/ low 180 5
 - El ensayo espera 75 fotogramas antes de medir cada vista. Recorre la ventana de la cocina, el cruce de las mesas y el frente. Luego coloca cinco y 22 clientes sentados con el pedido tomado. La referencia conserva cuatro plazas libres en el último caso.
 - El JSON contiene FPS, tiempos por fotograma, llamadas de dibujo, triángulos y tiempos de GPU cuando Chrome los expone. Un P95 de 20 ms significa que el 95 % de los fotogramas tardó como máximo 20 ms en esa serie. Compara las medianas y revisa también la dispersión entre series.
 - La visita libre mantiene la tarde. `daylight.mjs` fija la hora y la corriente para comparar la planta alta y la cocina en condiciones controladas. La partida normal conserva el ciclo del día.
+
+## Comprobar la memoria del salón
+
+Ejecuta `node tools/kitchen-tests/scene-memory.mjs http://127.0.0.1:5180/ 10` con el mismo servidor de desarrollo. Antes de medir, la prueba termina de calcular el contorno de los recipientes de la cocina para los derrames. Cada ronda repite las mismas elecciones de 22 clientes, recibe sus pedidos, les sirve y espera a que se retiren. Para medir una revisión antigua añade `--report-only` al final. Así se conservan las comprobaciones de servicio sin exigir que la versión anterior comparta la vajilla.
+
+- Comprueba que las 22 entregas utilicen cinco geometrías de vajilla en total. Al terminar deben quedar libres las mesas y vacía la cola del mozo.
+- Compara el recuento de geometrías, texturas y programas de Three.js entre rondas de una misma ejecución. La decoración que se carga al abrir el juego puede variar entre ejecuciones.
+- Chrome recoge la basura en el perfil temporal de la prueba después de cada ronda. El informe separa el espacio ocupado en el montón de JavaScript (`jsHeapBytes`) y los datos auxiliares de V8 (`backingStorageBytes`). Ninguna de estas cifras mide la memoria total de vídeo.
 
 ## A mano
 
