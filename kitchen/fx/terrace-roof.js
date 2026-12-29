@@ -61,9 +61,14 @@ export function terraceRoof(group) {
       [0x97593a,0x84452d,0x784631,0x955c43,0x673a29][i%5],X);
     // The window of the room is on the right return (tools/blender/cafe_build.py: y -7.2..-5.2).
     course(-4.37,2,10.04);
-    course(5.37,y>.93 && y<2.37 ? 7.2 : 2,10.04);
-    if(y>.93 && y<2.37) course(5.37,2,5.2);
+    // Stop the cut ends 12 mm clear of the lining on the two jambs.
+    course(5.37,y>.93 && y<2.37 ? 7.212 : 2,10.04);
+    if(y>.93 && y<2.37) course(5.37,2,5.188);
   }
+  // Cover those ends with one casing between the existing uprights.
+  for (const z of [5.17,7.23]) beam([5.394,.974,z],[5.394,2.338,z],.066,.044,wood,X);
+  beam([5.404,.946,5.14],[5.404,.946,7.26],.056,.088,wood,X);
+  beam([5.398,2.364,5.14],[5.398,2.364,7.26],.052,.058,wood,X);
   for (const [x,zs] of [[5.41,[3,5.08,7.32,10]],[-4.41,[6.62,8.31,10]]]){
     for(const z of zs) beam([x,0,z],[x,3.14,z],.11,.12,wood);
   }

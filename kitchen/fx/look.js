@@ -9,6 +9,36 @@ function screenQuad(uniforms, fragmentShader) {
   }));
 }
 
+// Low quality already has the full scene depth used for the hour of day.
+// Reconstruct view normals in one pass rather than drawing the whole room
+// again. Choose the nearer neighbour on each axis at silhouette edges.
+// Keep the resulting depth for next frame's soft flame intersections.
+const depthNormals = `
+  varying vec2 vUv;
+  uniform sampler2D imageDepth;
+  uniform mat4 inverseProjection;
+  uniform vec2 pixel;
+  vec3 at(vec2 uv, float z){
+    vec4 v=inverseProjection*vec4(uv*2.-1.,z*2.-1.,1.);
+    return v.xyz/v.w;
+  }
+  vec3 tangent(vec2 stepUV, vec3 center){
+    float a=texture2D(imageDepth,vUv-stepUV).r, b=texture2D(imageDepth,vUv+stepUV).r;
+    vec3 f=at(vUv+stepUV,b)-center, r=center-at(vUv-stepUV,a);
+    return abs(f.z)<abs(r.z)?f:r;
+  }
+  void main(){
+    float depth=texture2D(imageDepth,vUv).r;
+    vec3 center=at(vUv,depth);
+    vec3 n=cross(tangent(vec2(pixel.x,0.),center),tangent(vec2(0.,pixel.y),center));
+    n*=inversesqrt(max(dot(n,n),1.e-24));
+    gl_FragColor=vec4(n*.5+.5,1.);
+    gl_FragDepth=depth;
+  }`;
+
+// Screen-space micro-reflections on the kitchen tools fade to their
+// environment lighting before their masks fall below a few pixels.
+const reflectionReach = 6;
 const traceShader = `
   varying vec2 vUv;
   uniform sampler2D sceneDepth, sceneNormals, sceneColor, mask, surfaceDepth;
@@ -85,11 +115,12 @@ const combineShader=sunlight+`
     if(reflections){
       float m=texture2D(mask,vUv).a;
       float gap=texture2D(surfaceDepth,vUv).r-texture2D(depthTex,vUv).r;
-      conductor=smoothstep(.47,.53,m)*(1.-smoothstep(.00013,.0005,gap));
+      float nearby=1.-smoothstep(4.,${reflectionReach.toFixed(1)},distance(worldPoint(vUv),worldFromCamera[3].xyz));
+      conductor=nearby*smoothstep(.47,.53,m)*(1.-smoothstep(.00013,.0005,gap));
       vec2 soft=pixel*2.5;
       vec4 refl=.40*texture2D(bounce,vUv)+.15*(texture2D(bounce,vUv+soft)+texture2D(bounce,vUv-soft)
           +texture2D(bounce,vUv+vec2(-soft.x,soft.y))+texture2D(bounce,vUv+vec2(soft.x,-soft.y)));
-      base.rgb=base.rgb*(1.-refl.a)+refl.rgb;
+      base.rgb=mix(base.rgb,base.rgb*(1.-refl.a)+refl.rgb,nearby);
     }
     // A flame holds a little less than no blue: AgX would turn its orange into peach (firesim.js).
     gl_FragColor=vec4(daylight(vUv,max(vec3(-.12*max(0.,base.r)),base.rgb),conductor),base.a);
@@ -159,6 +190,10 @@ export class KitchenLookPass extends Pass {
     this.camera=camera;
     this.proxies=new THREE.Scene();
     this.entries=[];
+    this.sphere=new THREE.Sphere();
+    this.eye=new THREE.Vector3();
+    this.clip=new THREE.Matrix4();
+    this.frustum=new THREE.Frustum();
     const materials=new Map();
     scene.traverse(o=>{
       if(!o.isMesh || Array.isArray(o.material)) return;
@@ -192,6 +227,9 @@ export class KitchenLookPass extends Pass {
     this.bounce=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:false});
     this.pixel={value:new THREE.Vector2(1,1)};
     this.image={value:null};
+    this.depthNormals=screenQuad({imageDepth:{value:context.sceneDepth},
+      inverseProjection:{value:camera.projectionMatrixInverse},pixel:this.pixel},depthNormals);
+    Object.assign(this.depthNormals.material,{depthTest:true,depthWrite:true,depthFunc:THREE.AlwaysDepth});
     this.trace=screenQuad({
       sceneColor:this.image, sceneNormals:{value:gtao.normalTexture}, sceneDepth:{value:gtao.depthTexture}, mask:{value:this.mask.texture},
       surfaceDepth:{value:this.mask.depthTexture}, projection:{value:camera.projectionMatrix},
@@ -235,6 +273,7 @@ export class KitchenLookPass extends Pass {
     this.mask.setSize(width,height);
     this.bounce.setSize(width,height);
     this.air.setSize(width,height);
+    this.initDepth=true;
     this.lit.setSize(w,h);
     const divisor=this.scale>.4?3:4;
     this.pyramid.setSize(Math.ceil(w/divisor),Math.ceil(h/divisor));
@@ -242,17 +281,32 @@ export class KitchenLookPass extends Pass {
     this.lens.material.uniforms.radius.value=Math.max(0,Math.log2(Math.min(w,h)/(125*divisor)));
   }
   renderReflections(renderer) {
+    const camera=this.camera, eye=this.eye.setFromMatrixPosition(camera.matrixWorld);
+    this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    let any=false;
     for(const {object,proxy} of this.entries) {
       proxy.geometry=object.geometry;
       proxy.visible=true;
       for(let p=object;p;p=p.parent) if(!p.visible){proxy.visible=false;break;}
-      if(proxy.visible) proxy.matrixWorld.copy(object.matrixWorld);
+      if(!proxy.visible) continue;
+      if(object.frustumCulled) {
+        if(!object.geometry.boundingSphere) object.geometry.computeBoundingSphere();
+        const sphere=this.sphere.copy(object.geometry.boundingSphere).applyMatrix4(object.matrixWorld);
+        if(!this.frustum.intersectsSphere(sphere) || sphere.distanceToPoint(eye)>reflectionReach) {
+          proxy.visible=false;
+          continue;
+        }
+      }
+      proxy.matrixWorld.copy(object.matrixWorld);
+      any=true;
     }
+    if(!any) return false;
     renderer.setRenderTarget(this.mask);
     renderer.clear();
     renderer.render(this.proxies,this.camera);
     renderer.setRenderTarget(this.bounce);
     this.trace.render(renderer);
+    return true;
   }
   render(renderer,write,read) {
     renderer.getClearColor(this.clear);
@@ -261,17 +315,24 @@ export class KitchenLookPass extends Pass {
     try {
       renderer.setClearColor(0,0);
       this.image.value=read.texture;
-      if(this.reflections)this.renderReflections(renderer);
-      else {
-        // Low skips GTAO and SSR, but still needs a visible surface to stop the rays.
-        const g=this.gtao;
-        g.overrideVisibility();
-        try { g.renderOverride(renderer,g.normalMaterial,g.normalRenderTarget,0x7777ff,1); }
-        finally { g.restoreVisibility(); }
+      // The composition shader still binds both depth samplers when a pass
+      // is skipped. Allocate them at the new size before that first bind or
+      // a quality switch can leave a stale attachment in the framebuffer.
+      if(this.initDepth){
+        renderer.initRenderTarget(this.mask);
+        renderer.initRenderTarget(this.day.shadow);
+        this.initDepth=false;
       }
-      this.day.renderShadow(renderer,read.height);
-      renderer.setRenderTarget(this.air);
-      this.volume.render(renderer);
+      this.compose.material.uniforms.reflections.value=this.reflections && this.renderReflections(renderer);
+      if(!this.reflections) {
+        renderer.setRenderTarget(this.gtao.normalRenderTarget);
+        this.depthNormals.render(renderer);
+      }
+      if(this.day.inView(this.camera)){
+        this.day.renderShadow(renderer,read.height);
+        renderer.setRenderTarget(this.air);
+        this.volume.render(renderer);
+      }
       renderer.setRenderTarget(this.lit);
       this.compose.render(renderer);
       renderer.setRenderTarget(this.pyramid);
@@ -295,7 +356,7 @@ export class KitchenLookPass extends Pass {
     this.day.dispose();
     for(const rt of [this.mask,this.bounce,this.air,this.lit,this.pyramid,...this.exposure])rt.dispose();
     for(const m of this.materials.values()) m.dispose();
-    for(const q of [this.trace,this.volume,this.compose,this.reduce,this.meter,this.lens]){
+    for(const q of [this.depthNormals,this.trace,this.volume,this.compose,this.reduce,this.meter,this.lens]){
       q.material.dispose();q.dispose();
     }
   }

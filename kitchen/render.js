@@ -16,6 +16,8 @@
  */
 import * as THREE from 'three';
 import { adaptVista, buildTerrace } from './fx/terrace.js';
+import { adaptSalon } from './fx/salon.js';
+import { adaptStoreroom } from './fx/storeroom.js';
 import { KitchenLookPass, installContactPenumbra } from './fx/look.js';
 import { createMetalEnvironment, installApplianceFinishes } from './fx/appliance-finish.js';
 import { createPanelReflection } from './fx/panel-reflection.js';
@@ -1011,6 +1013,7 @@ export async function createKitchen(
       { glbUrl: './models/vista.glb', lightmapsUrl: './models/vista_lightmaps.json', later: true }],
     // Extras marked `later` wait for loadLater(), so that the game starts sooner. False: all at once.
     defer = true,
+    loungeMural = false,
     quality = 'high',
     // Told how much of the files is in, from 0 to 1, as they come.
     onProgress = null,
@@ -1169,6 +1172,10 @@ export async function createKitchen(
     if (!scene.background) scene.background = paintSky(new THREE.Vector3(-0.3, 0.37, 0.88).normalize());
   }
   function mountExtra(item) {
+    if (item.extra.scene.getObjectByName('col_divider')) {
+      adaptSalon(item.extra.scene);
+      adaptStoreroom(item.extra.scene,byBase.get('KitchenWood')?.map);
+    }
     {
       const made = new Map();
       item.extra.scene.traverse((obj) => {
@@ -1222,7 +1229,7 @@ export async function createKitchen(
       }
     }
   }
-  if (gltf.scene.getObjectByName('walk_terrace')) buildTerrace(gltf.scene);
+  if (gltf.scene.getObjectByName('walk_terrace')) buildTerrace(gltf.scene, loungeMural);
   gltf.scene.updateMatrixWorld(true);
 
   const nodes = {};
@@ -1533,22 +1540,12 @@ export async function createKitchen(
   effectContext.waterPass = new WaterRefraction(glassPass);
   composer.insertPass(effectContext.waterPass, 1);
   const updateCaustics = createCaustics(THREE,nodes,fxGroup,liquidFx);
-  const lookPass = new KitchenLookPass(scene,camera,gtaoPass,{...effectContext,lightmapsLoaded});
+  const lookPass = new KitchenLookPass(scene,camera,gtaoPass,{
+    ...effectContext, lightmapsLoaded, sceneDepth:composer.renderTarget2.depthTexture
+  });
   composer.insertPass(lookPass,composer.passes.indexOf(outputPass));
   gtaoPass.enabled = preset.useGTAO;
-  // The layers over the room and its people (looks.js). Its mirror draws the scene as the two
-  // passes above do: the baked layer, then what moves over it, each with its own lights.
-  const mirrorViews = [new PassView(scene), new PassView(scene)];
-  const looks = createLooks({ renderer, scene, camera, composer, gtaoPass, before: outputPass, tier: qualityTier,
-    draw(view, target) {
-      const bg = scene.background, auto = renderer.autoClear, was = renderer.getRenderTarget();
-      renderer.setRenderTarget(target);
-      renderer.autoClear = true;
-      view.layers.set(STATIC_LAYER); renderer.render(mirrorViews[0], view);
-      renderer.autoClear = false; scene.background = null;
-      view.layers.set(DYNAMIC_LAYER); renderer.render(mirrorViews[1], view);
-      scene.background = bg; renderer.autoClear = auto; renderer.setRenderTarget(was);
-    } });
+  const looks = createLooks({ scene, camera, composer, gtaoPass, before: outputPass, tier: qualityTier });
   const updatePenumbra = installContactPenumbra(scene,nodes);
   const setOpticsQuality = width => {
     glassPass.setQuality(preset.particleBudget,width < 700);
@@ -1860,7 +1857,8 @@ export async function createKitchen(
 
   // The shadow maps were drawn again in every pass of every frame. Nothing in the kitchen
   // moves most of the time: draw them only when a caster moved, appeared or was hidden.
-  const casterState = new Map();
+  // A served cup or other temporary prop may have left the scene for good.
+  const casterState = new WeakMap();
   let casterFrame = 0;
   function updateShadows() {
     if (!preset.shadows) return;
@@ -1884,6 +1882,7 @@ export async function createKitchen(
   // 11. Two-Pass Layer-Isolated Render (called externally by the game loop)
   function render() {
     scene.updateMatrixWorld();
+    fx.syncGuests?.();
     updateShadows();
     reflection.update();
     updatePenumbra();
@@ -1891,6 +1890,7 @@ export async function createKitchen(
     scene.updateMatrixWorld();
     composer.writeBuffer = composer.renderTarget1;
     composer.readBuffer = composer.renderTarget2;
+    composer.readBuffer.resolveDepthBuffer = hours.pass.enabled || !gtaoPass.enabled;
     composer.render();
   }
 

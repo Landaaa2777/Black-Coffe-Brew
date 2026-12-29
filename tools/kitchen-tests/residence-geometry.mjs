@@ -32,6 +32,8 @@ for(const fps of [20,30,60,120]){
   const p={x:-3.91,z:.55};
   const door=controller.near(p,Math.PI);
   assert.ok(door);
+  assert.ok(!controller.near(p,Math.PI+.76),'Aiming at wall beside door');
+  assert.ok(!controller.near(p,Math.PI,.62),'Aiming above door');
   for(const opening of [false,true]){
     assert.ok(controller.toggle(p,Math.PI));
     let width=door.span;

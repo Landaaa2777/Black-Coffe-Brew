@@ -14,10 +14,11 @@
    It keeps nothing: cafe.js says what has been cleared and who is hired.
    ========================================================================== */
 import * as THREE from 'three';
+import { debrisSites, debris, coverPanes, finishCartons } from '../fx/cleanup.js';
 import { createShore } from './shore.js';
 import { loadPeople, makePerson, pose, snap, LOOKS } from './people.js';
 import { follow } from './customers.js';
-import { streetHeight } from '../fx/terrace-ground.js';
+import { streetHeight, terraceHeight } from '../fx/terrace-ground.js';
 
 const DYNAMIC_LAYER = 1;
 const TV = { w: 480, h: 270, each: 14, ad: 10, after: 3 };                     // s for a programme, for the ad; programmes between ads
@@ -99,7 +100,9 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.12), dark); saddle.position.set(-0.22, 0.9, 0); bike.add(saddle);
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.34), new THREE.MeshStandardMaterial({ color: 0xd9541e, roughness: 0.7 })); box.position.set(-0.5, 0.9, 0); bike.add(box);
     bike.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; });
-    bike.position.set(door.x + 2.3, 0, door.z + 0.9); bike.rotation.set(0, 0.5, -0.13);
+    bike.position.set(door.x + 2.3, 0, door.z + 0.9);
+    bike.position.y = terraceHeight(bike.position.x, bike.position.z) + .002;
+    bike.rotation.set(-.13, .5, 0, 'YXZ');
     bike.name = 'Cafe_Bicycle'; bike.visible = false;
     group.add(bike);
   }
@@ -334,14 +337,15 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   const wait = (secs) => new Promise((done) => { timers.push({ left: secs, done }); });
   const timers = [];
   // The camera flies from where it is to `pos`, looking at `look()`; resolves when there. A key or a click cuts it short.
-  function fly(pos, look, secs) {
+  function fly(pos, look, secs, path = null) {
     const from = camera.position.clone();
     return new Promise((done) => {
       let u = 0;
       film.skip = () => { u = 1; };
       film.run = (dt) => {
         u = Math.min(1, u + dt / secs);
-        camera.position.lerpVectors(from, pos, ease(u));
+        if (path) path.getPointAt(ease(u),camera.position);
+        else camera.position.lerpVectors(from, pos, ease(u));
         camera.lookAt(look(u));
         if (u >= 1) { film.run = () => camera.lookAt(look(1)); film.skip = null; done(); }
       };
@@ -749,12 +753,18 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     // The window is opened for the first time: out along the cliff, to the plant on its headland.
     async window(talk) {
       begin('');
-      const side = winSide(), from = v3(win.at.x - side * 2.2, 1.62, win.at.z), out = v3(win.at.x + side * 1, 1.7, win.at.z);
+      const side = winSide(), from = v3(win.at.x - side * 1.26, 1.62, win.at.z), out = v3(win.at.x + side * 1, 1.7, win.at.z);
       await fly(from, () => out, 1.2);
       setWindow(true);
       await wait(1.9);
       const high = v3(win.at.x + side * 60, 26, win.at.z + 24);
-      await fly(high, (u) => v3(0, 0, 0).lerpVectors(out, shore.tower, ease(u)), 6.5);
+      // A straight climb intersects the lintel, then the terrace awning.
+      // Cross at eye level and turn towards the headland above the parasols.
+      const path = new THREE.CatmullRomCurve3([from,
+        v3(win.at.x + side*.55,1.67,win.at.z),
+        v3(win.at.x + side*4.5,3.95,win.at.z-.35),
+        v3(win.at.x + side*13,8.6,win.at.z+2.7), high]);
+      await fly(high, (u) => v3(0, 0, 0).lerpVectors(out, shore.tower, ease(u)), 6.5, path);
       await wait(4.5);
       captionEl.textContent = '';
       await talk();
@@ -915,10 +925,10 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   }
 
   /* ---- The shuttered window, and what it looks out on --------------------- */
-  // Two leaves hinged at the sides and a board behind them (tools/blender/cafe_build.py). Open,
-  // the leaves lie back against the wall and the board is gone: the shore, and the rival's plant.
+  // Two leaves hinged at the sides (tools/blender/cafe_build.py). Open,
+  // they lie back against the wall, revealing the shore and the rival's plant.
   const shore = createShore(k);
-  const win = { leaves: [], back: scene.getObjectByName('Cafe_Window_Back'), open: false, u: 0, at: null };
+  const win = { leaves: [], open: false, u: 0, at: null };
   for (const n of [0, 1]) {
     const leaf = scene.getObjectByName(`Cafe_Window_Leaf_${n}`);
     if (!leaf) continue;
@@ -942,7 +952,6 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   }
   function swing() {
     for (const l of win.leaves) l.hinge.rotation.y = l.turn * ease(win.u) * 2.9;
-    if (win.back) win.back.visible = win.u < 0.02;
   }
   function runWindow(dt) {
     const to = win.open ? 1 : 0;
@@ -1049,8 +1058,14 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   const sheet = scene.getObjectByName('Kitchen_WindowLightPlane');
 
   /* ---- The mess ---------------------------------------------------------- */
+  finishCartons(scene);
   const mess = [];
   scene.traverse((o) => { if (/^Cafe_Mess_\d+_/.test(o.name) && !mess.some((m) => m.node === o.parent)) mess.push({ node: o, name: o.name, mid: new THREE.Box3().setFromObject(o).getCenter(v3(0, 0, 0)) }); });
+  const papers = mess.find(m => /Newspapers/.test(m.name));
+  if (papers?.node.isMesh) {
+    papers.points = coverPanes(papers.node);
+    papers.mid = papers.points[4];
+  }
   // The dust sheets are boxes in the model: each is drawn here as a cloth thrown over what stands
   // under it. It hangs in folds to the floor, sags between the shapes below, and is grey with dust.
   {
@@ -1071,7 +1086,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     })());
     cloth.colorSpace = THREE.SRGBColorSpace; cloth.wrapS = cloth.wrapT = THREE.RepeatWrapping;
     const linen = new THREE.MeshStandardMaterial({ map: cloth, vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
-    const drape = (box, seed0) => {
+    const drape = (box, seed0, spread) => {
       let seed = seed0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const w = box.max.x - box.min.x, d = box.max.z - box.min.z, h = box.max.y - box.min.y, cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
       // What is under it: a few humps (chairs on a table, a till), each a centre, a radius and a height.
@@ -1101,11 +1116,13 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
         const col = [grid[j * (NX + 1) + i]];
         for (let r = 1; r <= ROWS; r += 1) {
           const v = r / ROWS, out = 0.015 + v * (0.03 + 0.03 * (fold + 0.75)) + v * v * (0.07 + 0.06 * (fold + 0.75)), y = (h + 0.012) * (1 - v) + hem * v;
-          col.push(put(x + ox * out, y, z + oz * out, (0.7 + fold * 0.14 * v) * (1 - 0.3 * v * v)));
+          col.push(put(x + ox * out * spread, y, z + oz * out * spread, (0.7 + fold * 0.14 * v) * (1 - 0.3 * v * v)));
         }
         rows.push(col);
       }
-      for (let k = 0; k < n; k += 1) { const A = rows[k], B = rows[(k + 1) % n]; for (let r = 0; r < ROWS; r += 1) idx.push(A[r], A[r + 1], B[r], B[r], A[r + 1], B[r + 1]); }
+      // Outward winding matters even with DoubleSide. The occlusion prepass
+      // draws only front faces and would imprint the hidden furniture on the cloth.
+      for (let k = 0; k < n; k += 1) { const A = rows[k], B = rows[(k + 1) % n]; for (let r = 0; r < ROWS; r += 1) idx.push(A[r], B[r], A[r + 1], B[r], B[r + 1], A[r + 1]); }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -1117,7 +1134,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     mess.filter((m) => /Sheet/.test(m.name)).forEach((m, i) => {
       const box = new THREE.Box3().setFromObject(m.node);
       m.node.updateWorldMatrix(true, false);
-      const sheet = new THREE.Mesh(drape(box, 41 + i * 13).applyMatrix4(m.node.matrixWorld.clone().invert()), linen);
+      const sheet = new THREE.Mesh(drape(box, 41 + i * 13, /SheetTable/.test(m.name) ? .4 : .65).applyMatrix4(m.node.matrixWorld.clone().invert()), linen);
       sheet.name = `${m.name}_Cloth`;
       sheet.userData.cafe = true; sheet.layers.set(DYNAMIC_LAYER); sheet.raycast = () => {};
       sheet.castShadow = true; sheet.receiveShadow = true;
@@ -1135,21 +1152,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       group.add(node);
       mess.push({ node, name, mid, made: far, real });
     };
-    const grime = new THREE.CanvasTexture((() => {
-      const c = document.createElement('canvas'); c.width = c.height = 128;
-      const g = c.getContext('2d');
-      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 46; i += 1) {
-        const x = 64 + (rnd() - 0.5) * 84, y = 64 + (rnd() - 0.5) * 84, r = 8 + rnd() * 20;
-        const b = g.createRadialGradient(x, y, 0, x, y, r);
-        b.addColorStop(0, 'rgba(196,186,168,0.42)'); b.addColorStop(1, 'rgba(196,186,168,0)');
-        g.fillStyle = b; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-      }
-      return c;
-    })());
-    grime.colorSpace = THREE.SRGBColorSpace;
     const wood = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0 });
-    let dice = 31; const roll = () => (dice = (dice * 16807) % 2147483647) / 2147483647;
     const cobweb = new THREE.CanvasTexture((() => {
       const c = document.createElement('canvas'); c.width = c.height = 128;
       const g = c.getContext('2d');
@@ -1159,47 +1162,10 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       return c;
     })());
     cobweb.colorSpace = THREE.SRGBColorSpace;
-    // What has come apart, by kind: fallen plaster, a chair in pieces, slats of the ceiling, broken cups.
-    const debris = (kind, at) => {
-      const heap = new THREE.Group();
-      const put = (mesh, x, y, z, rx = 0, ry = 0, rz = 0) => { mesh.position.set(at.x + x, y, at.z + z); mesh.rotation.set(rx, ry, rz); heap.add(mesh); return mesh; };
-      if (kind % 4 === 0) {
-        const plaster = [wood(0xcbc2b0), wood(0xb3a892), wood(0x9c8f7c)];
-        for (let k = 0; k < 11; k += 1) {
-          const s = 0.05 + roll() * 0.12, a = roll() * 6.28, d = roll() * 0.5;
-          put(new THREE.Mesh(new THREE.BoxGeometry(s * 1.5, s * 0.55, s), plaster[k % 3]), Math.cos(a) * d, s * 0.3 + 0.03, Math.sin(a) * d, roll() * 0.5, roll() * 3, roll() * 0.5);
-        }
-      } else if (kind % 4 === 1) {
-        const walnut = wood(0x57391f);
-        put(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.4), walnut), 0.05, 0.13, 0, 0.5, 0.4, 0.15);
-        put(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.3, 0.03), walnut), -0.3, 0.05, 0.25, 1.5, 0.9, 0);
-        for (let k = 0; k < 4; k += 1) put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.44, 0.04), walnut), -0.35 + k * 0.24, 0.05, -0.3 + roll() * 0.5, 1.57, roll() * 3, 0);
-      } else if (kind % 4 === 2) {
-        const slat = wood(0x7d6144);
-        put(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.025, 0.13), slat), 0, 0.2, 0, 0, 0.6, 0.2);
-        put(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.025, 0.13), slat), 0.15, 0.05, 0.2, 0, -0.5, 0);
-        put(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.025, 0.13), slat), -0.3, 0.08, -0.3, 0.1, 1.9, 0.05);
-      } else {
-        const china = wood(0xe6dfd2);
-        put(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.08, 12, 1, true), china), 0.1, 0.075, 0.05, 1.45, 0.4, 0).material.side = THREE.DoubleSide;
-        for (let k = 0; k < 12; k += 1) {
-          const s = 0.025 + roll() * 0.05, a = roll() * 6.28, d = 0.1 + roll() * 0.42;
-          put(new THREE.Mesh(new THREE.BoxGeometry(s, 0.006, s * 0.6), china), Math.cos(a) * d, 0.04, Math.sin(a) * d, 0, roll() * 3, roll() * 0.25);
-        }
-      }
-      return heap;
-    };
-    const tables = customers.seats().filter((x) => !x.bar && Number.isFinite(x.fx));
-    for (let i = 0; i < 4 && tables.length; i += 1) {
-      const at = tables[Math.floor((i + 0.5) * tables.length / 4)];
-      const spot = new THREE.Mesh(new THREE.CircleGeometry(0.62, 24), new THREE.MeshBasicMaterial({ map: grime, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-      spot.rotation.x = -Math.PI / 2; spot.rotation.z = i * 1.3;
-      spot.position.set(at.x - at.fx * 0.75, 0.035, at.z - at.fz * 0.75);
-      // And on each patch, something of the room that has come apart: it goes with the patch.
-      const heap = new THREE.Group();
-      heap.add(spot, debris(i, spot.position));
-      add(`Cafe_Mess_20_Grime_${i}`, heap, spot.position.clone());
-    }
+    debrisSites.forEach((_,i) => {
+      const heap = debris(i);
+      add(`Cafe_Mess_20_Grime_${i}`, heap, heap.position.clone());
+    });
     for (const n of [0, 2]) {
       const real = scene.getObjectByName(`Cafe_Pendant_${n}_bulb`);
       if (!real) continue;
@@ -1219,18 +1185,34 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       add(`Cafe_Mess_21_Bulb_${n}`, loose, at, real);
     }
     const boards = new THREE.Group();
+    const grain = k.nodes.Cafe_KitchenWood__LM_Salon?.material.map;
     for (const lean of [-0.42, 0.42]) {
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.16, 0.03), new THREE.MeshBasicMaterial({ color: lean > 0 ? 0x7a5a3c : 0x6b4d32 }));
+      const timber = new THREE.BoxGeometry(1.54, .16, .03);
+      // Turn the cabinet grain along the length of the salvaged board.
+      const uv = timber.attributes.uv;
+      for (let i=0; i<uv.count; i++) uv.setXY(i, .28+lean*.32+uv.getY(i)*.13, uv.getX(i));
+      const plank = new THREE.Mesh(timber, new THREE.MeshBasicMaterial({
+        color: grain ? (lean>0 ? 0xffe6bb : 0xf5d4aa) : 0x775034, map:grain ?? null
+      }));
+      plank.position.z = lean > 0 ? -.032 : 0;
       plank.rotation.z = lean; boards.add(plank);
     }
     // On the pane beside the door, against its glass: the café opens the day they come off.
     const pane = scene.getObjectByName('Cafe_Front_Glass_2');
     const glass = pane ? new THREE.Box3().setFromObject(pane) : null;
-    const bx = glass ? (glass.min.x + glass.max.x) / 2 : door.x - 1.5, bz = glass ? glass.max.z + 0.05 : door.z - 1.05;
+    const bx = glass ? (glass.min.x + glass.max.x) / 2 : door.x - 1.5, bz = glass ? glass.min.z - .085 : door.z - 1.05;
     boards.position.set(bx, 1.45, bz);
-    add('Cafe_Mess_22_Boards', boards, v3(bx, 0, bz + 0.3));
+    add('Cafe_Mess_22_Boards', boards, boards.position.clone());
   }
-  for (const m of mess) { if (m.made) { m.box = m.made; continue; } const b = new THREE.Box3().setFromObject(m.node); m.box = { minX: b.min.x - 0.25, maxX: b.max.x + 0.25, minZ: b.min.z - 0.25, maxZ: b.max.z + 0.25 }; }
+  // Only the stacks are extra obstacles. Covered furniture already has
+  // collision boxes, and small fragments should never stop a footstep.
+  let clutter = [];
+  for (const m of mess) {
+    if (m.made) { m.box = m.made; continue; }
+    const b = new THREE.Box3().setFromObject(m.node);
+    m.box = { name: m.name, minX: b.min.x - 0.25, maxX: b.max.x + 0.25,
+      minZ: b.min.z - 0.25, maxZ: b.max.z + 0.25 };
+  }
   // The room's materials and the light they have when it is clean. The baked light comes in
   // after the models (render.js), so the list is looked over again now and then.
   const lit = new Map(), walls = [], litStore = new Map(), stores = [];
@@ -1264,17 +1246,33 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     for (const m of mess) { m.node.visible = !list.includes(m.name); if (m.real) m.real.visible = !m.node.visible; if (m.node.visible) left += 1; }
     life = mess.length ? 1 - left / mess.length : 1;
     dim();
-    customers.cover(mess.filter((m) => m.node.visible).map((m) => m.box));      // nobody sits under a sheet
+    const boxes = mess.filter(m => m.node.visible).map(m => m.box);
+    clutter = boxes.filter(b => /_(Boxes|Corner)$/.test(b.name));
+    customers.cover(boxes, clutter);
   }
   // What is in front of the eye, in reach: somebody to talk to, or something to clear away.
-  function ahead(x, z, dx, dz) {
-    let best = null, bestD = 2.4;
-    const see = (px, pz, what) => {
+  function ahead(x, z, dx, dz, pitch = 0) {
+    let best = null, score = Infinity;
+    const see = (px, pz, what, y = 1.45) => {
       const ox = px - x, oz = pz - z, d = Math.hypot(ox, oz);
-      if (d < bestD && d > 0.05 && (ox * dx + oz * dz) / d > 0.8) { bestD = d; best = what; }
+      if (d >= 2.4 || d <= .05) return;
+      const alignment = (ox * dx + oz * dz) / d;
+      if (alignment <= .8) return;
+      // The boards and papers are fixed to the inside of the glass.
+      // The kitchen and stockroom are separated from the salon by walls.
+      if ((what.tidy || what.window) && (x < -4.2 || x > 5.2 || z > 10.09 || z < 2)) return;
+      // A closer sheet or box should not steal E when the player is
+      // looking straight at the crossed boards, a bulb or the floor.
+      const tilt = Math.abs(Math.atan2(y - camera.position.y, d) - pitch);
+      if (tilt > .55 || (what.tidy?.includes('_Grime_') && Math.abs(ox*dz-oz*dx) > .48)) return;
+      const rank = 1 - alignment + .16 * tilt + .04 * d;
+      if (rank < score) { score = rank; best = what; }
     };
     for (const p of people.values()) if (p.talks) see(p.x, p.z, { talk: p.id });
-    for (const m of mess) if (m.node.visible) see(m.mid.x, m.mid.z, { tidy: m.name });
+    for (const m of mess) if (m.node.visible) {
+      if (m.points) for (const p of m.points) see(p.x,p.z,{tidy:m.name},p.y);
+      else see(m.mid.x,m.mid.z,{tidy:m.name},m.mid.y);
+    }
     if (win.at && !win.open && win.leaves.length) see(win.at.x, win.at.z, { window: true });
     if (fuses.at && power === false) see(fuses.at.x, fuses.at.z, { board: fuses.step });
     return best;
@@ -1292,7 +1290,6 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       }
       customers.hush(open && shut, 'shut');         // nobody comes in before the café opens
       runBoard(dt);
-      runSwing(dt);
       if (sheet?.visible && shore.there()) sheet.visible = false;
       for (let i = timers.length - 1; i >= 0; i -= 1) if ((timers[i].left -= dt) <= 0) timers.splice(i, 1)[0].done();
       setTidy(open ? tidy : mess.map((m) => m.name), dt);     // free play: a clean room
@@ -1310,13 +1307,13 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       film?.run?.(dt);
     },
     filming: () => Boolean(film),
-    play, photo, ahead, mend, blocks,
+    play, photo, ahead, mend, blocks, runSwing, clutter: () => clutter,
     // For the tests.
     board: () => ({ there: Boolean(fuses.at), step: fuses.step, power, glow, x: fuses.at?.x, z: fuses.at?.z }),
     swing: () => ({ a: half.a, z: half.z, x: (half.x0 + half.x1) / 2, there: half.leaves.length }),
     // For the tests.
     cast: () => [...people.values()].map((p) => ({ id: p.id, x: p.x, z: p.z, state: p.state })),
-    mess: () => mess.map((m) => ({ name: m.name, x: m.mid.x, z: m.mid.z, there: m.node.visible })),
+    mess: () => mess.map((m) => ({ name: m.name, x: m.mid.x, y: m.mid.y, z: m.mid.z, there: m.node.visible })),
     life: () => life,
     skip: () => film?.skip?.(),
     tv: () => ({ ad: tv.ad, show: tv.show, screen: Boolean(screen) }),

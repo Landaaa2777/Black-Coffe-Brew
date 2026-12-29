@@ -45,15 +45,31 @@ await shot('s1-plant-from-terrace');
 // 2. The window: shut, E opens it on a film; nobody speaks, the notes say what is seen; it is open after.
 const win = await dbg((k) => k.world().window());
 check('the room has its shuttered window', win.there === 2 && !win.open, JSON.stringify(win));
-await dbg((k, c, w) => k.standAt(w.x + (w.x > 0 ? -1.6 : 1.6), w.z, w.x, 1.6, w.z), win);      // the window is on the right wall
+const blocked = () => dbg(k => !!k.phys().ray({x:4.72,y:1.61,z:6.34},{x:1,y:0,z:0},1.19));
+check('closed shutters block physical objects',await blocked());
+await dbg((k,c,w) => k.standAt(w.x-1.1,w.z,w.x,1.6,w.z),win);
+check('the player can reach the shutter from the aisle',await dbg((k,c,w)=>k.free(w.x-1.1,w.z),win));
 await wait(1500);
 await shot('s2-window-shut');
-await dbg((k) => k.use());
+await dbg(k=>{
+  window.flight=[];
+  const tick=()=>{const {x,y,z}=k.kitchen().camera.position;
+    window.flight.push([x,y,z]);
+    if (x<10 && window.flight.length<6000) requestAnimationFrame(tick);
+  };
+  tick();
+});
+await p.keyboard.press('e');
 await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 30000 }).catch(() => {});
 check('E at the window starts its film', await dbg((k) => k.world().filming()));
 await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world().window().u > 0.98, { timeout: 120000 }).catch(() => {});
 await wait(4000);
 await shot('s3-window-film');
+await p.waitForFunction(()=>window.flight.at(-1)[0]>10,{timeout:60000});
+const route=await p.evaluate(()=>window.flight.filter(([x])=>x>5.05 && x<8.3));
+check('the camera clears the lintel and the canopy',
+  route.length>0 && route.every(([x,y,z])=>z<6.95 && (x>5.5 || (y>1.13 && y<2.2))), JSON.stringify(route.at(0)));
+check('the dismantled barrier and folded leaves leave the opening free',!(await blocked()));
 for (let i = 0; i < 150 && !(await talking()); i += 1) { await dbg((k) => k.world().skip()); await wait(2000); }
 await wait(1500);
 await shot('s4-window-talk');

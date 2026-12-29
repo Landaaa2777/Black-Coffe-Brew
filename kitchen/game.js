@@ -502,7 +502,7 @@ export function initKitchen(root) {
     // Otherwise the far view waits until the game is on (render.js › loadLater).
     let seen = false;
     try { seen = Object.hasOwn(JSON.parse(localStorage.getItem('black-coffee-brew.cafe') ?? '{}').scenes ?? {}, 'opening') || localStorage.getItem('black-coffee-brew.scenes') === 'off'; } catch { /* a new game */ }
-    k = await createKitchen(canvas, { glbUrl: GLB, hdrUrl: HDR, lightmapsUrl: LIGHTMAPS, quality: quality.tier, defer: seen, onProgress: (part) => progress(0.06 + 0.5 * part) });
+    k = await createKitchen(canvas, { glbUrl: GLB, hdrUrl: HDR, lightmapsUrl: LIGHTMAPS, quality: quality.tier, defer: seen, loungeMural: params.get('visita') === 'mural', onProgress: (part) => progress(0.06 + 0.5 * part) });
     progress(0.57);
     if (!k.camera.parent) k.scene.add(k.camera);
     if (k.fx?.liquid?.setFill) FILLS = ['V60_Slurry'];
@@ -616,7 +616,13 @@ export function initKitchen(root) {
   const keys = new Set();
   let fast = false;             // Shift is held: the player runs
   let bounds = null, rooms = [];
-  let upstairs = false, residence;
+  let upstairs = false, residence, storeroom;
+  const doorsHere = () => {
+    if (upstairs) return residence;
+    const {x,z}=k.camera.position;
+    if (z<2 && x<2.62) return null;  // the solid kitchen side wall
+    return storeroom;
+  };
   const blocks = [];
   const stools = ['Kitchen_BarStool_1','Kitchen_BarStool_2'];
   const stoolBox = new THREE.Box3();
@@ -629,10 +635,14 @@ export function initKitchen(root) {
     [-3.91,2.71,-2.48,-.18,true],
     [-8.15,.82,-1.24,-.19,false],
     [-5.34,9.84,0,.35,false],
-    [1.05,9.45,.32,-.16,false]
+    [1.05,9.45,.32,-.16,false],
+    [1.88,4.84,-1.59,-.49,false],
+    [.95,-.52,1.56,-.06,false],
+    [.8,7.62,2.87,-.08,false]
   ];
   function visit(index) {
-    const [x,z,yaw,pitch,roof] = visitPoints[index];
+    const mural = params.get('visita') === 'mural' ? [-.72,8.31,1.594,-.05,false] : [7.72,8.87,1.48,-.08,false];
+    const [x,z,yaw,pitch,roof] = index === 9 ? mural : visitPoints[index];
     upstairs = roof;
     const level = roof ? lookoutHeight(x,z) : (residenceFloor(x,z) ?? terraceHeight(x,z));
     k.camera.position.set(x,EYE+level,z);
@@ -641,7 +651,10 @@ export function initKitchen(root) {
     applyLook();
   }
   function placePlayer() {
-    if (tour && method === 'free' && residence) return visit(0);
+    if (tour && method === 'free' && residence) {
+      const mode = params.get('visita');
+      return visit(mode === 'salon' ? 6 : mode === 'mural' || mode === 'terraza' ? 9 : 0);
+    }
     upstairs = false;
     const a = k.nodes.anc_player_start;
     const far = method === 'pourover' && k.nodes.V60_Dripper ? k.nodes.V60_Dripper
@@ -682,6 +695,7 @@ export function initKitchen(root) {
     // (`walk_*`, in Blender's x and y), and boxes that block the way (`col_*`).
     rooms = [bounds];
     residence = k.nodes.BuenavistaResidence?.controller;
+    storeroom = k.nodes.Cafe_Storeroom?.controller;
     if (residence) { rooms.push(...residence.rooms); blocks.push(...residence.ground); }
     const box = new THREE.Box3();
     k.scene.traverse((o) => {
@@ -706,6 +720,7 @@ export function initKitchen(root) {
   // What blocks the way right now: the furniture, and the stools wherever they are.
   function solids() {
     const list = [...blocks];
+    if (world) list.push(...world.clutter());
     for (const name of stools) {
       if (holding === name || !k.nodes[name]) continue;
       stoolBox.setFromObject(k.nodes[name]);
@@ -716,10 +731,10 @@ export function initKitchen(root) {
   // How far inside a box a point is, and how far outside the room: 0 when it is clear.
   const depth = (b, x, z) => Math.max(0, Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z));
   const outside = (x, z) => Math.min(...rooms.map((r) => Math.max(0, r.minX - x, x - r.maxX, r.minZ - z, z - r.maxZ)));
-  const free = (x, z, solid = solids()) => !outside(x, z) && !solid.some((b) => depth(b, x, z));
+  const free = (x, z, solid = solids()) => !outside(x, z) && !solid.some((b) => depth(b, x, z)) && (!storeroom || storeroom.clear(x,z));
   // A step may not go into anything, nor deeper into what already surrounds the player: with a
   // stool set down at their feet, they can still walk away from it.
-  const canStep = (solid, x0, z0, x, z) => outside(x, z) <= outside(x0, z0) && solid.every((b) => depth(b, x, z) <= depth(b, x0, z0));
+  const canStep = (solid, x0, z0, x, z) => outside(x, z) <= outside(x0, z0) && (!storeroom || storeroom.clear(x,z)) && solid.every((b) => depth(b, x, z) <= depth(b, x0, z0));
   // The stick of a touch screen (below): how far it is pushed, -1 to 1 each way.
   const pad = { x: 0, y: 0 };
   const moving = () => Math.hypot(pad.x, pad.y) > 0.3 || ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some((c) => keys.has(c));
@@ -762,10 +777,9 @@ export function initKitchen(root) {
   /* ---- Sitting down ------------------------------------------------------
      Any free chair, stool or sofa of the room: E in front of it sits, E again or a step gets up. */
   let sitting = null;           // { name, x, z, top, back: [x, z] }
-  let seatTold = '';
   const gaze = () => [-Math.sin(look.yaw), -Math.cos(look.yaw)];
   function seatAhead() {
-    if (upstairs || sitting || carrying || holding || !customers?.seatNear) return null;
+    if (upstairs || sitting || carrying || holding || look.pitch > -.16 || !customers?.seatNear) return null;
     const p = k.camera.position, [dx, dz] = gaze();
     return customers.seatNear(p.x, p.z, dx, dz);
   }
@@ -775,7 +789,22 @@ export function initKitchen(root) {
   function thingAhead() {
     if (upstairs || sitting || carrying || holding || !world || !cafe.open()) return null;
     const p = k.camera.position, [dx, dz] = gaze();
-    return world.ahead(p.x, p.z, dx, dz);
+    return world.ahead(p.x, p.z, dx, dz, look.pitch);
+  }
+  function ambientAction() {
+    const near = thingAhead();
+    if (near?.talk) return t('E: talk');
+    if (near?.window) return t('E: open the shutters');
+    if (near?.board !== undefined) return boardSays(near.board);
+    if (near?.tidy) {
+      if (/Boards/.test(near.tidy)) return t('E: remove the boards');
+      if (/Newspapers/.test(near.tidy)) return t('E: take down the newspapers');
+      if (/Grime/.test(near.tidy)) return t('E: sweep up debris');
+      if (/Bulb/.test(near.tidy)) return t('E: repair the light');
+      if (/Sheet/.test(near.tidy)) return t('E: remove the cover');
+      return t('E: clear this away');
+    }
+    return seatAhead() ? t('E: sit down') : '';
   }
   function sitDown(seat) {
     if (!customers.take(seat.name)) return false;
@@ -812,10 +841,6 @@ export function initKitchen(root) {
       p.y = ground + hop.up;
     } else if (upstairs) p.y = ground;
     else p.y += (ground - p.y) * a;
-    const near = thingAhead(), seat = near ? null : seatAhead();
-    const told = near ? near.talk ?? near.tidy ?? (near.board !== undefined ? `board${near.board}` : 'window') : seat?.name ?? '';
-    if (told && seatTold !== told && !hint.textContent) flash(near?.talk ? t('E: talk') : near?.window ? t('E: open the shutters') : near?.board !== undefined ? boardSays(near.board) : near ? t('E: clear this away') : t('E: sit down'), 1800);
-    seatTold = told;
   }
 
   const STRIDE = 0.7;       // metres between two footfalls
@@ -1071,7 +1096,7 @@ export function initKitchen(root) {
   function use() {
     if (busy && snatch()) return;
     if (standUp()) return;
-    if (upstairs && !holding && !carrying && residence?.toggle(k.camera.position,look.yaw)) { sound.story('door'); return; }
+    if (!busy && !holding && !carrying && doorsHere()?.toggle(k.camera.position,look.yaw,look.pitch)) { sound.story('door'); return; }
     // An order waiting to be taken: a click on the order screen takes it.
     if (!busy && !again.hidden && cafe.open() && !carrying && atOrderScreen() && nextOrder()) { sound.page(); return; }
     if (!busy && !aimed()) {
@@ -1079,7 +1104,7 @@ export function initKitchen(root) {
       if (near?.talk) { cafe.talkTo(near.talk); return; }
       if (near?.tidy) { if (cafe.tidy(near.tidy)) { if (/Sheet/.test(near.tidy)) sound.cloth(0.7); else sound.hit('wood', 0.35); } else sound.deny(); return; }
       if (near?.window) { if (cafe.openWindow()) sound.story('door'); return; }
-      if (near?.board !== undefined) { sound.click(); if (world.mend()) { sound.story('screen'); cafe.mend(); if (running && card.classList.contains('is-waiting')) hold(); } seatTold = ''; return; }
+      if (near?.board !== undefined) { sound.click(); if (world.mend()) { sound.story('screen'); cafe.mend(); if (running && card.classList.contains('is-waiting')) hold(); } return; }
       const seat = seatAhead();
       if (seat && sitDown(seat)) return;
     }
@@ -2371,8 +2396,10 @@ export function initKitchen(root) {
   }
   const params = new URLSearchParams(location.search);
   const tour = params.has('visita');
+  const cleanupVisit = params.get('visita') === 'limpieza';
   const cafe = createCafe(root, {
     readOnly: tour,
+    cleanupVisit,
     rigReady: Object.keys(RIGS),
     // The light is mended and the boards are off: the first order can be taken.
     opened: () => { if (running && card.classList.contains('is-waiting')) hold(); },
@@ -2595,6 +2622,7 @@ export function initKitchen(root) {
     const took = Math.max(0, now - last || 0), dt = Math.min(0.05, took / 1000), began = performance.now();
     quality.frame(took / 1000);
     residence?.animate(dt,upstairs ? k.camera.position : null);
+    storeroom?.animate(dt,upstairs ? null : k.camera.position);
     last = now;
     const filming = world?.filming();
     if (filming) stroll = null;
@@ -2608,6 +2636,7 @@ export function initKitchen(root) {
     stepDelays(dt);
     stepHand(dt);
     pouring.land(dt, busy ? null : pourStep());
+    world?.runSwing(dt);
     phys?.step(dt);
     cold.update(dt);
     lab.update(dt);
@@ -2636,12 +2665,13 @@ export function initKitchen(root) {
     if (dial.disabled !== locked) dial.disabled = locked;
     draw();
     const name = aimed();
-    const door = upstairs && !holding && !carrying && residence?.near(k.camera.position,look.yaw);
+    const door = !busy && !sitting && !holding && !carrying && doorsHere()?.near(k.camera.position,look.yaw,look.pitch);
     if (charge.on && performance.now() - charge.t0 > 220) {
       const n = Math.round(power() * 10);
       target.textContent = `${t('Throw')} ${'▮'.repeat(n)}${'▯'.repeat(10 - n)}`;
-    } else if (door) target.textContent = 'E · ' + t(door.open ? 'Close door' : 'Open door');
-    else target.textContent = describe(name);
+    } else if (door && !upstairs) target.textContent = door.open ? t('E: close storeroom') : t('E: open storeroom');
+    else if (door) target.textContent = 'E · ' + t(door.open ? 'Close door' : 'Open door');
+    else target.textContent = !name && !busy && !holding && !carrying ? ambientAction() || describe(name) : describe(name);
     target.classList.toggle('is-wanted', !!name && name === wanted());
     requestAnimationFrame(frame);
   }
@@ -2703,10 +2733,14 @@ export function initKitchen(root) {
     running = true;
     reset();
     placePlayer();
+    if (cleanupVisit && !asked && residence) visit(5);
     showRecipe(recipe);
     if (tour) card.style.display = recipe.free ? 'none' : '';
     if (tour && recipe.free) {
-      flash(t('1 Study · 2 Bedroom · 3 Lookout · 4 Patio · 5 Stairs · 6 Café'), 7500);
+      const guide = ['salon','mural','terraza'].includes(params.get('visita'))
+        ? t('6 Café · 7 Tables · 8 Kitchen · 9 Windows · 0 Mural')
+        : t('1 Study · 2 Bedroom · 3 Lookout · 4 Patio · 5 Stairs · 6 Café');
+      flash(guide, 7500);
     }
     hud.hidden = false;
     root.classList.add('is-playing', 'was-playing');
@@ -2766,9 +2800,9 @@ export function initKitchen(root) {
   addEventListener('keydown', () => sound.unlock(), { once: true });
   // The game starts by itself, with the order the screen shows first: nobody picks a coffee.
   // kitchen.html?menu opens on the practice menu instead (methods, free play, the controls).
-  const direct = !params.has('menu') && !tour;
+  const direct = !params.has('menu') && (!tour || cleanupVisit);
   root.classList.toggle('is-direct', direct);
-  load().then(() => { if (!running && (direct || tour)) play(tour ? 'free' : cafe.next(), false); }).catch(() => {});
+  load().then(() => { if (!running && (direct || tour)) play(tour && !cleanupVisit ? 'free' : cafe.next(), false); }).catch(() => {});
 
   restart.addEventListener('click', () => { pause(false); startOver(); });
   again.addEventListener('click', () => { if (nextOrder()) sound.page(); lockPointer(); });
@@ -2931,9 +2965,9 @@ export function initKitchen(root) {
   document.addEventListener('keydown', (e) => {
     fast = e.shiftKey;
     if (!running || document.pointerLockElement !== canvas) return;
-    if (tour && recipe.free && /^Digit[1-6]$/.test(e.code) && !holding && !carrying && !busy && !sitting) {
+    if (tour && recipe.free && /^Digit[0-9]$/.test(e.code) && !holding && !carrying && !busy && !sitting) {
       e.preventDefault();
-      if (!e.repeat) visit(Number(e.code.at(-1))-1);
+      if (!e.repeat) visit((Number(e.code.at(-1))+9)%10);
       return;
     }
     if(e.code==='KeyZ'){

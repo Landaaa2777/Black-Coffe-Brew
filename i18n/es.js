@@ -3,6 +3,14 @@
   'Language': 'Idioma',
   'Open door': 'Abrir puerta',
   'Close door': 'Cerrar puerta',
+  'E: open storeroom': 'E · Abrir almacén',
+  'E: close storeroom': 'E · Cerrar almacén',
+  'E: remove the boards': 'E · Retirar las tablas',
+  'E: take down the newspapers': 'E · Quitar los periódicos',
+  'E: sweep up debris': 'E · Recoger los restos',
+  'E: repair the light': 'E · Reparar la lámpara',
+  'E: remove the cover': 'E · Quitar la funda',
+  '6 Café · 7 Tables · 8 Kitchen · 9 Windows · 0 Mural': '6 Salón · 7 Mesas · 8 Cocina · 9 Ventanales · 0 Mural',
   '1 Study · 2 Bedroom · 3 Lookout · 4 Patio · 5 Stairs · 6 Café': '1 Estudio · 2 Dormitorio · 3 Mirador · 4 Patio · 5 Escalera · 6 Salón',
 
   /* ---- The website (index.html, main.js) ---- */

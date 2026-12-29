@@ -89,6 +89,72 @@ export function loadPeople() {
   return loading;
 }
 
+// People keep their original joints, clothes, colours and animations. In a
+// crowd, submit a sleeve, shoe etc. once per material instead of once per
+// guest (including the normals pass). Cups, signs and cast stay independent.
+export function guestBatches(group, camera) {
+  const batches = new Map(), outfits = new WeakMap();
+  const clip = new THREE.Matrix4(), frustum = new THREE.Frustum();
+  const bounds = new THREE.Sphere(new THREE.Vector3(), 1.55);
+  const limit = 64; // excess guests, e.g. two groups leaving together, draw normally
+  function outfit(p) {
+    if (outfits.has(p)) return outfits.get(p);
+    const parts = [];
+    p.body.traverseVisible(o => {
+      if (!o.isMesh) return;
+      const source = o.material, kind = source.userData.look;
+      const key = o.geometry.id + '/' + o.name + '/' + kind;
+      let batch = batches.get(key);
+      if (!batch) {
+        const mat = source.clone();
+        mat.color.set(0xffffff);
+        delete mat.userData.look;
+        dress(mat, kind);
+        batch = new THREE.InstancedMesh(o.geometry, mat, limit);
+        batch.name = 'Guests_' + o.name;
+        batch.count = 0;
+        batch.receiveShadow = true;
+        batch.frustumCulled = false; // cull entire people below
+        batch.layers.set(DYNAMIC_LAYER);
+        batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        batch.raycast = () => {};
+        group.add(batch);
+        batches.set(key, batch);
+      }
+      parts.push({o, batch});
+    });
+    outfits.set(p, parts);
+    return parts;
+  }
+  return (queue, others) => {
+    if (!group.visible) return;
+    for (const b of batches.values()) b.count = 0;
+    const crowd = queue.length + others.length >= 4;
+    if (crowd) {
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
+    let n = 0;
+    for (const list of [queue, others]) for (const p of list) {
+      if (!crowd || n >= limit) { p.body.visible = true; continue; }
+      const parts = outfit(p);
+      p.body.visible = false;
+      bounds.center.set(p.x, 1, p.z);
+      if (!frustum.intersectsSphere(bounds)) continue;
+      n++;
+      for (const {o, batch} of parts) {
+        batch.setMatrixAt(batch.count, o.matrixWorld);
+        batch.setColorAt(batch.count++, o.material.color);
+      }
+    }
+    for (const b of batches.values()) {
+      b.visible = b.count > 0;
+      if (!b.visible) continue;
+      b.instanceMatrix.needsUpdate = b.instanceColor.needsUpdate = true;
+    }
+  };
+}
+
 // A small repeatable chance: the same seed gives the same person.
 function chance(seed) {
   let s = (seed * 2654435761) >>> 0;
@@ -139,7 +205,13 @@ export function makePerson(model, look = {}) {
   const size = (look.scale ?? 0.95 + rand() * 0.1);
   body.scale.setScalar(size);
   const rest = j.hips.position.y;
-  return { holder, body, j, look, size, rest, colors, blob, soft: false, t: rand() * 10, step: rand() * 6, sit: 0, sip: 0, stoop: look.stoop ?? 0, x: 0, z: 0 };
+  // Only the recoloured materials belong to this person. Meshes, textures
+  // and contact shadows can still be in use by the rest of the room.
+  const dispose = () => {
+    for (const m of own.values()) m.dispose();
+    own.clear();
+  };
+  return { holder, body, j, look, size, rest, colors, blob, dispose, soft: false, t: rand() * 10, step: rand() * 6, sit: 0, sip: 0, stoop: look.stoop ?? 0, x: 0, z: 0 };
 }
 
 const ease = (t) => t * t * (3 - 2 * t);
@@ -176,14 +248,28 @@ export function pose(p, dt, { moving = false, mood = 'calm', seat = 0.49, carry 
   let al = -walk * 0.45, ar = walk * 0.45, fl = moving ? -0.25 : -0.08, fr = moving ? -0.25 : -0.08, zl = 0.05, zr = -0.05, turn = 0, nod = 0, lean = p.stoop * 0.5;
   if (carry) { ar = -0.35; fr = -1.25; }
   if (s > 0) {
-    // Seated: forearms on the table.
-    al = mix(al, -0.42, s); ar = mix(ar, -0.42, s); fl = mix(fl, -1.0, s); fr = mix(fr, -1.0, s);
-    lean = mix(lean, 0.06 + p.stoop * 0.4, s);
+    // Allow the sleeve and palm to rest above the actual surface. The
+    // island stools, dining chairs and sofas have different seat heights.
+    const restLean = .06 + p.stoop * .4;
+    const table = p.seat?.table;
+    let arm = -.42, fore = -1;
+    if (table && table > seat) {
+      const shoulder = seat + .075 + p.size * (j.torso.position.y + j.arm_r.position.y * Math.cos(restLean));
+      const length = -p.size * j.fore_r.position.y;
+      const angle = -Math.acos(THREE.MathUtils.clamp((shoulder-table-.048)/length,0,1));
+      arm = angle-restLean;
+      fore = -Math.PI/2-angle;
+    }
+    // Bend before reaching over the edge, including on the way back up.
+    const fold = table > seat ? Math.sin(Math.PI*s) : 0;
+    al = mix(al, arm, s) + .35*fold; ar = mix(ar, arm, s) + .35*fold;
+    fl = mix(fl, fore, s) - 1.16*fold; fr = mix(fr, fore, s) - 1.16*fold;
+    lean = mix(lean, restLean, s);
   }
   if (!moving) {
     if (mood === 'tap') {
       if (s < 0.5) j.shin_r.rotation.x = Math.max(0, Math.sin(p.t * 9)) * 0.16;
-      else fl = -1.0 + Math.max(0, Math.sin(p.t * 9)) * 0.12;           // fingers drum on the table
+      else fl -= Math.max(0, Math.sin(p.t * 9)) * 0.12;           // fingers drum on the table
       turn = Math.sin(p.t * 1.3) * 0.3;
     } else if (mood === 'cross') {
       al = -0.5; ar = -0.5; fl = -1.75; fr = -1.75; zl = -0.5; zr = 0.5;
@@ -194,11 +280,24 @@ export function pose(p, dt, { moving = false, mood = 'calm', seat = 0.49, carry 
     }
     if (talk) { nod += Math.sin(p.t * 6) * 0.05; al = mix(al, -0.6, 0.5 + 0.5 * Math.sin(p.t * 2.2)); fl = mix(fl, -1.4, 0.5 + 0.5 * Math.sin(p.t * 2.2)); }
   }
-  // A sip: the right hand comes up to the mouth and the head tips back.
-  const sp = Math.sin(Math.min(1, p.sip) * Math.PI);
-  if (sp > 0) { ar = mix(ar, -1.0, sp); fr = mix(fr, -2.05, sp); zr = mix(zr, 0.12, sp); nod = mix(nod, -0.16, sp); turn = mix(turn, 0, sp); }
+  // Reach for the handle before lifting. From the sofa the cup sits on a
+  // lower table, so lean forward first and straighten during the sip.
+  const sip = Math.sin(Math.min(1, p.sip) * Math.PI);
+  const sp = THREE.MathUtils.smoothstep(sip, .34, 1);
+  const reach = p.seat?.sofa ? THREE.MathUtils.smoothstep(sip, 0, .34) : 0;
+  if (reach > 0) {
+    lean = mix(lean, .84, reach * (1-sp));
+    nod = mix(nod, -.37, reach);
+    ar = mix(ar, -1.32 + 4 * (p.size - 1), reach);
+    fr = mix(fr, -.53 - 6.24 * (p.size - 1), reach);
+    zr = mix(zr, .055, reach);
+  }
+  if (sp > 0) {
+    ar = mix(ar, -1.325, sp); fr = mix(fr, -2.30, sp); zr = mix(zr, 0, sp);
+    nod = mix(nod, -.16, sp); turn = mix(turn, 0, sp);
+  }
   j.arm_l.rotation.set(al, 0, zl); j.arm_r.rotation.set(ar, 0, zr);
-  j.fore_l.rotation.x = fl; j.fore_r.rotation.x = fr;
+  j.fore_l.rotation.x = fl; j.fore_r.rotation.set(fr, 0, sp * .595);
   j.torso.rotation.x = lean + (moving ? 0.03 : Math.sin(p.t * 1.1) * 0.008);
   j.torso.rotation.y = moving ? walk * 0.06 : 0;
   j.head.rotation.set(p.stoop * 0.5 + nod, turn, 0);
@@ -207,7 +306,7 @@ export function pose(p, dt, { moving = false, mood = 'calm', seat = 0.49, carry 
   // Height: standing on the floor, or the hips on the seat.
   const bob = moving ? Math.abs(walk2) * 0.012 : 0;
   j.hips.position.y = mix(p.rest + bob, (seat + 0.075) / p.size, s);
-  j.hips.position.z = mix(0, -0.06, s);
+  j.hips.position.z = mix(0, -.06 + .086 * reach * (1-sp), s);
 }
 
 // Where a hand is, in the world: to put a cup in it.

@@ -68,7 +68,10 @@ export function createCafe(root, hooks) {
   // handler and controls must never replace or delete the real save.
   const store = hooks.readOnly ? () => false : writeSave;
   const erase = hooks.readOnly ? () => {} : eraseSave;
-  const saved = restore();
+  // The cleanup preview starts after the power repair in a disposable
+  // first day, even if the visitor already reopened their own café.
+  const preview = hooks.readOnly && hooks.cleanupVisit;
+  const saved = preview ? null : restore();
   let state = saved?.state ?? E.newState();
   const earnedAway = saved ? E.away(state, secondsAway(saved.savedAt)) : 0;
 
@@ -89,6 +92,7 @@ export function createCafe(root, hooks) {
   // The café is shut until its light is mended and the boards are off its front (idle/world.js):
   // no customers, no orders, no day. A game from before that, or one with the scenes off, is open.
   const LIGHT = 'fix:power', BOARDS = 'tidy:Cafe_Mess_22_Boards', OPENED = 'open:doors';
+  if (preview) { E.seeScene(state, 'opening'); E.seeScene(state, LIGHT); }
   if (state.lifetime > 0 || E.sawScene(state, 'tomas:back')) { E.seeScene(state, LIGHT); E.seeScene(state, OPENED); }
   const lit = () => SCENES_OFF || E.sawScene(state, LIGHT);
   const shut = () => !SCENES_OFF && !E.sawScene(state, OPENED);

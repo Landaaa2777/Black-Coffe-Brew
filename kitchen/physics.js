@@ -180,18 +180,42 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
   // Only the exposed part of each pocket door collides with loose objects.
   // Registering its initially retracted shape as a thin static wall creates
   // a permanent invisible obstruction at the jamb.
-  const sliders = (k.nodes.BuenavistaResidence?.controller?.panels ?? []).map(panel => {
+  const sliders = [k.nodes.BuenavistaResidence,k.nodes.Cafe_Storeroom].flatMap(o=>o?.controller?.panels ?? []).map(panel => {
     const c = world.createCollider(RAPIER.ColliderDesc.cuboid(.01,1.09,.035), fixedBody);
     byCollider.set(c.handle,'static');
     c.setEnabled(false);
     return {panel,c,width:0};
   });
   const panelBounds = new THREE.Box3(), halfPanel = new THREE.Vector3(), panelCentre = new THREE.Vector3();
+  // The shutters pivot around the hinges that world.js adds to the model.
+  // Baking their closed geometry into Rapier leaves a wall when they open.
+  const hinged = new Map();
+  for (const name of ['Cafe_SwingDoor_0','Cafe_SwingDoor_1','Store_FuseBox_Door','Cafe_Window_Leaf_0','Cafe_Window_Leaf_1']) {
+    const part = k.nodes[name];
+    if (part) hinged.set(part,part.parent?.name.startsWith('Cafe_Window_Hinge_') ? part.parent : part);
+  }
+  const swing = [...hinged.values()].map(leaf => {
+    const bounds = new THREE.Box3().setFromObject(leaf);
+    const centre = leaf.worldToLocal(bounds.getCenter(new THREE.Vector3()));
+    const half = bounds.getSize(new THREE.Vector3()).multiplyScalar(.5);
+    const c = world.createCollider(RAPIER.ColliderDesc.cuboid(half.x,half.y,half.z), fixedBody);
+    byCollider.set(c.handle, 'static');
+    return {leaf, c, centre, angle:null};
+  });
+  const extended = !!k.nodes.col_divider;
+  // Keep actual carton surfaces for dropped objects only while their pile
+  // exists. The player and guests use the floor footprints in world.js.
+  const cartons = new Map(), removable = [];
+  for (const pile of [k.nodes.Cafe_Mess_1_Boxes,k.nodes.Cafe_Mess_3_Corner]) {
+    pile?.traverse(o => { if (o.isMesh) cartons.set(o,pile); });
+  }
   k.scene.traverse((o) => {
     if (o.userData.slidingPanel) return;
     if (!o.isMesh || !o.geometry?.attributes?.position || isShadowMesh(o)) return;
-    if (!o.layers.isEnabled(0) || underDynamic(o) || o.userData.backdrop) return;      // render.js keeps moving parts off layer 0
+    const pile = cartons.get(o);
+    if (hinged.has(o) || (!pile && !o.layers.isEnabled(0)) || underDynamic(o) || o.userData.backdrop) return;
     if (o.name === 'Kitchen_WindowLightPlane') return;
+    if (extended && !o.visible && /^Kitchen_(Wall_Front|DoorLeaf|DoorHandle|Baseboard_FrontL)$/.test(o.name)) return;
     const g = o.geometry, pos = g.attributes.position;
     const verts = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
@@ -212,17 +236,28 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
     const friction = /Countertop|IslandTop/.test(o.name) ? .46 : /Floor/.test(o.name) ? .60 : .72;
     const c = world.createCollider(desc.setFriction(friction).setRestitution(.09),fixedBody);
     byCollider.set(c.handle, 'static');
+    if (pile) removable.push({pile,c,enabled:true});
   });
   // Thick slabs under the floor and behind the walls, so nothing tunnels out of the room.
   const T = 0.5, mid = room.getCenter(new THREE.Vector3()), size = room.getSize(new THREE.Vector3());
-  for (const [hx, hy, hz, x, y, z] of [
+  // In the full café the old thick safety walls used to run through the
+  // storeroom and across both doorways. Bound these slabs to the kitchen.
+  // The divider, its header and the moving leaves form the actual front.
+  const slabs = extended ? [
+    [size.x/2, T, size.z/2, mid.x, room.min.y-T, mid.z],
+    [size.x/2, T, size.z/2, mid.x, room.max.y+T, mid.z],
+    [.06, size.y/2, size.z/2, room.min.x-.06, mid.y, mid.z],
+    [.06, size.y/2, size.z/2, room.max.x+.06, mid.y, mid.z],
+    [size.x/2, size.y/2, T, mid.x, mid.y, room.min.z-T],
+  ] : [
     [size.x, T, size.z, mid.x, room.min.y - T, mid.z],
     [size.x, T, size.z, mid.x, room.max.y + T, mid.z],
     [T, size.y, size.z, room.min.x - T, mid.y, mid.z],
     [T, size.y, size.z, room.max.x + T, mid.y, mid.z],
     [size.x, size.y, T, mid.x, mid.y, room.min.z - T],
     [size.x, size.y, T, mid.x, mid.y, room.max.z + T],
-  ]) {
+  ];
+  for (const [hx, hy, hz, x, y, z] of slabs) {
     if (y < room.min.y) tops.push({ x0: room.min.x, x1: room.max.x, z0: room.min.z, z1: room.max.z, y: room.min.y });
     const c = world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.65).setRestitution(.09), fixedBody);
     byCollider.set(c.handle, 'static');
@@ -1632,6 +1667,17 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
   let loadTimer=0, acc = 0;
   function step(dt) {
     tick++;
+    for (const item of removable) {
+      if (item.enabled === item.pile.visible) continue;
+      item.enabled = item.pile.visible;
+      item.c.setEnabled(item.enabled);
+    }
+    for (const s of swing) {
+      if (s.angle === s.leaf.rotation.y) continue;
+      s.angle = s.leaf.rotation.y;
+      s.c.setTranslationWrtParent(s.leaf.localToWorld(v.copy(s.centre)));
+      s.c.setRotationWrtParent(s.leaf.getWorldQuaternion(q));
+    }
     for(const slider of sliders){
       const {panel,c}=slider;
       const width=panel.visible ? panel.scale.x : 0;

@@ -1,8 +1,9 @@
 // Private rooms use the existing café coordinates. Local +Z points to the sea.
 // The front edge of the study meets the original landing at z=1.88.
 import * as T from 'three';
+import {pocketDoors} from './pocket-doors.js';
 
-const X=-7.4, Z=-7.12, H=3.36, slab=.17;
+const X=-7.4, Z=-7.12, H=3.36, slab=.17, serviceDepth=5;
 const cream=0xffe7be, teal=0x29655f, mint=0x85af95, terra=0xbf5838,
   oak=0xc38a55, walnut=0x623825, ink=0x283e3b, gold=0xf4b756, white=0xfff3da;
 const doors=[
@@ -166,8 +167,8 @@ export function buildResidence(parent){
   wall(true,0,0,9,[[.72,2.53,1.1],[5.37,6.64,.8],[6.91,8.71]],teal,3);
   wall(false,9,0,4.3,[[.45,2.12,1.1]],cream,3);
   wall(false,2.68,0,2.7);
-  wall(false,5,0,4.3,[[2.86,4.16]]);
-  wall(true,2.7,0,5,[[.9,2.18],[3.21,4.48]]);
+  wall(false,serviceDepth,0,4.3,[[2.86,4.16]]);
+  wall(true,2.7,0,serviceDepth,[[.9,2.18],[3.21,4.48]]);
   desk(.16,.23,1.98);
   wc(2.91);
   box(3.42,6.24,.6,2.18,0,.46,teal,true);
@@ -181,84 +182,19 @@ export function buildResidence(parent){
   const shell=new T.Mesh(shellGeometry(boxes),new T.MeshBasicMaterial({vertexColors:true}));
   shell.name='Residence_shell';
   root.add(shell);
-  // The leaf slides into a pocket. Clip each panel separately at the
-  // jamb so the handle and inlay travel with the door at their own size.
-  const leaves=doors.map(d=>{
-    const leaf=new T.Group(), width=d.b-d.a-.086;
-    const panels=[];
-    const handle=-d.dir*(width/2-.15);
-    for(const [w,h,t,x,y,col] of [
-      [width,2.18,.05,0,1.095,teal],
-      [width-.22,.59,.064,0,.49,oak],
-      [width-.22,1.08,.064,0,1.49,oak],
-      [.09,.34,.082,handle,1.04,walnut],
-      [.038,.235,.14,handle,1.04,gold]
-    ]){
-      const m=new T.Mesh(new T.BoxGeometry(1,h,t),new T.MeshBasicMaterial({color:col}));
-      m.position.y=y;
-      m.userData.slidingPanel=true;
-      panels.push({m,start:x-w/2,end:x+w/2});
-      leaf.add(m);
-    }
-    if(d.x)leaf.rotation.y=-Math.PI/2;
-    const mid=(d.a+d.b)/2;
-    leaf.position.set(d.x??mid,H,d.z??mid);
-    root.add(leaf);
-    return {...d,mid,width,leaf,panels,open:true,progress:1,span:0};
-  });
-  function touches(d,x,z,span=d.span){
-    const along=d.x?z:x;
-    const center=d.mid+d.dir*(d.width-span)/2;
-    return span>0 && Math.abs(d.x?x-d.x:z-d.z)<.39 && Math.abs(along-center)<span/2+.32;
-  }
-  function animate(dt,player){
-    for(const d of leaves){
-      const progress=T.MathUtils.clamp(d.progress+(d.open?1:-1)*dt/.55,0,1);
-      if(dt && progress===d.progress)continue;
-      const offset=d.width*progress*progress*(3-2*progress);
-      const span=Math.max(0,d.width-offset);
-      if(!d.open && player && touches(d,player.x-X,player.z-Z,span)){
-        d.open=true;
-        continue;
-      }
-      d.progress=progress;
-      d.span=span;
-      for(const {m,start,end} of d.panels){
-        const l=Math.max(-d.width/2,start+d.dir*offset);
-        const r=Math.min(d.width/2,end+d.dir*offset);
-        m.visible=r-l>.00001;
-        m.scale.x=Math.max(.00001,r-l);
-        m.position.x=(l+r)/2;
-      }
-    }
-  }
-  animate(0);
-
-  function near(p,yaw){
-    const x=p.x-X,z=p.z-Z;
-    return leaves.find(d=>{
-      const dx=x-(d.x??d.mid), dz=z-(d.z??d.mid);
-      const distance=Math.hypot(dx,dz);
-      return distance<1.48 && dx*Math.sin(yaw)+dz*Math.cos(yaw)>distance*.62;
-    });
-  }
+  const sliders=pocketDoors(root,doors,{X,Z,H,teal,oak,walnut,gold});
   root.controller={
-    animate,
-    panels:leaves.map(d=>d.panels[0].m),
-    near,
-    toggle(p,yaw){
-      const d=near(p,yaw);
-      if(!d)return false;
-      if(d.open&&touches(d,p.x-X,p.z-Z,d.width)) return false;
-      d.open=!d.open;
-      return true;
-    },
+    ...sliders,
     clear(x,z){
-      x-=X;z-=Z;
-      return !solids.some(([a,b,c,e])=>x>a-.32&&x<c+.32&&z>b-.32&&z<e+.32)
-        &&!leaves.some(d=>touches(d,x,z));
+      return sliders.clear(x,z) && !solids.some(([a,b,c,e])=>x-X>a-.32&&x-X<c+.32&&z-Z>b-.32&&z-Z<e+.32);
     },
     ground:ground.map(([a,b,c,e])=>({minX:X+a-.32,maxX:X+c+.32,minZ:Z+b-.32,maxZ:Z+e+.32})),
+    // Enclosed rooms for the daylight cycle [x0,z0,x1,z1,y0,y1]. Keep the
+    // ground patio, stairs and deck outside. Include both ceiling undersides.
+    interiors:[
+      [X,Z,X+4.3,Z+serviceDepth,slab-.01,H-.21],
+      [X,Z,X+4.3,Z+9,H-.01,H+2.86]
+    ],
     rooms:[
       {minX:X,maxX:X+4.3,minZ:Z,maxZ:Z+9},
       {minX:-8.98,maxX:-7.27,minZ:.24,maxZ:2.56}

@@ -70,7 +70,7 @@ for (const m of mess) {
   // A regular who sits nearer answers instead: hear them out and try from another side.
   const dx = m.x < 0.5 ? 1.2 : -1.2, dz = m.z > 6 ? -0.9 : 0.9;
   for (const [ax, az] of [[dx, dz], [-dx, dz], [dx, -dz], [-dx, -dz]]) {
-    await dbg((k, c, sx, sz, x, z) => k.standAt(sx, sz, x, 0.8, z), m.x + ax, m.z + az, m.x, m.z);
+    await dbg((k, c, sx, sz, x, y, z) => k.standAt(sx, sz, x, y, z), m.x + ax, m.z + az, m.x, m.y, m.z);
     await wait(300);
     await p.keyboard.press('KeyE');
     await wait(300);
@@ -119,6 +119,9 @@ await dbg((k) => { const c = k.customers(); for (let i = 0; i < 500; i += 1) { c
 await dbg((k) => k.standAt(2.6, 5.2, 4.38, 1.9, 2.0));
 await wait(1500);
 await shot('w8-tv');
+// The first ad may already be playing by the time the player comes
+// back from the fuse box. Only advance the clock between programmes.
+await p.waitForFunction(() => !document.querySelector('[data-kitchen]').kitchenDebug.world().tv().ad, { timeout: 60000 });
 await dbg((k) => k.world().airAd());
 await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world().tv().ad, { timeout: 60000 });
 await wait(1500);
@@ -133,8 +136,11 @@ await shot('w10-gossip');
 
 }
 if (part !== '1') {
-// 5. The third café: the envoy.
-await start(JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 5000, stars: 2, staff: 9, scenes: { opening: 0 }, locals: [{ rent: 1, staff: 1, lead: true }, { rent: 1, staff: 1, lead: true }], methods: { espresso: { unlocked: true } } }));
+// 5. The third café, with the three staff reunions already seen (back.mjs).
+// Otherwise Rosa has a scene before Vidal because there are nine employees.
+await start(JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 5000, stars: 2, staff: 9,
+  scenes: { opening: 0, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0 },
+  locals: [{ rent: 1, staff: 1, lead: true }, { rent: 1, staff: 1, lead: true }], methods: { espresso: { unlocked: true } } }));
 await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 180000 });
 check('the envoy: comes in with the third café', (await dbg((k) => k.world().cast())).some((x) => x.id === 'envoy'));
 await wait(6000);

@@ -78,12 +78,12 @@ const GRADE = /* glsl */`
   uniform sampler2D tDiffuse, tDepth;
   uniform mat4 invProj, camWorld;
   uniform vec3 outMul, inMul, lampCol;
-  uniform vec4 rooms[3]; uniform vec2 roomsY[3]; uniform float roomLight[3];
+  uniform vec4 rooms[ROOM_COUNT]; uniform vec2 roomsY[ROOM_COUNT]; uniform float roomLight[ROOM_COUNT];
   uniform vec4 terrace; uniform vec2 terraceY; uniform float terraceOn;
   uniform vec4 lamps[${LAMPS}]; uniform int lampCount; uniform float lampOn, shell; uniform vec3 glowCol;
   varying vec2 vUv;
-  float inBox(vec3 p, vec4 b, vec2 y, float e) {
-    return smoothstep(0., e, p.x - b.x - shell) * smoothstep(0., e, b.z - p.x - shell) * smoothstep(0., e, p.z - b.y - shell) * smoothstep(0., e, b.w - p.z - shell) * step(y.x, p.y) * step(p.y, y.y);
+  float inBox(vec3 p, vec4 b, vec2 y, float e, float inset) {
+    return smoothstep(0., e, p.x - b.x - inset) * smoothstep(0., e, b.z - p.x - inset) * smoothstep(0., e, p.z - b.y - inset) * smoothstep(0., e, b.w - p.z - inset) * step(y.x, p.y) * step(p.y, y.y);
   }
   void main() {
     vec4 c = texture2D(tDiffuse, vUv);
@@ -96,17 +96,26 @@ const GRADE = /* glsl */`
     vec3 col = c.rgb;                                          // the sky paints its own hour
     if (z < 1.) {
       float inside = step(p.y, -100.), light = 1.;             // the sets of the films, far below
-      for (int i = 0; i < 3; i++) { float k = inBox(p, rooms[i], roomsY[i], .04); if (k > inside) { inside = k; light = roomLight[i]; } }
-      float pool = terraceOn * inBox(p, terrace, terraceY, 1.6);
-      for (int i = 0; i < ${LAMPS}; i++) {
-        if (i >= lampCount) break;
-        float k = 1. - smoothstep(0., lamps[i].w, distance(p, lamps[i].xyz));
-        pool += lampOn * k * k;
+      for (int i = 0; i < ROOM_COUNT; i++) {
+        // Only the original GLB has single-sided walls. The new rooms have
+        // separate inside faces which stay warm even when seen from outside.
+        float k = inBox(p, rooms[i], roomsY[i], .04, i < ${ROOMS.length} ? shell : 0.);
+        if (k > inside) { inside = k; light = roomLight[i]; }
+        if (inside >= 1.) break;
       }
-      vec3 outdoors = c.rgb * mix(outMul, lampCol, min(1., pool));
       // A room with no light keeps a little of the day, cold.
       vec3 indoors = c.rgb * inMul * light * mix(vec3(.80, .88, 1.), vec3(1.), light);
-      col = mix(outdoors, indoors, inside);
+      col = indoors;
+      if (inside < 1.) {
+        float pool = terraceOn * inBox(p, terrace, terraceY, 1.6, shell);
+        for (int i = 0; i < ${LAMPS}; i++) {
+          if (i >= lampCount) break;
+          float k = 1. - smoothstep(0., lamps[i].w, distance(p, lamps[i].xyz));
+          pool += lampOn * k * k;
+        }
+        vec3 outdoors = c.rgb * mix(outMul, lampCol, min(1., pool));
+        col = mix(outdoors, indoors, inside);
+      }
     }
     // The night air round each lamp: the light a lamp gives to the air, added up along the look
     // as far as the first thing in the way (so a wall hides it), and more below the lamp than
@@ -130,7 +139,7 @@ const GRADE = /* glsl */`
   }`;
 
 class HoursPass extends Pass {
-  constructor(camera, target) {
+  constructor(camera, target, rooms) {
     super();
     this.camera = camera;
     this.target = target;
@@ -138,12 +147,14 @@ class HoursPass extends Pass {
       tDiffuse: { value: null }, tDepth: { value: null },
       invProj: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() },
       outMul: { value: new THREE.Vector3(1, 1, 1) }, inMul: { value: new THREE.Vector3(1, 1, 1) }, lampCol: { value: new THREE.Vector3(1, 1, 1) },
-      rooms: { value: ROOMS.map((r) => new THREE.Vector4(r[0], r[1], r[2], r[3])) }, roomsY: { value: ROOMS.map((r) => new THREE.Vector2(r[4], r[5])) }, roomLight: { value: [1, 1, 1] },
+      rooms: { value: rooms.map((r) => new THREE.Vector4(r[0], r[1], r[2], r[3])) },
+      roomsY: { value: rooms.map((r) => new THREE.Vector2(r[4], r[5])) },
+      roomLight: { value: Array(rooms.length).fill(1) },
       terrace: { value: new THREE.Vector4(...TERRACE.slice(0, 4)) }, terraceY: { value: new THREE.Vector2(TERRACE[4], TERRACE[5]) }, terraceOn: { value: 0 },
       lamps: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, -999, 0, 1)) }, lampCount: { value: 0 }, lampOn: { value: 0 }, shell: { value: 0 }, glowCol: { value: new THREE.Vector3(0.036, 0.029, 0.019) },
     };
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({
-      uniforms: this.uniforms, fragmentShader: GRADE, depthTest: false, depthWrite: false,
+      defines: { ROOM_COUNT: rooms.length }, uniforms: this.uniforms, fragmentShader: GRADE, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     }));
     this.enabled = false;
@@ -169,7 +180,8 @@ export function createHours({ renderer, scene, camera, target }) {
   // The depth of the picture, for the pass: only resolved while the pass is on.
   target.depthTexture = new THREE.DepthTexture(target.width, target.height);
   target.resolveDepthBuffer = false;
-  const pass = new HoursPass(camera, target);
+  const interiors = scene.getObjectByName('BuenavistaResidence')?.controller?.interiors ?? [];
+  const pass = new HoursPass(camera, target, ROOMS.concat(interiors));
   const u = pass.uniforms;
 
   // The sky: a ball seen from its middle, drawn to the six faces of a cube when the hour moves.
@@ -246,7 +258,10 @@ export function createHours({ renderer, scene, camera, target }) {
   // `rooms`: how much light the room, the kitchen and the logistics room have, from 0 to 1.
   function set(hour, { power = true, rooms = null } = {}) {
     let dark = false;
-    for (let i = 0; i < 3; i += 1) { const light = rooms ? Math.min(1, Math.max(0, rooms[i])) : 1; u.roomLight.value[i] = light; if (light < 0.995) dark = true; }
+    for (let i = 0; i < ROOMS.length; i += 1) { const light = rooms ? Math.min(1, Math.max(0, rooms[i])) : 1; u.roomLight.value[i] = light; if (light < 0.995) dark = true; }
+    // Both floors of the service wing share the windowed room's circuit,
+    // including the change in daylight and the fuse box coming back on.
+    u.roomLight.value.fill(u.roomLight.value[0], ROOMS.length);
     if (hour === null || hour === undefined) {
       pass.enabled = dark; target.resolveDepthBuffer = dark;
       if (now === null) return;
