@@ -1,10 +1,14 @@
 # Black Coffee Brew
 
-A website about specialty coffee, with a 3D kitchen you play in the first person. Pick one of 15 brewing methods (espresso, pour over, French press, moka pot, cold brew, siphon, phin and more), read the recipe and brew it yourself, pouring the water and the coffee by hand, with what is in the kitchen: the tools of every method stand on the counters all the time. You can pick up any of them, throw it, and break the glass and the china. What breaks stays broken.
+A café tycoon you play in the first person, in the browser. You take over a café that has been shut for two years. Orders come to a screen in the kitchen and you brew them by hand: 15 real methods (espresso, pour over, French press, moka pot, cold brew, siphon, phin and more), pouring the water and the coffee yourself with the tools that stand on the counters. A clean cup in good time earns the full tip. With the coins you buy machines and stations that brew on their own, hire people, fix up the room and open the next café, while the chain on every corner starts to notice you. The game has a story, six levels and an ending; the menu does not give it away, and neither does this page.
+
+Everything in the kitchen is a real object: you can pick up any tool, throw it, and break the glass and the china. What breaks stays broken.
+
+It is in English, Spanish and Portuguese. The game is saved in your browser.
 
 Made by Landaaa2777, with help from Claude (Anthropic).
 
-**Play it:** https://landaaa2777.github.io/Black-Coffe-Brew/ (the kitchen is at `kitchen.html`).
+**Play it:** https://landaaa2777.github.io/Black-Coffe-Brew/ opens the game's menu. The website about specialty coffee that this project began as is still there, at [`web-cafeteria/`](https://landaaa2777.github.io/Black-Coffe-Brew/web-cafeteria/).
 
 ## Screenshots
 
@@ -14,8 +18,8 @@ Made by Landaaa2777, with help from Claude (Anthropic).
 |---|---|
 | ![Pick one of 15 brewing methods](docs/screenshots/kitchen-picker.jpg) | ![The espresso machine and the grinder up close](docs/screenshots/kitchen-espresso.jpg) |
 | Pick one of 15 brewing methods. | The espresso machine and the grinder. |
-| ![A cup in hand, ready to set down or throw](docs/screenshots/kitchen-in-hand.jpg) | ![The site's opening: Brew it black](docs/screenshots/site-hero.jpg) |
-| A cup in hand: set it down or throw it. | The site: the grinder turns as you scroll. |
+| ![A cup in hand, ready to set down or throw](docs/screenshots/kitchen-in-hand.jpg) | ![The coffee site's opening: Brew it black](docs/screenshots/site-hero.jpg) |
+| A cup in hand: set it down or throw it. | The coffee site (`web-cafeteria/`): the grinder turns as you scroll. |
 | ![Six ways to brew, with ratio, water and time](docs/screenshots/site-brew.jpg) | ![From cherry to cup, in five stages](docs/screenshots/site-journey.jpg) |
 | Six brewing methods with their ratio, grind, heat and time. | From cherry to cup. |
 | ![Every brewing kit on the counters, the island and beside the fridge](docs/screenshots/kitchen-kits.jpg) | ![Five stovetop methods on the counter under the window](docs/screenshots/kitchen-stovetop.jpg) |
@@ -46,15 +50,16 @@ You need [Node.js](https://nodejs.org) 18 or newer.
    npm run dev
    ```
 
-   The site opens in your browser. The game is at **Play the kitchen**, or at `/kitchen.html`.
+   The game's menu opens in your browser: **Play** goes into the café (`/kitchen.html`). The coffee site is at `/web-cafeteria/`.
 
 To make the version that goes on the web: `npm run build` (the result is in `dist/`), and `npm run preview` to look at it.
 
 ## Controls in the kitchen
 
-The menu lists them too. Besides the coffee methods there is **Free play**: no recipe and no orders, do what you want with everything in the kitchen.
+The menu lists the main ones under **How to play**. Besides the coffee methods there is **Free play**: no recipe and no orders, do what you want with everything in the kitchen.
 
 - **Mouse:** look around. **W A S D:** walk.
+- **The café:** **B** opens the shop (so does a click on the cash register), **T** takes another order, **O** opens the options.
 - **Click:** use something or pick it up. **Shift + E:** pick up what the step needs.
 - **Q:** go to the next tool (you walk there if it is out of reach). **I:** go to the fridge. **Z:** zoom. **1 to 7:** set the grind.
 - **Pour:** pick up the kettle (or a jug, a pot, a bottle), aim at any cup, glass or brewer and hold the **right mouse button** (or **R**). It pours into the middle, faster the longer you hold; let go to stop. The line under the crosshair counts what has landed, for example `V60: 126 / 250 g`. Let go at the recipe's amount. What does not fit runs over the rim and down the outside of the vessel, and what misses lies on the counter. Carrying a full cup never spills it, only tipping it does.
@@ -66,14 +71,20 @@ The menu lists them too. Besides the coffee methods there is **Free play**: no r
 - **Backspace** (or *Restart* on the card): starts the mode again. What breaks stays broken until then; restarting brings it back whole, and the pieces stay on the floor.
 - **Esc:** frees the mouse.
 
-It runs in Chrome, Edge and Firefox on a computer. On a phone the site works; the kitchen needs a keyboard and a mouse.
+It runs in Chrome, Edge and Firefox on a computer. On a phone the kitchen has a stick to walk and three buttons, and loads the far view later so it starts sooner; a computer is still the better way to play.
 
 ## How it is built
 
 - HTML, CSS and JavaScript with no framework, served by [Vite](https://vitejs.dev).
 - The kitchen uses [three.js](https://threejs.org) r170 (MIT) for the 3D and [Rapier](https://rapier.rs) 0.21 (Apache-2.0) for the physics. The model and its light were made in Blender and baked into `models/`.
-- The scroll animations on the site use [GSAP](https://gsap.com).
-- `tools/kitchen-tests/` plays every method and the physics on its own: start the server on port 5180 (`npx vite --port 5180`) and run `node tools/kitchen-tests/run-all.mjs` (needs Google Chrome).
+- The numbers of the café (prices, pay, the rival) are in `kitchen/idle/config.js` and its rules in `kitchen/idle/economy.js`, with no 3D in them. `docs/GDD.md` is the design document, in Spanish, with a note for each feature under `docs/features/`.
+- The scroll animations on the coffee site use [GSAP](https://gsap.com).
+
+## Tests
+
+- `npm test` checks the rules of the café and its save, and that every text has its Spanish and Portuguese. It needs no browser and takes a few seconds. GitHub runs it on every push and pull request, and builds the site.
+- `npm run test:kitchen` plays the game on its own in Chrome with no window: every method, the physics, the café, the story and the tower. Start the server first on port 5180 (`npx vite --port 5180`). It needs Google Chrome and a graphics card, and takes a good while.
+- `node tools/idle-sim.mjs` plays a week of the café as numbers alone and prints when each milestone comes, to tune prices before anybody plays them.
 
 ## Publishing
 

@@ -26,6 +26,11 @@ Los accionistas de MegaBrew Corp. te la vendieron, pero su directiva no la entre
 23. **Megafonía:** al empezar cada piso del 1 al 9 habla Hugo Brandt por megafonía (una frase por piso, la misma en todas las empresas); a los `SAY.notice` segundos, una vez por piso, la voz grabada del edificio. En el piso 10 Brandt dice en persona una frase propia de cada empresa. Las frases salen abajo con un retrato pequeño y no detienen la pelea.
 24. **Emboscada del piso 8:** la primera vez que se llega al piso 8 en una partida, Brandt apaga la luz y despierta a la vez a todos los robots, con el visor rojo, más `AMBUSH.extra` que el piso no tiene normalmente. No se puede perder: la salud no baja de 1. Cuando queda `AMBUSH.rescueAt` de la salud, o a los `AMBUSH.rescueAfter` segundos, llega Beto por el montacargas de la pared izquierda: los robots de más se apagan, los demás quedan tumbados, vuelve parte de la luz y la salud sube a `AMBUSH.heal`. Queda guardado (`scenes.beto`) y no se repite.
 25. **Beto (pisos 8 a 10):** tras la emboscada está en el piso 8; en el 9 y el 10 empieza a tu lado; en un piso 8 posterior sube a los `AMBUSH.late` segundos. Se queda con su carro y solo camina hacia ti cuando te alejas más de `BETO.leash` metros. A menos de `BETO.near` metros de él curas `BETO.heal` de salud por segundo y el tanque se rellena `BETO.refill` veces más rápido. Cada `BETO.sackEvery` segundos lanza un saco de café al robot más cercano a ti: hace `BETO.sackDamage` de daño en `BETO.sackRadius` metros y tumba a los robots `BETO.stun` segundos (al director general solo lo daña). Avisa de dónde viene cada embestida. No tiene salud, nadie lo ataca y no estorba el paso.
+26. **Sentados:** al montar un piso, `SEATED.share` de los escritorios con silla en pie tienen a su robot más cercano sentado y apagado. Al despertar tarda `SEATED.rise` segundos en levantarse, y mientras tanto no piensa ni pega. En el piso de la emboscada nadie está sentado.
+27. **Los que no se encienden:** hasta `HUSK.most` robots por piso, más cuanto más arriba (`HUSK.share`), están sentados y no despiertan nunca. Si pasas a menos de `HUSK.near` metros se vencen de lado y caen con ruido. No cuentan para despejar el piso y no reciben daño.
+28. **Brandt contra Beto:** en el piso 8 de las torres siguientes, antes de que Beto suba, Brandt ordena por megafonía cerrarle el paso (`TOWER.block`, una orden distinta por torre). Beto llega igual, con una frase distinta cada vez. Es solo voz.
+29. **Trajes y disfraces:** los robots que lanzan tazas visten de barra (delantal verde) y los de las sillas, de mantenimiento (overol azul y gorra). Brandt lleva bigote en la segunda torre y sombrero en la tercera, también en 3D.
+30. La lista de personal del piso 5 añade una nota sobre el gerente general (`TOWER.manager`).
 17. **Charcos tóxicos:** la taza tóxica que falla deja en el suelo un charco verde vivo que se mueve. Quedarse dentro quema dos veces por segundo; salir lo corta. Se seca solo. Con cada piso el charco es más ancho, dura más y quema más. También los dejan las tazas del director general.
 14. Al caer el director general la empresa es tuya (bono de [Rival](../rival/design.md)) y un botón devuelve a la cocina.
 15. Mientras estás en la torre, las estaciones siguen ganando al ritmo de "no estás".
@@ -101,10 +106,10 @@ En `tower/config.js`; el número de pisos es `RIVAL.floors`.
 - El sonido es sintetizado (sin archivos): sirve de ambiente, no está mezclado ni probado con cascos.
 - [ASSUMPTION] Las ventajas, el gerente general y las torres siguientes salen de cálculo: nadie los ha jugado. Nueve ventajas acumuladas pueden hacer fácil el piso 10.
 - El tono cambia: la cocina es café real y la torre es una pelea de caricatura ([D-011](../../GDD.md#decisiones)). Las noticias del [rival](../rival/design.md) preparan el cambio ([D-020](../../GDD.md#decisiones)); falta ver si basta.
-- Los disfraces de Brandt (bigote, sombrero) están en el retrato, no en el modelo 3D.
+- [ASSUMPTION] Los robots sentados tardan más en entrar en la pelea: los pisos con muchos escritorios pueden quedar algo más fáciles. Sin probar con una persona.
 - [ASSUMPTION] Beto hace más fáciles los pisos 8 a 10: cura sin límite junto al carro. Sin probar con una persona; quizá haya que subir esos pisos o limitar el café del carro.
 - [ASSUMPTION] La emboscada se ve poco oscura: la luz de rebote del piso está calculada de antemano y no se apaga con los paneles.
-- De [historia](../../../historia.md) quedan sin hacer: rastros de la gente, robots sentados y los que nunca despiertan, luz de emergencia, sonidos de fondo, modelos propios para los robots de barra y de mantenimiento, y lo que Brandt intenta contra Beto en cada torre.
+- Los robots que no se encienden no reciben café: las tazas los atraviesan.
 - El tanque de la espalda solo se ve en la pantalla de entrada; en primera persona se ven el rociador y su manguera.
 
 ## Historial
@@ -115,3 +120,4 @@ En `tower/config.js`; el número de pisos es `RIVAL.floors`.
 - 2026-12-23: ventajas entre pisos, salud y tanque por personal y sucursales ([D-017](../../GDD.md#decisiones)), jefe de seguridad en el piso 5, torres siguientes más duras. Dibujo más rápido y escalones de calidad nuevos ([D-019](../../GDD.md#decisiones)).
 - 2026-12-24: la entrada, la nota de cada piso y el final cambian con la empresa (`kitchen/idle/story.js`, [D-020](../../GDD.md#decisiones)).
 - 2026-12-25: paso 2 de [historia](../../../historia.md) ([D-022](../../GDD.md#decisiones)): robots en lugar de corporativos y guardias, que esperan apagados (regla 22); megafonía (23); gerente general en lugar del jefe de seguridad (20); emboscada del piso 8 (24) y Beto (25).
+- 2026-12-29: robots sentados (26), los que no se encienden (27), las órdenes de Brandt contra Beto (28), trajes y disfraces (29), nota del gerente general (30).

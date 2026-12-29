@@ -138,6 +138,7 @@ export const RIVAL = {
   worthPerCafe: 4e7,     // its worth is this × cafés²: 10⁹ coins at the start
   share: 0.5,            // market share the player needs before the company can be bought
   news: [0.1, 0.25, 0.4], // market shares at which word of the rival reaches the kitchen (story.js)
+  face: 0.18,            // market share at which a regular tells what the company did to somebody of theirs (story.js › SCENES.faces)
   price: 0.02,           // the takeover costs this share of the rival's worth, in coins
   floors: 10,            // floors of its tower; the last one is the CEO's
   bonus: 1.5,            // income multiplier for good once the company is bought
@@ -152,8 +153,8 @@ export const PHONE = {
   every: 3,              // s between two rings
 };
 
-// Reputation: the experience of the game. It only goes up, is never spent, and a new café
-// keeps it. It comes from what is done by hand, never from the stations.
+// Reputation: the experience of the game. It is never spent, and a new café keeps it. It comes
+// from what is done by hand, never from the stations; the complaints of a day take a little away.
 export const REP = {
   step: 25,              // level n is reached at step × n × (n + 1) / 2 points: 25, 75, 150, 250...
   order: 1,              // points for an order served by hand
@@ -161,7 +162,7 @@ export const REP = {
   cafe: 10,              // a new café opened
   sabotage: 5,           // a sabotage answered
   floor: 5,              // a floor of a tower cleared
-  walkout: 2,            // lost when a customer leaves without the order: the one thing that takes reputation away
+  walkout: 2,            // lost for each complaint when the till is counted: one for every customer who left without the order
 };
 
 // The coffee machine of the bar: five models, bought in order with coins once the
@@ -169,7 +170,7 @@ export const REP = {
 //   par      how much longer an order may take before its tip starts to fall
 //   pay      what an order brewed by hand pays more
 //   forgive  mistakes that do not take from the tip
-// A new café starts again with the lever; a model already bought once costs MACHINE.again of its price.
+// The machine and its fittings go with the player to a new café (UPSTAIRS is what that café asks of it).
 export const MACHINES = [
   { id: 'lever', name: 'Hand lever', text: 'The one Don Anselmo left. Slow and demanding.', rep: 0, price: 0, par: 1, pay: 1, forgive: 0 },
   { id: 'semi', name: 'One-group semi-automatic', text: 'It pulls the shot by itself: more time for the rest.', rep: 2, price: 5e5, par: 1.25, pay: 1, forgive: 0 },
@@ -180,7 +181,6 @@ export const MACHINES = [
 // Three fittings for the machine on the bar, the same for every model: each gives a little
 // more time before the tip falls. A new machine starts without them.
 export const MACHINE = {
-  again: 0.5,            // share of its price for a model that was bought before, in another café
   fittings: [
     { id: 'grinder', name: 'Fitted grinder' },
     { id: 'wand', name: 'Second steam wand' },
@@ -190,6 +190,15 @@ export const MACHINE = {
   fitPrice: [0.1, 0.3, 0.9],   // price of each fitting, as a share of the model's price...
   fitBase: 2e3,          // ...and never less than this (the lever costs nothing)
   fitGrowth: 3,          // ...times this for each one after the first, on the lever
+};
+
+// The floor upstairs. From the second café on, each café has a room above the bar that the one before
+// did not. It opens when the machine on the bar can keep up with it, and the bigger the chain, the
+// better the machine it asks for. Shut, it takes nothing away.
+export const UPSTAIRS = {
+  needs: [[2, 1], [5, 2], [8, 3], [11, 4]],   // [cafés, counting the one in play; the model of MACHINES it asks for from then on]
+  income: 1.2,           // what every station of the café earns with it open
+  queue: 1,              // tickets more on the rail with it open
 };
 
 // Beto's logistics: three lines, bought level by level with coins. They belong to the
@@ -251,6 +260,14 @@ export const RUSH = {
   pay: 2,                // orders pay this many times more
 };
 
+// The grower's lot: now and then Beto brings in a sack out of the ordinary, and the next orders brewed
+// by hand pay much more. The rare prize: it is not saved, and nothing of it happens while away.
+export const LOT = {
+  every: [600, 1200],    // s of play between two, shortest and longest
+  orders: 3,             // orders brewed from it
+  pay: 3,                // they pay this many times more
+};
+
 // Achievements. Each one adds to every income, for good: a new café keeps them.
 export const FEAT = {
   bonus: 0.02,           // share of income each one adds
@@ -281,16 +298,18 @@ export const FEATS = [
 //   prices    what a station costs           away    the share of income earned while away
 //   hours     how many hours away count
 // A new café (prestige) starts the tree again.
+// The multipliers are the square roots of the first ones (1.25, 1.5, 2; 0.85): with those the simulator
+// bought the first company three times sooner than without the tree (docs/features/upgrades/design.md).
 export const TECH = [
-  { id: 'grinder', name: 'Burr grinder', needs: null, price: 400, gives: ['stations', 1.25] },
-  { id: 'boilers', name: 'Twin boilers', needs: 'grinder', price: 3e4, gives: ['stations', 1.5] },
-  { id: 'roaster', name: 'House roaster', needs: 'boilers', price: 5e6, gives: ['stations', 2] },
-  { id: 'menu', name: 'Printed menu', needs: 'grinder', price: 2e4, gives: ['orders', 1.5] },
-  { id: 'loyalty', name: 'Loyalty card', needs: 'menu', price: 2e6, gives: ['tips', 2] },
-  { id: 'school', name: 'Barista school', needs: 'grinder', price: 5e4, gives: ['staff', 2] },
-  { id: 'supplier', name: 'Wholesale supplier', needs: 'school', price: 8e6, gives: ['prices', 0.85] },
-  { id: 'night', name: 'Night shift', needs: 'grinder', price: 4e4, gives: ['away', 1.5] },
-  { id: 'safe', name: 'Bigger safe', needs: 'night', price: 4e6, gives: ['hours', 2] },
+  { id: 'grinder', name: 'Burr grinder', needs: null, price: 400, gives: ['stations', 1.12] },
+  { id: 'boilers', name: 'Twin boilers', needs: 'grinder', price: 3e4, gives: ['stations', 1.22] },
+  { id: 'roaster', name: 'House roaster', needs: 'boilers', price: 5e6, gives: ['stations', 1.41] },
+  { id: 'menu', name: 'Printed menu', needs: 'grinder', price: 2e4, gives: ['orders', 1.22] },
+  { id: 'loyalty', name: 'Loyalty card', needs: 'menu', price: 2e6, gives: ['tips', 1.41] },
+  { id: 'school', name: 'Barista school', needs: 'grinder', price: 5e4, gives: ['staff', 1.41] },
+  { id: 'supplier', name: 'Wholesale supplier', needs: 'school', price: 8e6, gives: ['prices', 0.92] },
+  { id: 'night', name: 'Night shift', needs: 'grinder', price: 4e4, gives: ['away', 1.22] },
+  { id: 'safe', name: 'Bigger safe', needs: 'night', price: 4e6, gives: ['hours', 1.41] },
 ];
 
 // The summons to the tower: with this many cafés (counting the one in play) the rival offers a contract.

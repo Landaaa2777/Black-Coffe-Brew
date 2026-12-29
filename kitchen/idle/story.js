@@ -333,6 +333,63 @@ export const SCENES = {
       [NOTE, 'Three perfect orders in a row, with no mistakes and the whole tip.'],
     ],
   },
+  // Don Anselmo, one line the first time each kind of thing is bought (cafe.js › advice). Until he
+  // is back at his table it is read from a card of his, found in the toolbox: `card` says so.
+  card: 'Under the tray of the red toolbox there is a card in the handwriting of Don Anselmo.',
+  advice: {
+    rig: { who: ANSELMO, title: 'Don Anselmo: the rig', lines: [[CALM, 'A rig makes in one step what the hands take six to make. There is no shame in that: it leaves you free to look at whoever is waiting, and no station works without one.']] },
+    station: { who: ANSELMO, title: 'Don Anselmo: the stations', lines: [[CALM, 'A station brews by itself all day and goes on while you sleep. I had two, and they paid for the roof, so buy more of them before you buy anything pretty.']] },
+    hire: { who: ANSELMO, title: 'Don Anselmo: the people', lines: [[CALM, 'Every person you hire adds a little to all that the café earns. Take the ones who lost an apron to a machine, because they know what it is worth and they will not let you down.']] },
+    tech: { who: ANSELMO, title: 'Don Anselmo: the upgrades', lines: [[CALM, 'An upgrade is bought once and it lasts for as long as you keep the café. Start with the grinder, as I did, because everything else hangs from it.']] },
+    machine: { who: ANSELMO, title: 'Don Anselmo: the machine', lines: [[CALM, 'My lever teaches patience, and a better machine gives time: the tip holds for longer. Spend that time on the cup and not on the clock.']] },
+    freight: { who: ANSELMO, title: 'Don Anselmo: Beto', lines: [[CALM, 'Whatever you put into Beto is well spent. His routes make every station earn more, and what he builds belongs to the chain, so it goes with you to every café you open.']] },
+    branch: { who: ANSELMO, title: 'Don Anselmo: the branch', lines: [[CALM, 'A branch multiplies everything you earn, which is why I never dared to open one. It asks for more people each time, so hire before you sign.']] },
+    cafe: { who: ANSELMO, title: 'Don Anselmo: the new café', lines: [[CALM, 'When you open a new café the old one stays open and pays you a rent. Your machine goes with you, and each new place has a floor upstairs that asks for a better one.']] },
+  },
+  // A regular gives a face to what each company does, one scene for each company, when the player
+  // holds a share of its market (config.js › RIVAL.face). Past the last they start again, like the calls.
+  faces: [
+    // MegaBrew Corp.: the additive.
+    {
+      who: LUCHO, title: 'Don Lucho and his daughter',
+      lines: [
+        [NOTE, 'Don Lucho leaves his stool and comes round to the end of the bar, which he has not done once since the day you opened.'],
+        [WORRIED, 'My daughter has four of theirs before noon, and she walks to the kiosk for the first one in the dark, before the baby is awake.'],
+        [WORRIED, 'She does not even like it, and she told me so herself. She says that her hands only stop when she has had it, and she laughed when she said it.'],
+        [CALM, 'On Sunday I will bring her here and sit her in front of you. Make her one of yours, and do not tell her what it is for.'],
+      ],
+    },
+    // Kolossal Kaffee AG: coffee with no coffee in it.
+    {
+      who: ANSELMO, title: 'Don Anselmo tastes a cup',
+      lines: [
+        [NOTE, 'Don Anselmo puts a paper cup from Kolossal Kaffee on the bar, still full, and pushes it toward you with one finger.'],
+        [CALM, 'I bought it on my way here, out of curiosity. Thirty years behind this bar, and I could not tell you what country it is from, or what year.'],
+        [WORRIED, 'Then I remembered. When I was a boy and there was no money, my mother toasted barley in a pan and called it coffee, and it tasted exactly like this.'],
+        [ANGRY, 'She never charged anybody for it, and she never wrote arabica on the tin.'],
+      ],
+    },
+    // Grupo Tueste Negro: the growers.
+    {
+      who: CARMEN, title: 'Doña Carmen and a letter',
+      lines: [
+        [NOTE, 'Doña Carmen unfolds a letter on the table and flattens it with both hands, the way she must have flattened a thousand exercise books.'],
+        [CALM, 'A girl I taught grows coffee up the valley now, on the land her grandfather cleared. She writes to me at every harvest, and her letters used to be long.'],
+        [WORRIED, 'This one is four lines. Grupo Tueste Negro took the whole crop, and what they paid her with was a paper that says how much she owes them for the sacks.'],
+        [ANGRY, 'She says they roast all of it black, the good with the mouldy, so that nobody can tell which was hers. I taught that child to write her name.'],
+      ],
+    },
+    // Bean Empire Ltd.: one signature.
+    {
+      who: LUCHO, title: 'Don Lucho and three letters',
+      lines: [
+        [NOTE, 'Don Lucho takes three letters out of his jacket, soft at the folds, and holds them one over another against the light of the window.'],
+        [CALM, 'The harbour was sold three times in ten years, to three companies with three names, and each of them wrote to tell me that my mooring would cost more.'],
+        [WORRIED, 'Look at the signature through the paper. It is the same on all three, and I do not mean alike: I mean that it does not move by the width of a hair.'],
+        [WORRIED, 'I have signed the book at the harbour office every morning for forty years, and never once the same way twice. No hand does that. So whose is it?'],
+      ],
+    },
+  ],
   calls: [
     // MegaBrew Corp.: a kind offer.
     {
@@ -581,6 +638,8 @@ export const BETO_SAYS = {
 
 /* What is heard in a tower, the same in every company (tower/game.js › say):
      speakers  Hugo Brandt over the speakers, one line as each floor below his starts,
+     block     ...and what he says on floor 8 of a later tower, where Beto is expected,
+     manager   a line more on the floor of the general manager,
      notices   the recorded voice of the building, once a floor,
      beto      Beto, who comes up in the goods lift on floor 8 and goes on with the player.
    Only texts go in quotes inside TOWER. */
@@ -601,6 +660,14 @@ export const TOWER = {
     'Enough. Lights off. Every unit on eight, wake up. All of them.',
     'The board signed everything. Ask them. Oh, you cannot: they are not here.',
   ],
+  // Floor 8 of a later tower: what Hugo Brandt orders so that Beto does not come up. He comes up.
+  block: [
+    'Lock the loading dock. Nobody comes up from the basement today.',
+    'Cut the power to the goods lift. Do it now.',
+    'Weld the dock door shut. I do not care what it costs.',
+  ],
+  // Found on the floor of the general manager, after the note of the floor.
+  manager: 'On the staff list by the door every name is crossed out but the last one: the general manager.',
   notices: [
     'Smiling is mandatory during service hours.',
     'This floor has gone a whole year without a human error. There are no humans on this floor.',
@@ -612,7 +679,12 @@ export const TOWER = {
       'Twenty years carrying boxes up this building. The goods lift stops at eight.',
       'I never delivered anything above this floor. Let us see what is up there.',
     ],
-    again: 'They locked the loading dock this time. They forgot who has the keys.',
+    // A later tower: what he says of what was done to keep him out (`block`, in the same order).
+    again: [
+      'They locked the loading dock this time. They forgot who has the keys.',
+      'They cut the power to the goods lift. I know where the board is: I carried it up.',
+      'They welded the dock door, and it is a good weld. The wall beside it was not as good.',
+    ],
     cart: 'Stay close to the cart: it fills your tank, and there is coffee for you too.',
     box: 'The box on top says floor ten. I carried his coffee up for twenty years.',
     left: 'On your left!', right: 'On your right!', behind: 'Behind you!', ahead: 'In front of you!',

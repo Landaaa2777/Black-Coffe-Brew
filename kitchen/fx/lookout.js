@@ -1,4 +1,5 @@
 import {buildResidence,inResidence} from './residence.js';
+import {castSets,setsClear} from './deck-sets.js';
 import * as T from 'three';
 
 // +Z faces the sea. The first and last corners are the two posts at the
@@ -17,8 +18,7 @@ const clamp = t => Math.min(1,Math.max(0,t));
 
 // The same perimeter defines the coping, railings and player clearance.
 // Do not use the dining room's furniture blockers on the storey above it.
-export function onLookout(x,z) {
-  if(inResidence(x,z)) return true;
+export function onDeck(x,z) {
   if(x<left+margin || x>5.21-margin || z>foot || z<1.88+margin) return false;
   let inside = false;
   for(let i=0,j=outline.length-1;i<outline.length;j=i++){
@@ -32,10 +32,18 @@ export function onLookout(x,z) {
   return inside;
 }
 
+// The storey as the player walks it: the private rooms, and the deck
+// around its bistro sets.
+export function onLookout(x,z) {
+  return inResidence(x,z) || (onDeck(x,z) && setsClear(x,z));
+}
+
 // Interpolate over the stair noses so the head doesn't jump at every riser.
 export function lookoutHeight(x,z) {
   return x<=right ? lift*clamp((foot-z)/(foot-top)) : lift;
 }
+// Middle of the first riser, where customers and staff change floors.
+export const lookoutFoot=[(left+right)/2,foot];
 
 export function lookoutStep(upstairs,z0,x,z) {
   if (upstairs) {
@@ -285,6 +293,7 @@ export function addLookout(group) {
     rail(x,z,a,b,lift,lift,Math.max(1,Math.round(Math.hypot(a-x,b-z)/1.43)));
   }
   rail(right,top,right,foot,lift,0,5);
+  castSets(deckShadow,lift);
   const floor = new T.Mesh(stone,deckFinish(deckShadow.field));
   floor.name='Lookout_Paving';
   floor.position.y=lift;

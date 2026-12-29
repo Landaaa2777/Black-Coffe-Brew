@@ -2,12 +2,14 @@
   "name": "black-coffee-brew",
   "version": "1.0.0",
   "private": true,
-  "description": "Black Coffee Brew: a front-end-only, single-page website about specialty coffee.",
+  "description": "Black Coffee Brew: a café tycoon played in the first person in a 3D kitchen, in the browser.",
   "scripts": {
     "dev": "vite --open",
     "start": "vite --open",
     "build": "vite build",
     "preview": "vite preview --open",
+    "test": "node tools/idle-tests.mjs && node tools/i18n-tests.mjs",
+    "test:kitchen": "node tools/kitchen-tests/run-all.mjs",
     "deploy": "node tools/deploy-pages.mjs"
   },
   "devDependencies": {

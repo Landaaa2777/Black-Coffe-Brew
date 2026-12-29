@@ -1,6 +1,6 @@
 # Caja registradora y sensación de juego
 
-**Status:** in progress · **Actualizado:** 2026-12-23 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md)
+**Status:** in progress · **Actualizado:** 2026-12-23 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
 
 La tienda tiene un sitio en la cocina: una caja registradora en la isla. Y cobrar se nota: suena, saltan monedas y el número sube junto a las monedas de la pantalla.
 

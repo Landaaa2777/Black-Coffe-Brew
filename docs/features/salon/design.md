@@ -29,10 +29,11 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 14. Su aspecto es descuidado. El juego nunca dice qué tan importante es: eso lo juzga el jugador.
 
 ### Las películas
-15. Partida nueva: el recorrido en carro por la calle de verdad (regla 79), la cámara baja hasta la cafetería con el mar y el acantilado detrás, se ve el cartel de «se vende» y Don Anselmo recibe en la puerta. Cuenta por qué vende y entrega su caja de herramientas. Al terminar, el cartel ya no está, Anselmo se va caminando y el jugador queda de pie afuera, frente a la puerta: entra cuando quiere.
+15. Partida nueva: el despertar en el depa (regla 110), el recorrido en carro por la calle de verdad (regla 79), la cámara baja hasta la cafetería con el mar y el acantilado detrás, se ve el cartel de «se vende» y Don Anselmo recibe en la puerta. Cuenta por qué vende y entrega su caja de herramientas. Al terminar, el cartel ya no está, Anselmo se va caminando y el jugador queda de pie afuera, frente a la puerta: entra cuando quiere.
 16. Con tres cafeterías (contando la que se juega) llega un enviado de Hugo Brandt: la cámara lo sigue desde la puerta, se sienta, pregunta por el dueño y amenaza. Pasa una sola vez.
 17. Una película se salta con Enter, Espacio, Esc o un clic. Mientras dura no hay tablero ni se mueve el jugador.
 18. En las charlas sale una foto fija de quien habla, tomada del modelo 3D, con el texto al lado.
+110. Antes del recorrido en carro, el dueño despierta en su depa: dormitorio, baño y sala. Se le ve dormido con la mañana en la ventana; se sienta en el borde de la cama, se para, sale del cuarto, cruza la sala y se va por la puerta, que se abre delante de él. No hay texto: las frases son las del carro. El depa es un decorado de esta película: no se camina y al cierre el dueño sigue yéndose en su carro (D-034). El dormitorio es el que estaba en la planta alta de la cafetería, con la misma cama, el mismo armario y las mismas ventanas (D-038).
 
 ### El televisor
 19. Pone tres programas que se turnan. Cada tres, salen unas palabras de Hugo Brandt con el nombre de la empresa rival.
@@ -95,7 +96,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 58. El texto final dice lo que era: Hugo Brandt murió hace ocho años y la máquina siguió firmando. El expediente va a los accionistas.
 
 ### El recorrido
-59. Una partida nueva abre con el jugador manejando por una avenida: todas las cafeterías cerradas, cada una de un color y con su nombre, la persiana abajo y un papel de «cerrado» o «se alquila»; en cada esquina, un quiosco de MegaBrew con una máquina y una cola que no se mueve. Cuatro frases; una tecla lo salta. Después sigue la llegada a la cafetería, como antes.
+59. Tras el despertar (regla 110), el jugador maneja por una avenida: todas las cafeterías cerradas, cada una de un color y con su nombre, la persiana abajo y un papel de «cerrado» o «se alquila»; en cada esquina, un quiosco de MegaBrew con una máquina y una cola que no se mueve. Cuatro frases; una tecla lo salta. Después sigue la llegada a la cafetería, como antes.
 
 ### Lo que faltaba de la versión 3
 60. Hay más que arreglar al llegar, además de lo que trae el modelo: polvo en el piso en cuatro sitios, dos focos quemados sobre la barra (al cambiarlos se encienden) y dos tablas clavadas en cruz sobre el vidrio junto a la puerta. Se despejan igual, con E, y ninguno le quita el asiento a nadie. Don Anselmo vuelve cuando todo está despejado.

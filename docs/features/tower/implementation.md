@@ -9,7 +9,7 @@ Una página propia con su escena de three.js, sin Rapier: las colisiones son cí
 | Archivo | Papel en esta función |
 |---|---|
 | `tower.html` | La página: panel de entrada y final, HUD |
-| `tower/game.js` | Escenas (calle y oficina), luces de cada piso, jugador, robots (`suit`, `guard`), gerente general, director general, lo que se cae, tazas, chorro, ascensor, quién habla (`say`), la emboscada y Beto, guardado |
+| `tower/game.js` | Escenas (calle y oficina), luces de cada piso, jugador, robots (`suit`, `guard`), gerente general, director general, lo que se cae, tazas, chorro, ascensor, quién habla (`say`), la emboscada y Beto, guardado; los sentados (`sitPose`, `e.rise`) y los que no se encienden (`husks`, `spawnHusk`, `moveHusks`) |
 | `kitchen/idle/story.js › TOWER` | Lo que se oye en la torre: megafonía, voz grabada, Beto |
 | `kitchen/idle/portraits.js` | Los retratos de quien habla, los mismos de las escenas de la cocina |
 | `tower/sound.js` | El sonido, sintetizado con Web Audio: no hay archivos |
@@ -62,3 +62,4 @@ El escritorio ya no lleva el monitor ni los papeles en su modelo: `furnish` los 
 - 2026-12-22: imagen como la de la cocina, luces por piso, lo que se cae, guardias, sillas, sonido.
 - 2026-12-23: relieve, acabado de los modelos, luz de rebote, lente de la cocina; corporativo, guardia, director general, escritorio, monitor, silla, dispensador, planta, ascensor, taza y rociador rehechos con más detalle.
 - 2026-12-25: robots (`suit.sculta` y `guard.sculta` rehechos), `manager`, `beto` y `cart` nuevos; `say`/`speak` para las frases; `visor` (apagado, encendido, verde, rojo); `rescue`, `betoActs`, `moveSacks`. `towerDebug` gana `beto()`, `ambush()`, `blackout()`, `said()`, `sacks()`, `wake()` y `alone()` (quita a Beto).
+- 2026-12-29: `SEATED` y `HUSK` en `tower/config.js`; `barista` y `mover` en `tower/people.js`, y `loadCast(guise)` para el bigote y el sombrero de Brandt; `TOWER.block`, `TOWER.manager` y tres frases en `TOWER.beto.again`. `towerDebug` gana `husks()` y `seated` en `enemies()`.

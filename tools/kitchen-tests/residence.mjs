@@ -25,7 +25,7 @@ await p.evaluate(()=>{window.D=document.querySelector('[data-kitchen]').kitchenD
 await p.waitForFunction(()=>D.world()?.loaded(),{timeout:100000})
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const points=[]
-for(const [i,name] of ['study','bed','deck','patio','stairs','salon'].entries()){
+for(const [i,name] of ['study','room','deck','patio','stairs','salon'].entries()){
  await p.keyboard.press(String(i+1))
  await wait(620)
  const a=await p.evaluate(()=>{const {x,y,z}=D.kitchen().camera.position;return [x,y,z,D.free(x,z)]})
@@ -78,12 +78,13 @@ const results=await p.evaluate(()=>{
   advance(24)
   if(!near.open||!ctrl.clear(dx,dz))throw Error('Door closed on player')
  }
- // Centre of bed, closed corner, desk, bench, then a strip beside the bed.
+ // Middle of the back room (its bed went to the owner's flat), closed corner, desk, bench,
+ // then the strip that ran beside the bed.
  const corners=[[-6.5,-6],[-7.3,-7],[-6.5,.1],[-1.3,8.8],[-5.25,-6]].map(([x,z])=>D.free(x,z))
  return {top,ground,door,corners}
 })
 console.log(results)
-assert.deepEqual(results,{top:[],ground:[],door:Array(3).fill([true,true,false,false,true]).flat(),corners:[false,false,false,false,true]})
+assert.deepEqual(results,{top:[],ground:[],door:Array(3).fill([true,true,false,false,true]).flat(),corners:[true,false,false,false,true]})
 assert.ok(points.every(a=>a[3]))
 assert.equal(new Set(points.map(a=>a[0]+','+a[2])).size,6)
 await p.keyboard.press('5')

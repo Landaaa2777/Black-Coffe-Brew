@@ -153,7 +153,8 @@ const second = await tower((d) => ({ mode: d.mode(), floor: d.floor(), enemies: 
 check('the lift goes up to floor 2: four corporates, two of them throwers',
   second.mode === 'play' && second.floor === 2 && second.enemies.length === 4 && second.enemies.filter((e) => e.ranged).length === 2, JSON.stringify(second.enemies.map((e) => e.ranged)));
 check('floor 1 is in the save', (await saved()).rival.floor === 1);
-const lobbed = await tower((d) => { d.move(0, 11); d.step(4); return d.player().hp; });
+// Six seconds: one of them may be sitting at a desk, and stands up before it throws.
+const lobbed = await tower((d) => { d.move(0, 11); d.step(6); return d.player().hp; });
 check('the throwers hit from far', lobbed < 100, String(lobbed));
 // A mug that misses leaves toxic coffee on the carpet: the player keeps moving, so they miss.
 const missed = await tower((d) => {

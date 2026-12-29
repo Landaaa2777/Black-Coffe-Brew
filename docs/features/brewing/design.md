@@ -1,6 +1,6 @@
 # Preparación
 
-**Status:** implemented · **Actualizado:** 2026-12-21 · [GDD](../../GDD.md)
+**Status:** implemented · **Actualizado:** 2026-12-21 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
 
 La cocina en primera persona: eliges un método y sigues su receta paso a paso con las herramientas reales de la cocina. Cada paso es un clic, salvo servir, que se hace a mano ([D-008](../../GDD.md#decisiones)). En el juego de cafetería, así se prepara a mano cada pedido (principio 1, "Primero tus manos").
 

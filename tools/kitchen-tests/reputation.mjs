@@ -59,6 +59,8 @@ await p.keyboard.press('Escape');
 const before = await cafe((c) => { const had = c.state().rep; c.waited(-3600); c.serve(); return had; });
 await wait(600);
 const after = await cafe((c) => c.state().rep);
+// The till says it with its clock: four ticks a second, fewer on a slow machine.
+await p.waitForFunction(() => !document.querySelector('[data-cafe-proof]').hidden, { timeout: 8000 }).catch(() => {});
 check('an order served by hand raises it: two points with the whole tip', after - before === 2, `${before} → ${after}`);
 check('the level goes up and the till says what it opens', await text('[data-cafe-rep-text]') === 'Reputation 2' && /Reputation 2 · a new coffee machine can be bought/.test(await text('[data-cafe-proof]')), await text('[data-cafe-proof]'));
 
@@ -76,7 +78,15 @@ const fit = await text('.cafe__bar');
 check('a fitting bought for it; the next model waits for reputation 4', await cafe((c) => c.state().machine.fittings) === 1 && /Fitted grinder/.test(fit) && /needs reputation 4/.test(fit), fit.slice(0, 200));
 await wait(300);
 await p.screenshot({ path: `${outDir}/reputation-machine.png` });
+check('its card says that the first café has no floor upstairs', await p.evaluate(() => document.querySelector('.cafe__bar [data-upstairs]')?.dataset.upstairs) === 'none' && /The floor upstairs/.test(fit), fit.slice(-200));
 await p.keyboard.press('Escape');
+// The model bought stands on the divider, seen from the kitchen (idle/machines.js).
+await wait(900);
+const stood = await p.evaluate(() => { const m = document.querySelector('[data-kitchen]').kitchenDebug.machines(); return { shown: m.shown(), loaded: m.loaded() }; });
+check('the machine bought stands on the bar, one of five models', stood.shown === 'semi' && stood.loaded === 5, JSON.stringify(stood));
+await p.evaluate(() => document.querySelector('[data-kitchen]').kitchenDebug.standAt(-1.2, 0.6, -2.08, 1.3, 2.2));
+await wait(700);
+await p.screenshot({ path: `${outDir}/reputation-on-the-bar.png` });
 
 /* ---- The logistics ask for it too ---------------------------------------------------- */
 await click('[data-cafe-open]');

@@ -11,7 +11,7 @@
    This file calls: hooks.next(id) (start an order; false if busy), hooks.lock() (take the
    mouse back), hooks.click() (a button sound), hooks.paid(coins, share) (an order was paid:
    share is how good the pay was, 0 to 1), hooks.spent() (something was bought),
-   hooks.rush(on) (a rush hour starts or ends), hooks.feat() (an achievement was reached),
+   hooks.rush(on) (a rush hour starts or ends), hooks.lot() (Beto brings in the grower's lot), hooks.feat() (an achievement was reached),
    hooks.phone() (the phone of the bar rings once).
    The scenes (story.js › SCENES) are played by dialogue.js: the opening of a new game, and
    the calls of Hugo Brandt, which ring first. The story card of the shop plays them again.
@@ -28,8 +28,8 @@
    customers leave unpaid when they wait too long (hooks.gone()).
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
-import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY, SUMMONS, PACT, FILE, DUEL, BEANS, DAY } from './config.js';
-import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS, BETO_HELLO, GOSSIP, REGULARS } from './story.js';
+import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, LOT, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY, SUMMONS, PACT, FILE, DUEL, BEANS, DAY, UPSTAIRS } from './config.js';
+import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS, BETO_HELLO, GOSSIP, REGULARS, NOTE } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
 import { restore, store as writeSave, erase as eraseSave, secondsAway, exportText, importText } from './save.js';
@@ -84,8 +84,12 @@ export function createCafe(root, hooks) {
   let rush = 0;               // seconds of rush hour left
   const rushGap = () => RUSH.every[0] + Math.random() * (RUSH.every[1] - RUSH.every[0]);
   let rushIn = rushGap();     // seconds of play until the next one
-  // What an order pays more just now: the rush hour, and the special if it is the one in hand.
-  const times = (isSpecial) => (dayOn() ? E.dayPart(state).pay ?? 1 : 1) * (rush > 0 ? RUSH.pay : 1) * (isSpecial ? E.dailyPay(state, today()) : 1);
+  // The grower's lot (config.js › LOT): orders left of the sack Beto brought, and the seconds of play until the next one.
+  let lot = 0;
+  const lotGap = () => LOT.every[0] + Math.random() * (LOT.every[1] - LOT.every[0]);
+  let lotIn = lotGap();
+  // What an order pays more just now: the rush hour, the grower's lot, and the special if it is the one in hand.
+  const times = (isSpecial) => (dayOn() ? E.dayPart(state).pay ?? 1 : 1) * (rush > 0 ? RUSH.pay : 1) * (lot > 0 ? LOT.pay : 1) * (isSpecial ? E.dailyPay(state, today()) : 1);
 
   // The day of the café (config.js › DAY). The tests of the kitchen stop it with the scenes, and start it by hand.
   let dayRuns = !SCENES_OFF;
@@ -209,6 +213,7 @@ export function createCafe(root, hooks) {
     <button class="cafe__special" type="button" data-cafe-special hidden></button>
     <button class="cafe__open" type="button" data-cafe-open data-cafe-t="Shop · B"></button>
     <p class="cafe__away cafe__rush" data-cafe-rush role="status" hidden></p>
+    <p class="cafe__away cafe__rush" data-cafe-lot role="status" hidden></p>
     <p class="cafe__away cafe__feat" data-cafe-feat role="status" hidden></p>
     <p class="cafe__away cafe__news" data-cafe-news role="status" hidden></p>
     <button class="cafe__away cafe__phone" type="button" data-cafe-phone hidden></button>
@@ -279,6 +284,7 @@ export function createCafe(root, hooks) {
   const lookEl = box.querySelector('[data-cafe-look]'), lookHint = box.querySelector('[data-cafe-look-hint]');
   const specialEl = box.querySelector('[data-cafe-special]');
   const rushEl = box.querySelector('[data-cafe-rush]');
+  const lotEl = box.querySelector('[data-cafe-lot]');
   const featEl = box.querySelector('[data-cafe-feat]');
   const newsEl = box.querySelector('[data-cafe-news]');
   const textEl = vault.querySelector('[data-cafe-text]'), saidEl = vault.querySelector('[data-cafe-said]');
@@ -466,8 +472,14 @@ export function createCafe(root, hooks) {
   // of each company up to the one it is on.
   function sceneList() {
     const list = [{ id: 'opening', scene: SCENES.opening, title: t(SCENES.opening.title) }];
-    for (let level = 0; level <= state.rival.level; level++) list.push({ id: E.callId(state, level), scene: callFor(level), title: t('A call from {name}', { name: E.rivalName(state, level) }) });
+    // Company by company, in the order they come: the regular, then the call.
+    for (let level = 0; level <= state.rival.level; level++) {
+      const scene = faceOf(level);
+      list.push({ id: `face:${level}`, scene, title: t(scene.title) });
+      list.push({ id: E.callId(state, level), scene: callFor(level), title: t('A call from {name}', { name: E.rivalName(state, level) }) });
+    }
     for (const [kind, scene] of Object.entries({ ...BETO_SAYS, ...GUEST_SAYS })) list.push({ id: `beto:${kind}`, scene, title: t(scene.title) });
+    for (const [kind, scene] of Object.entries(SCENES.advice)) list.push({ id: `anselmo:${kind}`, scene, title: t(scene.title) });
     return list.filter((x) => E.sawScene(state, x.id));
   }
   // Play a scene over the kitchen. The mouse is freed, the order in hand does not count the
@@ -527,6 +539,36 @@ export function createCafe(root, hooks) {
     startOver(E.newState());
     hooks.lock?.();
   });
+  // Each kind of thing that can be bought, and whether the café has one (story.js › SCENES.advice).
+  const ADVICE = {
+    rig: () => state.methods.some((m) => m.rig), station: () => state.methods.some((m) => m.n > 0),
+    hire: () => state.staff > 0, tech: () => state.tech.length > 0, machine: () => state.machine.model > 0,
+    freight: () => LOGISTICS.lines.some((d) => E.logisticsLevel(state, d.id) > 0), branch: () => state.branches > 0, cafe: () => state.locals.length > 0,
+  };
+  // What a save already has needs no word about it: only what is bought from now on.
+  // Nor does a save that is already past the call of this company (it comes later than the regular):
+  // that scene is left in the story card, to be read there.
+  function adviceKnown() {
+    if (SCENES_OFF) return;
+    for (const [kind, has] of Object.entries(ADVICE)) if (has()) E.seeScene(state, `anselmo:${kind}`);
+    if (!state.rival.bought && E.sawScene(state, `call:${state.rival.level}`)) E.seeScene(state, `face:${state.rival.level}`);
+  }
+  adviceKnown();
+  // The first of a kind was just bought: Don Anselmo says in a line what it is for, from his old
+  // table once he is back at it, and until then on a card of his.
+  function advice() {
+    const kind = Object.keys(ADVICE).find((k) => ADVICE[k]() && !E.sawScene(state, `anselmo:${k}`));
+    if (!kind) return false;
+    const scene = SCENES.advice[kind];
+    return tell(E.sawScene(state, 'anselmo:hello') ? scene : { ...scene, lines: [[NOTE, SCENES.card], ...scene.lines] }, `anselmo:${kind}`);
+  }
+  // A regular gives a face to what the company does, once the player holds a share of its market.
+  const faceOf = (level) => SCENES.faces[level % SCENES.faces.length];
+  function face() {
+    const id = `face:${state.rival.level}`;
+    if (state.rival.bought || state.rival.paid || E.pact(state) || E.sawScene(state, id) || E.marketShare(state) < RIVAL.face) return false;
+    return tell(faceOf(state.rival.level), id);
+  }
   // The player walks up to somebody and talks (game.js › use).
   function talkTo(who) {
     if (talk.open() || filming) return false;
@@ -563,6 +605,7 @@ export function createCafe(root, hooks) {
         ${row(t('Orders served'), x.served)}
         ${row(t('Perfect orders'), x.perfect)}
         ${row(t('Customers who left'), x.lost)}
+        ${row(t('Complaints and claims'), x.lost ? `${E.complaints(state)} · ${t('reputation −{n}', { n: E.complaintCost(state) })}` : 0)}
         ${row(t('Coins from orders'), E.format(x.coins))}
         ${row(t('Tips'), E.format(x.tips))}
       </ul>
@@ -657,6 +700,14 @@ export function createCafe(root, hooks) {
       locals: () => `${t('Trouble at the cafés you left: no rent comes in · {s} s', { s })} · ${t('K: send Beto round')}`,
     }[x.kind]();
   }
+  // Beto comes in with a sack from the grower's best lot: the next orders are brewed from it.
+  function bringLot(orders = LOT.orders) {
+    lot = orders;
+    lotIn = lotGap();
+    if (lot > 0) { say(t('Beto: “A sack from the grower\'s best lot. It will not last: {n} orders.”', { n: lot })); hooks.lot?.(); }
+    draw();
+    return lot;
+  }
   let saidTimer = 0;
   function say(text) {
     proofEl.textContent = text;
@@ -703,7 +754,7 @@ export function createCafe(root, hooks) {
       <button type="button" data-cafe-freight>${t('Open')}</button></li>`;
   // What a line gives at the level it is on.
   const lineGives = (id) => ({
-    routes: () => t('Stations earn +{n} %', { n: Math.round((E.routesMult(state) - 1) * 100) }),
+    routes: () => t('Stations earn +{n} %', { n: Math.round((E.routesMult(state) - 1) * 100) }) + (E.robotCrews(state) ? ` · ${t(E.robotCrews(state) === 1 ? 'the robots of {n} tower carry boxes for Beto: one level more' : 'the robots of {n} towers carry boxes for Beto: one level more each', { n: E.robotCrews(state) })}` : ''),
     stock: () => t('Supply cuts and blackouts last {n} % less', { n: Math.round((1 - E.stockShare(state)) * 100) }),
     eyes: () => t('{s} s of warning before a sabotage', { s: E.warning(state) }),
   })[id]();
@@ -735,9 +786,10 @@ export function createCafe(root, hooks) {
     const pars = waits();
     if (!order || pars === null || talk.open()) return;
     if ((now - order.t0) / 1000 <= pars * E.guestPar(state, order.i, order.g)) return;
-    const tasting = state.duel.left > 0, lost = E.walkOut(state);
+    const tasting = state.duel.left > 0;
+    E.walkOut(state);
     gone();
-    const line = lost ? t('The customer got tired of waiting and left without paying. Reputation −{n}', { n: lost }) : t('The customer got tired of waiting and left without paying.');
+    const line = `${t('The customer got tired of waiting and left without paying.')} ${t('It goes down as a complaint for when the till is counted.')}`;
     say(tasting ? `${line} ${t('The tasting is lost.')}` : line);
     // The next order waits on the screen until it is taken: its clock does not start by itself.
     hooks.hold?.(line);
@@ -803,7 +855,12 @@ export function createCafe(root, hooks) {
   }
 
   /* ---- The coffee machine --------------------------------------------------------- */
-  const machineRow = () => `<li class="cafe__row is-card"><div><b>${t('Coffee machine')}</b><span>${t(MACHINES[state.machine.model].name)} · ${t('{n} of {all} fittings', { n: state.machine.fittings, all: MACHINE.fittings.length })}</span></div>
+  // The floor upstairs (config.js › UPSTAIRS): what it gives open, or the machine it is waiting for.
+  const upstairsText = () => (E.upstairsNeeds(state) === null ? t('This café has no floor upstairs. The next one will.')
+    : E.upstairsOpen(state) ? t('Open: every station earns +{n} % and the rail holds one more order.', { n: Math.round((UPSTAIRS.income - 1) * 100) })
+      : t('Shut: it opens with the {name} on the bar.', { name: t(MACHINES[E.upstairsNeeds(state)].name) }));
+  const upstairsWord = () => (E.upstairsNeeds(state) === null ? '' : ` · ${t(E.upstairsOpen(state) ? 'upstairs open' : 'upstairs shut')}`);
+  const machineRow = () => `<li class="cafe__row is-card"><div><b>${t('Coffee machine')}</b><span>${t(MACHINES[state.machine.model].name)} · ${t('{n} of {all} fittings', { n: state.machine.fittings, all: MACHINE.fittings.length })}${upstairsWord()}</span></div>
       <button type="button" data-cafe-bar>${t('Open')}</button></li>`;
   // What a model adds to the one before it, in words.
   function machineGives(k) {
@@ -829,7 +886,8 @@ export function createCafe(root, hooks) {
       return `<li class="cafe__row${own ? ' is-done' : due ? '' : ' is-locked'}"><div><b>${t(d.name)}</b><span>${t('{n} % more time before the tip falls', { n: Math.round(MACHINE.fitPar * 100) })}</span></div>
         ${own ? '<i>✓</i>' : due ? `<button type="button" data-fitting${state.coins >= next ? '' : ' disabled'}>${t('Buy')} · ${E.format(next)}</button>` : '<i></i>'}</li>`;
     }).join('');
-    return `${models}<li class="cafe__row is-cafe"><div><b>${t('Fittings of this machine')}</b><span>${t('A new machine comes without them.')}</span></div><i></i></li>${fits}`;
+    const upstairs = `<li class="cafe__row is-cafe" data-upstairs="${E.upstairsOpen(state) ? 'open' : E.upstairsNeeds(state) === null ? 'none' : 'shut'}"><div><b>${t('The floor upstairs')}</b><span>${upstairsText()}</span></div><i>${E.upstairsOpen(state) ? '✓' : ''}</i></li>`;
+    return `${upstairs}${models}<li class="cafe__row is-cafe"><div><b>${t('Fittings of this machine')}</b><span>${t('A new machine comes without them.')}</span></div><i></i></li>${fits}`;
   }
   // The reputation went up a level: say it, with what it opens.
   let repSeen = E.repLevel(state);
@@ -901,6 +959,8 @@ export function createCafe(root, hooks) {
     if (open) specialEl.textContent = `${t('Special of the day · G')}: ${t(METHODS[E.dailyMethod(state, day)].name)} ×${E.format(E.dailyPay(state, day))}${E.dailyStreak(state, day) ? ` · ${t('{n} days in a row', { n: E.dailyStreak(state, day) })}` : ''}`;
     rushEl.hidden = rush <= 0;
     if (rush > 0) rushEl.textContent = t('Rush hour: orders pay ×{x} · {s} s', { x: RUSH.pay, s: Math.ceil(rush) });
+    lotEl.hidden = lot <= 0;
+    if (lot > 0) lotEl.textContent = t('The grower\'s lot: {n} more orders pay ×{x}', { n: lot, x: LOT.pay });
     phoneEl.hidden = ringing <= 0 || talk.open();
     if (ringing > 0) phoneEl.textContent = t('The phone of the bar is ringing · P: pick up');
     const line = talk.open() ? '' : sabotageLine();
@@ -1002,6 +1062,7 @@ export function createCafe(root, hooks) {
       // What its stations made since it was written is paid, as on any return.
       E.away(loaded.state, secondsAway(loaded.savedAt));
       startOver(loaded.state);
+      adviceKnown();
       store(state);
       vault.hidden = true;
       openShop(true);
@@ -1049,10 +1110,11 @@ export function createCafe(root, hooks) {
     if (e.target.closest('[data-cafe-back]')) { bar.hidden = true; shop.hidden = false; draw(); return; }
     const b = e.target.closest('[data-machine], [data-fitting]');
     if (!b || b.disabled) return;
-    const had = state.coins;
+    const had = state.coins, shut = !E.upstairsOpen(state);
     if (!(b.matches('[data-machine]') ? E.buyMachine(state) : E.buyFitting(state))) return;
     hooks.click?.();
     bought(had);
+    if (shut && E.upstairsOpen(state)) { say(t('The machine keeps up with the floor upstairs: it is open.')); fillRail(); }
     store(state);
     draw();
   });
@@ -1105,9 +1167,10 @@ export function createCafe(root, hooks) {
     if (e.target.closest('[data-cafe-new]')) {
       if (!E.canNewCafe(state)) return;
       const stars = E.starsFor(state);
-      if (!confirm(t('Open a new café with {stars} ({percent} for good)? Coins, methods, rigs and stations start over. This café stays open: it pays you a rent and keeps its people.', { stars: starCount(stars), percent: percent(stars) }))) return;
+      if (!confirm(t('Open a new café with {stars} ({percent} for good)? Coins, methods, rigs and stations start over. This café stays open: it pays you a rent and keeps its people. The coffee machine goes with you.', { stars: starCount(stars), percent: percent(stars) }))) return;
       hooks.click?.();
       startOver(E.newCafe(state));
+      say(`${t('The floor upstairs')}: ${upstairsText()}`);
       store(state);
       openShop(false);
       return;
@@ -1176,6 +1239,8 @@ export function createCafe(root, hooks) {
     if (dt <= AWAY_AFTER && !hud.hidden && !off && !shut()) {
       if (rush > 0) { rush -= dt; if (rush <= 0) { rush = 0; rushIn = rushGap(); hooks.rush?.(false); } }
       else if ((rushIn -= dt) <= 0) { rush = RUSH.lasts; hooks.rush?.(true); }
+      // The grower's lot: Beto brings it, so not before he is back, nor once the contract has taken him away.
+      if (lot <= 0 && !quiet() && E.sawScene(state, 'beto:back') && !E.pact(state) && (lotIn -= dt) <= 0) bringLot();
     }
     if (firstIn > 0 && dt <= AWAY_AFTER && !talk.open() && !filming && (firstIn -= dt) <= 0) { firstIn = 0; hooks.opened?.(); }
     // The scenes start only while the café is being played, and one at a time.
@@ -1199,6 +1264,8 @@ export function createCafe(root, hooks) {
       else if (E.refused(state) && !E.sawScene(state, 'file')) tell(SCENES.file, 'file');
       else if (E.refused(state) && !E.sawScene(state, 'vidal:papers') && E.cafes(state) >= FILE.vidal) film('envoy', SCENES.vidalBack, 'vidal:papers');
       else if (E.refused(state) && !E.sawScene(state, 'scandal') && E.cafes(state) >= FILE.cafes && E.fileDone(state)) film('scandal', SCENES.scandal, 'scandal');
+      // A word about what was just bought, or from a regular: with every card put away, and one at a time.
+      else if (cards.every((c) => c.hidden) && (advice() || face())) { /* it is being said */ }
       else phone(dt);
     }
     if (dt <= AWAY_AFTER && !hud.hidden && dayOn() && !talk.open() && !filming && endEl.hidden) day(dt);
@@ -1261,12 +1328,14 @@ export function createCafe(root, hooks) {
       if (order.special) E.serveDaily(state, day);
       if (order.i === 0 && full && !order.mistakes && E.grant(state, 'perfect')) cheer('perfect');
       if (wasRush && E.grant(state, 'rush')) cheer('rush');
+      if (lot > 0) lot -= 1;
       special = false;
       feats();
       const name = METHODS[order.i].name;
       float('+' + E.format(pay + tip));
       if (tip >= 1) setTimeout(() => float(t('tip +{tip}', { tip: E.format(tip) }), 'tip'), 350);
-      hooks.paid?.(pay + tip, pay > 0 ? tip / pay / E.maxTip(state) : 0);
+      // No tip, no share of it: with the fake reviews on, the full tip is 0 and there is nothing to divide by.
+      hooks.paid?.(pay + tip, tip > 0 ? tip / pay / E.maxTip(state) : 0);
       order = null;
       waiting = true;
       looking = false;
@@ -1316,6 +1385,8 @@ export function createCafe(root, hooks) {
     // There is a café to show: the game is on and it is not free play.
     open: () => !hud.hidden && !off,
     tech: () => state.tech,
+    machine: () => state.machine.model,     // the model of the coffee machine (idle/machines.js)
+    upstairs: () => E.upstairsOpen(state),  // the floor upstairs takes customers (idle/upstairs.js, idle/customers.js)
     next(id) {
       const i = indexOf(id);
       return i >= 0 && !state.methods[i].unlocked ? id : METHODS[tickets[0].i].id;
@@ -1335,6 +1406,7 @@ export function createCafe(root, hooks) {
       rate: () => E.income(state), save: () => store(state), erase,
       tech(id) { const ok = E.buyTech(state, id); draw(); return ok; },
       rush(seconds = RUSH.lasts) { rush = seconds; if (seconds > 0) hooks.rush?.(true); draw(); return rush; },
+      lot: bringLot, lotLeft: () => lot,
       rushing: () => rush, special: () => special, takeSpecial, today, feats,
       serve: () => cafe.served()?.() ?? null,                    // the order in hand is served now
       waited(seconds) { if (order) order.t0 -= seconds * 1000; },

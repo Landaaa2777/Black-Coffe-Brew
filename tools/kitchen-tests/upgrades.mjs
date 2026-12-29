@@ -57,7 +57,7 @@ check('a locked upgrade does not answer a click', !(await click('[data-tech=boil
 check('the first one is bought with a click', await click('[data-tech=grinder]') && (await both((d, c) => c.state().tech.join())) === 'grinder');
 await wait(300);
 const now = await both((d, c) => ({ rate: c.rate(), coins: c.state().coins }));
-check('it costs its 400 coins and the stations earn a quarter more', Math.abs(coins - now.coins - 400) < 5 && Math.abs(now.rate / rate - 1.25) < 1e-6, JSON.stringify({ rate, coins, now }));
+check('it costs its 400 coins and the stations earn ×1.12', Math.abs(coins - now.coins - 400) < 5 && Math.abs(now.rate / rate - 1.12) < 1e-6, JSON.stringify({ rate, coins, now }));
 check('the price shows by the coins', (await p.evaluate(() => [...document.querySelectorAll('.cafe__float.is-spend')].map((e) => e.textContent))).includes('−400'));
 tree = await nodes();
 check('it reads as bought and the four under it come in reach', tree[0].owned && tree[0].off && tree.filter((x) => x.depth === 1).every((x) => !x.locked) && tree.filter((x) => x.depth === 2).every((x) => x.locked));

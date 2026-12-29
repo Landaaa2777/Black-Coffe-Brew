@@ -1,5 +1,5 @@
 // The café loop with espresso (milestone M1 of docs/GDD.md), from a fresh save: three
-// espressos brewed by hand, the rig and a first station bought in the shop, a one-step
+// espressos brewed by hand, a fourth ground at the wrong setting, the rig and a first station bought in the shop, a one-step
 // brew with the rig, station income, and all of it still there after a reload.
 // Usage: node tools/kitchen-tests/cafe.mjs <outDir> [width height]   (dev server on 5180)
 import puppeteer from 'puppeteer-core';
@@ -49,6 +49,20 @@ for (let n = 1; n <= 3; n++) {
   if (n < 3) { await p.keyboard.press('Enter'); await wait(2500); }
   if (n < 3) check(`Enter starts order ${n + 1}`, (await kitchen()).step === 0);
 }
+
+// 1b. A fourth ground at the wrong setting: the kitchen says which one it should be, and the slip takes a tenth of the full tip.
+// What the shift has taken in pay and in tips: the tip over the pay is half for a clean order in good time, and 0.45 with one mistake.
+// The clock of this order is put an hour ahead, so a slow machine takes nothing from the tip: only the slip does.
+const shift = () => cafe((c) => ({ coins: c.state().shift.coins, tips: c.state().shift.tips }));
+const clean = await shift();
+await p.keyboard.press('Enter');
+await wait(2500);
+await cafe((c) => c.tired(-3600));
+const slipped = await brew(p, { slip: true });
+const after4 = await shift();
+const share = (after4.tips - clean.tips) / (after4.coins - clean.coins);
+check('grinding at the wrong setting says which one the recipe asks for', /choose \d/.test(slipped.slip?.hint ?? ''), JSON.stringify(slipped.slip));
+check('a wrong grind takes a tenth of the full tip', Math.abs(share - 0.45) < 1e-6, `tip over pay ${share.toFixed(4)}`);
 
 // 2. The shop: rig, then a station.
 await p.keyboard.press('KeyB');

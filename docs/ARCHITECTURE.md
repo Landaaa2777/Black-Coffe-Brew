@@ -8,7 +8,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | Archivo | Papel |
 |---|---|
 | `kitchen/idle/config.js` | Todos los números de la economía ([D-003](GDD.md#decisiones)), y el árbol de mejoras (`TECH`) |
-| `kitchen/idle/story.js` | Los textos de la [historia](../historia.md), por empresa: noticias, entrada de la torre, notas de piso y final; y las escenas (`SCENES`): la apertura y las llamadas de Brandt; lo que se oye en la torre (`TOWER`): megafonía, voz grabada y Beto; y lo que Beto explica de cada sabotaje (`BETO_SAYS`). Lo leen `cafe.js` y `tower/game.js` |
+| `kitchen/idle/story.js` | Los textos de la [historia](../historia.md), por empresa: noticias, entrada de la torre, notas de piso y final; y las escenas (`SCENES`): la apertura, las llamadas de Brandt, los consejos de Don Anselmo en la primera compra de cada tipo (`advice`) y el habitual que da cara a cada empresa (`faces`); lo que se oye en la torre (`TOWER`): megafonía, voz grabada y Beto; y lo que Beto explica de cada sabotaje (`BETO_SAYS`). Lo leen `cafe.js` y `tower/game.js` |
 | `kitchen/idle/economy.js` | Las reglas como funciones puras sobre un objeto de estado: sin DOM, sin three.js, sin reloj |
 | `kitchen/idle/dialogue.js` | Las escenas en 2D sobre la cocina: retrato, nombre y una línea escrita letra a letra, con respuestas a elegir. `play(escena)` devuelve qué se respondió. La inicia `cafe.js` (`tell`) |
 | `kitchen/idle/portraits.js` | Los retratos de las escenas como SVG, con tres caras cada uno y lo que Brandt se pone para pasar por otro |
@@ -27,6 +27,9 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `tools/blender/*.py` | Construyen `models/cafe.glb`, `models/vista.glb` y `models/person.glb` y hornean su luz. `street.py` hace la calle de atrás (locales, plaza, carros, faroles) dentro de `vista_build.py`, que hornea tres atlas: `LM_Terrace`, `LM_Street` y `LM_Vista`. Se corren con Blender 5.3 (`blender --background --python tools/blender/vista_build.py`; `cafe_build.py -- --lm 2048`); Blender necesita Pillow en su carpeta de módulos. `--preview archivo.png --views a,b` saca vistas sin hornear |
 | `tower/people.js` | La gente de la torre, con el mismo cuerpo |
 | `kitchen/idle/upgrades.js` | Las mejoras compradas, a la vista en la cocina. Modelo: `models/src/upgrades.sculta` → `models/upgrades.glb`, un nodo por mejora |
+| `kitchen/idle/machines.js` | La cafetera comprada, a la vista sobre el murete de la barra. Modelo: `models/src/machines.sculta` → `models/machines.glb` (con `--scene`), un nodo por modelo de `MACHINES` |
+| `kitchen/fx/rooms.js` | Las habitaciones hechas de cajas: paredes, marcos, ventanas y muebles en una sola malla con la luz en los vértices. Lo comparten la vivienda junto a la cafetería (`residence.js`) y el depa del dueño (`apartment.js`) |
+| `kitchen/fx/apartment.js` | El depa del dueño, decorado de la primera película (`world.js › wake`): dormitorio, baño y sala. Modelo de los muebles, el edredón y las puertas: `models/src/apartment.sculta` → `models/apartment.glb` (con `--scene`), un nodo por pieza |
 | `tower.html`, `tower/game.js` | La torre: una página y una escena propias; comparte con la cocina el guardado, `economy.js`, los textos de `story.js` y los retratos de `portraits.js` |
 | `tower/config.js` | Los números de la pelea de la torre |
 | `tower/sound.js` | El sonido de la torre, sintetizado con Web Audio |
@@ -79,4 +82,4 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 ## Depuración
 Solo en desarrollo (Vite): `document.querySelector('[data-kitchen]').cafeDebug` (`state()`, `give(monedas)`, `edit(fn)`, `buy(tipo, id)`, `rate()`, `save()`, `erase()`, `tell('opening' o número de llamada)`, `talk.peek()`). En la torre: `document.querySelector('[data-tower]').towerDebug`, y `tower.html?floor=7` para abrir un piso sin guardar.
 
-Las pruebas de navegador apagan las escenas (`keep-mouse.mjs` pone `black-coffee-brew.scenes = off` en `localStorage`) para que ninguna empiece sola; `tools/kitchen-tests/dialogue.mjs` las enciende y las recorre (24 comprobaciones).
+Las pruebas de navegador apagan las escenas (`keep-mouse.mjs` pone `black-coffee-brew.scenes = off` en `localStorage`) para que ninguna empiece sola; `tools/kitchen-tests/dialogue.mjs` las enciende y las recorre (29 comprobaciones).

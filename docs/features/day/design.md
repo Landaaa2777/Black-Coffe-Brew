@@ -1,6 +1,6 @@
 # El día de la cafetería
 
-**Status:** in progress · **Actualizado:** 2026-12-28 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md) · [Historia](../../../historia.md)
+**Status:** in progress · **Actualizado:** 2026-12-29 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md) · [Historia](../../../historia.md)
 
 La partida tiene días: mañana, tarde, noche y cierre de caja. Dan una meta corta a cada sesión y un buen momento para parar. Con el día llegan una prueba nueva en la cola, la cata a ciegas contra el rival y dos decisiones con consecuencia.
 
@@ -10,7 +10,7 @@ La partida tiene días: mañana, tarde, noche y cierre de caja. Dan una meta cor
 2. **Cada parte da algo y ninguna quita nada:** por la mañana los pedidos pagan más; por la tarde los clientes esperan más; por la noche una propina completa da más reputación.
 3. **La luz y la música cambian con la hora.** Por la mañana hay un filtro cálido muy leve sobre la imagen. El resto lo hace `kitchen/fx/hours.js` (reglas 88 a 92 de [el salón](../salon/design.md)): el cielo cambia, lo de afuera se oscurece hacia la noche, se encienden los faroles y el interior conserva sus lámparas. Las sombras horneadas no se mueven.
 4. **La meta del día** es un número de pedidos servidos. Sube uno cada tres días, con un tope.
-5. **Cierre de caja:** acabada la noche, cuando no hay pedido en mano ni otra tarjeta abierta, sale la cuenta del día: pedidos, perfectos, clientes que se fueron, monedas y propinas. Cumplida la meta, hay premio en monedas y reputación. Sin cumplirla no se pierde nada.
+5. **Cierre de caja:** acabada la noche, cuando no hay pedido en mano ni otra tarjeta abierta, sale la cuenta del día: pedidos, perfectos, clientes que se fueron, monedas y propinas. Cumplida la meta, hay premio en monedas y reputación. Sin cumplirla no se pierde nada. Lo que sí pesa son las **quejas y reclamos**: cada cliente que se fue sin pagar quita `REP.walkout` de reputación, y la tarjeta lo dice en su fila ([D-035](../../GDD.md#decisiones)).
 6. El día siguiente empieza al cerrar la tarjeta. Hasta entonces sigue siendo de noche, tarde lo que tarde el jugador. Al cerrarla se ve el cierre: las luces se apagan y, el primer día y cada cinco, el dueño va a su carro (D-034); el día cambia con la pantalla en negro.
 7. Una cafetería nueva sigue en el mismo día.
 
@@ -58,3 +58,4 @@ En `DAY`, `DUEL`, `BEANS`, `ENVOY` y `GUESTS.taste`, `kitchen/idle/config.js`. T
 
 ## Historial
 - 2026-12-28: diseñada y en código.
+- 2026-12-29: quejas y reclamos en el cierre (D-035).

@@ -34,7 +34,7 @@ import * as E from '../kitchen/idle/economy.js';
 import { restore, store, secondsAway } from '../kitchen/idle/save.js';
 import { tale, TOWER } from '../kitchen/idle/story.js';
 import { portrait, NAMES } from '../kitchen/idle/portraits.js';
-import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD, PUDDLE, MANAGER, WAKE, AMBUSH, BETO, SAY, RANK, CREW, PERK, PERKS } from './config.js';
+import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD, PUDDLE, MANAGER, WAKE, SEATED, HUSK, AMBUSH, BETO, SAY, RANK, CREW, PERK, PERKS } from './config.js';
 import { createSound } from './sound.js';
 import { option, optionsCard } from '../kitchen/options.js';
 import { loadCast } from './people.js';
@@ -967,11 +967,53 @@ function visor(e) {
 }
 function wakeUp(e) {
   e.asleep = false;
+  if (e.seated) e.rise = SEATED.rise;        // out of the chair first
   visor(e);
   sound.boot();
 }
+// How a robot sits: `k` from 0 (standing) to 1 (in the chair, hands on the keyboard).
+function sitPose(e, k) {
+  const p = e.parts;
+  e.holder.position.y = -SEATED.drop * k;
+  if (p.leg_l) p.leg_l.rotation.x = -HALF * k;
+  if (p.leg_r) p.leg_r.rotation.x = -HALF * k;
+  if (p.arm_l) p.arm_l.rotation.x = -1.2 * k;
+  if (p.arm_r) p.arm_r.rotation.x = -1.2 * k;
+  e.body.rotation.x = 0.1 * k;
+}
+// A robot that never switches on (config.js › HUSK): in a chair like those that sleep, until it is
+// walked into. Not one of the enemies: the floor is cleared without it.
+let husks = [];
+function spawnHusk(seat) {
+  const h = { ...rig(models.suit), x: seat.x, z: seat.z, face: seat.yaw, down: 0, side: seat.side };
+  const glass = h.stains.find((s) => s.m.name === 'glasses')?.m;
+  if (glass) glass.emissiveIntensity = 0;
+  h.holder.position.set(h.x, 0, h.z);
+  h.holder.rotation.y = h.face;
+  sitPose(h, 1);
+  level.add(h.holder);
+  husks.push(h);
+  return h;
+}
+function moveHusks(dt) {
+  for (const h of husks) {
+    if (!h.down) {
+      if (Math.hypot(player.x - h.x, player.z - h.z) > HUSK.near) continue;
+      h.down = 1e-4;
+      sound.crash();
+    }
+    if (h.down >= HUSK.fall) continue;
+    h.down = Math.min(HUSK.fall, h.down + dt);
+    // Off the chair sideways, stiff as it sat, and onto the carpet.
+    const k = h.down / HUSK.fall;
+    h.body.rotation.z = -h.side * HALF * k * k;
+    h.holder.position.y = -SEATED.drop * (1 - k) + 0.16 * k;
+    h.holder.position.x = h.x + Math.cos(h.face) * h.side * 0.45 * k;
+    h.holder.position.z = h.z - Math.sin(h.face) * h.side * 0.45 * k;
+  }
+}
 function spawnSuit(rand, ranged, x, z, chairs = false) {
-  const r = rig(models.suit);
+  const r = rig((ranged ? models.barista : chairs ? models.mover : null) ?? models.suit);
   const e = {
     kind: 'suit', ...r, ranged, chairs, carry: null, hold: 0, seek: 0, chairCool: 1 + rand() * 3,
     x, z, r: SUIT.radius, h: SUIT.height, sweep: PROP.sweep, got: 0,
@@ -1032,7 +1074,9 @@ function spawnCeo() {
 function furnish(d, turn, rand, mood) {
   const at = (lx, lz) => [d.x + lx * Math.cos(turn) + lz * Math.sin(turn), d.z - lx * Math.sin(turn) + lz * Math.cos(turn)];
   const [cx, cz] = at((rand() - 0.5) * 0.5, 0.8 + rand() * 0.25);
-  addProp('chair', cx, cz, turn + Math.PI + (rand() - 0.5) * 1.2, 0, rand() < MOOD.fallen * mood);
+  const chair = addProp('chair', cx, cz, turn + Math.PI + (rand() - 0.5) * 1.2, 0, rand() < MOOD.fallen * mood);
+  // Where somebody sits at this desk, facing it: nowhere if its chair is down.
+  d.seat = chair.down ? null : { x: cx, z: cz, yaw: Math.atan2(d.x - cx, d.z - cz), side: cx < d.x ? -1 : 1 };
   if (rand() < 0.85) { const [x, z] = at(0.2, -0.1); addProp('monitor', x, z, turn + (rand() - 0.5) * 0.3, 0.77); }
   if (rand() < 0.8) { const [x, z] = at(-0.4, 0.08); addProp('papers', x, z, turn + (rand() - 0.5), 0.79); }
 }
@@ -1094,7 +1138,7 @@ function alongWalls(rand, plants, coolers) {
 function loadFloor(n) {
   floor = n;
   level.clear();
-  enemies = []; shots = []; pickups = []; desks = []; props = [];
+  enemies = []; shots = []; pickups = []; desks = []; props = []; husks = [];
   clearedAt = 0; wonAt = 0; shake = 0; hintUntil = 0;
   for (const p of puddles) { p.life = 0; p.m.visible = false; }
   burn = 0; burnt = false; touched = false;
@@ -1172,9 +1216,21 @@ function loadFloor(n) {
     e.red = Boolean(ambush);
     visor(e);
   }
+  // Where the people sat: the robot nearest to a desk waits in its chair, and of the chairs left
+  // some hold one that will never switch on. Not on the floor of the ambush, where they all stand.
+  const sit = seeded(n * 9173);
+  let dead = 0;
+  if (!ambush) for (const d of desks) {
+    if (!d.seat) continue;
+    const roll = sit(), free = enemies.filter((e) => e.kind === 'suit' && e.asleep && !e.seated);
+    if (roll < SEATED.share && free.length) {
+      const e = free.reduce((a, b) => (Math.hypot(a.x - d.x, a.z - d.z) <= Math.hypot(b.x - d.x, b.z - d.z) ? a : b));
+      Object.assign(e, { x: d.seat.x, z: d.seat.z, face: d.seat.yaw, seated: true });
+    } else if (dead < HUSK.most && sit() < HUSK.share[0] + (HUSK.share[1] - HUSK.share[0]) * mood) { spawnHusk(d.seat); dead++; }
+  }
 
   Object.assign(player, { x: 0, z: HD - 2, yaw: 0, pitch: 0, hp: gear.hp, tank: gear.tank, cool: 0, spraying: false, kx: 0, kz: 0, hurt: 0, moving: false });
-  memoEl.textContent = t(story.memos[n - 1]);
+  memoEl.textContent = n === MANAGER.floor ? `${t(story.memos[n - 1])} ${t(TOWER.manager)}` : t(story.memos[n - 1]);
   hintEl.textContent = '';
   if (n >= GUARD.from && n < RIVAL.floors) {
     hintEl.textContent = n === MANAGER.floor ? t('The general manager is on this floor. Bring him down and his robots stop.') : t('Security is on this floor.');
@@ -1184,7 +1240,10 @@ function loadFloor(n) {
   bossEl.hidden = n < RIVAL.floors && n !== MANAGER.floor;
   bossEl.querySelector('span').textContent = n === MANAGER.floor ? t('The general manager') : t('The CEO');
   // Who is heard as the floor starts: Brandt over the speakers, or face to face on the last.
-  if (n < RIVAL.floors) say('speakers', TOWER.speakers[n - 1]); else say('brandt', story.boss);
+  // On floor 8 of a tower where Beto is expected, what he orders to keep him out.
+  if (n === AMBUSH.floor && met && state.rival.level > 0) say('speakers', TOWER.block[(state.rival.level - 1) % TOWER.block.length]);
+  else if (n < RIVAL.floors) say('speakers', TOWER.speakers[n - 1]);
+  else say('brandt', story.boss);
   // Beto: already with the player above floor 8; on a later visit to it he comes up after a moment.
   if (n > AMBUSH.floor) {
     spawnBeto(player.x + 1.3, player.z + 0.8, false);
@@ -1517,6 +1576,7 @@ function animate(e, dt) {
   e.swing = Math.max(0, e.swing - dt * 3);
   if (e.dead) {
     // Falls back, lies a moment, then sinks through the carpet.
+    if (e.seated) { e.seated = false; e.rise = 0; sitPose(e, 0); }
     e.dead += dt;
     e.body.rotation.x = -Math.min(1, e.dead / 0.45) * Math.PI / 2;
     if (e.dead > 1.6) e.holder.position.y = -(e.dead - 1.6) * 0.8;
@@ -1527,9 +1587,12 @@ function animate(e, dt) {
   if (e.asleep) {
     e.holder.rotation.y = e.face;
     e.body.rotation.x = 0.14;
+    if (e.seated) sitPose(e, 1);
     if (e.eyes) e.eyes.emissiveIntensity = 0;
     return;
   }
+  // Awake in its chair: it stands up before anything else.
+  if (e.rise > 0) { e.holder.rotation.y = e.face; sitPose(e, e.rise / SEATED.rise); return; }
   e.holder.rotation.y = Math.atan2(player.x - e.x, player.z - e.z);
   // Knocked back by a sack of coffee, or upright again.
   if (e.kind === 'suit') e.body.rotation.x = e.stun > 0 ? -0.75 : 0;
@@ -1745,7 +1808,7 @@ function step(dt) {
   if (betoAt && time >= betoAt && mode === 'play') {
     betoAt = 0;
     spawnBeto(GOODS.x + 1.2, GOODS.z, true);
-    say('beto', state.rival.level > 0 ? TOWER.beto.again : TOWER.beto.cart);
+    say('beto', state.rival.level > 0 ? TOWER.beto.again[(state.rival.level - 1) % TOWER.beto.again.length] : TOWER.beto.cart);
     sound.ding();
   }
   shake = Math.max(0, shake - dt * 2.2);
@@ -1810,7 +1873,8 @@ function step(dt) {
       // Its turn to wake, or the player came close, or coffee hit it.
       if (e.asleep && (time - floorAt > e.wakeAt || dist < WAKE.near || e.hp < e.max)) wakeUp(e);
       if (e.boost > 0) e.boost -= dt;
-      if (e.stun > 0) {
+      if (e.rise > 0) { if ((e.rise -= dt) <= 0) { e.rise = 0; e.seated = false; sitPose(e, 0); } }
+      else if (e.stun > 0) {
         e.stun -= dt;
         if (e.kind === 'guard' && e.state !== 'walk') { e.state = 'walk'; e.timer = 0; }
       } else if (!e.asleep) {
@@ -1825,13 +1889,18 @@ function step(dt) {
   if (player.moving) trample({ x: player.x, z: player.z, r: PLAYER.radius, h: PLAYER.eye, sweep: 0 }, PROP.kick.player);
   moveProps(dt);
   moveSheets(dt);
+  moveHusks(dt);
   // Nobody stands inside anybody.
   for (let a = 0; a < enemies.length; a++) for (let b = a + 1; b < enemies.length; b++) {
     const p = enemies[a], q = enemies[b];
     if (p.dead || q.dead) continue;
     const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1e-6, over = p.r + q.r - d;
     if (over <= 0) continue;
-    const pm = p.kind === 'ceo' ? 0 : q.kind === 'ceo' ? 1 : 0.5;
+    // The CEO is not moved by anybody, and neither is a robot in its chair.
+    const sits = (e) => e.seated && (e.asleep || e.rise > 0);
+    const fixedP = p.kind === 'ceo' || sits(p), fixedQ = q.kind === 'ceo' || sits(q);
+    if (fixedP && fixedQ) continue;
+    const pm = fixedP ? 0 : fixedQ ? 1 : 0.5;
     p.x -= dx / d * over * pm; p.z -= dz / d * over * pm;
     q.x += dx / d * over * (1 - pm); q.z += dz / d * over * (1 - pm);
   }
@@ -2146,7 +2215,7 @@ function frame(now) {
 showPanel();
 requestAnimationFrame(frame);
 // The people are the café's (people.js): one body, dressed for each part.
-Promise.all([loadCast().then((cast) => Object.assign(models, cast)), ...['cart', 'mug', 'sprayer', 'tank', 'desk', 'chair', 'monitor', 'plant', 'cooler', 'elevator', 'tower'].map(load)]).then(() => {
+Promise.all([loadCast(guise).then((cast) => Object.assign(models, cast)), ...['cart', 'mug', 'sprayer', 'tank', 'desk', 'chair', 'monitor', 'plant', 'cooler', 'elevator', 'tower'].map(load)]).then(() => {
   street.add(models.tower, camera);
   mugs();
   buildLift();
@@ -2160,7 +2229,8 @@ Promise.all([loadCast().then((cast) => Object.assign(models, cast)), ...['cart',
     root.towerDebug = {
       mode: () => mode, floor: () => floor, state: () => state,
       player: () => ({ ...player }),
-      enemies: () => enemies.filter((e) => !e.dead).map((e) => ({ kind: e.kind, asleep: Boolean(e.asleep), stunned: e.stun > 0, boosted: e.boost > 0, extra: Boolean(e.extra), ranged: Boolean(e.ranged), chairs: Boolean(e.chairs), carrying: Boolean(e.carry), hp: e.hp, x: e.x, z: e.z, state: e.state })),
+      husks: () => husks.map((h) => ({ x: h.x, z: h.z, down: h.down > 0 })),
+      enemies: () => enemies.filter((e) => !e.dead).map((e) => ({ kind: e.kind, asleep: Boolean(e.asleep), seated: Boolean(e.seated), stunned: e.stun > 0, boosted: e.boost > 0, extra: Boolean(e.extra), ranged: Boolean(e.ranged), chairs: Boolean(e.chairs), carrying: Boolean(e.carry), hp: e.hp, x: e.x, z: e.z, state: e.state })),
       shots: () => shots.length,
       puddles: () => puddles.filter((p) => p.life > 0).map((p) => ({ x: p.x, z: p.z, r: p.r, life: p.life, dps: p.dps })),
       spill,

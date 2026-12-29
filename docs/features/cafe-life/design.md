@@ -1,6 +1,6 @@
 # Vida de la cafetería
 
-**Status:** in progress · **Actualizado:** 2026-12-23 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md)
+**Status:** in progress · **Actualizado:** 2026-12-23 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
 
 Cinco cosas que dan motivos para volver y para seguir después del final: clientes a la vista, el especial del día, la hora punta, los logros y las empresas rivales que vienen después de la primera.
 

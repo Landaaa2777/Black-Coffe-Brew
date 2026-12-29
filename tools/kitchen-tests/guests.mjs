@@ -124,8 +124,9 @@ await cafe((c) => { c.edit((s) => { s.rep = 160; }); c.guest(null); c.justTaken(
 const had = await cafe((c) => ({ coins: c.state().coins, served: c.state().served, rep: c.state().rep }));
 check('at reputation 3 they wait at first', await cafe((c) => { c.tired(20); return c.mood(); }) > 0);
 await cafe((c) => c.tired(3600));
-const left = await cafe((c) => ({ coins: c.state().coins, served: c.state().served, rep: c.state().rep }));
-check('past four pars the customer leaves without paying', left.served === had.served && left.rep === had.rep - 2 && left.coins - had.coins < 5000 && /got tired of waiting and left without paying/.test(await text('[data-cafe-proof]')), JSON.stringify({ had, left }) + await text('[data-cafe-proof]'));
+const left = await cafe((c) => ({ coins: c.state().coins, served: c.state().served, rep: c.state().rep, lost: c.state().shift.lost }));
+// Nothing is taken there and then: it is a complaint, and the reputation feels it when the till is counted.
+check('past four pars the customer leaves without paying: a complaint for the closing', left.served === had.served && left.rep === had.rep && left.lost === 1 && left.coins - had.coins < 5000 && /left without paying.*complaint/.test(await text('[data-cafe-proof]')), JSON.stringify({ had, left }) + await text('[data-cafe-proof]'));
 // The next order stays on the screen until it is taken: no clock runs meanwhile.
 const held = await cafe((c) => c.mood()) === 0;
 await key('Enter');

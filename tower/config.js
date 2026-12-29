@@ -122,6 +122,19 @@ export const WAKE = {
   spread: 2.2,           // s between the first and the last
   near: 5,               // m: one that the player walks up to wakes at once
 };
+// Where the people sat (historia.md): some of the robots wait in the chair of a desk, hands on the
+// keyboard, and stand up as they wake. Others never switch on: nobody can tell which until they do not.
+export const SEATED = {
+  share: 0.6,            // share of the desks with a chair standing where a sleeping robot sits
+  drop: 0.4,             // m the body sits lower than it stands
+  rise: 0.7,             // s to stand up, once awake
+};
+export const HUSK = {
+  share: [0.1, 0.6],     // share of the desks left with a chair that hold one, on the first floor and on floor 9
+  most: 3,               // on one floor
+  near: 0.75,            // m: walked into, it slides off its chair
+  fall: 0.6,             // s to reach the carpet
+};
 
 // Floor 8, the first time: Brandt cuts the lights and wakes more robots than the floor holds.
 // It cannot be won, and it cannot be lost: Beto comes up in the goods lift.

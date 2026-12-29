@@ -26,6 +26,8 @@ import { createTill } from './idle/till.js';
 import { createCustomers } from './idle/customers.js';
 import { createWorld } from './idle/world.js';
 import { createUpgrades } from './idle/upgrades.js';
+import { createMachines } from './idle/machines.js';
+import { createUpstairs } from './idle/upstairs.js';
 import { createQuality, CHOICES } from './quality.js';
 
 // Languages (i18n/i18n.js). Texts in this file stay in English and are translated when
@@ -316,6 +318,8 @@ export function initKitchen(root) {
   let world=null;               // idle/world.js: the cast, the films, the television, the mess
   let customers=null;           // idle/customers.js: who sits in the room and waits for the orders
   let upgrades=null;            // idle/upgrades.js: the upgrades bought, in the kitchen
+  let machines=null;            // idle/machines.js: the coffee machine of the bar, on the divider
+  let deckSets=null;            // idle/upstairs.js: the tables, chairs and parasols of the floor upstairs
   let till=null;                // idle/till.js: the cash register on the island; a click on it opens the shop
   const graphics = root.querySelector('[data-kitchen-graphics]');
   const quality = createQuality((tier) => { if (k) k.fx.quality = tier; });
@@ -554,6 +558,8 @@ export function initKitchen(root) {
       applyLook();},sfx:{shot:(n)=>(n==='order'?sound.ring([[1568,0,0.16],[2093,0.12,0.3]],0.05):sound.story(n)),bed:(n)=>sound.bed(n)}});
     // The rest of the café comes in while the game is already on: what it blocks, and the ways round it.
     upgrades=createUpgrades(k);
+    machines=createMachines(k);
+    deckSets=createUpstairs(k);
     placePlayer();
     progress(0.63);
     await initPhysics();
@@ -1336,7 +1342,10 @@ export function initKitchen(root) {
     const grams=dose(into);
     effect('grind', secs, into, grams);
     sound.grinder(true);
-    flash(t('Grinding {g} g · {grade}…',{g:grams,grade:low(GRADES[grade-1])}));
+    // Ground at another setting than the recipe's: the cup is made all the same, and on a paid order it is a
+    // mistake, which takes from the tip (economy.js › tipShare). The dial was right when the order began.
+    if(!recipe.free&&recipe.grade&&grade!==recipe.grade){cafe.mistake();flash(t('For {name} choose {n} · {grade}.',{name:t(recipe.name),n:recipe.grade,grade:low(GRADES[recipe.grade-1])}));}
+    else flash(t('Grinding {g} g · {grade}…',{g:grams,grade:low(GRADES[grade-1])}));
     after(secs, () => { sound.grinder(false); busy = false; next(); });
   }
   function brew() {
@@ -2426,6 +2435,8 @@ export function initKitchen(root) {
     // A rush hour starts, or an achievement is reached: the bell of the till.
     rush: (on) => { if (on) sound.till(); },
     feat: () => sound.till(),
+    // Beto comes in from the storeroom with the grower's sack.
+    lot: () => sound.story('door'),
     // The phone of the bar: two short trills.
     phone: () => sound.ring([0, 0.42].flatMap((at) => Array.from({ length: 6 }, (_, i) => [i % 2 ? 1720 : 1380, at + i * 0.05, 0.07])), 0.07),
   });
@@ -2654,9 +2665,11 @@ export function initKitchen(root) {
     // Restore covers, carton obstacles and regulars before assigning seats.
     // A reopened save can have orders waiting on its very first frame.
     world?.update(dt, cafe.world());
-    customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail(), cafe.staff());
+    customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail(), cafe.staff(), cafe.upstairs());
     glowTick(performance.now());
     upgrades?.update(dt, cafe.tech(), cafe.open());
+    machines?.update(dt, cafe.machine(), cafe.open());
+    deckSets?.update(dt, cafe.open() && cafe.upstairs());
     glassware.update(dt,pouring.state().into,pouring.ml);
     extinguisher.update(dt);
     sound.extinguisher(extinguisher.firing, extinguisher.remaining, extinguisher.audio, k.camera);
@@ -2745,7 +2758,7 @@ export function initKitchen(root) {
     if (tour && recipe.free) {
       const guide = ['salon','mural','terraza','almacen'].includes(params.get('visita'))
         ? t('6 Café · 7 Tables · 8 Kitchen · 9 Windows · 0 Mural')
-        : t('1 Study · 2 Bedroom · 3 Lookout · 4 Patio · 5 Stairs · 6 Café');
+        : t('1 Study · 2 Back room · 3 Lookout · 4 Patio · 5 Stairs · 6 Café');
       flash(guide, 7500);
     }
     hud.hidden = false;
@@ -3082,7 +3095,7 @@ export function initKitchen(root) {
       solids: () => solids(), free: (x, z) => upstairs ? onLookout(x,z) && (!residence || residence.clear(x,z)) : free(x,z),
       tilt: (on) => { tilting = on; },
       sway: (x, y) => { sway.vx += x; sway.vy += y; },
-      kitchen: () => k, fire: () => fire, stations: () => stations, till: () => till, customers: () => customers, upgrades: () => upgrades, atTill: () => { aimed(); return Boolean(till?.owns(aimedMesh)); }, quality: () => quality,
+      kitchen: () => k, fire: () => fire, stations: () => stations, till: () => till, customers: () => customers, upgrades: () => upgrades, machines: () => machines, upstairs: () => deckSets, atTill: () => { aimed(); return Boolean(till?.owns(aimedMesh)); }, quality: () => quality,
       hits() {
         ray.setFromCamera(centre, k.camera); ray.camera = k.camera;
         return ray.intersectObjects(k.scene.children, true).slice(0, 6).map((h) => {

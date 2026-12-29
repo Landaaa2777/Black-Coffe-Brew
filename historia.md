@@ -13,7 +13,8 @@ Los textos del juego viven en [kitchen/idle/story.js](kitchen/idle/story.js) (en
 Lo que ya se puede jugar de la versión 3. Ojo: cuenta parte de la historia.
 
 **El comienzo**
-- La partida abre contigo manejando por la calle de la costa, la misma que después se puede caminar: tiendas abiertas, una plaza con su pileta, y entre ellas las cafeterías cerradas, con la persiana baja y tablas en el vidrio. En las esquinas, quioscos de MegaBrew «24 H · SIN PERSONAL» con una cola que no se mueve. Al final de la calle aparecen el mar, el acantilado y la cafetería.
+- La partida abre en tu depa, sin una palabra: la mañana en la ventana, tú en la cama; te levantas, sales del cuarto, cruzas la sala y te vas por la puerta. Es un depa sencillo: dormitorio, baño y sala. El dormitorio es el que antes estaba en la planta alta de la cafetería.
+- Después vas manejando por la calle de la costa, la misma que después se puede caminar: tiendas abiertas, una plaza con su pileta, y entre ellas las cafeterías cerradas, con la persiana baja y tablas en el vidrio. En las esquinas, quioscos de MegaBrew «24 H · SIN PERSONAL» con una cola que no se mueve. Al final de la calle aparecen el mar, el acantilado y la cafetería.
 - Don Anselmo te espera en la puerta. Cuenta por qué vende, te pone en las manos su caja de herramientas y se va caminando. Tú te quedas afuera, frente a la puerta, y entras cuando quieras. Tu carro viejo queda estacionado en la calle.
 - La cafetería no tiene luz. El tablero está en el cuarto de logística, al fondo: se abre, se cambian los fusibles quemados y se sube la llave general. Hasta entonces no entra nadie y no hay pedidos ni recetas.
 - Con luz y sin tablas en la ventana del frente, la cafetería abre. El primer pedido llega a la pantalla cuando el primer cliente ya pidió; la receta sale recién al tomar ese pedido.
@@ -90,7 +91,7 @@ Brandt, en detalle. El Hugo Brandt de verdad fundó la empresa y lo primero que 
 
 ### Los actos
 
-**0. El camino.** Película. Vas en tu carro por la ciudad: edificios, y cafetería tras cafetería cerrada, con la persiana abajo, cada una de otro color. Llegas al barranco. El cartel de «se vende».
+**0. El camino.** Película. Despiertas en tu depa, sales del cuarto y te vas. Vas en tu carro por la ciudad: edificios, y cafetería tras cafetería cerrada, con la persiana abajo, cada una de otro color. Llegas al barranco. El cartel de «se vende».
 
 **1. La llegada.** Llegas en tu carro por la calle de la costa. Don Anselmo te recibe en la puerta, te cuenta por qué vende, te da su caja de herramientas y deja la llave puesta. La cafetería está triste y abandonada: sin luz, sucia, la puerta descuadrada, la ventana clavada, tablas en el vidrio del frente, sábanas sobre los muebles, cajas y sacos caídos en el cuarto de logística. Estás solo y todavía no viene nadie: primero la luz, después las tablas.
 
@@ -183,10 +184,12 @@ Si Brandt gana, nadie en la ciudad vuelve a preparar café con las manos, y ento
 ### Tú **[en código]**
 Una persona con una barra de café de especialidad y nada más. No tienes nombre: eres quien juega. Mueles, pesas y sirves a mano, con métodos reales. Por eso tu café es «el bueno», y por eso es lo que lanzas en la torre.
 
-### Don Anselmo, el dueño anterior **[diseñado]**
+No vives en la cafetería. Tienes un depa sencillo (dormitorio, baño y sala) y un carro viejo: de ahí sales la primera mañana y a él vuelves al cierre.
+
+### Don Anselmo, el dueño anterior **[en código]**
 Llevó la barra treinta años. Abre el juego: te la vende barata porque prefiere eso a vendérsela a MegaBrew. Le cortaron los proveedores, le llenaron la puerta de reseñas falsas y una mañana encontró una oferta de compra pegada en la persiana, sin firma. No es cobarde: está cansado. Te deja las llaves, la máquina de palanca y a Beto.
 
-Vuelve como cliente habitual. Es quien explica las cosas nuevas (la primera máquina, la primera sucursal) con una frase, no con un tutorial.
+Vuelve como cliente habitual. Es quien explica las cosas nuevas (la primera máquina, la primera sucursal) con una frase, no con un tutorial. En código desde el 2026-12-29: ocho consejos (`SCENES.advice`), uno por tipo de compra, como escena de diálogo; el primero trae la tarjeta que dejó en la caja de herramientas. Todavía no se sienta en el salón a decirlo.
 
 ### Beto, logística **[en código]** en la torre, **[diseñado]** en la cocina
 Repartía para MegaBrew hasta que los camiones empezaron a conducirse solos. Conoce las rutas, los muelles de carga y los montacargas de todas las torres, porque llevó cajas a todas. Se quedó con la barra cuando Anselmo vendió.
@@ -277,9 +280,9 @@ Dónde hay diálogos:
 |---|---|---|
 | Partida nueva **[en código]** | Don Anselmo | Por qué vende; la caja de herramientas y el tablero de luz |
 | Tras cada noticia 2 **[en código]** | Brandt, por teléfono | Oferta, luego amenaza |
-| Primera compra de cada tipo **[diseñado]** | Don Anselmo, como cliente | Explicar en una frase |
+| Primera compra de cada tipo **[en código]** | Don Anselmo, como cliente | Explicar en una frase |
 | Antes de un sabotaje **[en código]** | Beto | Avisar: qué viene y cuánto falta |
-| Hitos de cuota **[diseñado]** | Un habitual | Dar cara a la trampa de esa empresa |
+| Hitos de cuota **[en código]** | Un habitual | Dar cara a la trampa de esa empresa: una escena por empresa al 18 % del mercado (`RIVAL.face`, `SCENES.faces`) |
 | Piso 8 de la torre **[en código]** | Beto | El giro |
 | Piso 10 de la torre **[en código]** | Brandt | Una frase antes de embestir |
 
@@ -371,10 +374,10 @@ Reglas:
 
 1. Se compran con monedas y en orden. El desbloqueo lo da la reputación, no el dinero.
 2. Cada máquina tiene tres mejoras propias (por ejemplo: molino acoplado, segunda lanza de vapor, precalentado). Cada mejora quita tiempo de preparación.
-3. La máquina se ve en la barra y cambia el modelo 3D.
-4. **Al mudarte [por confirmar]:** el desbloqueo se queda para siempre; la máquina y sus mejoras se quedan en el local que dejas. En el nuevo vuelves a comprar el modelo, a mitad de precio. Así mudarse no regala toda la potencia, pero tampoco obliga a ganarse otra vez el permiso.
+3. La máquina se ve en la barra y cambia el modelo 3D. **[en código]** (`models/src/machines.sculta`, `kitchen/idle/machines.js`): está sobre el murete, del lado de la cocina, y echa vapor con la cafetería abierta.
+4. **Al mudarte [en código]** (decidido el 2026-12-29, D-036 del GDD): la máquina va contigo, con sus accesorios. La cafetería nueva trae algo más: desde la segunda tiene un **segundo piso** que solo abre con una máquina a la altura (semiautomática en las cafeterías 2 a 4, dos grupos en la 5 a 7, multicaldera en la 8 a 10, competición desde la 11). Abierto, las estaciones ganan un 20 % más y entra un ticket más en la cola; cerrado no quita nada. Es economía y tienda: el edificio no cambia.
 5. Los números (cuánto acelera cada modelo, cuánto cuesta) salen del simulador. Las reputaciones de la tabla son un punto de partida.
-6. El árbol de mejoras ya tiene una rama de máquinas (molino, calderas, tostadora). Falta decidir si las cinco cafeteras la sustituyen o conviven con ella **[por confirmar]**.
+6. El árbol de mejoras ya tiene una rama de máquinas (molino, calderas, tostadora). Las cinco cafeteras conviven con ella **[en código]** (decidido el 2026-12-29): la rama sube lo que ganan las estaciones y las cafeteras mejoran el pedido a mano.
 
 En código (2026-12-26), con números del simulador en [Reputación y cafeteras](docs/features/reputation/design.md). Lo que se aparta de la tabla: las máquinas no cambian los pasos de la cocina, así que «más rápido» es hoy más margen para la propina, pedidos que pagan más y un error perdonado; los tres accesorios son los mismos en los cinco modelos; el modelo 3D de la barra no cambia todavía. Al mudarte se aplica la regla 4 tal como está escrita, y las cafeteras conviven con el árbol (las dos cosas siguen por confirmar).
 
@@ -401,7 +404,7 @@ No hay inventario que gestionar: el juego sigue siendo entrar, preparar y pasar 
 | **Almacén** | Un corte de suministro tarda más en notarse y dura menos | Tener producto guardado |
 | **Ojos** | Los sabotajes se avisan con más tiempo; los clientes infiltrados se marcan | Los contactos de Beto en los muelles |
 
-La logística es de la cadena, no de un local: **no se pierde al abrir cafetería nueva [por confirmar]**. Es lo que hace que crecer en locales tenga sentido.
+La logística es de la cadena, no de un local: **no se pierde al abrir cafetería nueva [en código]** (confirmado el 2026-12-29). Es lo que hace que crecer en locales tenga sentido.
 
 En código (2026-12-25), con sus números en [Sabotajes y logística](docs/features/sabotage/design.md): las tres líneas se compran con monedas y se conservan al abrir cafetería nueva (así está programado; sigue por confirmar). Rutas da +10 % a las estaciones por nivel; Almacén acorta cortes y apagones; Ojos alarga el aviso. Cada nivel pide ya una reputación (0, 1, 3, 5, 8). Aún no: la renta de los locales viejos y la marca de los infiltrados, que dependen de pasos posteriores.
 
@@ -455,7 +458,7 @@ En código (2026-12-26), con reglas y números en [Clientes más difíciles](doc
 
 ### Un edificio donde ya no trabaja nadie **[en código]** en parte
 
-En código (2026-12-25): los robots esperan apagados y despiertan, la megafonía con Brandt en cada piso y la voz grabada una vez por piso. Desde el 2026-12-28 también: los rastros de la gente, la luz de emergencia desde el piso 4, los sonidos de fondo y el escaparate de los pisos 1 a 3. Siguen **[diseñado]**: los robots sentados en los escritorios y los que no se encienden nunca.
+En código (2026-12-25): los robots esperan apagados y despiertan, la megafonía con Brandt en cada piso y la voz grabada una vez por piso. Desde el 2026-12-28 también: los rastros de la gente, la luz de emergencia desde el piso 4, los sonidos de fondo y el escaparate de los pisos 1 a 3. Desde el 2026-12-29 también los robots sentados en los escritorios (se levantan al despertar) y los que no se encienden nunca (se caen de la silla al pasar cerca).
 
 En la torre las frases no detienen la pelea: salen abajo, con un retrato pequeño, mientras se juega.
 
@@ -509,7 +512,7 @@ Esto da sentido a dos finales que ya estaban escritos: en la primera torre Brand
 
 Un detalle para el final: el carro de Beto lleva desde el principio una caja con la etiqueta «piso 10». Es el café de Brandt, el único de verdad del edificio. Beto se lo estuvo entregando veinte años. Lo dice él mismo al llegar al piso 10.
 
-La emboscada pasa una sola vez por partida: queda guardada. En las torres siguientes Beto sube solo a los pocos segundos de empezar el piso 8, con una frase; lo que Brandt intenta para impedirlo sigue **[diseñado]**.
+La emboscada pasa una sola vez por partida: queda guardada. En las torres siguientes Beto sube solo a los pocos segundos de empezar el piso 8, con una frase distinta en cada torre. Antes, Brandt ordena por megafonía cerrarle el paso (montacargas, muelle, escalera de servicio: `TOWER.block`) **[en código]**; es solo voz, no cambia la pelea.
 
 ## Ideas para elegir **[por confirmar]**
 
@@ -557,7 +560,7 @@ Cuando se programe esta versión, estos textos y documentos se quedan viejos:
 - [Nueva cafetería](docs/features/new-cafe/design.md) y [Personal y sucursales](docs/features/chain/design.md): el personal ya no se pierde; aparece la renta.
 - [Vida de la cafetería](docs/features/cafe-life/design.md): los clientes dejan de ser solo imagen.
 - [GDD](docs/GDD.md): decisiones nuevas para Cero Manos, los diálogos, las cafeteras, la logística, los sabotajes y la renta; D-015 y D-018 quedan reemplazadas en parte.
-- Modelos: `ceo` no cambia (Brandt es humano). Faltan modelos propios para los robots de barra y de mantenimiento, y los disfraces de Brandt en 3D. Los retratos 2D siguen siendo provisionales.
+- Modelos: `ceo` no cambia (Brandt es humano); en la segunda y la tercera torre lleva el bigote y el sombrero en 3D. Los robots de barra (los que lanzan) y los de mantenimiento (los de las sillas) tienen traje propio (`tower/people.js`). Los retratos 2D siguen siendo provisionales.
 
 ## Orden propuesto
 
@@ -573,12 +576,12 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 
 ## Decisiones por confirmar
 
-1. ¿Al mudarte se queda el desbloqueo de la cafetera y se vuelve a comprar a mitad de precio, o se va contigo entera?
-2. ¿La logística de Beto se conserva al abrir cafetería nueva?
-3. ¿Las cinco cafeteras sustituyen a la rama de máquinas del árbol de mejoras, o conviven?
-4. ¿Los nombres Don Anselmo y Beto se quedan?
-5. ¿El cliente que se cansa se va sin pagar, o solo se pierde la propina como ahora? *Programado: se va sin pagar, desde la reputación 3.*
-6. ¿El modo sin fin se explica con el programa que sigue solo?
+1. ~~¿Al mudarte se queda el desbloqueo de la cafetera y se vuelve a comprar a mitad de precio, o se va contigo entera?~~ **Decidido (2026-12-29):** va contigo, y la cafetería nueva trae un segundo piso que pide una máquina mejor.
+2. ~~¿La logística de Beto se conserva al abrir cafetería nueva?~~ **Decidido:** sí.
+3. ~~¿Las cinco cafeteras sustituyen a la rama de máquinas del árbol de mejoras, o conviven?~~ **Decidido (2026-12-29):** conviven.
+4. ~~¿Los nombres Don Anselmo y Beto se quedan?~~ **Decidido:** se quedan.
+5. ~~¿El cliente que se cansa se va sin pagar, o solo se pierde la propina como ahora?~~ **Decidido (2026-12-29):** se va sin pagar y nada más; al cierre del turno cuenta como queja y baja la reputación («Quejas y reclamos»).
+6. ¿El modo sin fin se explica con el programa que sigue solo? *El dueño lo deja para más adelante (2026-12-29).*
 7. ¿Cuáles de las siete ideas para elegir entran?
 
 ## Lo que falta
@@ -586,8 +589,8 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 Los siete pasos del [orden propuesto](#orden-propuesto) están en código (2026-12-26). Queda:
 
 - **Probarlo una persona.** Los números de sabotajes, clientes y reputación son de partida; solo la renta y las cafeteras pasaron por el simulador, con un jugador que no falla.
-- **Por decidir:** las [decisiones por confirmar](#decisiones-por-confirmar), los habituales, el expediente y las ideas para elegir.
-- **Diseñado y sin programar:** Don Anselmo como cliente, los hitos de cuota con un habitual, el resto de la ambientación de la torre, el modelo 3D de cada cafetera y los disfraces del director general.
+- **Por decidir:** las [decisiones por confirmar](#decisiones-por-confirmar) 6 y 7, los habituales, el expediente y las ideas para elegir.
+- **Diseñado y sin programar:** nada de la lista anterior (programado el 2026-12-29). Queda a medias: Don Anselmo habla en una escena, no sentado en el salón; el segundo piso no se ve en el edificio; los retratos 2D son provisionales.
 - Nadie ha jugado la torre ni leído la historia jugando (riesgos ya apuntados en el GDD).
 
 ## La tercera tanda (2026-12-26): la cafetería entera

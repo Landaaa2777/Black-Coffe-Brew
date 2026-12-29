@@ -14,9 +14,15 @@
    them and a click goes through them.
    Seats, doors and the boxes people walk round come from models/cafe.glb
    (`seat_*`, `anc_*`, `col_*`, `walk_*`); the bodies from people.js.
+
+   With the floor upstairs open (config.js › UPSTAIRS) the bistro sets on the deck
+   of the lookout (fx/deck-sets.js) are seats like the rest: whoever takes one goes
+   round by the patio and up the lookout's stairs, and the waiter after them.
    ========================================================================== */
 import * as THREE from 'three';
 import { loadPeople, makePerson, pose, handAt, LOOKS, guestBatches } from './people.js';
+import { onDeck, lookoutFoot, lookoutHeight } from '../fx/lookout.js';
+import { CHAIRS, SEAT, TABLE, setBoxes } from '../fx/deck-sets.js';
 
 const DYNAMIC_LAYER = 1;      // render.js: the layer of what moves
 const WALK = 1.25;            // m/s
@@ -25,6 +31,10 @@ const BODY = 0.2;             // m: how far from furniture they keep
 const MOOD = { tap: 1, cross: 2 };   // the wait, in pars of the order: when the fingers drum, when the arms cross
 const STAY = [35, 80];        // s: how long a served customer sits with the cup
 const SIP = [5, 11];          // s between sips
+// The lookout's stairs are the only way between the two floors: their foot, as the ways of the
+// deck see it and, a step back on the paving, as those of the patio do. DECK: the grid the deck
+// and the stairs are walked on, with a row of cells on the first step.
+const STEP = lookoutFoot, FOOT = [STEP[0], STEP[1] + 0.28], DECK = [-6.2, 5.4, 1.9, 9.5];
 const SIGNS = { calm: ['···', '#5a7d4f'], tap: ['!', '#c9a23f'], cross: ['!!', '#a8321e'], glad: ['♥', '#a8321e'] };
 
 function sign([text, color]) {
@@ -43,6 +53,9 @@ function sign([text, color]) {
   return map;
 }
 
+const contains = (r, x, z) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
+const inside = (list, x, z) => list.some((r) => contains(r, x, z));
+
 /* The way through the room: a grid over the floor people may walk on, without the boxes of
    the furniture (grown by a body's width). Paths are found with A* and straightened. */
 export function createRoutes(scene, clutter = []) {
@@ -55,15 +68,18 @@ export function createRoutes(scene, clutter = []) {
     if (o.isMesh && o.name.startsWith('col_')) { box.setFromObject(o); boxes.push({ minX: box.min.x - BODY, maxX: box.max.x + BODY, minZ: box.min.z - BODY, maxZ: box.max.z + BODY }); }
   });
   if (!rects.length) return null;
-  const minX = Math.min(...rects.map((r) => r.minX)), maxX = Math.max(...rects.map((r) => r.maxX));
-  const minZ = Math.min(...rects.map((r) => r.minZ)), maxZ = Math.max(...rects.map((r) => r.maxZ));
+  return ways((x, z) => inside(rects, x, z), boxes, [
+    Math.min(...rects.map((r) => r.minX)), Math.max(...rects.map((r) => r.maxX)),
+    Math.min(...rects.map((r) => r.minZ)), Math.max(...rects.map((r) => r.maxZ))]);
+}
+
+// The same over any floor: `walkable` says where there is floor, `boxes` what stands on it.
+function ways(walkable, boxes, [minX, maxX, minZ, maxZ]) {
   const w = Math.ceil((maxX - minX) / CELL) + 1, h = Math.ceil((maxZ - minZ) / CELL) + 1;
   const free = new Uint8Array(w * h);
-  const contains = (r, x, z) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
-  const inside = (list, x, z) => list.some((r) => contains(r, x, z));
   for (let iz = 0; iz < h; iz += 1) for (let ix = 0; ix < w; ix += 1) {
     const x = minX + ix * CELL, z = minZ + iz * CELL;
-    free[iz * w + ix] = inside(rects, x, z) && !inside(boxes, x, z) ? 1 : 0;
+    free[iz * w + ix] = walkable(x, z) && !inside(boxes, x, z) ? 1 : 0;
   }
   const cell = (x, z) => [Math.round((x - minX) / CELL), Math.round((z - minZ) / CELL)];
   const at = (ix, iz) => [minX + ix * CELL, minZ + iz * CELL];
@@ -85,7 +101,7 @@ export function createRoutes(scene, clutter = []) {
     }
     const n = Math.ceil(Math.hypot(dx, dz) / (CELL * 0.5));
     for (let i = 1; i < n; i += 1) {
-      if (!inside(rects, a[0] + dx * i / n, a[1] + dz * i / n)) return false;
+      if (!walkable(a[0] + dx * i / n, a[1] + dz * i / n)) return false;
     }
     return true;
   }
@@ -186,6 +202,8 @@ export function createCustomers(k) {
 
   let model = null;
   let routes = null, clutter = [];
+  let deck = null;              // the ways over the lookout's deck and stairs, once there are people
+  let upper = false;            // the floor upstairs is open (cafe.js › upstairs)
   const seats = [];
   const spot = (name, fallback) => {
     const o = k.scene.getObjectByName(name);
@@ -200,15 +218,31 @@ export function createCustomers(k) {
     const v = o.getWorldPosition(new THREE.Vector3());
     const [fx, fy] = o.userData.face;
     const bar = o.name.includes('Stool'), sofa = o.name.includes('Sofa');
-    seats.push({ name: o.name, x: v.x, z: v.z, top: v.y, yaw: Math.atan2(fx, -fy), fx, fz: -fy, bar, sofa, table: bar ? 1.066 : sofa ? .421 : o.name.includes('_T2_') ? .751 : .756, reach: bar ? .45 : sofa ? .662 : .40, by: null });
+    seats.push({ name: o.name, x: v.x, z: v.z, top: v.y, yaw: Math.atan2(fx, -fy), fx, fz: -fy, bar, sofa, table: bar ? 1.066 : sofa ? .421 : o.name.includes('_T2_') ? .751 : .756, reach: bar ? .45 : sofa ? .662 : .40, by: null, up: false, y: 0 });
   });
+  // The floor upstairs: the chairs of the bistro sets on the deck. `top` and `table` are heights
+  // over the floor sat on, which is `y` over the room's; `up` keeps them apart from the room's seats.
+  const residence = k.scene.getObjectByName('BuenavistaResidence')?.controller;
+  if (k.scene.getObjectByName('Lookout_Stairs')) for (const c of CHAIRS) {
+    seats.push({ name: c.name, x: c.x, z: c.z, top: SEAT, yaw: Math.atan2(c.fx, c.fz), fx: c.fx, fz: c.fz, bar: false, sofa: false, table: TABLE, reach: .40, by: null, up: true, y: lookoutHeight(c.x, c.z) });
+  }
   outside = spot('anc_door_main', outside);
   pass = spot('anc_pass', pass);
 
   let queue = [];             // those whose order is on the rail, the one in hand first
   let others = [];            // served and drinking, or on their way out
   const syncGuests = guestBatches(group, k.camera);
-  k.fx.syncGuests = () => syncGuests(queue, others);
+  // people.js culls a batched guest by a sphere at the height of the room: whoever is up the
+  // stairs or on the deck is drawn singly.
+  const low = [[], []];
+  k.fx.syncGuests = () => {
+    if (!queue.some((p) => p.up) && !others.some((p) => p.up)) { syncGuests(queue, others); return; }
+    [queue, others].forEach((list, n) => {
+      low[n].length = 0;
+      for (const p of list) { if (p.up) p.body.visible = true; else low[n].push(p); }
+    });
+    syncGuests(low[0], low[1]);
+  };
   let waiter = null;            // the first of the crew: the one who stayed with the café
   const crew = [];              // everybody who waits the tables
   let barista = null;           // behind the bar of the room, once somebody is hired for it
@@ -259,14 +293,14 @@ export function createCustomers(k) {
   const palm = new THREE.Vector3();
   function placeCup(p,s) {
     const cup = p.cup, china = cup.china;
-    const side = s.sofa ? .135 : .17;
-    cup.position.set(s.x + s.fx*s.reach - s.fz*side, s.table, s.z + s.fz*s.reach + s.fx*side);
+    const side = s.sofa ? .135 : .17, top = s.y + s.table;
+    cup.position.set(s.x + s.fx*s.reach - s.fz*side, top, s.z + s.fz*s.reach + s.fx*side);
     const sip = Math.sin(Math.min(1,p.sip)*Math.PI);
     const grip = THREE.MathUtils.smoothstep(sip,.27,.43);
     china.rotation.set(.20*THREE.MathUtils.smoothstep(sip,.78,1),s.yaw+Math.PI,0,'YXZ');
     if (!grip) { china.position.set(0,0,0); return; }
     p.j.fore_r.localToWorld(palm.set(0,-.285,.004));
-    china.position.set(palm.x + s.fz*.052,Math.max(s.table,palm.y-.035),palm.z - s.fx*.052);
+    china.position.set(palm.x + s.fz*.052,Math.max(top,palm.y-.035),palm.z - s.fx*.052);
     china.position.sub(cup.position).multiplyScalar(grip);
   }
 
@@ -296,16 +330,20 @@ export function createCustomers(k) {
     return p;
   }
   function customer() {
-    const open = seats.filter((s) => !s.by && !s.covered);
+    const open = seats.filter((s) => !s.by && !s.covered && (upper || !s.up));
     if (!open.length) return null;
     // People like a table of their own: seats whose neighbours are free first.
-    const alone = open.filter((s) => !seats.some((o) => o.by && Math.hypot(o.x - s.x, o.z - s.z) < 1.3));
-    const seat = (alone.length ? alone : open)[Math.floor(Math.random() * (alone.length || open.length))];
+    const alone = open.filter((s) => !seats.some((o) => o.by && o.up === s.up && Math.hypot(o.x - s.x, o.z - s.z) < 1.3));
+    let pick = alone.length ? alone : open;
+    // The floor upstairs is open: while none of those waiting is up there, the next one goes up.
+    if (upper && !queue.some((q) => q.seat.up)) { const high = pick.filter((s) => s.up); if (high.length) pick = high; }
+    const seat = pick[Math.floor(Math.random() * pick.length)];
     const p = enter();
     p.hooked = Math.random() < hooked;
     p.seat = seat; seat.by = p;
     p.state = 'in';
-    p.path = routes ? [outside, ...routes.path(outside, [seat.x, seat.z])] : [[seat.x, seat.z]];
+    // By the door into the room, or straight along the paving to the stairs.
+    p.path = seat.up ? way(p, [seat.x, seat.z], true) : [outside, ...way({ x: outside[0], z: outside[1] }, [seat.x, seat.z])];
     return p;
   }
   function leave(p, glad) {
@@ -322,13 +360,26 @@ export function createCustomers(k) {
     p.bubble.material.map = signs[look];
     p.bubble.material.needsUpdate = true;
   }
-  const go = (p, to) => { p.path = routes ? routes.path([p.x, p.z], to) : [to]; };
+  // From where p stands to a point of the room or, with `up`, of the deck. A third number marks
+  // what is walked a storey up: the stairs from their foot, and the deck.
+  const lifted = (path) => path.map(([x, z]) => [x, z, 1]);
+  function way(p, to, up = false) {
+    const from = [p.x, p.z];
+    if (!routes) return [up ? [...to, 1] : to];
+    if (!deck) return routes.path(from, to);
+    const high = Boolean(p.up) && p.z <= STEP[1];
+    if (high === up) return up ? lifted(deck.path(from, to)) : routes.path(from, to);
+    return up ? [...routes.path(from, FOOT), ...lifted(deck.path(STEP, to))] : [...lifted(deck.path(from, STEP)), ...routes.path(FOOT, to)];
+  }
+  const go = (p, to, up = false) => { p.path = way(p, to, up); };
   // Where the waiter stands to talk to someone seated: beside them, off the chair.
-  const beside = (s) => routes?.approach(s.x, s.z) ?? [s.x - s.fz * 0.5 - s.fx * 0.05, s.z + s.fx * 0.5 - s.fz * 0.05];
+  const beside = (s) => (s.up ? deck : routes)?.approach(s.x, s.z) ?? [s.x - s.fz * 0.5 - s.fx * 0.05, s.z + s.fx * 0.5 - s.fz * 0.05];
 
   loadPeople().then((scene) => {
     model = scene;
     routes = createRoutes(k.scene, clutter);
+    // The deck never changes: its railings, the benches of the residence, the bistro sets.
+    if (seats.some((s) => s.up)) deck = ways((x, z) => onDeck(x, z) && (!residence || residence.clear(x, z)), setBoxes(BODY), DECK);
   }).catch(() => { /* no customers: the rail still says who waits */ });
 
   // One more to wait the tables: each has a place of their own along the pass.
@@ -420,7 +471,9 @@ export function createCustomers(k) {
   function place(p) {
     // Somebody who has gone without the rival's cup: the hands, the knees, all of them a little.
     const shake = p.hooked ? 0.011 * Math.sin(p.t * 41) * (0.6 + 0.4 * Math.sin(p.t * 2.3)) : 0;
-    p.holder.position.set(p.x + shake, 0, p.z - shake * 0.6);
+    // The stretch being walked says which floor the feet are on; the steps give their height.
+    if (p.path?.length) p.up = p.path[0][2] === 1;
+    p.holder.position.set(p.x + shake, p.up ? lookoutHeight(p.x, p.z) : 0, p.z - shake * 0.6);
     p.holder.rotation.y = p.yaw + shake * 1.5;
     p.bubble?.position.set(0, (p.sit > 0.5 ? p.seat.top + 1.02 : 1.95), 0);
   }
@@ -429,13 +482,14 @@ export function createCustomers(k) {
     let moving = false;
     if (w.state === 'idle') {
       const job = jobs.shift();
-      if (job) { w.job = job; w.state = 'to'; w.tray.visible = job.kind === 'bring'; go(w, beside(job.p.seat)); }
+      if (job) { w.job = job; w.state = 'to'; w.tray.visible = job.kind === 'bring'; go(w, beside(job.p.seat), job.p.seat.up); }
       else if (Math.hypot(w.x - w.home[0], w.z - w.home[1]) > 0.05) { if (!w.path?.length) go(w, w.home); moving = !follow(w, dt); }
       else { w.yaw += Math.atan2(Math.sin(0 - w.yaw), Math.cos(0 - w.yaw)) * Math.min(1, dt * 6); }   // faces the room
     } else if (w.state === 'to') {
       // Whoever was waited on may have left meanwhile.
       if (w.job.p.state === 'up' || w.job.p.state === 'out') { w.state = 'idle'; w.job = null; w.tray.visible = false; }
-      else if (follow(w, dt)) { w.state = 'at'; w.wait = w.job.kind === 'bring' ? 0.7 : 1.6; }
+      // The cup is not put down before whoever asked for it has sat (the deck is a long way up).
+      else if (follow(w, dt)) { if (w.job.p.state !== 'in') { w.state = 'at'; w.wait = w.job.kind === 'bring' ? 0.7 : 1.6; } }
       else moving = true;
     } else if (w.state === 'at') {
       const s = w.job.p.seat;
@@ -453,13 +507,15 @@ export function createCustomers(k) {
     place(w);
     if (w.tray.visible) { const h = handAt(w); w.tray.position.set(h.x, h.y - 0.02, h.z); }
     w.pad.visible = Boolean(w.job) && w.job.kind === 'ask';
-    if (w.pad.visible) { w.pad.position.set(w.x + Math.sin(w.yaw) * 0.26, 1.12, w.z + Math.cos(w.yaw) * 0.26); w.pad.rotation.set(-0.5, w.yaw, 0, 'YXZ'); }
+    if (w.pad.visible) { w.pad.position.set(w.x + Math.sin(w.yaw) * 0.26, w.holder.position.y + 1.12, w.z + Math.cos(w.yaw) * 0.26); w.pad.rotation.set(-0.5, w.yaw, 0, 'YXZ'); }
   }
 
   return {
     group,
     // wait: how long the order in hand has waited, in pars (cafe.js › mood). open: there are orders (not free play).
-    update(dt, wait, open, count = 3, people = 0) {
+    // upstairs: the floor upstairs is open, and its seats are for the taking; shut, those sat there stay until they go.
+    update(dt, wait, open, count = 3, people = 0, upstairs = false) {
+      upper = upstairs && Boolean(deck);
       group.visible = open && !hushed;
       if (!model || !open || hushed) return;
       staff(people);
@@ -516,7 +572,7 @@ export function createCustomers(k) {
       if (talk) {
         talk.left -= dt;
         const p = talk.p;
-        talk.sprite.position.set(p.x, (p.seat?.top ?? 0.5) + 1.2, p.z);
+        talk.sprite.position.set(p.x, (p.seat?.y ?? 0) + (p.seat?.top ?? 0.5) + 1.2, p.z);
         if (talk.left <= 0 || p.state !== 'has') {
           group.remove(talk.sprite);
           talk.sprite.material.map.dispose();
@@ -551,7 +607,7 @@ export function createCustomers(k) {
     seatNear(x, z, dx, dz, reach = 1.7) {
       let best = null, bestScore = Infinity;
       for (const s of seats) {
-        if (s.by || s.covered) continue;
+        if (s.by || s.covered || s.up) continue;      // the player sits in the room only
         const ox = s.x - x, oz = s.z - z, d = Math.hypot(ox, oz);
         if (d > reach || d < 0.05) continue;
         const facing = (ox * dx + oz * dz) / d;
@@ -573,7 +629,7 @@ export function createCustomers(k) {
     reroute() { if (model) routes = createRoutes(k.scene, clutter); },
     // Seats inside these boxes are not to be sat on (something lies over them: idle/world.js).
     cover(boxes, standing = []) {
-      for (const s of seats) s.covered = boxes.some((b) => s.x >= b.minX && s.x <= b.maxX && s.z >= b.minZ && s.z <= b.maxZ);
+      for (const s of seats) s.covered = !s.up && boxes.some((b) => s.x >= b.minX && s.x <= b.maxX && s.z >= b.minZ && s.z <= b.maxZ);
       if (clutter.length === standing.length && standing.every((b,i) => b === clutter[i])) return;
       clutter = standing;
       if (model) routes = createRoutes(k.scene, clutter);
@@ -596,14 +652,16 @@ export function createCustomers(k) {
     // The orders as the kitchen's screen shows them, in the order of the rail: which table, and
     // whether it has been taken down yet (the waiter's tablet, or the table's own with nobody hired).
     orders: () => queue.map((p) => ({ table: /_T(\d+)_/.exec(p.seat?.name ?? '')?.[1] ?? '', asked: p.state !== 'in' && p.state !== 'sit' })),
-    list: () => queue.map((p) => ({ x: p.x, z: p.z, look: p.look, state: p.state, seat: p.seat?.name })),
-    others: () => others.map((p) => ({ x: p.x, z: p.z, state: p.state, seat: p.seat?.name, cup: Boolean(p.cup) })),
+    list: () => queue.map((p) => ({ x: p.x, y: p.holder.position.y, z: p.z, look: p.look, state: p.state, seat: p.seat?.name })),
+    others: () => others.map((p) => ({ x: p.x, y: p.holder.position.y, z: p.z, state: p.state, seat: p.seat?.name, cup: Boolean(p.cup), cupY: p.cup?.position.y ?? 0 })),
     leaving: () => others.filter((p) => p.state === 'up' || p.state === 'out').length,
     // How many customers are in the room just now: what it sounds like (kitchen/music.js › murmur).
     count: () => (hushed ? 0 : queue.length + others.length),
-    seats: () => seats.map((s) => ({ name: s.name, x: s.x, z: s.z, fx: s.fx, fz: s.fz, bar: Boolean(s.bar), taken: Boolean(s.by) })),
-    waiter: () => waiter && { x: waiter.x, z: waiter.z, state: waiter.state, jobs: jobs.length },
-    routes: () => routes,
+    // The seats of the room (idle/world.js sits its own people on them); those of the deck apart.
+    seats: () => seats.filter((s) => !s.up).map((s) => ({ name: s.name, x: s.x, z: s.z, fx: s.fx, fz: s.fz, bar: Boolean(s.bar), taken: Boolean(s.by) })),
+    upper: () => seats.filter((s) => s.up).map((s) => ({ name: s.name, x: s.x, y: s.y, z: s.z, fx: s.fx, fz: s.fz, top: s.top, table: s.table, taken: Boolean(s.by) })),
+    waiter: () => waiter && { x: waiter.x, y: waiter.holder.position.y, z: waiter.z, state: waiter.state, jobs: jobs.length, tray: waiter.tray.visible ? waiter.tray.position.y : 0 },
+    routes: () => routes, deck: () => deck,
     loaded: () => Boolean(model),
   };
 }

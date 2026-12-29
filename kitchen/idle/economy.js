@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, PACT, FILE, SOFT, DAY, DUEL, BEANS, ENVOY } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, PACT, FILE, SOFT, DAY, DUEL, BEANS, ENVOY, UPSTAIRS } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -34,9 +34,9 @@ export function newState(stars = 0) {
     scenes: {},
     // Beto's logistics: the level of each line (config.js › LOGISTICS). They stay for good.
     logistics: { routes: 0, stock: 0, eyes: 0 },
-    rep: 0,           // reputation points (config.js › REP): they only go up and stay for good
-    // The coffee machine of the bar (config.js › MACHINES): the model in this café, how many of
-    // its fittings are on it, and the best model ever bought (it stays for good).
+    rep: 0,           // reputation points (config.js › REP): they stay for good; only complaints take any away
+    // The coffee machine of the bar (config.js › MACHINES): its model, how many of its fittings
+    // are on it, and the best model ever bought. It goes with the player to a new café.
     machine: { model: 0, fittings: 0, best: 0 },
     // The cafés left behind, oldest first: the rent each pays a second (before who is in charge
     // counts), its people, and whether somebody is in charge (config.js › LOCAL). They stay for good.
@@ -74,12 +74,18 @@ export function dayTick(s, dt) {
 export const dayGoal = (s) => Math.min(DAY.goal.most, DAY.goal.first + Math.floor((s.shift.day - 1) / DAY.goal.every));
 export const dayWon = (s) => s.shift.served >= dayGoal(s);
 export const dayPrize = (s) => Math.max(DAY.prize.seconds * stationIncome(s), DAY.prize.orders * orderPay(s, s.methods.reduce((last, m, i) => (m.unlocked ? i : last), 0)));
-// The till is counted: what the day gave, and the next one begins.
+// The complaints of the day, one for each customer who left without the order, and the reputation
+// they cost when the till is counted: never more than there is.
+export const complaints = (s) => s.shift.lost;
+export const complaintCost = (s) => Math.min(s.rep, REP.walkout * complaints(s));
+// The till is counted: the complaints are read, then what the day gave, and the next one begins.
 export function closeDay(s) {
+  const lost = complaintCost(s);
+  s.rep -= lost;
   const won = dayWon(s), prize = won ? gain(s, dayPrize(s)) : 0;
   if (won) s.rep += DAY.prize.rep;
   s.shift = newShift(s.shift.day + 1);
-  return { won, prize };
+  return { won, prize, lost };
 }
 
 /* ---- The blind tasting --------------------------------------------------------- */
@@ -158,7 +164,7 @@ export const nextMilestone = (n) => MILESTONES.find((x) => x > n) ?? null;
 // Coins per second from the stations of method i (optionally as if it had n stations).
 export function methodRate(s, i, n = s.methods[i].n) {
   if (stopped(s, i)) return 0;
-  return n * M[i].value * speed(n) / M[i].cycle * mult(s) * tech(s, 'stations') * routesMult(s) * (beansOn(s) ? BEANS.stations : 1);
+  return n * M[i].value * speed(n) / M[i].cycle * mult(s) * tech(s, 'stations') * routesMult(s) * (beansOn(s) ? BEANS.stations : 1) * (upstairsOpen(s) ? UPSTAIRS.income : 1);
 }
 // What the stations of this café earn a second.
 export const stationIncome = (s) => s.methods.reduce((sum, _, i) => sum + methodRate(s, i), 0);
@@ -318,21 +324,19 @@ export function serve(s, i, seconds, mistakes = 0, times = 1, guest = null) {
 }
 
 /* ---- Who orders ------------------------------------------------------------ */
-// Tickets on the rail: more with reputation.
-export const queueSize = (s) => 3 + GUESTS.queue.filter((n) => repLevel(s) >= n).length;
+// Tickets on the rail: more with reputation, and one for the floor upstairs.
+export const queueSize = (s) => 3 + GUESTS.queue.filter((n) => repLevel(s) >= n).length + (upstairsOpen(s) ? UPSTAIRS.queue : 0);
 // Pars of its order a customer waits before leaving without paying; null while nobody leaves
 // (the first orders of a save, which are for learning the counter). `early`: the longer wait
 // of a café with little reputation counts too.
 export const patience = (s, early = true) => (repLevel(s) < GUESTS.patience.rep
   ? (early && s.served >= GUESTS.patience.free ? GUESTS.patience.early : null)
   : Math.max(GUESTS.patience.min, GUESTS.patience.pars - GUESTS.patience.perCafe * s.locals.length));
-// A customer left without the order: the word gets around. Returns the points lost.
+// A customer left without the order, and without paying: a complaint for the closing of the day
+// (closeDay), which is when the reputation feels it.
 export function walkOut(s) {
-  const lost = Math.min(s.rep, REP.walkout);
-  s.rep -= lost;
   s.shift.lost += 1;
   judge(s, false);
-  return lost;
 }
 const condOf = (guest) => GUESTS.conds.find((c) => c.id === guest?.cond) ?? null;
 // The par of an order for who ordered it.
@@ -462,7 +466,8 @@ export function newCafe(s) {
     fresh.locals.unshift({ rent: paid(a) + paid(b), staff: a.staff + b.staff, lead: true });
   }
   fresh.rep = s.rep + REP.cafe;
-  fresh.machine = { model: 0, fittings: 0, best: s.machine.best };
+  // The machine of the bar and its fittings go to the new café: what is new there is the floor upstairs.
+  fresh.machine = { ...s.machine };
   return fresh;
 }
 
@@ -524,11 +529,8 @@ export function machineOpen(s) {
   const d = MACHINES[s.machine.model + 1];
   return Boolean(d) && repLevel(s) >= d.rep && companies(s) >= (d.companies ?? 0);
 }
-// Its price, or null with no model left: less for one that was bought before, in another café.
-export function machineCost(s) {
-  const next = s.machine.model + 1, d = MACHINES[next];
-  return d ? d.price * (next <= s.machine.best ? MACHINE.again : 1) : null;
-}
+// Its price, or null with no model left.
+export const machineCost = (s) => MACHINES[s.machine.model + 1]?.price ?? null;
 export function buyMachine(s) {
   if (!machineOpen(s) || !spend(s, machineCost(s))) return false;
   s.machine.model += 1;
@@ -549,6 +551,14 @@ export function buyFitting(s) {
   return true;
 }
 
+/* ---- The floor upstairs ------------------------------------------------------------ */
+// The model of MACHINES that the floor upstairs of this café asks for; null in a café that has none.
+export function upstairsNeeds(s) {
+  const n = cafes(s);
+  return UPSTAIRS.needs.reduce((model, [from, needs]) => (n >= from ? needs : model), null);
+}
+export const upstairsOpen = (s) => upstairsNeeds(s) !== null && s.machine.model >= upstairsNeeds(s);
+
 /* ---- Beto's logistics ------------------------------------------------------- */
 const line = (id) => LOGISTICS.lines.find((d) => d.id === id);
 export const logisticsLevel = (s, id) => s.logistics[id] ?? 0;
@@ -565,8 +575,11 @@ export function buyLogistics(s, id) {
   s.logistics[id] += 1;
   return true;
 }
+// The robots of a tower that was won carry boxes for Beto: each company bought is a crew of them, and a crew
+// counts as one more level of Routes, past the last one too. They never brew: that is the rule of the whole game.
+export const robotCrews = (s) => companies(s);
 // Routes: what every station earns more.
-export const routesMult = (s) => 1 + LOGISTICS.routes * logisticsLevel(s, 'routes');
+export const routesMult = (s) => 1 + LOGISTICS.routes * (logisticsLevel(s, 'routes') + robotCrews(s));
 // Stockroom: the share of its time that a supply cut or a blackout lasts.
 export const stockShare = (s) => 1 - LOGISTICS.stock * logisticsLevel(s, 'stock');
 // Eyes: the seconds Beto warns before a sabotage.

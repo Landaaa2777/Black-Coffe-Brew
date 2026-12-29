@@ -2,7 +2,7 @@
 // kitchen/idle/config.js) and prints when each milestone happens, so the numbers can be
 // tuned before they are played.
 //
-//   node tools/idle-sim.mjs [days=7] [--sessions=4] [--minutes=30] [--quality=0.6] [--log]
+//   node tools/idle-sim.mjs [days=7] [--sessions=4] [--minutes=30] [--quality=0.6] [--log] [--no-tech]
 //                           [--set=TIER.valueGrowth=6,PRESTIGE.starScale=1e9]
 //
 // --set tries other values without editing the config; copy the good ones into it.
@@ -13,7 +13,8 @@
 // branches alike. They open a new café (prestige) when it would at least double their
 // stars, and buy the rival as soon as they can; its tower is taken as won at once.
 // They buy the coffee machine, its fittings and Beto's routes as soon as those cost a third
-// of the till. The sabotages are not played.
+// of the till. The upgrades of the tree are bought like the stations, by what they pay back; those
+// that earn this player nothing a second, once they cost a third of the till. The sabotages are not played.
 import * as config from '../kitchen/idle/config.js';
 import * as E from '../kitchen/idle/economy.js';
 
@@ -33,8 +34,10 @@ E.useMethods(METHODS);
 const DAYS = Number(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 7);
 const SESSIONS = Number(args.sessions ?? 4);
 const MINUTES = Number(args.minutes ?? 30);
+const GAP = 86400 / SESSIONS - MINUTES * 60;     // seconds away between two sessions
 const QUALITY = Number(args.quality ?? 0.6);      // share of the full tip the player gets
 const LOG = Boolean(args.log);
+const TREE = args['no-tech'] ? [] : config.TECH;   // --no-tech: the player the numbers were first measured with
 
 const clock = (s) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
@@ -60,10 +63,27 @@ function bestOrder() {
     const time = E.par(s, i);
     // Brewing at this pace earns QUALITY of the full tip.
     const seconds = time * (2 - QUALITY);
-    const pay = E.orderPay(s, i) * (1 + ORDERS.maxTip * QUALITY);
+    const pay = E.orderPay(s, i) * (1 + E.maxTip(s) * QUALITY);
     if (!best || pay / time > best.pay / best.time) best = { i, pay, time, seconds };
   });
   return best;
+}
+
+// Coins per second of play as the café stands: the stations, the orders brewed by hand, and
+// what the time between two sessions pays, spread over the session before it.
+function earning() {
+  const order = bestOrder();
+  const awaySeconds = Math.min(GAP, E.awayHours(s) * 3600);
+  return E.income(s) * (1 + E.awayShare(s) * awaySeconds / (MINUTES * 60)) + order.pay / order.time;
+}
+
+// What an upgrade of the tree adds to that: the café is tried with it and put back.
+function techGain(id) {
+  const before = earning();
+  s.tech.push(id);
+  const after = earning();
+  s.tech.pop();
+  return after - before;
 }
 
 // What to buy next: the purchase whose income gain pays it back soonest. An unlock or a
@@ -98,10 +118,17 @@ function bestBuy() {
   for (let n = s.staff; n < E.branchStaff(s); n++) people += STAFF.base * STAFF.growth ** n;
   const branch = (E.branchCost(s) + people) / (all * (BRANCH.mult - 1));
   if (branch < best.payback) best = people ? { due: E.staffCost(s), kind: 'hire', payback: branch } : { due: E.branchCost(s), kind: 'branch', payback: branch };
+  // The upgrades of the tree that earn something: priced like the rest, by what they pay back.
+  for (const d of TREE) {
+    if (!E.canTech(s, d.id)) continue;
+    const gain = techGain(d.id);
+    if (gain > 0 && d.price / gain < best.payback) best = { due: d.price, kind: 'tech', id: d.id, payback: d.price / gain };
+  }
   return best;
 }
 
 function buy(b) {
+  if (b.kind === 'tech') { E.buyTech(s, b.id); note(`t-${b.id}`, `upgrade ${config.TECH.find((d) => d.id === b.id).name}`); return; }
   if (b.kind === 'hire') { E.hire(s); note('hire', 'first person hired'); return; }
   if (b.kind === 'branch') { E.openBranch(s); note('branch' + cafes + '-' + s.branches, `branch #${s.branches} (${s.staff} people)`); return; }
   const d = METHODS[b.i];
@@ -133,6 +160,11 @@ function play(seconds) {
     if (E.machineOpen(s) && s.coins >= 3 * E.machineCost(s) && E.buyMachine(s)) note(`m${cafes}-${s.machine.model}`, `machine ${s.machine.model + 1}: ${config.MACHINES[s.machine.model].name} (reputation ${E.repLevel(s)}, café #${cafes})`);
     if (E.fittingCost(s) !== null && s.coins >= 3 * E.fittingCost(s)) E.buyFitting(s);
     if (E.logisticsCost(s, 'routes') !== null && s.coins >= 3 * E.logisticsCost(s, 'routes') && E.buyLogistics(s, 'routes')) note(`l${s.logistics.routes}`, `routes level ${s.logistics.routes} (reputation ${E.repLevel(s)})`);
+    // The upgrades that earn nothing a second for this player (cheaper stations, longer hours away
+    // than they are ever away): bought the same way, so the tree gets finished.
+    for (const d of TREE) {
+      if (E.canTech(s, d.id) && s.coins >= 3 * d.price && !(techGain(d.id) > 0) && E.buyTech(s, d.id)) note(`t-${d.id}`, `upgrade ${d.name}`);
+    }
     // The story's side of the takeover (the file, the news) is taken as done once half the market is held
     // and the player has the cafés it asks for.
     if (s.rival.level === 0 && !s.rival.paid && E.marketShare(s) >= RIVAL.share) note('cafes', `half the market with ${E.cafes(s)} cafés: the story asks for ${config.FILE.cafes}`);
@@ -157,10 +189,9 @@ function play(seconds) {
   }
 }
 
-const gap = 86400 / SESSIONS - MINUTES * 60;
 const daily = [];
 for (let day = 1; day <= DAYS; day++) {
-  for (let k = 0; k < SESSIONS; k++) { play(MINUTES * 60); E.away(s, gap); wall += gap; }
+  for (let k = 0; k < SESSIONS; k++) { play(MINUTES * 60); E.away(s, GAP); wall += GAP; }
   const unlocked = s.methods.filter((m) => m.unlocked).length;
   daily.push(`day ${day}: café #${cafes}, ${s.stars} stars, ${unlocked}/15 methods, ${E.format(E.income(s))}/s, ${s.methods.reduce((a, m) => a + m.n, 0)} stations, ${s.staff} people, ${s.branches} branches, market ${Math.round(E.marketShare(s) * 100)} %`);
 }
@@ -168,7 +199,7 @@ for (let day = 1; day <= DAYS; day++) {
 console.log(`\n${SESSIONS} sessions × ${MINUTES} min a day, tip share ${QUALITY}\n`);
 console.log('played   calendar  event');
 for (const [w, a, text] of events) {
-  if (!LOG && !/^(unlock|──|half the market|first person|branch #1 |machine|routes)|Espresso station|rig Espresso/.test(text)) continue;
+  if (!LOG && !/^(unlock|──|half the market|first person|branch #1 |machine|routes|upgrade)|Espresso station|rig Espresso/.test(text)) continue;
   console.log(`${clock(a).padStart(6)}   ${('d' + (1 + Math.floor(w / 86400)) + ' ' + clock(w % 86400)).padEnd(9)} ${text}`);
 }
 console.log('\n' + daily.join('\n'));

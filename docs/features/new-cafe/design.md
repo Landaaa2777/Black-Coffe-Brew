@@ -1,6 +1,6 @@
 # Nueva cafetería
 
-**Status:** in progress · **Actualizado:** 2026-12-26 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
+**Status:** in progress · **Actualizado:** 2026-12-29 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
 
 Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas otra vez con espresso, pero tus estrellas suben todos los ingresos para siempre y llegas más rápido y más lejos que la vez anterior.
 
@@ -8,7 +8,7 @@ Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas otra vez 
 1. Las estrellas salen de las monedas ganadas en toda la vida del guardado: ⌊√(total / `starScale`)⌋ ([D-004](../../GDD.md#decisiones)).
 2. Cada estrella suma `bonusPerStar` a todos los ingresos: estaciones y pedidos. Las primeras `full` cuentan enteras; pasadas esas, el total que cuenta es `full` × (estrellas / `full`)^`fade` ([D-029](../../GDD.md#decisiones)).
 3. Se puede abrir con `minStars` estrellas o más, y solo si da más estrellas que las actuales.
-4. En la cafetería nueva empiezas sin monedas, métodos, máquinas pro ni estaciones. Se conservan las estrellas y el total de toda la vida.
+4. En la cafetería nueva empiezas sin monedas, métodos, máquinas pro ni estaciones. Se conservan las estrellas, el total de toda la vida, la reputación, la logística de Beto y la **cafetera** con sus accesorios ([D-036](../../GDD.md#decisiones)).
 5. La tienda muestra la fila "A new café" desde la primera estrella: cuántas estrellas da, o cuántas monedas faltan (principio 3). Antes de abrir se pide confirmación.
 6. **La cafetería que dejas sigue abierta** ([D-025](../../GDD.md#decisiones)). Paga una **renta** por segundo: `LOCAL.rent` de lo que ganaban sus estaciones al dejarla, sin contar las rentas que ella cobraba ni un sabotaje en curso. La renta entra desde el primer segundo, también mientras estás fuera.
 7. **Su gente se queda** en ese local. En el nuevo contratas desde cero y al precio inicial. Todos cuentan para la salud en [la torre](../tower/design.md).
@@ -16,6 +16,7 @@ Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas otra vez 
 9. Las **rutas** de Beto suben la renta igual que las estaciones.
 10. **Sabotaje «problemas en los locales»:** solo con algún local dejado. Para toda la renta `SABOTAGE.locals.lasts` segundos, o hasta que mandas a Beto (tecla K, gratis). Nunca cierra un local ni te lo quita. Ver [Sabotajes](../sabotage/design.md).
 11. Los locales no se pierden nunca. Pasados `LOCAL.kept`, los dos más antiguos se cuentan como uno, con su renta y su gente sumadas.
+12. **Algo más en cada local:** desde la segunda cafetería hay un segundo piso, que abre con una máquina a la altura. Reglas y números en [Reputación y cafeteras](../reputation/design.md) (regla 11). La confirmación de la tienda avisa de que la cafetera va contigo, y al abrir se dice si el segundo piso está abierto o qué máquina pide.
 
 ## Números
 En `PRESTIGE` y `LOCAL`, `kitchen/idle/config.js`.

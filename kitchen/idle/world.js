@@ -20,6 +20,7 @@ import { createShore } from './shore.js';
 import { loadPeople, makePerson, pose, snap, LOOKS } from './people.js';
 import { follow } from './customers.js';
 import { streetHeight, terraceHeight } from '../fx/terrace-ground.js';
+import { buildApartment } from '../fx/apartment.js';
 
 const DYNAMIC_LAYER = 1;
 const TV = { w: 480, h: 270, each: 14, ad: 10, after: 3 };                     // s for a programme, for the ad; programmes between ads
@@ -28,6 +29,7 @@ const NO_LIGHT = 0.36;        // ...and with no electric light: what the glass l
 const NO_LIGHT_KITCHEN = 0.1; // the kitchen has one window (0.3 still read as a lit kitchen: the room is dimmed by its mess as well)
 const NO_LIGHT_STORE = 0.15;  // the logistics room has none: what comes in by its door
 const NIGHT = 0.6;            // how much of what the glass lets in is gone at night
+const OWNER = { seed: 77 };   // who plays, when a film shows them
 
 const ease = (u) => u * u * (3 - 2 * u);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -98,7 +100,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     }
   }
   const walkTo = (p, to, then) => { const r = customers.routes(); p.path = r ? r.path([p.x, p.z], to) : [to]; p.state = 'walk'; p.then = then; };
-  const headOf = (p) => v3(p.x, (p.sit > 0.5 && p.seat ? p.seat.top + 0.62 : 1.56 * (p.holder.scale.y || 1)), p.z);
+  const headOf = (p) => v3(p.x, (p.lift ?? 0) + (p.sit > 0.5 && p.seat ? p.seat.top + 0.62 : 1.56 * (p.holder.scale.y || 1)), p.z);
 
   /* ---- Who is back ------------------------------------------------------- */
   // The café's people come back one by one (cafe.js): Beto to the storeroom, Tomás to the tables.
@@ -434,7 +436,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     if (long && scene.getObjectByName('anc_car')) {
       const car = at('anc_car', v3(-14, 0, -9.5)), ground = streetHeight(car.x, car.z);
       await fade(1, 0.5);
-      const me = cast('owner', { seed: 77 }, -8.4, car.z + 0.2, -Math.PI / 2);
+      const me = cast('owner', OWNER, -8.4, car.z + 0.2, -Math.PI / 2);
       me.lift = ground;
       const beam = new THREE.SpriteMaterial({ map: lampMap(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 });
       for (const side of [-0.55, 0.55]) {
@@ -475,6 +477,94 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     const map = new THREE.CanvasTexture(c);
     map.colorSpace = THREE.SRGBColorSpace;
     return map;
+  }
+
+  /* ---- Waking up ----------------------------------------------------------- */
+  // Before the drive: the owner's flat (fx/apartment.js), far below the café like the rooms of
+  // the tower, and built the first time the film goes there. The morning in the window and the
+  // owner asleep; then up, out of the bedroom, across the living room and out by the door.
+  // It has no words: the drive says them.
+  const FLAT = { x: -60, y: -200, z: 0 };
+  let flat = null;
+  async function wake() {
+    fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
+    if (!flat) {
+      flat = buildApartment();
+      flat.root.position.set(FLAT.x, FLAT.y, FLAT.z);
+      flat.root.visible = false;
+      group.add(flat.root);
+    }
+    const F = flat, at = (x, y, z) => v3(FLAT.x + x, FLAT.y + y, FLAT.z + z);
+    await Promise.race([F.ready, wait(4)]);
+    F.root.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; });
+    // A key or a click goes straight to the car.
+    let live = true;
+    const cut = new Promise((done) => { film.skip = () => { live = false; done(); }; });
+    const pause = (secs) => Promise.race([wait(secs), cut]);
+    const me = cast('owner', OWNER, FLAT.x + F.bed.x, FLAT.z + F.bed.foot, 0);
+    const scene = async () => {
+      // Asleep on their back under the quilt, head on the pillow. The head comes up.
+      me.lift = FLAT.y + F.bed.top + 0.11;
+      me.holder.rotation.x = -Math.PI / 2;
+      me.blob.visible = false;
+      F.open(0);
+      if (F.cover) F.cover.visible = true;
+      F.root.visible = true;
+      const from = at(...F.views.bed), pillow = at(F.bed.x, F.bed.top + 0.22, F.bed.head + 0.3);
+      const near = from.clone().lerp(pillow, 0.22);
+      let secs = 0;
+      film.run = (dt) => {
+        secs += dt;
+        camera.position.lerpVectors(from, near, ease(Math.min(1, secs / 3.6)));
+        camera.lookAt(pillow);
+        me.j.head.rotation.set(0.42 * ease(THREE.MathUtils.clamp((secs - 2.2) / 0.9, 0, 1)), 0, 0);
+      };
+      fade(0, 1.4);
+      await pause(3.6);
+      if (!live) return;
+      // Sitting on the edge of the bed, then standing, a step clear of it.
+      if (F.cover) F.cover.visible = false;
+      me.holder.rotation.x = 0;
+      me.blob.visible = true;
+      me.lift = FLAT.y;
+      me.x = FLAT.x + F.bed.edge - 0.17; me.z = FLAT.z + F.bed.head + 0.85;
+      me.yaw = me.home = Math.PI / 2;
+      me.seat = { yaw: Math.PI / 2, top: F.bed.quilt };
+      me.state = 'sit'; me.sit = 1;
+      camera.position.copy(at(...F.views.room));
+      film.run = () => camera.lookAt(headOf(me));
+      await pause(1.3);
+      if (!live) return;
+      me.state = 'stand';
+      const sat = me.x;
+      secs = 0;
+      film.run = (dt) => { secs += dt; me.x = sat + 0.42 * ease(Math.min(1, secs / 0.6)); camera.lookAt(headOf(me)); };
+      await pause(0.9);
+      if (!live) return;
+      // Out of the bedroom: the camera waits at the far end of the living room and sees them cross
+      // it. The front door opens before them.
+      me.seat = null;
+      me.speed = 1.05;
+      me.path = [...F.way, F.exit].map(([x, z]) => [FLAT.x + x, FLAT.z + z]);
+      me.state = 'walk';
+      const walked = new Promise((done) => { me.then = done; });
+      let seen = false, open = 0, dark = false;
+      const [doorX, doorZ] = [FLAT.x + F.exit[0], FLAT.z + F.exit[1] - 1.1], across = at(...F.views.across);
+      film.run = (dt) => {
+        if (!seen && me.x > FLAT.x + F.way[1][0] - 0.75) { seen = true; camera.position.copy(at(...F.views.living)); }
+        const left = Math.hypot(me.x - doorX, me.z - doorZ);
+        if (left < 1.5) { if (!open) sfx?.shot('door'); open = Math.min(1, open + dt / 0.55); F.open(ease(open)); }
+        if (!dark && me.z > doorZ - 0.1) { dark = true; fade(1, 0.7); }
+        camera.lookAt(seen ? headOf(me).lerp(across, 0.6) : headOf(me));
+      };
+      await Promise.race([walked, pause(14)]);
+      if (live) await pause(0.5);
+    };
+    await scene();
+    film.skip = null; film.run = null;
+    fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
+    drop('owner');
+    F.root.visible = false;
   }
 
   /* ---- The drive ---------------------------------------------------------- */
@@ -686,12 +776,13 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       QUEUE.forEach((look, n) => drop(`queue${n}`));
       end();
     },
-    // The first day: the street, then the café from over the square, small against the sea, its
+    // The first day: the owner wakes at home, the street, then the café from over the square, small against the sea, its
     // sign, and the man who is selling it, waiting outside the door. He leaves; the player stays
     // where they stood, outside, and walks in.
     async opening(talk) {
       begin('');
       customers.hush(true);         // nobody comes to a café that is for sale
+      await wake();
       await drive();
       captionEl.textContent = t('A café on the cliff, above the sea. It has seen better years.');
       forSale(true);

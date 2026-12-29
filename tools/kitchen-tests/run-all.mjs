@@ -33,6 +33,7 @@
 //   world        the room beyond the kitchen: the people, the films, the mess to clear, the staff
 //   day          the parts of the day, the till counted, the cup test, the blind tasting, the cheap beans, the options
 //   arrival      the first hour of a new game: the drive down the street, the light board, the boards, the first order
+//   upstairs     the floor upstairs: the tables and parasols on the deck, a customer who goes up, is served and leaves, the floor shut
 //   file, films, summons, back, regulars, fixes, direct, shore, tower-truth   the scenes of the story, each as its file says
 //   tower-story  the tower's story: robots, announcements, the manager
 // The first five are timed, so they run one after the other with nothing else going on. The
@@ -54,10 +55,10 @@ const chosen = (tests) => Object.entries(tests).filter(([name]) => !only.length 
 const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' };
 const timed = { espresso: 4, pourover: 5, frenchpress: 6, moka: 8, physics: 7 };
 const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, collisions: 342, colour: 7, fire: 16, ice: 15, walking: 38,
-  cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 17, tower: 61, till: 15, upgrades: 15, extras: 21,
-  dialogue: 26, guests: 19, locals: 15, reputation: 12, sabotage: 20, 'tower-story': 27, world: 17,
+  cafe: 16, 'cafe-methods': 22, 'cafe-island': 20, languages: 17, tower: 61, till: 15, upgrades: 15, extras: 21,
+  dialogue: 29, guests: 19, locals: 15, reputation: 14, sabotage: 20, 'tower-story': 27, world: 17,
   // null: the test counts its own checks, and all of them have to pass.
-  day: null, file: null, films: null, summons: null, regulars: null, fixes: null, direct: null, shore: null, back: null, 'tower-truth': null, menu: null, arrival: null };
+  day: null, file: null, films: null, summons: null, regulars: null, fixes: null, direct: null, shore: null, back: null, 'tower-truth': null, menu: null, arrival: null, upstairs: null };
 const checks = new Set(['physics', ...Object.keys(untimed)]);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 

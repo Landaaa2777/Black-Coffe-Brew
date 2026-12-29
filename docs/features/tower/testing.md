@@ -40,3 +40,4 @@ Todos en `tools/kitchen-tests/tower.mjs` (Chrome sin ventana, 2026-12-22, 46 com
 - 2026-12-22: criterios escritos.
 - 2026-12-22: criterios de guardias, sillas, muebles y luces; fotogramas medidos.
 - 2026-12-25: `tools/kitchen-tests/tower-story.mjs` (27 comprobaciones) para robots, megafonía, gerente general, emboscada y Beto. `tower.mjs` actualizada al gerente general; aparta a Beto (`alone()`) donde mide salud exacta. Ejecutadas aquí con Chrome sin tarjeta gráfica (SwiftShader): 27/27 y 60/60.
+- 2026-12-29: `tower-story.mjs` 27/27 con los robots sentados y los que no se encienden. Sin comprobaciones propias todavía para sentados, caídos, trajes y disfraces: falta mirarlos en el juego.

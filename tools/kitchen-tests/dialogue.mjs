@@ -107,6 +107,14 @@ check('it does not play again on the next visit', !(await shown('.talk')));
 /* ---- The phone ---------------------------------------------------------------------- */
 check('no call before the news', !(await shown('[data-cafe-phone]')));
 await cafe((c) => c.edit((s) => { s.lifetime = 4e8; }));      // 28 % of the market: the second piece of news
+// Before the call, a regular: the share of the market that gives a face to what the company does.
+await comes('.talk');
+const regular = await peek();
+// Enter ends the line being written, and the next one takes on to what he says.
+for (let i = 0; i < 4 && (await peek())?.line === 0; i++) await key('Enter');
+const says = await peek();
+check('with a share of the market a regular gives the company a face', regular?.line === 0 && says?.name === 'Don Lucho', JSON.stringify(says));
+check('and it is saved', await toTheEnd() === null && (await scenes())['face:0'] === 0, JSON.stringify(await scenes()));
 await comes('[data-cafe-phone]');
 const bell = await p.evaluate(() => { const el = document.querySelector('[data-cafe-phone]'); return el.hidden ? null : el.textContent; });
 check('with the second piece of news the phone of the bar rings', /The phone of the bar is ringing · P: pick up/.test(bell ?? '') && (await cafe((c) => c.ringing())) > 20, String(bell));
@@ -132,11 +140,11 @@ check('the phone does not ring twice for one company', !(await shown('[data-cafe
 /* ---- The story card ------------------------------------------------------------------- */
 await key('KeyB');
 const row = await p.evaluate(() => [...document.querySelectorAll('.cafe__shop:not([hidden]) .cafe__row')].find((li) => li.querySelector('[data-cafe-tales]'))?.textContent.replace(/\s+/g, ' ').trim());
-check('the shop has the story, with the scenes played', /The story.*2 scenes to read again/.test(row ?? ''), String(row));
+check('the shop has the story, with the scenes played', /The story.*3 scenes to read again/.test(row ?? ''), String(row));
 await click('[data-cafe-tales]');
 await wait(400);
 const card = await p.evaluate(() => [...document.querySelectorAll('.cafe__shop:not([hidden]) .cafe__row')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()));
-check('its card lists them in order', card.length === 2 && /Don Anselmo sells the bar.*Heard/.test(card[0]) && /A call from MegaBrew Corp\..*Answered/.test(card[1]), JSON.stringify(card));
+check('its card lists them in order', card.length === 3 && /Don Anselmo sells the bar.*Heard/.test(card[0]) && /Don Lucho and his daughter.*Heard/.test(card[1]) && /A call from MegaBrew Corp\..*Answered/.test(card[2]), JSON.stringify(card));
 await click('[data-cafe-scene="call:0"]');
 await wait(300);
 check('a scene can be read again', (await peek())?.name === 'Hugo Brandt');
@@ -148,6 +156,9 @@ await key('Escape');
 
 /* ---- A call that rings out -------------------------------------------------------------- */
 await cafe((c) => c.edit((s) => { s.rival.level = 1; s.rival.age = 0; s.lifetime = 4e12; }));
+// The regular of that company first, then its call.
+await comes('.talk');
+check('the next company has its own regular', await toTheEnd() === null && (await scenes())['face:1'] === 0, JSON.stringify(await scenes()));
 check('the next company calls too', await comes('[data-cafe-phone]'));
 await cafe((c) => c.phone(60));
 await wait(500);

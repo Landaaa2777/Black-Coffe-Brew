@@ -43,9 +43,20 @@ if (part === 1) {
   await start(null);
   // The drive is down the street of the game itself (tools/blender/street.py), not a set.
   const eyeX = () => dbg((k) => k.kitchen().camera.position.x);
+  // Before the drive the owner wakes at home (fx/apartment.js): a set far below the café, with
+  // the bedroom that used to be upstairs. It has no words, and it is gone once the car is moving.
+  const home = () => dbg((k) => {
+    const s = k.kitchen(), flat = s.scene.getObjectByName('Owner_Flat');
+    return { y: Math.round(s.camera.position.y), shown: Boolean(flat?.visible), pieces: ['sofa', 'table', 'tv', 'cover', 'Flat_door_front'].filter((n) => flat?.getObjectByName(n)).length };
+  });
+  await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.kitchen().scene.getObjectByName('Owner_Flat')?.visible, { timeout: 60000 }).catch(() => {});
+  const woke = await home();
+  check('a new game opens with the owner waking at home', woke.shown && woke.y < -100 && woke.pieces === 5 && !(await caption()), JSON.stringify(woke));
+  if (outDir) { await wait(1800); await p.screenshot({ path: `${outDir}/wake.png` }); }
   await p.waitForFunction(() => document.querySelector('[data-film-caption]')?.textContent, { timeout: 60000 }).catch(() => {});
   const from = await eyeX();
-  check('a new game opens down the street of the game', from < -30 && (await dbg((k) => k.kitchen().hours.lamps)) > 10, String(Math.round(from)));
+  check('then the drive, down the street of the game', from < -30 && (await dbg((k) => k.kitchen().hours.lamps)) > 10, String(Math.round(from)));
+  check('and the flat is put away', !(await home()).shown);
   const seen = await watch('d', async () => Boolean(await talking()) || (await eyeX()) > -20);
   // drive() now has four captions of its own. The aerial shot after it
   // introduces the cliff; verify that transition separately and in order.
