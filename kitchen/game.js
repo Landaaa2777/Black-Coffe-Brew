@@ -2369,7 +2369,10 @@ export function initKitchen(root) {
     if (action === 'ColdWater' || action === 'CubedIce') { gather(() => { busy = true; cold.run(action, () => { busy = false; next(); }, recipe.water); }); return; }
     gather(() => { busy = true; lab.run(action, () => { busy = false; flash('', 0); next(); }, () => {}); });
   }
+  const params = new URLSearchParams(location.search);
+  const tour = params.has('visita');
   const cafe = createCafe(root, {
+    readOnly: tour,
     rigReady: Object.keys(RIGS),
     // The light is mended and the boards are off: the first order can be taken.
     opened: () => { if (running && card.classList.contains('is-waiting')) hold(); },
@@ -2763,8 +2766,6 @@ export function initKitchen(root) {
   addEventListener('keydown', () => sound.unlock(), { once: true });
   // The game starts by itself, with the order the screen shows first: nobody picks a coffee.
   // kitchen.html?menu opens on the practice menu instead (methods, free play, the controls).
-  const params = new URLSearchParams(location.search);
-  const tour = params.has('visita');
   const direct = !params.has('menu') && !tour;
   root.classList.toggle('is-direct', direct);
   load().then(() => { if (!running && (direct || tour)) play(tour ? 'free' : cafe.next(), false); }).catch(() => {});

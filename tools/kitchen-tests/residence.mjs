@@ -8,6 +8,17 @@ const p=await browser.newPage(),errors=[]
 await keepMouse(p)
 p.on('pageerror',e=>errors.push(e.message))
 await p.setViewport({width:1024,height:640})
+// Seed the same origin in this temporary browser with a real save.
+await p.goto('http://127.0.0.1:5180/tools/kitchen-tests/blank.html')
+const saved=await p.evaluate(async()=>{
+ const {newState}=await import('/kitchen/idle/economy.js')
+ const {store}=await import('/kitchen/idle/save.js')
+ const state=newState()
+ state.coins=12345
+ store(state)
+ return localStorage.getItem('black-coffee-brew.cafe')
+})
+assert.ok(saved)
 await p.goto('http://127.0.0.1:5180/kitchen.html?visita',{waitUntil:'domcontentloaded'})
 await p.waitForFunction(()=>document.querySelector('[data-kitchen].is-playing')?.kitchenDebug?.phys(),{timeout:125000})
 await p.evaluate(()=>{window.D=document.querySelector('[data-kitchen]').kitchenDebug;document.querySelector('[data-kitchen-canvas]').requestPointerLock()})
@@ -81,6 +92,14 @@ for(const key of ['w','s']){
  try{await p.waitForFunction(goingUp=>{const {y,z}=D.kitchen().camera.position;return goingUp?y>4.92&&z<3.65:y<1.9&&z>9.6},{timeout:35000},key==='w')}
  finally{await p.keyboard.up(key)}
 }
+assert.equal(await p.evaluate(()=>{
+ const cafe=document.querySelector('[data-kitchen]').cafeDebug
+ cafe.give(1000)
+ cafe.save()
+ cafe.erase()
+ window.dispatchEvent(new Event('pagehide'))
+ return localStorage.getItem('black-coffee-brew.cafe')
+}),saved,'Tour must leave the game save unchanged')
 assert.deepEqual(errors,[])
 console.log('OK')
 }finally{await browser.close()}
