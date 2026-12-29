@@ -210,7 +210,9 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
     pile?.traverse(o => { if (o.isMesh) cartons.set(o,pile); });
   }
   k.scene.traverse((o) => {
-    if (o.userData.slidingPanel) return;
+    // These padded footprints are for walking only. The rendered furniture
+    // already has a real surface, 4.5 cm lower on the stockroom desk.
+    if (o.userData.slidingPanel || /^col_(store_|Cafe_|sideboard$|lowtable$)/.test(o.name)) return;
     if (!o.isMesh || !o.geometry?.attributes?.position || isShadowMesh(o)) return;
     const pile = cartons.get(o);
     if (hinged.has(o) || (!pile && !o.layers.isEnabled(0)) || underDynamic(o) || o.userData.backdrop) return;

@@ -6,6 +6,7 @@
 
 Inicia Vite en el puerto 5180. En la [visita al salón](http://127.0.0.1:5180/kitchen.html?visita=salon) haz clic en el juego y camina con WASD. Las teclas 1 a 5 recorren la vivienda, el mirador, el patio y la escalera. Las teclas 6 a 9 llevan al salón, las mesas, la cocina y el frente. El 0 vuelve al mural.
 
+- Entra al [almacén](http://127.0.0.1:5180/kitchen.html?visita=almacen), avanza recto, gira a la derecha y acércate al tablero de luz. Vuelve al salón. Beto se ve sentado en la visita. Para hablar con él, juega en la historia después de su regreso y pulsa E mirando hacia su escritorio.
 - Compara el [mural sobre los sofás](http://127.0.0.1:5180/kitchen.html?visita=mural) con el [lateral de la terraza](http://127.0.0.1:5180/kitchen.html?visita=terraza). Comprueba también la vista desde la entrada y desde la barra.
 - En la [prueba de limpieza](http://127.0.0.1:5180/kitchen.html?visita=limpieza) la luz ya está reparada. Mira cada objeto y pulsa E. Las tablas cruzadas del frente abren el café. Las contraventanas están junto a las mesas cuadradas.
 - Recorre el paso entre mesas hasta la ventana y regresa por el lado de la barra. Prueba el almacén y las tres correderas de arriba desde ambos lados. En la cocina basta con caminar hacia las medias puertas.
@@ -17,7 +18,7 @@ Inicia Vite en el puerto 5180. En la [visita al salón](http://127.0.0.1:5180/ki
 | `node tools/kitchen-tests/salon.mjs` | Mide los huecos, los taburetes y las rutas de los asientos disponibles. Prueba las 64 combinaciones de cajas y fundas antes y después de cargar la calle. |
 | `node tools/kitchen-tests/seat-pose.mjs` | Compara las manos y mangas del modelo real con cuatro tipos de superficie y tres estaturas. |
 | `node tools/kitchen-tests/salon-play.mjs` | Cruza los pasillos con WASD, se sienta con E, mide la separación al entrar cinco clientes y simula 22 pedidos con entrega, sorbos, salida y relevo del personal. Comprueba que se compartan las cinco geometrías de la vajilla y se liberen los materiales al salir. |
-| `node tools/kitchen-tests/ambient.mjs` | Prueba la limpieza, ambas puertas de la planta baja, colisiones y visitas sin cambiar el guardado. Reanuda una partida de prueba con las fundas puestas y comprueba los asientos. |
+| `node tools/kitchen-tests/ambient.mjs` | Prueba la limpieza, ambas puertas de la planta baja, la ida y vuelta al tablero de luz con WASD, las alturas de apoyo y las visitas sin cambiar el guardado. Reanuda una partida de prueba con las fundas puestas y comprueba los asientos. |
 | `node tools/kitchen-tests/facade.mjs` | Comprueba el vidrio, la entrada, las juntas, las sombrillas y el mural. |
 | `node tools/kitchen-tests/residence-geometry.mjs` y `node tools/kitchen-tests/residence.mjs` | Revisan la geometría, la escalera, los pasos y las correderas superiores. |
 | `node tools/kitchen-tests/daylight.mjs` | Mide el haz durante el movimiento y verifica los cambios de calidad, hora y suministro eléctrico. |

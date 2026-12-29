@@ -186,6 +186,40 @@ try {
   finally {await p.keyboard.up('w');}
   assert.ok(await p.evaluate(()=>Math.abs(d.world().swing().a)>.7));
 
+  // Take the whole turn between the counter and the stockroom by walking.
+  // Change only the view from one leg to the next, never the position.
+  async function walk(dx,dz,stop) {
+    await p.evaluate((dx,dz)=>d.aimAtPoint(eye.x+dx,1.52,eye.z+dz),dx,dz);
+    await p.keyboard.down('w');
+    try {await p.waitForFunction(stop,{timeout:15000});}
+    finally {await p.keyboard.up('w');}
+    await frames();
+    assert.ok(await p.evaluate(()=>d.free(eye.x,eye.z)));
+  }
+  await stand(3.21,3.02,3.21,1.5,.3);
+  await walk(0,-1,()=>eye.z<.38);
+  await walk(1,0,()=>eye.x>6.17);
+  await walk(0,-1,()=>eye.z<-1.85);
+  const nearPanel=await p.evaluate(()=>{
+    const fuse=d.world().board();
+    d.aimAtPoint(fuse.x,1.42,fuse.z);
+    return Math.hypot(eye.x-fuse.x,eye.z-fuse.z);
+  });
+  assert.ok(nearPanel>0 && nearPanel<1.7);
+  await shot('store-fuses');
+  await walk(0,1,()=>eye.z>.12);
+  await walk(-1,0,()=>eye.x<3.36);
+  await walk(0,1,()=>eye.z>2.8);
+  // Carried objects must meet the tops of the stacked crates, parcels
+  // and the bare edge of the desk, even where their old locations overlap.
+  const heights=await p.evaluate(()=>[[6.51,1.45],[5.43,1.50],[3.46,-.72],[3.32,.46]].map(([x,z])=>
+    d.phys().ray({x,y:1.7,z},{x:0,y:-1,z:0},1.72)?.point.y ?? -1));
+  for (const [i,h] of [.828,.54,.755,0].entries())
+    assert.ok(Math.abs(heights[i]-h)<.008, 'Stock surfaces and floor '+heights);
+  await visit('almacen');
+  assert.ok(await p.evaluate(()=>d.free(eye.x,eye.z) && Math.abs(eye.x-3.21)<.03 && Math.abs(eye.z-2.63)<.03));
+  await shot('store-door');
+
   await visit('mural');
   const art=await p.evaluate(()=>{
     const box=name=>{
@@ -218,5 +252,5 @@ try {
   });
   assert.deepEqual(first,{covered:12,occupied:[]});
   assert.deepEqual(errors,[]);
-  console.log('OK: ten viewpoints, single lounge mural and raised light, E on both sides, protected threshold, physics ray, kitchen swing doors, save unchanged.');
+  console.log('OK: eleven viewpoints, stockroom round trip and cargo heights, single lounge mural and raised light, E on both sides, protected threshold, physics ray, kitchen swing doors, save unchanged.');
 } finally {await browser.close();}

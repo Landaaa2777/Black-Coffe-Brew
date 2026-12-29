@@ -2,24 +2,12 @@ import * as T from 'three';
 import { pocketDoors } from './pocket-doors.js';
 import { omit } from './geometry.js';
 
-// The leaf, knob and trim are baked into separate material batches.
+// Fit the sliding panel inside the original salon partition.
 export function adaptStoreroom(root, grain) {
   const batch = name => root.getObjectByName('Cafe_' + name);
-  const wood = batch('KitchenWood__LM_Store'), knob = batch('Brass__LM_Store');
   const wall = batch('ClayPlaster__LM_Salon'), trim = batch('WalnutVeneer__LM_Salon');
   const base = batch('KitchenWood__LM_Salon'), passage = root.getObjectByName('walk_storedoor');
-  if (!wood || !knob || !wall || !trim || !base || !passage) return;
-  // The rack posts project 5 mm past the shelf edges. Without this
-  // setback the shelf fronts shimmer across every upright.
-  const rack = batch('StoreSteel__LM_Store')?.geometry.attributes.position;
-  if (rack) for (let i=0; i<rack.count; i++) {
-    const x=rack.getX(i), y=rack.getY(i), z=rack.getZ(i);
-    if (x<7 || y<.24 || y>2.1) continue;
-    rack.setX(i,x+(x<7.3 ? .005 : -.005));
-    rack.setZ(i,z+(z<0 ? .005 : -.005));
-  }
-  omit(wood, (x,y,z) => x>3.52 && x<3.58 && z>1.04 && z<1.84 && y<2.07);
-  omit(knob, (x,y,z) => x>3.48 && x<3.55 && z>1.12 && z<1.18 && y>.97 && y<1.03);
+  if (!wall || !trim || !base || !passage) return;
   omit(trim, (x,y,z) => x>2.669 && x<3.571 && z>1.829 && z<2.031 && y<2.131);
 
   // Gain 18 cm towards the sideboard. Recess the plaster behind the
@@ -61,4 +49,40 @@ export function adaptStoreroom(root, grain) {
   });
   group.traverse(o=>{ if (o.material) o.material.userData.warmed=true; });
   passage.userData.rect = [a+.20,-2.7,b-.20,-1.3];
+}
+
+// One small print for all thirty-five sacks. The original warm and pale
+// tints stay on their materials. No separate meshes for labels or seams.
+export function finishSacks(scene) {
+  const bags = ['StoreBurlap','StoreBurlapPale'].map(name=>scene.getObjectByName('Cafe_'+name+'__LM_Store'));
+  if (!bags.every(o=>o?.isMesh)) return;
+  const canvas = document.createElement('canvas');
+  canvas.width=512; canvas.height=256;
+  const g=canvas.getContext('2d');
+  g.fillStyle='#fff5e4'; g.fillRect(0,0,512,256);
+  g.fillStyle='#204f45';
+  for (const x of [70,419]) {
+    g.fillRect(x,0,20,256);
+    g.fillRect(x-8,0,4,256);
+    g.fillRect(x+24,0,4,256);
+  }
+  g.save();
+  g.translate(256,122); g.rotate(.55);
+  g.fillStyle='#62382a';
+  g.beginPath(); g.ellipse(0,0,39,55,0,0,Math.PI*2); g.fill();
+  g.beginPath(); g.moveTo(0,-56); g.bezierCurveTo(-29,0,26,2,0,56);
+  g.strokeStyle='#fff5e4'; g.lineWidth=8; g.stroke();
+  g.restore();
+  g.strokeStyle='#643b24'; g.lineWidth=3;
+  g.setLineDash([7,5]);
+  for (const y of [28,225]) { g.beginPath(); g.moveTo(0,y); g.lineTo(512,y); g.stroke(); }
+  g.fillStyle='#512d1730';
+  for (let y=0; y<256; y+=4) g.fillRect(0,y,512,1);
+  for (let x=0; x<512; x+=3) g.fillRect(x,0,1,256);
+  const jute = new T.CanvasTexture(canvas);
+  jute.colorSpace=T.SRGBColorSpace;
+  for (const bag of bags) {
+    bag.material.map=jute;
+    bag.material.needsUpdate=true;
+  }
 }

@@ -21,7 +21,7 @@ await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDe
 await new Promise((r) => setTimeout(r, 3000));
 await p.evaluate(() => { const c = document.querySelector('[data-kitchen]').kitchenDebug.customers(); for (let i = 0; i < 400; i += 1) c.update(0.1, 0, true, 5, 9); });
 const out = {};
-for (const [name, at] of Object.entries({ kitchen: [0.9, -0.2, 0.9, 1.2, 2.2], kitchenToRoom: [0, 0.5, 0, 1.3, 8], room: [1.1, 8.5, 0, 1.2, 3], terrace: [1.1, 12.5, 1.1, 1.5, 40], storeroom: [3.3, -0.9, 3.55, 1.4, 0.5] })) {
+for (const [name, at] of Object.entries({ kitchen: [0.9, -0.2, 0.9, 1.2, 2.2], kitchenToRoom: [0, 0.5, 0, 1.3, 8], room: [1.1, 8.5, 0, 1.2, 3], terrace: [1.1, 12.5, 1.1, 1.5, 40], storeroom: [3.3, .4, 3.65, 1.24, -1.53] })) {
   out[name] = await p.evaluate(async (at) => {
     const d = document.querySelector('[data-kitchen]').kitchenDebug, k = d.kitchen(), info = k.renderer.info;
     d.standAt(...at);

@@ -48,7 +48,7 @@ export function finishCartons(scene) {
   const paper=coloredMap(ink);
   function wrap(name,cartons) {
     const box=scene.getObjectByName(name);
-    if (!box?.isMesh || box.material.name!=='MessCardboard') return;
+    if (!box?.isMesh || !['MessCardboard','StoreCardboard__LM_Store'].includes(box.material.name)) return;
     const {position:p,normal:n,uv}=box.geometry.attributes;
     for (let i=0; i<p.count; i++) {
       for(const [cx,cz,w,d,base,h,deg] of cartons) {
@@ -71,6 +71,11 @@ export function finishCartons(scene) {
   }
   wrap('Cafe_Mess_1_Boxes',[[-.2,4.35,.6,.5,0,.42,14],[-.2,4.35,.44,.4,.42,.36,-9],[.45,4.275,.5,.45,0,.36,-20]]);
   wrap('Cafe_Mess_3_Corner_1',[[4.625,4.6,.65,.6,0,.5,6],[4.65,4.625,.5,.45,.5,.4,-12]]);
+  const parcels = [[5.43,1.5,.45,.4,0,.30,0],[5.43,1.5,.30,.4,.30,.24,0]];
+  for (let k=0; k<3; k++) for (let i=0; i<7; i++) {
+    if ((k+i)%3===0) parcels.push([7.33,[1.25,.6,-.1,-.75,-1.4,-2,-2.55][i],.38,.4,.28+.6*k,.26+.1*((k+i)%2),0]);
+  }
+  wrap('Cafe_StoreCardboard__LM_Store',parcels);
   // The exported bucket was a solid, capped cylinder. Turn the lip back
   // into the interior and keep it in a single draw with its wire handle.
   const bucket=scene.getObjectByName('Cafe_Mess_3_Corner_2');

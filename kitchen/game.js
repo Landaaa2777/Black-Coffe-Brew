@@ -642,7 +642,8 @@ export function initKitchen(root) {
   ];
   function visit(index) {
     const mural = params.get('visita') === 'mural' ? [-.72,8.31,1.594,-.05,false] : [7.72,8.87,1.48,-.08,false];
-    const [x,z,yaw,pitch,roof] = index === 9 ? mural : visitPoints[index];
+    const stock = [3.21,2.63,-.065,-.12,false];
+    const [x,z,yaw,pitch,roof] = index === 'almacen' ? stock : index === 9 ? mural : visitPoints[index];
     upstairs = roof;
     const level = roof ? lookoutHeight(x,z) : (residenceFloor(x,z) ?? terraceHeight(x,z));
     k.camera.position.set(x,EYE+level,z);
@@ -653,6 +654,7 @@ export function initKitchen(root) {
   function placePlayer() {
     if (tour && method === 'free' && residence) {
       const mode = params.get('visita');
+      if (mode === 'almacen') return visit(mode);
       return visit(mode === 'salon' ? 6 : mode === 'mural' || mode === 'terraza' ? 9 : 0);
     }
     upstairs = false;
@@ -2741,7 +2743,7 @@ export function initKitchen(root) {
     showRecipe(recipe);
     if (tour) card.style.display = recipe.free ? 'none' : '';
     if (tour && recipe.free) {
-      const guide = ['salon','mural','terraza'].includes(params.get('visita'))
+      const guide = ['salon','mural','terraza','almacen'].includes(params.get('visita'))
         ? t('6 Café · 7 Tables · 8 Kitchen · 9 Windows · 0 Mural')
         : t('1 Study · 2 Bedroom · 3 Lookout · 4 Patio · 5 Stairs · 6 Café');
       flash(guide, 7500);

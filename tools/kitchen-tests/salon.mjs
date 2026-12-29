@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { adaptSalon } from '../../kitchen/fx/salon.js';
+import { adaptStoreroom } from '../../kitchen/fx/storeroom.js';
 import { createRoutes } from '../../kitchen/idle/customers.js';
 
 const file = name => readFile(new URL('../../models/' + name + '.glb', import.meta.url));
@@ -15,6 +16,7 @@ const chairs = scene.children.filter(o => trim(o.name) && o.isMesh)
   .map(o => ({ name: o.name, before: box(o.name) }));
 assert.equal(chairs.length, 8);
 adaptSalon(scene);
+adaptStoreroom(scene);
 scene.updateMatrixWorld(true);
 const seats = scene.children.filter(o => o.name.startsWith('seat_'));
 assert.equal(seats.length, 22);
@@ -70,6 +72,23 @@ assert.ok(first.min.z - 2 >= 1.4, 'store exit');
 // customer's own seat is allowed on entering or leaving it, never a table.
 const obstacles = scene.children.filter(o => o.name.startsWith('col_'))
   .map(o => ({ name: o.name, bounds: box(o.name).expandByScalar(.2 - 1e-6) }));
+// The stool belongs to Beto. The player can cross the door, make the
+// turn between the desk and the crates and get to the fuse panel.
+const clerk = find('anc_beto');
+assert.ok(clerk.userData.seated && box('col_store_stool').containsPoint(clerk.position));
+assert.ok(box('col_store_crates').min.x > 5.8 && box('col_store_parcels').min.x > 4.9);
+const [left,,right] = find('walk_storedoor').userData.rect;
+assert.ok(Math.abs(right-left-.58)<1e-5,'Doorway after player radius');
+const shelf = find('Cafe_StoreSteel__LM_Store');
+const wood = find('Cafe_KitchenWood__LM_Store');
+const facing = new T.Raycaster(new T.Vector3(3.55,.74,1.85), new T.Vector3(0,0,-1));
+assert.ok(Math.abs(facing.intersectObject(wood,false)[0].distance-2.52)<.001);
+assert.ok(shelf.geometry.attributes.uv1);
+for (const b of obstacles.filter(b=>b.name.startsWith('col_store_'))) {
+  assert.ok(!b.bounds.intersectsBox(new T.Box3(new T.Vector3(2.96,.1,-.43),new T.Vector3(4.69,.2,1.57))),b.name);
+  assert.ok(!b.bounds.intersectsBox(new T.Box3(new T.Vector3(3,.1,-.36),new T.Vector3(6.82,.2,.96))),b.name);
+  assert.ok(!b.bounds.intersectsBox(new T.Box3(new T.Vector3(5.7,.1,-2.39),new T.Vector3(6.82,.2,.96))),b.name);
+}
 const floors = scene.children.filter(o => o.name.startsWith('walk_')).map(o => o.userData.rect);
 const xz = o => [o.position.x, o.position.z];
 const door = xz(find('anc_door_main')), pass = xz(find('anc_pass'));

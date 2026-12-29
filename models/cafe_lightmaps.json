@@ -17,11 +17,11 @@
   "LM_Store": {
    "file": "cafe_lightmaps/LM_Store.webp",
    "resolution": 1024,
-   "intensity": 2.1713,
+   "intensity": 2.171,
    "stats": {
     "p90": 1.235,
-    "p997": 2.1713,
-    "max": 15.0153
+    "p997": 2.171,
+    "max": 14.0637
    }
   }
  },

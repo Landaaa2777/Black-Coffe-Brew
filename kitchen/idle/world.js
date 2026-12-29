@@ -14,6 +14,7 @@
    It keeps nothing: cafe.js says what has been cleared and who is hired.
    ========================================================================== */
 import * as THREE from 'three';
+import { finishSacks } from '../fx/storeroom.js';
 import { debrisSites, debris, coverPanes, finishCartons } from '../fx/cleanup.js';
 import { createShore } from './shore.js';
 import { loadPeople, makePerson, pose, snap, LOOKS } from './people.js';
@@ -62,8 +63,9 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   function drop(id) {
     const p = people.get(id);
     if (!p) return;
-    if (p.seat) customers.free(p.seat.name);
+    if (p.seat?.name) customers.free(p.seat.name);
     group.remove(p.holder);
+    p.dispose();
     people.delete(id);
   }
   const turn = (p, want, dt, rate = 6) => { p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * Math.min(1, dt * rate); };
@@ -80,6 +82,17 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
         turn(p, near || p.speaks ? Math.atan2(eye.x - p.x, eye.z - p.z) : p.home, dt, 4);
       }
       pose(p, dt, { moving, seat: p.seat?.top ?? 0.49, talk: Boolean(p.speaks) });
+      if (p.id === 'beto' && p.seat) {
+        // Look up from the book when approached without turning the
+        // shoulders and legs through the desk.
+        const dx = eye.x-p.x, dz = eye.z-p.z;
+        const near = p.speaks || (dz>0 && Math.hypot(dx,dz)<2.6);
+        const want = near ? THREE.MathUtils.clamp(Math.atan2(dx,dz),-.75,.75) : 0;
+        p.glance = THREE.MathUtils.damp(p.glance ?? 0,want,6,dt);
+        p.nod = THREE.MathUtils.damp(p.nod ?? .12,near ? -.41 : .12,6,dt);
+        p.j.head.rotation.x += p.nod;
+        p.j.head.rotation.y = p.glance + p.j.head.rotation.y*.25;
+      }
       p.holder.position.set(p.x, p.lift ?? 0, p.z);
       p.holder.rotation.y = p.yaw;
     }
@@ -113,7 +126,16 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     customers.back?.(back.tomas || robots > 0, robots);
     bike.visible = (back.tomas && !robots) || arriving === 'tomas';
     if (film) return;
-    if (back.beto && !people.has('beto')) cast('beto', LOOKS.beto, betoAt.x, betoAt.z, betoYaw).talks = true;
+    if (back.beto && !people.has('beto')) {
+      const p = cast('beto', LOOKS.beto, betoAt.x, betoAt.z, betoYaw);
+      p.talks = true;
+      // A work stool, separate from the seats reserved for customers.
+      if (betoNode?.userData.seated) {
+        p.seat = { yaw:betoYaw, top:.49, table:.755 };
+        p.state = 'sit';
+        p.sit = 1;
+      }
+    }
     else if (!back.beto && people.has('beto')) drop('beto');
   }
   let arriving = '';
@@ -210,7 +232,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   }
 
   /* ---- The file, on its board ---------------------------------------------- */
-  // A cork board on two legs beside Beto, once the contract is refused: each part of the file is
+  // A cork board on the wall by Beto, once the contract is refused: each part of the file is
   // pinned to it as it comes (cafe.js › fileParts), and a red thread goes from one to the next.
   const board = { node: new THREE.Group(), canvas: document.createElement('canvas'), key: '' };
   {
@@ -219,15 +241,11 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     board.map.colorSpace = THREE.SRGBColorSpace;
     const wood = new THREE.MeshBasicMaterial({ color: 0x5a3f28 });
     const face = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.8), new THREE.MeshBasicMaterial({ map: board.map }));
-    face.position.set(0, 1.42, 0.021);
+    face.position.set(0, 1.63, 0.026);
     const back = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.88, 0.04), wood);
-    back.position.set(0, 1.42, 0);
+    back.position.set(0, 1.63, 0);
     board.node.add(back, face);
-    for (const x of [-0.5, 0.5]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.86, 0.05), wood); leg.position.set(x, 0.93, -0.03); leg.rotation.x = -0.07; board.node.add(leg); }
-    // To one side of him, turned a little toward whoever comes in.
-    const side = betoYaw + Math.PI / 2;
-    board.node.position.set(betoAt.x + Math.sin(side) * 0.95 - Math.sin(betoYaw) * 0.25, 0, betoAt.z + Math.cos(side) * 0.95 - Math.cos(betoYaw) * 0.25);
-    board.node.rotation.y = betoYaw - 0.35;
+    board.node.position.set(4.12, 0, -3.375);
     board.node.name = 'Cafe_FileBoard';
     board.node.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; });
     board.node.visible = false;
@@ -1059,6 +1077,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
 
   /* ---- The mess ---------------------------------------------------------- */
   finishCartons(scene);
+  finishSacks(scene);
   const mess = [];
   scene.traverse((o) => { if (/^Cafe_Mess_\d+_/.test(o.name) && !mess.some((m) => m.node === o.parent)) mess.push({ node: o, name: o.name, mid: new THREE.Box3().setFromObject(o).getCenter(v3(0, 0, 0)) }); });
   const papers = mess.find(m => /Newspapers/.test(m.name));
@@ -1296,7 +1315,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       const rank = 1 - alignment + .16 * tilt + .04 * d;
       if (rank < score) { score = rank; best = what; }
     };
-    for (const p of people.values()) if (p.talks) see(p.x, p.z, { talk: p.id });
+    for (const p of people.values()) if (p.talks) see(p.x, p.z, { talk: p.id }, p.sit>.5 && p.seat ? p.seat.top+.62 : 1.45);
     for (const m of mess) if (m.node.visible) {
       if (m.points) for (const p of m.points) see(p.x,p.z,{tidy:m.name},p.y);
       else see(m.mid.x,m.mid.z,{tidy:m.name},m.mid.y);
