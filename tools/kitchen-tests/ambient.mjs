@@ -63,6 +63,15 @@ try {
   await p.waitForFunction(()=>cafe.lit() && cafe.shut());
   const list=await p.evaluate(()=>d.world().mess().filter(m=>m.there));
   assert.equal(list.length,14);
+  const covered=()=>p.evaluate(()=>{
+    const customers=d.customers();
+    return {
+      sheets:d.world().clutter().filter(b=>b.name.includes('_Sheet')).length,
+      seats:customers.seats().filter(s=>customers.seat(s.name).covered).length,
+      gap:d.free(-.5,4.89)
+    };
+  });
+  assert.deepEqual(await covered(),{sheets:4,seats:12,gap:false});
   // Heights on the floor are measured from the actual indexed vertices.
   const contact=await p.evaluate(()=>d.world().mess().filter(m=>m.name.includes('Grime')).map(m=>{
     const mesh=k.scene.getObjectByName(m.name).children[0];
@@ -111,6 +120,7 @@ try {
     assert.equal(removed.length,targets.findIndex(t=>t[0]===id)+1);
   }
   assert.deepEqual(await blocked(),[[true,true],[true,true]]);
+  assert.deepEqual(await covered(),{sheets:0,seats:0,gap:true});
   assert.deepEqual(await cartons(),[0,0],'Carton colliders disappear with the boxes');
   assert.ok(await p.evaluate(()=>!cafe.shut() && d.world().life()===1));
   await shot('after-Boards');
@@ -187,6 +197,20 @@ try {
   await shot('view-lounge');
   await p.goto(base+'/tools/kitchen-tests/blank.html');
   assert.equal(await p.evaluate(()=>localStorage.getItem('black-coffee-brew.cafe')),saved);
+
+  // Restore the disposable save, which has orders but all four covers
+  // still on. The first wave of guests must see those covers immediately.
+  await p.goto(base+'/kitchen.html',{waitUntil:'domcontentloaded'});
+  await p.waitForFunction(()=>{
+    const d=document.querySelector('[data-kitchen].is-playing')?.kitchenDebug;
+    return d?.world()?.loaded() && d.customers()?.list().length>=3;
+  });
+  const first=await p.evaluate(()=>{
+    const d=document.querySelector('[data-kitchen]').kitchenDebug, c=d.customers();
+    const seats=c.seats().filter(s=>c.seat(s.name).covered);
+    return {covered:seats.length,occupied:seats.filter(s=>s.taken).map(s=>s.name)};
+  });
+  assert.deepEqual(first,{covered:12,occupied:[]});
   assert.deepEqual(errors,[]);
   console.log('OK: ten viewpoints, single lounge mural and raised light, E on both sides, protected threshold, physics ray, kitchen swing doors, save unchanged.');
 } finally {await browser.close();}

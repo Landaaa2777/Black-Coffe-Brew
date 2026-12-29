@@ -95,7 +95,9 @@ export function createCafe(root, hooks) {
   if (preview) { E.seeScene(state, 'opening'); E.seeScene(state, LIGHT); }
   if (state.lifetime > 0 || E.sawScene(state, 'tomas:back')) { E.seeScene(state, LIGHT); E.seeScene(state, OPENED); }
   const lit = () => SCENES_OFF || E.sawScene(state, LIGHT);
-  const shut = () => !SCENES_OFF && !E.sawScene(state, OPENED);
+  // The cleanup visit always starts before the boards come off, even on
+  // a profile used to test the recipes with the story switched off.
+  const shut = () => (preview || !SCENES_OFF) && !E.sawScene(state, OPENED);
   // Just opened: no order is on the screen until the first customer has come in and asked.
   const FIRST_ORDER = 12;       // seconds
   let firstIn = 0;

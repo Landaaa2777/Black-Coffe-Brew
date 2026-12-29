@@ -1,6 +1,6 @@
 # El salón, el malecón y su gente · Implementación
 
-**Status:** in progress · **Actualizado:** 2026-12-28 · [Diseño](design.md)
+**Status:** in progress · **Actualizado:** 2026-12-29 · [Diseño](design.md)
 
 ## Dónde está cada cosa
 
@@ -26,9 +26,9 @@
 
 - `kitchen/fx/salon.js` conserva los nombres de los asientos que siguen en uso. Ajusta sus triángulos, puntos de asiento y obstáculos antes de construir las rutas. La geometría horneada original sigue en `cafe.glb`. Si se vuelve a exportar, hay que revisar las alturas y coordenadas con las [pruebas del salón](testing.md).
 - `storeroom.js` sustituye la puerta fija del almacén. `pocket-doors.js` usa la anchura expuesta de cada hoja para la imagen, el paso del jugador y la colisión de objetos. Las medias puertas de cocina se empujan. Las contraventanas giran con sus bisagras.
-- `cleanup.js` prepara cajas, periódicos y restos. `idle/world.js` conserva los identificadores guardados y comunica las pilas al jugador, clientes y mozos. Al recogerlas también se desactivan sus colisiones en Rapier.
+- `cleanup.js` prepara cajas, periódicos y restos. `idle/world.js` conserva los identificadores guardados y comunica las pilas y fundas al jugador, los clientes y los mozos. Al recoger las pilas se desactivan sus colisiones en Rapier. Las fundas añaden un margen de 12 cm para la tela, además de los 20 cm del cuerpo. Al cargar una partida se restauran estos obstáculos antes de repartir los asientos.
 - `buenavista-facade.js`, `terrace-roof.js` y `buenavista-mural.js` separan el acceso central, los vidrios fijos y la ventana lateral. La visita `?visita=mural` mueve la única pieza a los sofás y acorta la lámpara sobre la mesa baja.
-- `idle/people.js` conserva las articulaciones de cada cliente y agrupa las mallas repetidas a partir de cuatro clientes. `idle/customers.js` reutiliza cinco geometrías para la vajilla, mantiene separados los movimientos de taza y plato y libera los materiales de cada persona al salir.
+- `idle/people.js` conserva las articulaciones de cada cliente y agrupa las mallas repetidas a partir de cuatro clientes. `idle/customers.js` espacia las llegadas en la puerta, reutiliza cinco geometrías para la vajilla, mantiene separados los movimientos de taza y plato y libera los materiales de cada persona al salir.
 - `looks.js` da al parqué un acabado satinado. En `fx/daylight.js` la integración de luz se limita a la parte del rayo que atraviesa el haz. En calidad baja, `fx/look.js` reconstruye las normales desde la profundidad de la escena.
 
 ## Los modelos

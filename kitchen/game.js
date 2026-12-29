@@ -2647,8 +2647,10 @@ export function initKitchen(root) {
     sound.music(filming ? null : cafe.open() && cafe.shut() ? null : inKitchen ? 'kitchen' : cafe.night() ? 'night' : 'salon');
     sound.murmur(filming || !cafe.open() || cafe.shut() ? 0 : Math.min(1, (customers?.count?.() ?? 3) / 6) * (inKitchen ? 0.35 : 1));
     root.dataset.phase = cafe.phase();
-    customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail(), cafe.staff());
+    // Restore covers, carton obstacles and regulars before assigning seats.
+    // A reopened save can have orders waiting on its very first frame.
     world?.update(dt, cafe.world());
+    customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail(), cafe.staff());
     glowTick(performance.now());
     upgrades?.update(dt, cafe.tech(), cafe.open());
     glassware.update(dt,pouring.state().into,pouring.ml);

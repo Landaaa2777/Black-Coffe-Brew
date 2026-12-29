@@ -1076,29 +1076,50 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       let seed = 29; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       // The weave, then stains of damp and dust.
       for (let i = 0; i < 256; i += 2) { g.fillStyle = `rgba(90,80,62,${0.05 + rnd() * 0.05})`; g.fillRect(i, 0, 1, 256); g.fillRect(0, i, 256, 1); }
-      for (let i = 0; i < 26; i += 1) {
-        const x = rnd() * 256, y = rnd() * 256, r = 14 + rnd() * 44, b = g.createRadialGradient(x, y, r * 0.2, x, y, r);
-        const tone = rnd() > 0.5 ? '96,84,60' : '130,122,104';
-        b.addColorStop(0, `rgba(${tone},${0.18 + rnd() * 0.2})`); b.addColorStop(0.8, `rgba(${tone},${0.1 + rnd() * 0.14})`); b.addColorStop(1, `rgba(${tone},0)`);
-        g.fillStyle = b; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      // Soft, overlapping marks. Wrap each mark at the texture borders
+      // to keep the side of a long sheet free of square seams.
+      const dust = g.createRadialGradient(0,0,0,0,0,1);
+      dust.addColorStop(0, 'rgba(97,81,59,.14)');
+      dust.addColorStop(1, 'rgba(97,81,59,0)');
+      g.fillStyle = dust;
+      for (let i = 0; i < 100; i++) {
+        const x = rnd()*256, y = rnd()*256, r = 4+36*rnd(), angle = Math.PI*rnd();
+        for (const u of [x-256,x,x+256]) for (const v of [y-256,y,y+256]) {
+          if (u < -r || u > 256+r || v < -r || v > 256+r) continue;
+          g.save(); g.translate(u,v); g.rotate(angle); g.scale(r,r*.5);
+          g.fillRect(-1,-1,2,2); g.restore();
+        }
       }
       return c;
     })());
     cloth.colorSpace = THREE.SRGBColorSpace; cloth.wrapS = cloth.wrapT = THREE.RepeatWrapping;
     const linen = new THREE.MeshStandardMaterial({ map: cloth, vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
-    const drape = (box, seed0, spread) => {
+    const drape = (box, seed0, name) => {
       let seed = seed0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const w = box.max.x - box.min.x, d = box.max.z - box.min.z, h = box.max.y - box.min.y, cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
-      // What is under it: a few humps (chairs on a table, a till), each a centre, a radius and a height.
-      const humps = Array.from({ length: 2 + Math.floor(w * d * 1.6) }, () => [(rnd() - 0.5) * w * 0.7, (rnd() - 0.5) * d * 0.7, 0.16 + rnd() * 0.14, 0.1 + rnd() * 0.2]);
-      const top = (x, z) => { let y = 0; for (const [hx, hz, r, up] of humps) y = Math.max(y, up * Math.exp(-((x - hx) ** 2 + (z - hz) ** 2) / (r * r))); return y; };
+      // The furniture supports the fabric at different heights. The two
+      // sofas face one another. Keep the back high and let the middle sag.
+      const table = name.endsWith('SheetTable'), bar = name.endsWith('SheetBar');
+      const spread = table ? .4 : .43;
+      const smooth = THREE.MathUtils.smoothstep;
+      function top(x,z) {
+        const ripple = .008*Math.sin(17*x+6*z+seed0) + .006*Math.cos(23*z-7*x);
+        if (bar) return h - .018 - .31*smooth(Math.abs(z),.38,.93) + ripple;
+        if (table) {
+          const back = smooth(Math.abs(z),.54,.76) * (1-smooth(Math.abs(x),.23,.5));
+          return .80 + .106*back + .068*Math.exp(-25*(x*x+z*z)) + ripple;
+        }
+        const back = smooth(name.endsWith('SheetA') ? z : -z,-.1,.10);
+        const arm = smooth(Math.abs(x),.63,.87);
+        return .55 + .14*arm + (.32-.14*arm)*back + ripple;
+      }
       const pos = [], col = [], uv = [], idx = [];
       const put = (x, y, z, shade) => { pos.push(cx + x, box.min.y + y, cz + z); col.push(shade, shade * 0.985, shade * 0.95); uv.push(x * 0.9 + z * 0.13, y * 0.9 + z * 0.9); return pos.length / 3 - 1; };
       // The top: a grid that keeps a little inside the edge, lifted over the humps.
       const NX = 14, NZ = 14, hw = w / 2 + 0.01, hd = d / 2 + 0.01, grid = [];
       for (let j = 0; j <= NZ; j += 1) for (let i = 0; i <= NX; i += 1) {
         const x = -hw + 2 * hw * i / NX, z = -hd + 2 * hd * j / NZ, y = top(x, z);
-        grid.push(put(x, h + 0.012 + y, z, 0.74 + y * 0.5 + rnd() * 0.04));
+        grid.push(put(x, y, z, .76 + rnd() * .04));
       }
       for (let j = 0; j < NZ; j += 1) for (let i = 0; i < NX; i += 1) { const a = grid[j * (NX + 1) + i], b = a + 1, c = a + NX + 1, e = c + 1; idx.push(a, c, b, b, c, e); }
       // The skirt: from the edge of the top to the floor, flaring out in folds.
@@ -1113,10 +1134,14 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
         // Outwards from the edge (the corners go out along both axes).
         let ox = i === 0 ? -1 : i === NX ? 1 : 0, oz = j === 0 ? -1 : j === NZ ? 1 : 0; const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
         const u = k / n * Math.PI * 2, fold = Math.sin(u * folds + phase) * 0.5 + Math.sin(u * folds * 2.3 + phase * 1.7) * 0.25, hem = 0.01 + (0.5 + 0.5 * Math.sin(u * 5 + phase)) * 0.05 * (rnd() * 0.5 + 0.75);
-        const col = [grid[j * (NX + 1) + i]];
+        const col = [grid[j * (NX + 1) + i]], start = top(x,z);
         for (let r = 1; r <= ROWS; r += 1) {
-          const v = r / ROWS, out = 0.015 + v * (0.03 + 0.03 * (fold + 0.75)) + v * v * (0.07 + 0.06 * (fold + 0.75)), y = (h + 0.012) * (1 - v) + hem * v;
-          col.push(put(x + ox * out * spread, y, z + oz * out * spread, (0.7 + fold * 0.14 * v) * (1 - 0.3 * v * v)));
+          const v = r / ROWS, out = 0.015 + v * (0.03 + 0.03 * (fold + 0.75)) + v * v * (0.07 + 0.06 * (fold + 0.75)), y = start * (1 - v) + hem * v;
+          // The window sofa backs onto the sill. Its hem falls straight
+          // down here, without poking through the outside of the frame.
+          const dz = oz * out * spread;
+          const skirt = name.endsWith('SheetA') ? Math.min(.037, dz) : dz;
+          col.push(put(x + ox * out * spread, y, z + skirt, (0.7 + fold * 0.14 * v) * (1 - 0.3 * v * v)));
         }
         rows.push(col);
       }
@@ -1134,7 +1159,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     mess.filter((m) => /Sheet/.test(m.name)).forEach((m, i) => {
       const box = new THREE.Box3().setFromObject(m.node);
       m.node.updateWorldMatrix(true, false);
-      const sheet = new THREE.Mesh(drape(box, 41 + i * 13, /SheetTable/.test(m.name) ? .4 : .65).applyMatrix4(m.node.matrixWorld.clone().invert()), linen);
+      const sheet = new THREE.Mesh(drape(box, 41 + i * 13, m.name).applyMatrix4(m.node.matrixWorld.clone().invert()), linen);
       sheet.name = `${m.name}_Cloth`;
       sheet.userData.cafe = true; sheet.layers.set(DYNAMIC_LAYER); sheet.raycast = () => {};
       sheet.castShadow = true; sheet.receiveShadow = true;
@@ -1204,14 +1229,17 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     boards.position.set(bx, 1.45, bz);
     add('Cafe_Mess_22_Boards', boards, boards.position.clone());
   }
-  // Only the stacks are extra obstacles. Covered furniture already has
-  // collision boxes, and small fragments should never stop a footstep.
+  // The skirts bridge gaps between the covered chairs. Use the original
+  // box plus 12 cm for the flare and 20 cm for a body. Small fragments
+  // never block a footstep.
   let clutter = [];
   for (const m of mess) {
     if (m.made) { m.box = m.made; continue; }
-    const b = new THREE.Box3().setFromObject(m.node);
-    m.box = { name: m.name, minX: b.min.x - 0.25, maxX: b.max.x + 0.25,
-      minZ: b.min.z - 0.25, maxZ: b.max.z + 0.25 };
+    const cover = m.name.includes('_Sheet');
+    const b = cover ? m.node.geometry.boundingBox.clone().applyMatrix4(m.node.matrixWorld) : new THREE.Box3().setFromObject(m.node);
+    const pad = cover ? .32 : .25;
+    m.box = { name: m.name, minX: b.min.x - pad, maxX: b.max.x + pad,
+      minZ: b.min.z - pad, maxZ: b.max.z + pad };
   }
   // The room's materials and the light they have when it is clean. The baked light comes in
   // after the models (render.js), so the list is looked over again now and then.
@@ -1247,7 +1275,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     life = mess.length ? 1 - left / mess.length : 1;
     dim();
     const boxes = mess.filter(m => m.node.visible).map(m => m.box);
-    clutter = boxes.filter(b => /_(Boxes|Corner)$/.test(b.name));
+    clutter = boxes.filter(b => /_(Boxes|Corner)$|_Sheet/.test(b.name));
     customers.cover(boxes, clutter);
   }
   // What is in front of the eye, in reach: somebody to talk to, or something to clear away.

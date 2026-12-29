@@ -1,6 +1,6 @@
 # El salón, el malecón y su gente
 
-**Status:** in progress · **Actualizado:** 2026-12-28 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md)
+**Status:** in progress · **Actualizado:** 2026-12-29 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md)
 
 La cafetería entera, fuera de la cocina: el salón donde se sientan los clientes, el almacén de Beto, la terraza sobre el barranco y el mar. Todo con el aspecto de la cocina. Lo que manda está en [historia.md](../../../historia.md), «La tercera tanda».
 
@@ -11,7 +11,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 2. El salón tiene 22 plazas. Seis están en la barra, seis en las mesas redondas junto a las paredes, cuatro en las dos mesas cuadradas y seis en los sofás enfrentados. Entre las mesas cuadradas queda un paso de 1,01 m. Detrás de la silla junto a la pared, la moldura deja el mismo ancho libre. A ambos lados de la segunda mesa hay 1,25 m hasta la barra y 1,45 m hasta el alféizar.
 3. El televisor está en la pared del fondo. Las contraventanas de la pared derecha se abren desde el interior con E (ver «La ventana y la planta»). Son independientes de las tablas de la apertura.
 4. La entrada central queda abierta hacia la terraza del malecón, entre cinco paños de vidrio fijo. El mural del Pacífico se ve en la pared lateral de la terraza. En la visita de prueba se puede comparar otra ubicación sobre los sofás.
-5. El jugador camina por la cocina, el salón, el cuarto de logística, la terraza y la calle de atrás (ver «La calle»). No puede salir de ahí ni caerse.
+5. El jugador camina por la cocina, el salón, el almacén, la terraza y la calle de atrás. Desde el patio puede subir por la escalera a la vivienda y al mirador. Los clientes se quedan en el salón.
 6. Junto a la cocina está el cuarto de logística (el almacén): más grande que antes, con sacos de café sobre parihuelas, estantes, cajas caídas, el rincón de Beto y el tablero de luz en la pared del fondo. Se entra desde el salón por una corredera de 98 cm. Se maneja con E desde ambos lados y se vuelve a abrir si alguien ocupa el umbral.
 
 ### Sentarse
@@ -19,7 +19,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 8. Un asiento ocupado por el jugador no lo toma ningún cliente.
 
 ### Los clientes y el personal
-9. Los clientes entran por la puerta principal, van a un asiento libre (prefieren una mesa para ellos solos), se sientan y piden. El aforo físico y la cola de pedidos son independientes. Se empieza con tres pedidos y se llega a cinco por reputación, más el especial.
+9. Los clientes entran de forma escalonada por la puerta principal. Eligen un asiento libre y descubierto, con preferencia por una mesa para ellos solos. Se sientan y piden. El aforo físico y la cola de pedidos son independientes. Se empieza con tres pedidos y se llega a cinco por reputación, más el especial.
 10. El mozo va a la mesa a tomar el pedido y lleva la taza cuando se cobra. El cliente se queda un rato tomándola y se va.
 11. El primer mozo es Tomás, desde que vuelve (regla 41). Con 2 personas contratadas hay un barista en la barra del salón; con 4, un segundo mozo; con 9, un tercero.
 12. La gente es solo imagen de lo que ya cuenta `cafe.js`: no cambia cuánto se cobra.

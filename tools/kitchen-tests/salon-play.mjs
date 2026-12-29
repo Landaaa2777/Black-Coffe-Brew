@@ -62,6 +62,21 @@ try {
   const stats = await page.evaluate(() => {
     c.cover([]);
     c.back(true);
+    // A full rail on reopening should not send five bodies through the
+    // threshold on the same frame. Check actual poses, including turns.
+    let spacing = Infinity;
+    const crossed = new Set();
+    for (let i=0; i<330; i++) {
+      c.update(.02,0,true,5,9);
+      const people = c.list().filter(p=>p.z>9.75 && p.z<11.55);
+      for (const a of people) {
+        crossed.add(a.seat);
+        for (const b of people) if (a!==b)
+          spacing = Math.min(spacing,Math.hypot(a.x-b.x,a.z-b.z));
+      }
+    }
+    if (crossed.size!==5 || !Number.isFinite(spacing) || spacing<.55)
+      throw Error('Bunched arrivals: '+crossed.size+' guests, '+spacing+' m');
     const delivered = new Set(), left = new Set();
     for (let i=0; i<2200; i++) c.update(.1,0,true,22,9);
     const ordered = c.orders().filter(o => o.asked).length;

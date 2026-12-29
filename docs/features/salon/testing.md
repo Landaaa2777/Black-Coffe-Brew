@@ -14,10 +14,10 @@ Inicia Vite en el puerto 5180. En la [visita al salón](http://127.0.0.1:5180/ki
 
 | Prueba | Qué mira |
 | --- | --- |
-| `node tools/kitchen-tests/salon.mjs` | Mide huecos y comprueba las rutas de los 22 asientos, con y sin pilas, antes y después de cargar la calle. |
+| `node tools/kitchen-tests/salon.mjs` | Mide los huecos, los taburetes y las rutas de los asientos disponibles. Prueba las 64 combinaciones de cajas y fundas antes y después de cargar la calle. |
 | `node tools/kitchen-tests/seat-pose.mjs` | Compara las manos y mangas del modelo real con cuatro tipos de superficie y tres estaturas. |
-| `node tools/kitchen-tests/salon-play.mjs` | Cruza los pasillos con WASD, se sienta con E y simula 22 pedidos con entrega, sorbos, salida y relevo del personal. Comprueba que se compartan las cinco geometrías de la vajilla y se liberen los materiales al salir. |
-| `node tools/kitchen-tests/ambient.mjs` | Prueba limpieza, ambas puertas de la planta baja, colisiones, miras y visitas sin cambiar el guardado. |
+| `node tools/kitchen-tests/salon-play.mjs` | Cruza los pasillos con WASD, se sienta con E, mide la separación al entrar cinco clientes y simula 22 pedidos con entrega, sorbos, salida y relevo del personal. Comprueba que se compartan las cinco geometrías de la vajilla y se liberen los materiales al salir. |
+| `node tools/kitchen-tests/ambient.mjs` | Prueba la limpieza, ambas puertas de la planta baja, colisiones y visitas sin cambiar el guardado. Reanuda una partida de prueba con las fundas puestas y comprueba los asientos. |
 | `node tools/kitchen-tests/facade.mjs` | Comprueba el vidrio, la entrada, las juntas, las sombrillas y el mural. |
 | `node tools/kitchen-tests/residence-geometry.mjs` y `node tools/kitchen-tests/residence.mjs` | Revisan la geometría, la escalera, los pasos y las correderas superiores. |
 | `node tools/kitchen-tests/daylight.mjs` | Mide el haz durante el movimiento y verifica los cambios de calidad, hora y suministro eléctrico. |

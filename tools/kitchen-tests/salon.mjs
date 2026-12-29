@@ -20,6 +20,20 @@ const seats = scene.children.filter(o => o.name.startsWith('seat_'));
 assert.equal(seats.length, 22);
 const sheet = box('Cafe_Mess_2_SheetTable'), corner = box('Cafe_Mess_3_Corner');
 const point = new T.Vector3();
+// The foot rails and the round seats protrude beyond their simplified
+// colliders. Measure the rendered stools on both sides of the bar.
+const barCover = box('Cafe_Mess_3_SheetBar');
+const stools = find('Cafe_Bar_Chair__LM_Salon');
+const barPositions = stools.geometry.attributes.position;
+const covered = new T.Box3();
+for (let i=0;i<barPositions.count;i++) {
+  point.fromBufferAttribute(barPositions,i).applyMatrix4(stools.matrixWorld);
+  if (point.x<.5) covered.expandByPoint(point);
+}
+assert.ok(barCover.containsBox(covered),'Bar cover cuts into the four stools');
+assert.ok(barCover.max.x < box('col_Cafe_Stool_2').min.x-.4,'Keep the end stools free');
+for (const id of ['col_Cafe_T4_1_0','col_Cafe_T4_1_1'])
+  assert.ok(sheet.containsBox(box(id)),'Table cover cuts into '+id);
 for (const { name, before } of chairs) {
   const seat = find(name.replace('col_', 'seat_'));
   assert.equal(Boolean(seat), Boolean(find(name)), name + ' has a mismatched anchor');
@@ -77,14 +91,16 @@ function verify(routes, start, target, ownSeat) {
 }
 function service(stacks = []) {
   const clutter = stacks.map(name => {
-    const bounds = box(name).expandByScalar(.25);
+    const bounds = box(name).expandByScalar(name.includes('Sheet') ? .32 : .25);
     const { min, max } = bounds;
     obstacles.push({ name, bounds: bounds.clone().expandByScalar(-1e-6) });
     return { minX:min.x, minZ:min.z, maxX:max.x, maxZ:max.z };
   });
   const routes = createRoutes(scene, clutter);
   for (const seat of seats) {
-    const at = xz(seat), beside = routes.approach(...at);
+    const at = xz(seat);
+    if (clutter.some(r=>at[0]>=r.minX && at[0]<=r.maxX && at[1]>=r.minZ && at[1]<=r.maxZ)) continue;
+    const beside = routes.approach(...at);
     const own = seat.name.replace('seat_', 'col_').replace(/(Sofa_[ab])_\d$/, '$1');
     assert.ok(beside && routes.free(...beside), seat.name);
     assert.ok(routes.canSit(seat.position, ...beside), seat.name + ' reachable to sit');
@@ -99,8 +115,10 @@ function service(stacks = []) {
   obstacles.splice(obstacles.length - stacks.length);
 }
 function allStates() {
-  const a='Cafe_Mess_1_Boxes', b='Cafe_Mess_3_Corner';
-  for (const piles of [[],[a],[b],[a,b]]) service(piles);
+  const temporary = ['1_Boxes','3_Corner','1_SheetA','1_SheetB','2_SheetTable','3_SheetBar']
+    .map(s=>'Cafe_Mess_'+s);
+  for (let mask=0; mask < (1<<temporary.length); mask++)
+    service(temporary.filter((_,i)=>mask & (1<<i)));
 }
 allStates();
 // The grid origin shifts when the street arrives. Read just its walk

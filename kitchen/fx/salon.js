@@ -98,15 +98,22 @@ export function adaptSalon(root) {
     else { seat.removeFromParent(); box.removeFromParent(); }
   }
 
-  // The first-day cloth is draped over this box by idle/world.js. Cover
-  // both chair backs and leave the route to the window clear on either side.
-  const sheet = find('Cafe_Mess_2_SheetTable');
-  if (sheet) {
+  // The first-day cloth is draped over these boxes by idle/world.js.
+  // Keep their exported names and dimensions in Y for saved cleanup tasks.
+  function fitCover(name, width, depth, shift = 0) {
+    const sheet = find(name);
+    if (!sheet) return;
     const bounds = new T.Box3().setFromObject(sheet);
     const center = bounds.getCenter(new T.Vector3());
-    sheet.scale.set(1, 1, 1.86).divide(bounds.getSize(new T.Vector3()));
+    const size = bounds.getSize(new T.Vector3());
+    sheet.scale.set(width / size.x, 1, depth / size.z);
     sheet.position.copy(center).sub(center.multiply(sheet.scale));
+    sheet.position.x += shift;
   }
+  fitCover('Cafe_Mess_2_SheetTable', 1, 1.90);
+  // The four covered stools extend to x = .254, beyond their colliders.
+  // Extend just the right end of the sheet, leaving both end stools free.
+  fitCover('Cafe_Mess_3_SheetBar', 1.82, 1.94, .085);
   // Leave a strip behind the middle stool even before the boxes are cleared.
   const boxes = find('Cafe_Mess_1_Boxes');
   if (boxes) boxes.position.z -= .55;

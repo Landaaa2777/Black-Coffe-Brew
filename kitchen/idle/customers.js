@@ -222,6 +222,7 @@ export function createCustomers(k) {
   const jobs = [];            // what the waiter has to do, in order
   let alone = 0;
   let born = 0;
+  let nextEntry = 0; // seconds until the next clear slot at the front door
 
   // All rounds share these five geometries. Only the cup and saucer
   // transforms belong to a particular customer or waiter.
@@ -277,7 +278,17 @@ export function createCustomers(k) {
     p.bubble.raycast = () => {};
     p.bubble.visible = false;
     p.holder.add(p.bubble);
-    p.x = outside[0] + (Math.random() - 0.5) * 3; p.z = outside[1] + 1.6 + Math.random();
+    // A new rail can fill in one frame. Space the arrivals on the paving
+    // and let them reach the shared doorway one at a time. The first guest
+    // walks straight in. Reservations and order timing stay independent.
+    const waiting = queue.filter(q=>q.state==='in' && q.z>outside[1]+.65).length;
+    const lane = waiting % 12;
+    const offset = Math.ceil(lane/2) * (lane%2 ? -.78 : .78);
+    p.x = outside[0] + offset + (Math.random()-.5)*.14;
+    p.z = outside[1] + (waiting < 12 ? 1.98 : 1.02) + Math.random()*.25;
+    const time = Math.hypot(p.x-outside[0],p.z-outside[1])/WALK;
+    p.delay = Math.max(0,nextEntry-time);
+    nextEntry = time + p.delay + .64;
     p.yaw = Math.PI;
     p.look = 'calm';
     group.add(p.holder);
@@ -453,6 +464,7 @@ export function createCustomers(k) {
       if (!model || !open || hushed) return;
       staff(people);
       dt = Math.min(dt, 0.1);
+      nextEntry = Math.max(0, nextEntry-dt);
       while (queue.length < count) {
         const p = customer();
         if (!p) break;
@@ -463,8 +475,10 @@ export function createCustomers(k) {
         const s = p.seat;
         let moving = false, mood = 'calm';
         if (p.state === 'in') {
-          moving = true;
-          if (follow(p, dt)) { p.state = 'sit'; jobs.push({ kind: 'ask', p, done: () => { if (p.state === 'sit') p.state = 'asked'; } }); }
+          const step = Math.max(0,dt-p.delay);
+          p.delay = Math.max(0,p.delay-dt);
+          moving = step > 0;
+          if (moving && follow(p, step)) { p.state = 'sit'; jobs.push({ kind: 'ask', p, done: () => { if (p.state === 'sit') p.state = 'asked'; } }); }
         } else if (p.state === 'sit' || p.state === 'asked' || p.state === 'has') {
           p.sit = Math.min(1, p.sit + dt * 2.2);
           p.yaw += Math.atan2(Math.sin(s.yaw - p.yaw), Math.cos(s.yaw - p.yaw)) * Math.min(1, dt * 8);
