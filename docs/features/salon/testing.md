@@ -1,14 +1,32 @@
 # El salón, el malecón y su gente · Pruebas
 
-**Status:** in progress · **Actualizado:** 2026-12-27 · [Diseño](design.md)
+**Status:** in progress · **Actualizado:** 2026-12-29 · [Diseño](design.md)
+
+## Visita sin modificar la partida
+
+Inicia Vite en el puerto 5180. En la [visita al salón](http://127.0.0.1:5180/kitchen.html?visita=salon) haz clic en el juego y camina con WASD. Las teclas 1 a 5 recorren la vivienda, el mirador, el patio y la escalera. Las teclas 6 a 9 llevan al salón, las mesas, la cocina y el frente. El 0 vuelve al mural.
+
+- Entra al [almacén](http://127.0.0.1:5180/kitchen.html?visita=almacen), avanza recto, gira a la derecha y acércate al tablero de luz. Vuelve al salón. Beto se ve sentado en la visita. Para hablar con él, juega en la historia después de su regreso y pulsa E mirando hacia su escritorio.
+- Compara el [mural sobre los sofás](http://127.0.0.1:5180/kitchen.html?visita=mural) con el [lateral de la terraza](http://127.0.0.1:5180/kitchen.html?visita=terraza). Comprueba también la vista desde la entrada y desde la barra.
+- En la [prueba de limpieza](http://127.0.0.1:5180/kitchen.html?visita=limpieza) la luz ya está reparada. Mira cada objeto y pulsa E. Las tablas cruzadas del frente abren el café. Las contraventanas están junto a las mesas cuadradas.
+- Recorre el paso entre mesas hasta la ventana y regresa por el lado de la barra. Prueba el almacén y las tres correderas de arriba desde ambos lados. En la cocina basta con caminar hacia las medias puertas.
 
 ## Automáticas
 
 | Prueba | Qué mira |
 | --- | --- |
+| `node tools/kitchen-tests/salon.mjs` | Mide los huecos, los taburetes y las rutas de los asientos disponibles. Prueba las 64 combinaciones de cajas y fundas antes y después de cargar la calle. |
+| `node tools/kitchen-tests/seat-pose.mjs` | Compara las manos y mangas del modelo real con cuatro tipos de superficie y tres estaturas. |
+| `node tools/kitchen-tests/salon-play.mjs` | Cruza los pasillos con WASD, se sienta con E, mide la separación al entrar cinco clientes y simula 22 pedidos con entrega, sorbos, salida y relevo del personal. Comprueba que se compartan las cinco geometrías de la vajilla y se liberen los materiales al salir. |
+| `node tools/kitchen-tests/ambient.mjs` | Prueba la limpieza, ambas puertas de la planta baja, la ida y vuelta al tablero de luz con WASD, las alturas de apoyo y las visitas sin cambiar el guardado. Reanuda una partida de prueba con las fundas puestas y comprueba los asientos. |
+| `node tools/kitchen-tests/facade.mjs` | Comprueba el vidrio, la entrada, las juntas, las sombrillas y el mural. |
+| `node tools/kitchen-tests/residence-geometry.mjs` y `node tools/kitchen-tests/residence.mjs` | Revisan la geometría, la escalera, los pasos y las correderas superiores. |
+| `node tools/kitchen-tests/daylight.mjs` | Mide el haz durante el movimiento y verifica los cambios de calidad, hora y suministro eléctrico. |
+| `node tools/kitchen-tests/scene-perf.mjs http://127.0.0.1:5180/ high 180 5` | Genera JSON con cinco series de 180 fotogramas por vista. Repetir con `low` y con la versión de referencia por separado, en el mismo equipo. |
+| `node tools/kitchen-tests/scene-memory.mjs http://127.0.0.1:5180/ 10` | Repite diez rondas de 22 entregas y comprueba la reutilización de la vajilla, los asientos y las tareas al vaciar el local. |
 | `node tools/idle-tests.mjs` | Las escenas están bien formadas (la apertura puede tener hasta nueve líneas). |
 | `node tools/i18n-tests.mjs` | Todos los textos nuevos tienen español y portugués. |
-| `node tools/kitchen-tests/world.mjs <carpeta>` | La película de apertura y su escena, las siete cosas que se despejan con E y la luz que vuelve, Beto, el anuncio del televisor y el comentario, el enviado, el personal que se ve. |
+| `node tools/kitchen-tests/world.mjs <carpeta>` | La película de apertura y su escena, los catorce elementos que se despejan con E y la luz que vuelve, Beto, el anuncio del televisor y el comentario, el enviado, el personal que se ve. |
 | `node tools/kitchen-tests/shore.mjs <carpeta>` | La vista lejana llega después y la planta está en su punta del acantilado; la ventana se abre con E, corre su película sin que hable nadie, queda abierta y se guarda. |
 | `node tools/kitchen-tests/regulars.mjs <carpeta>` | Don Lucho está en la barra desde el primer día y Doña Carmen llega con el salón despejado; la primera charla se guarda y después dicen una frase. |
 | `PART=1 node tools/kitchen-tests/summons.mjs <carpeta>` (y `PART=2`, `PART=3`) | La cita en la torre: rechazar (1); firmar, el ingreso se duplica y los tres pasos del contrato (2); el final y empezar otra vez (3). |
@@ -24,6 +42,29 @@
 | `node tools/kitchen-tests/methods.mjs <carpeta>` | Los métodos de la isla se completan con los pasos acortados. |
 | `node tools/kitchen-tests/looks.mjs <carpeta>` | Las doce capas de la imagen: el mismo cuadro del salón con cada una, sin errores en la página. |
 | `node tools/kitchen-tests/look-around.mjs <carpeta> <vistas>` | Fotos desde puntos elegidos, para mirar. |
+
+## Comparar el rendimiento
+
+Con el servidor de desarrollo en marcha, ejecuta un perfil a la vez. El último número es la cantidad de series por vista.
+
+```sh
+node tools/kitchen-tests/scene-perf.mjs http://127.0.0.1:5180/ high 180 5
+node tools/kitchen-tests/scene-perf.mjs http://127.0.0.1:5180/ low 180 5
+```
+
+- Se usa un perfil temporal de Chrome y una visita sin escritura. Ajusta `CHROME_PATH` si Chrome está en otra ruta y `CHROME_ARGS` si tu equipo usa otro controlador gráfico. El ensayo requiere los controles de prueba del servidor local. La compilación pública los excluye.
+- Para comparar con `ff428ae`, sirve esa revisión desde otra carpeta y usa este mismo script apuntando a su puerto. Repite invirtiendo el orden de las versiones. Compara siempre el mismo nivel y los mismos píxeles internos. La calidad adaptativa de una partida normal puede cambiar ambos.
+- El ensayo espera 75 fotogramas antes de medir cada vista. Recorre la ventana de la cocina, el cruce de las mesas y el frente. Luego coloca cinco y 22 clientes sentados con el pedido tomado. La referencia conserva cuatro plazas libres en el último caso.
+- El JSON contiene FPS, tiempos por fotograma, llamadas de dibujo, triángulos y tiempos de GPU cuando Chrome los expone. Un P95 de 20 ms significa que el 95 % de los fotogramas tardó como máximo 20 ms en esa serie. Compara las medianas y revisa también la dispersión entre series.
+- La visita libre mantiene la tarde. `daylight.mjs` fija la hora y la corriente para comparar la planta alta y la cocina en condiciones controladas. La partida normal conserva el ciclo del día.
+
+## Comprobar la memoria del salón
+
+Ejecuta `node tools/kitchen-tests/scene-memory.mjs http://127.0.0.1:5180/ 10` con el mismo servidor de desarrollo. Antes de medir, la prueba termina de calcular el contorno de los recipientes de la cocina para los derrames. Cada ronda repite las mismas elecciones de 22 clientes, recibe sus pedidos, les sirve y espera a que se retiren. Para medir una revisión antigua añade `--report-only` al final. Así se conservan las comprobaciones de servicio sin exigir que la versión anterior comparta la vajilla.
+
+- Comprueba que las 22 entregas utilicen cinco geometrías de vajilla en total. Al terminar deben quedar libres las mesas y vacía la cola del mozo.
+- Compara el recuento de geometrías, texturas y programas de Three.js entre rondas de una misma ejecución. La decoración que se carga al abrir el juego puede variar entre ejecuciones.
+- Chrome recoge la basura en el perfil temporal de la prueba después de cada ronda. El informe separa el espacio ocupado en el montón de JavaScript (`jsHeapBytes`) y los datos auxiliares de V8 (`backingStorageBytes`). Ninguna de estas cifras mide la memoria total de vídeo.
 
 ## A mano
 

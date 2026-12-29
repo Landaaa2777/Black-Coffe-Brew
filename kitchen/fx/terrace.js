@@ -61,12 +61,16 @@ export function adaptVista(scene) {
       pos.setZ(j,pos.getZ(j)+dz);
     }
     g.setIndex(kept);
+    // The parasol rims were exported with the underside's downward
+    // normals on both faces. That puts a black AO band across the canvas.
+    // The two sides already have distinct vertices in the lightmap.
+    if (kind === 'Canvas') g.computeVertexNormals();
     g.computeBoundingBox();
     g.computeBoundingSphere();
   });
 }
 
-export function buildTerrace(scene) {
+export function buildTerrace(scene, loungeMural=false) {
   adaptVista(scene);
   const group = new T.Group();
   group.name = 'Buenavista';
@@ -82,8 +86,8 @@ export function buildTerrace(scene) {
   terraceRoof(group);
   addLookout(group);
   addEntry(group,STREET,TURF);
-  addFacade(group);
-  addMural(group);
+  addFacade(group, scene);
+  addMural(group, scene, loungeMural);
   for(const z of [7.05,12.86]){
     const pole = new T.Mesh(new T.BoxGeometry(.07,2.55,.07),m.dark);
     pole.name='col_canopy_'+z;

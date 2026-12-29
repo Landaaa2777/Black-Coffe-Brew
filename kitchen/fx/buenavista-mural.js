@@ -332,17 +332,105 @@ function mural() {
   return map;
 }
 
-export function addMural(group) {
-  const x=3.595, y=1.39, z=10.235, w=3.21, h=2.62, trim=.033;
-  const face=new T.Mesh(new T.PlaneGeometry(w-.01,h-.01),new T.MeshBasicMaterial({map:mural()}));
-  face.position.set(x,y,z);
+// The two existing frames beside the sofas were blank paper. Two small
+// coastal prints share a single diffuse map. UV1 keeps their baked shadows.
+// Use muted ink and the paper's own tint so the painted panel leads.
+function finishPrints(scene) {
+  const sheet=scene.getObjectByName('Cafe_CafePrint__LM_Salon');
+  if (!sheet) return;
+  const paper=document.createElement('canvas');
+  paper.width=768; paper.height=400;
+  const c=paper.getContext('2d');
+  const ink='#404748', sea='#788d88', sun='#c58350', cream='#fff9e7';
+  c.fillStyle=cream;
+  c.fillRect(0,0,768,400);
+  function draw(shape,color=ink,width=0) {
+    const p=new Path2D(shape);
+    if (width) { c.strokeStyle=color; c.lineWidth=width; c.stroke(p); }
+    else { c.fillStyle=color; c.fill(p); }
+  }
+  function coast(x,w,vertical) {
+    c.save();
+    c.translate(x+28,28);
+    const side=w-56, horizon=vertical ? 202 : 176;
+    c.strokeStyle=ink; c.lineWidth=2;
+    c.strokeRect(-5,-5,side+10,354);
+    c.beginPath(); c.rect(0,0,side,344); c.clip();
+    c.fillStyle=sun;
+    c.beginPath(); c.arc(side*.72,horizon-50,vertical?45:59,0,TAU); c.fill();
+    c.fillStyle=sea;
+    c.fillRect(0,horizon,side,344-horizon);
+    for(let i=0;i<37;i++) {
+      const y=horizon+4+i*4.6;
+      c.fillStyle=i%3===1 ? ink : cream;
+      c.fillRect((83*i)%side,y,9+(17*i)%97,1+i*.033);
+      c.fillRect(side*.72-((i*17)%21),y,12+(13*i)%37,1.75);
+    }
+    for(const [a,b] of [[16,60],[52,44],[86,76]]) draw('M'+a+' '+b+' q9 -2 15 6 q6 -9 16 -8',ink,2.5);
+    if (vertical) {
+      draw('M-20 156 L38 142 78 155 114 170 121 199 184 240 109 263 55 307 -20 328Z');
+      draw('M31 154 L41 86 61 86 73 158Z',cream);
+      draw('M34 137 L37 122 66 122 69 137Z M39 103 L41 92 62 92 64 103Z',sun);
+      draw('M33 83 h35 v7 H33Z M38 70 h25 l-12 -10Z M41 70 h4 v15 h-4Z M57 70 h4 v15 h-4Z M49 147 h7 v11 h-7Z');
+      draw('M-8 187 L68 181 102 222 M19 233 L73 213 133 242 M-3 275 L59 249',sea,3);
+    } else {
+      draw('M-8 146 L58 137 107 169 150 179 -8 185Z M416 131 L374 152 336 146 268 183 420 180Z');
+      draw('M78 228 L261 228 240 251 126 251Z M178 74 h4 v155 h-4Z');
+      draw('M173 83 L171 217 95 212 Q163 140 173 83 M187 114 L251 211 188 218Z',cream);
+      draw('M45 259 Q166 266 274 255 M169 135 L164 208 131 207',ink,2);
+    }
+    c.restore();
+  }
+  coast(0,472,false);
+  coast(472,296,true);
+  const {position:p,uv}=sheet.geometry.attributes;
+  for(let i=0;i<p.count;i++) {
+    const z=p.getZ(i), wide=z>5.4;
+    const u=wide ? (6.28-z)/.66*472 : 472+(5.18-z)/.41*296;
+    const v=(p.getY(i)-(wide ? 1.42 : 1.52))/.56;
+    uv.setXY(i,u/768,v);
+  }
+  uv.needsUpdate=true;
+  const map=new T.CanvasTexture(paper);
+  map.colorSpace=T.SRGBColorSpace;
+  sheet.material.map=map;
+}
+
+// The optional lounge study hangs above the two couches. Shorten only
+// that pendant's cord, keeping the ceiling cap, shade, socket and bulb
+// together. At 2.63 m the shade clears the artwork from the main aisle.
+function raiseLoungeLamp(scene) {
+  for (const name of ['Cafe_Brass__LM_Salon','Cafe_EspressoDark__LM_Salon','Cafe_Pendant_8_bulb']) {
+    const mesh=scene.getObjectByName(name);
+    if (!mesh?.geometry) continue;
+    const p=mesh.geometry.attributes.position;
+    for (let i=0; i<p.count; i++) {
+      const y=p.getY(i);
+      if(y>2 && y<2.24 && Math.abs(p.getX(i)+2.9)<.14 && Math.abs(p.getZ(i)-8.39)<.14)
+        p.setY(i,y+.58);
+    }
+    p.needsUpdate=true;
+    mesh.geometry.computeBoundingBox();
+    mesh.geometry.computeBoundingSphere();
+  }
+}
+
+export function addMural(group, scene, lounge=false) {
+  finishPrints(scene);
+  // The exterior position is on solid wood, beyond the lateral shutters.
+  // A read-only tour can instead display the same single panel indoors.
+  const [x,y,z,scale]=lounge ? [-4.197,1.89,8.39,.90] : [5.394,1.46,8.66,1];
+  const w=2.42*scale, h=1.83*scale, trim=.045*scale;
+  if (lounge) raiseLoungeLamp(scene);
+  const face=new T.Mesh(new T.PlaneGeometry(w-2*trim,h-2*trim),new T.MeshBasicMaterial({map:mural()}));
+  face.rotation.y=Math.PI/2;
+  face.position.set(x+.038,y,z);
   face.name='Buenavista_Pacifico';
   group.add(face);
 
-  // Frame, reveals and slatted wood back form a single static draw. The
-  // interior finish stands just clear of the existing window sill at 9.94.
+  // Shallow picture frame, with an inset brass lip.
   const parts=[], tint=new T.Color();
-  function wood(dx,dy,cz,width,height,depth,color) {
+  function wood(dx,dy,dz,width,height,depth,color) {
     const geo=new T.BoxGeometry(width,height,depth);
     const n=geo.attributes.normal, p=geo.attributes.position, rgb=[];
     tint.setHex(color);
@@ -351,20 +439,13 @@ export function addMural(group) {
       rgb.push(tint.r*light,tint.g*light,tint.b*light);
     }
     geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-    parts.push(geo.translate(x+dx,y+dy,cz));
+    parts.push(geo.translate(dx,dy,dz).rotateY(Math.PI/2).translate(x,y,z));
   }
   for(const side of [-1,1]) {
-    wood(side*(w-trim)/2,0,10.09,trim,h,.32,0x743d29);
-    wood(0,side*(h-trim)/2,10.09,w-2*trim,trim,.32,0x955735);
-    wood(side*(w/2-trim),0,z+.005,.01,h-2*trim,.018,0xc7854b);
-    wood(0,side*(h/2-trim),z+.005,w-2*trim,.01,.018,0xc7854b);
-  }
-  wood(0,0,10.094,w-2*trim,h-2*trim,.268,0x47241e);
-  const pitch=(h-2*trim)/21;
-  for(let i=0;i<21;i++) {
-    const dy=(i-10)*pitch;
-    wood(0,dy,9.948,w-2*trim,pitch-.004,.028,[0x995c41,0x8c5438,0x94563d,0xab6845][i%4]);
-    wood(0,dy+pitch/2-.007,9.933,w-2*trim,.006,.003,0xbd7b50);
+    wood(side*(w-trim)/2,0,.029,trim,h,.06,0x743d29);
+    wood(0,side*(h-trim)/2,.029,w-2*trim,trim,.06,0x955735);
+    wood(side*(w/2-trim+.0055),0,.061,.011,h-2*trim,.006,0xe9a754);
+    wood(0,side*(h/2-trim+.0055),.061,w-2*trim,.011,.006,0xe9a754);
   }
   const frame=new T.Mesh(mergeGeometries(parts),new T.MeshBasicMaterial({vertexColors:true}));
   frame.name='Buenavista_Marco';

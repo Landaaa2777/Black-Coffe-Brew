@@ -1,6 +1,6 @@
 # El salón, el malecón y su gente · Implementación
 
-**Status:** in progress · **Actualizado:** 2026-12-27 · [Diseño](design.md)
+**Status:** in progress · **Actualizado:** 2026-12-29 · [Diseño](design.md)
 
 ## Dónde está cada cosa
 
@@ -14,13 +14,23 @@
 | Clientes, mozos, barista, lo que dicen | `kitchen/idle/customers.js` |
 | Reparto, películas, fotos, televisor, despejar | `kitchen/idle/world.js` |
 | La planta del rival, su humo y la mancha en el mar | `kitchen/idle/shore.js` (hecha en código, sin Blender) |
-| La ventana que se abre y su película | `kitchen/idle/world.js` (`setWindow`, `FILMS.window`), piezas sueltas `Cafe_Window_Leaf_0/1` y `Cafe_Window_Back` en `cafe.glb` |
+| La ventana que se abre y su película | `kitchen/idle/world.js` (`setWindow`, `FILMS.window`), hojas `Cafe_Window_Leaf_0/1` de `cafe.glb`. `fx/salon.js` quita el fondo opaco `Cafe_Window_Back` al cargar |
 | Los habituales: dónde se sientan y qué dicen | `kitchen/idle/world.js` (`runRegulars`), `story.js` (`REGULARS`), `cafe.js` (`talkTo`, `SEA_MID`, `SEA_CLEAN`), `people.js` (`LOOKS.lucho`, `LOOKS.carmen`) |
 | Palanca y teclas táctiles | `kitchen.html` (`.pad`), `kitchen/game.js` (`pad`, `push`), `styles.css` (`.is-touch`) |
 | Textos de las escenas | `kitchen/idle/story.js` (`SCENES.opening`, `SCENES.envoy`, `BETO_HELLO`, `GOSSIP`) |
 | Cuándo empieza cada escena, qué se guarda | `kitchen/idle/cafe.js` (`film`, `talkTo`, `tidy`) |
 | Sentarse, hablar, despejar con E; borde blanco; pasos solos | `kitchen/game.js` |
 | La gente de la torre | `tower/people.js` |
+
+## Ajustes al cargar la escena
+
+- `kitchen/fx/salon.js` conserva los nombres de los asientos que siguen en uso. Ajusta sus triángulos, puntos de asiento y obstáculos antes de construir las rutas. La geometría horneada original sigue en `cafe.glb`. Si se vuelve a exportar, hay que revisar las alturas y coordenadas con las [pruebas del salón](testing.md).
+- El escritorio, los sacos, las cajas y sus obstáculos se colocan en `tools/blender/cafe_build.py`. El almacén usa su propio mapa de luz de 1024 × 1024. La tela con el grano de café se comparte entre los 35 sacos. La marca `anc_beto` indica la posición de su taburete, que no se reserva para clientes. Los objetos sueltos descansan sobre las superficies del mobiliario y las cajas de paso se usan para caminar.
+- `storeroom.js` monta la corredera del almacén. `pocket-doors.js` usa la anchura expuesta de cada hoja para la imagen, el paso del jugador y la colisión de objetos. Las medias puertas de cocina se empujan. Las contraventanas giran con sus bisagras.
+- `cleanup.js` prepara cajas, periódicos y restos. `idle/world.js` conserva los identificadores guardados y comunica las pilas y fundas al jugador, los clientes y los mozos. Al recoger las pilas se desactivan sus colisiones en Rapier. Las fundas añaden un margen de 12 cm para la tela, además de los 20 cm del cuerpo. Al cargar una partida se restauran estos obstáculos antes de repartir los asientos.
+- `buenavista-facade.js`, `terrace-roof.js` y `buenavista-mural.js` separan el acceso central, los vidrios fijos y la ventana lateral. La visita `?visita=mural` mueve la única pieza a los sofás y acorta la lámpara sobre la mesa baja.
+- `idle/people.js` conserva las articulaciones de cada cliente y agrupa las mallas repetidas a partir de cuatro clientes. `idle/customers.js` espacia las llegadas en la puerta, reutiliza cinco geometrías para la vajilla, mantiene separados los movimientos de taza y plato y libera los materiales de cada persona al salir.
+- `looks.js` da al parqué un acabado satinado. En `fx/daylight.js` la integración de luz se limita a la parte del rayo que atraviesa el haz. En calidad baja, `fx/look.js` reconstruye las normales desde la profundidad de la escena.
 
 ## Los modelos
 
@@ -49,8 +59,7 @@ Nada cambia de versión. Lo despejado se guarda entre las escenas vistas, como `
 - La vista lejana (`vista.glb`: terraza, barranco, mar, ciudad) se carga con el juego ya en marcha (`render.js › loadLater`): se monta oculta, recibe su luz, compila sus sombreadores y recién entonces se muestra. En una partida nueva se carga todo de una vez, porque la película de apertura empieza afuera.
 - La gente no entra en el mapa de sombras: una sola persona caminando hacía redibujar las sombras de toda la cocina en cada cuadro. Llevan un disco oscuro a los pies (`people.js › blobMaterial`).
 - El rayo de la mira se prueba solo contra las mallas al alcance de la mano (`game.js › within`), no contra toda la escena.
-- Para medir: `node tools/kitchen-tests/perf.mjs` da las llamadas de dibujo y los triángulos de un cuadro desde cinco lugares.
-
+- `node tools/kitchen-tests/perf.mjs` da las llamadas de dibujo y los triángulos de un cuadro desde cinco lugares. `scene-perf.mjs` [compara series completas](testing.md#comparar-el-rendimiento) con carga controlada.
 - El exterior lejano no proyecta ni recibe sombras y el cielo es el fondo de la escena.
 - El hollín y el fuego solo miran la cocina (`fx/burn.js` salta lo que viene de `cafe.glb` y `vista.glb`).
 - Las fotos de las charlas se toman una vez por cara y se guardan en memoria.

@@ -1,6 +1,6 @@
 # El salón, el malecón y su gente
 
-**Status:** in progress · **Actualizado:** 2026-12-27 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md)
+**Status:** in progress · **Actualizado:** 2026-12-29 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md)
 
 La cafetería entera, fuera de la cocina: el salón donde se sientan los clientes, el almacén de Beto, la terraza sobre el barranco y el mar. Todo con el aspecto de la cocina. Lo que manda está en [historia.md](../../../historia.md), «La tercera tanda».
 
@@ -8,24 +8,24 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 
 ### El lugar
 1. La cocina da al salón por una barra divisoria muy larga y una media puerta de vaivén. Solo el personal pasa a la cocina.
-2. El salón tiene una barra en el medio con taburetes, mesas de dos contra las paredes, dos mesas de cuatro y una zona para seis: dos sillones cara a cara con una mesa baja y larga.
-3. Hay un televisor en la pared del fondo y, en la pared derecha según se entra, una ventana con las contraventanas clavadas (ver «La ventana y la planta»). La escalera al mirador no la tapa.
-4. La puerta principal da a una terraza con mesas y sombrillas, sobre el barranco. Detrás: el parque del malecón, la bajada, la Costa Verde, la playa y el mar.
-5. El jugador camina por la cocina, el salón, el cuarto de logística, la terraza y la calle de atrás (ver «La calle»). No puede salir de ahí ni caerse.
-6. Junto a la cocina está el cuarto de logística (el almacén): más grande que antes, con sacos de café sobre parihuelas, estantes, cajas caídas, el rincón de Beto y el tablero de luz en la pared del fondo. Se entra desde el salón.
+2. El salón tiene 22 plazas. Seis están en la barra, seis en las mesas redondas junto a las paredes, cuatro en las dos mesas cuadradas y seis en los sofás enfrentados. Entre las mesas cuadradas queda un paso de 1,01 m. Detrás de la silla junto a la pared, la moldura deja el mismo ancho libre. A ambos lados de la segunda mesa hay 1,25 m hasta la barra y 1,45 m hasta el alféizar.
+3. El televisor está en la pared del fondo. Las contraventanas de la pared derecha se abren desde el interior con E (ver «La ventana y la planta»). Son independientes de las tablas de la apertura.
+4. La entrada central queda abierta hacia la terraza del malecón, entre cinco paños de vidrio fijo. El mural del Pacífico se ve en la pared lateral de la terraza. En la visita de prueba se puede comparar otra ubicación sobre los sofás.
+5. El jugador camina por la cocina, el salón, el almacén, la terraza y la calle de atrás. Desde el patio puede subir por la escalera a la vivienda y al mirador. Los clientes se quedan en el salón.
+6. En el almacén, los sacos de café se apoyan en parihuelas y estantes. Las cajas y la escoba quedan contra la pared de entrada. Hay 2,52 m entre la cara interior del muro y el escritorio de Beto para girar hacia el tablero de luz. Se entra desde el salón por una corredera de 98 cm. Se maneja con E desde ambos lados y se vuelve a abrir si alguien ocupa el umbral.
 
 ### Sentarse
-7. Con E frente a una silla, un taburete o un sillón libre, el jugador se sienta. Con E otra vez, o al dar un paso, se levanta.
+7. El jugador se sienta al mirar hacia el asiento libre y pulsar E. Con E otra vez, o al dar un paso, se levanta.
 8. Un asiento ocupado por el jugador no lo toma ningún cliente.
 
 ### Los clientes y el personal
-9. Los clientes entran por la puerta principal, van a un asiento libre (prefieren una mesa para ellos solos), se sientan y piden.
+9. Los clientes entran de forma escalonada por la puerta principal. Eligen un asiento libre y descubierto, con preferencia por una mesa para ellos solos. Se sientan y piden. El aforo físico y la cola de pedidos son independientes. Se empieza con tres pedidos y se llega a cinco por reputación, más el especial.
 10. El mozo va a la mesa a tomar el pedido y lleva la taza cuando se cobra. El cliente se queda un rato tomándola y se va.
 11. El primer mozo es Tomás, desde que vuelve (regla 41). Con 2 personas contratadas hay un barista en la barra del salón; con 4, un segundo mozo; con 9, un tercero.
 12. La gente es solo imagen de lo que ya cuenta `cafe.js`: no cambia cuánto se cobra.
 
 ### Beto
-13. Beto está en el almacén desde el día en que vuelve (regla 41). Con E se le habla: la primera vez se presenta; después dice una frase corta cada vez.
+13. Beto se sienta a su escritorio del almacén desde el día en que vuelve (regla 41). Se le habla con E. La primera vez se presenta y después dice una frase corta en cada conversación.
 14. Su aspecto es descuidado. El juego nunca dice qué tan importante es: eso lo juzga el jugador.
 
 ### Las películas
@@ -99,7 +99,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 
 ### Lo que faltaba de la versión 3
 60. Hay más que arreglar al llegar, además de lo que trae el modelo: polvo en el piso en cuatro sitios, dos focos quemados sobre la barra (al cambiarlos se encienden) y dos tablas clavadas en cruz sobre el vidrio junto a la puerta. Se despejan igual, con E, y ninguno le quita el asiento a nadie. Don Anselmo vuelve cuando todo está despejado.
-61. El expediente tiene su tablero de corcho, de pie junto a Beto desde que se abre: cada parte se clava al llegar (tarjetas por las pruebas, el cuaderno de Carmen, la hoja de cifras, el sobre de Vidal y palitos de cinco en cinco por los clientes), unidas por un hilo rojo.
+61. Al abrir el expediente aparece un tablero de corcho en la pared del fondo del almacén. Cada parte se clava al llegar (tarjetas por las pruebas, el cuaderno de Carmen, la hoja de cifras, el sobre de Vidal y palitos de cinco en cinco por los clientes), unidas por un hilo rojo.
 62. Tras rechazar el contrato, cerca de un tercio de los clientes tiembla en su sitio. Con el contrato firmado y los habituales idos, casi todos.
 63. Desde que sale el reportaje hasta que se compra la empresa, el televisor solo muestra el informe especial.
 64. Las escenas y películas de la historia tienen sonido propio: el carro del recorrido, el zumbido de la torre, el ascensor, la pantalla, el golpe, la puerta o el timbre de bici de quien llega, papel, chinche y la cortina del reportaje. Salen de paquetes CC0 de Kenney (`tools/story-sfx.py`).

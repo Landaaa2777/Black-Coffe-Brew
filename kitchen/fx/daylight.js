@@ -13,22 +13,23 @@ const opening = `
     return sunUp*textureLod(aperture,windowUV(p),0.).r*smoothstep(-2.66,-2.49,p.x)*smoothstep(-2.46,-2.38,p.z);
   }`;
 
-// Penumbra of the window frame and partially shaded daylight outside. This
-// transmission texture is generated once, not evaluated per marching step.
-function makeAperture(){
-  const n=256, values=new Uint8Array(n*n);
+// The window now faces a covered patio. Soft light from its opening replaces
+// the narrow stripes of direct sun that used to fall through this window.
+// Project onto the facing wall at x=-3.10 (residence.js) once at load time.
+function makeAperture(covered){
+  const n=128, values=new Uint8Array(n*n);
   const smooth=(x,a,b)=>THREE.MathUtils.smoothstep(x,a,b);
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
     const x=i/(n-1), y=j/(n-1);
-    const frame=smooth(Math.min(x,1-x),0,.028)*smooth(Math.min(y,1-y),0,.038);
-    const s=x+.29*y, w=y-.26*x;
-    const ripple=.045*Math.sin(33*s+5*w)+.022*Math.sin(95*s-12*w)+.01*Math.sin(143*s+127*w);
-    const shade=smooth(w+ripple,.13,.42)*(1-smooth(s+ripple,.89,1.18));
-    const shaft=(centre,width)=>Math.exp(-(((s+.009*Math.sin(15*w)-centre)/width)**2));
-    const gaps=.135+.81*shaft(.42,.045)+.48*shaft(.55,.019)+.94*shaft(.75,.087)+.43*shaft(.97,.032);
-    const slit=(centre,width)=>Math.exp(-(((w+.004*Math.sin(17*s)-centre)/width)**2));
-    const breaks=.76*slit(.46,.023)+.85*slit(.584,.018)+.46*slit(.635,.011)+.53*slit(.71,.043);
-    values[j*n+i]=Math.round(255*frame*Math.min(1,.055+.12*shade+(.32+.66*shade)*gaps+.66*breaks));
+    const frame=smooth(Math.min(x,1-x),0,.09)*smooth(Math.min(y,1-y),0,.12);
+    let light=.48+.36*y;
+    if(covered){
+      const z=-1.57+1.89*x+.48*.47, h=.95+1.48*y+.48*.335;
+      const reveal=smooth(Math.min(z+1.6,.4-z,h-.975,2.36-h),0,.29);
+      const posts=smooth(Math.min(Math.abs(z+.86),Math.abs(z+.14)),0,.19);
+      light*=reveal*(.42+.21*posts);
+    }
+    values[j*n+i]=Math.round(255*frame*light);
   }
   const t=new THREE.DataTexture(values,n,n,THREE.RedFormat);
   t.minFilter=t.magFilter=THREE.LinearFilter;
@@ -75,7 +76,6 @@ function dust(context,aperture,time,sunUp){
   });
   const motes=new THREE.Points(geo,mat);
   motes.name='Window_Dust';
-  motes.frustumCulled=false;
   motes.layers.set(DYNAMIC_LAYER);
   motes.raycast=()=>{};
   fxGroup.add(motes);
@@ -99,7 +99,9 @@ export class Daylight {
     this.entries=[];
     const seen=new Set();
     for(const obj of Object.values(context.nodes)){
-      if(!obj.isMesh||obj.isInstancedMesh||seen.has(obj)||obj.material.transparent||
+      // The rest of the building and the vista are outside this window cone.
+      // The moving gliders and swinging doors would invalidate it every frame.
+      if(!obj.isMesh||obj.isInstancedMesh||obj.userData.cafe||seen.has(obj)||obj.material.transparent||
           obj.material.transmission>0||/WindowLightPlane|ContactShadow|Wall_|Floor|Ceiling|Backsplash|Emissive/.test(obj.name)) continue;
       seen.add(obj);
       const proxy=new THREE.Mesh(obj.geometry,this.mat);
@@ -108,18 +110,28 @@ export class Daylight {
       this.casters.add(proxy);
       this.entries.push({obj,proxy});
     }
-    const aperture={value:makeAperture()};
+    const aperture={value:makeAperture(!!context.nodes.BuenavistaResidence)};
     this.time={value:0};
     this.sunUp={value:1};
     this.motes=dust(context,aperture,this.time,this.sunUp);
     this.uniforms={
-      sunUp:this.sunUp, aperture, baked:{value:context.lightmapsLoaded},
+      sunUp:this.sunUp, aperture, baked:{value:context.lightmapsLoaded}, daylightVisible:{value:true},
       shadowTex:{value:depth},
       worldFromCamera:{value:camera.matrixWorld}, invProj:{value:camera.projectionMatrixInverse},
       toSun:{value:new THREE.Matrix4().multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)},
       depthTex:{value:gtao.depthTexture}, normalTex:{value:gtao.normalTexture},
       samples:{value:16}, texel:{value:1/1024}
     };
+    this.frustum=new THREE.Frustum();
+    this.viewProjection=new THREE.Matrix4();
+    this.bounds=new THREE.Box3(new THREE.Vector3(-2.66,0,-2.46),new THREE.Vector3(2.69,2.44,.35));
+    this.motes.geometry.boundingSphere=this.bounds.getBoundingSphere(new THREE.Sphere());
+  }
+  inView(camera){
+    this.viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    const visible=this.sunUp.value>0 && this.frustum.setFromProjectionMatrix(this.viewProjection).intersectsBox(this.bounds);
+    this.uniforms.daylightVisible.value=visible;
+    return visible;
   }
   setQuality(preset,mobile) {
     const budget=preset.particleBudget;
@@ -177,11 +189,23 @@ const common=opening+`
 export const shafts=common+`
   varying vec2 vUv;
   void main(){
-    vec3 eye=worldFromCamera[3].xyz, ray=worldPoint(vUv)-eye;
-    float dist=length(ray);
-    vec3 stepRay=ray/float(samples);
-    float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-    vec3 p=eye+stepRay*(.22+.56*jitter);
+    vec3 eye=worldFromCamera[3].xyz, surface=worldPoint(vUv), ray=surface-eye;
+    // Intersect the eye-to-surface segment with the beam in window space.
+    // A sky pixel can be hundreds of metres away. None of that extra path
+    // should brighten this room or spread four samples over the landscape.
+    vec4 start=vec4(windowUV(eye),eye.xz);
+    vec4 delta=vec4(windowUV(surface),surface.xz)-start;
+    vec4 inv=1./mix(vec4(1.e-6),delta,greaterThan(abs(delta),vec4(1.e-6)));
+    vec4 a=(vec4(0.,0.,-2.66,-2.46)-start)*inv;
+    vec4 b=(vec4(1.,1.,2.69,.35)-start)*inv;
+    vec4 lo=min(a,b), hi=max(a,b);
+    float enter=max(0.,max(max(lo.x,lo.y),max(lo.z,lo.w)));
+    float leave=min(1.,min(min(hi.x,hi.y),min(hi.z,hi.w)));
+    if(leave<=enter){gl_FragColor=vec4(0.);return;}
+    // Fixed midpoints keep the pattern locked to the volume as the view moves.
+    float stride=(leave-enter)/float(samples);
+    vec3 stepRay=ray*stride;
+    vec3 p=eye+ray*(enter+.5*stride);
     vec3 sc=sunCoord(p),ds=.5*mat3(toSun)*stepRay;
     float integral=0.;
     for(int i=0;i<18;i++){
@@ -192,14 +216,15 @@ export const shafts=common+`
     }
     // Forward scattering is strongest facing the source. Integrate only
     // to the first visible surface, so objects occlude the beam.
-    float mu=dot(normalize(ray),towardSun);
-    float phase=.054/pow(1.29-1.07*mu,1.78);
-    gl_FragColor=vec4(integral*dist*phase/float(samples),dist,0.,1.);
+    float dist=length(ray);
+    float mu=dot(ray,towardSun)/max(.001,dist);
+    float phase=.048/pow(1.29-1.07*mu,1.45);
+    gl_FragColor=vec4(integral*dist*stride*phase,dist*leave,0.,1.);
   }`;
 
 export const sunlight=common+`
   uniform sampler2D air;
-  uniform bool baked;
+  uniform bool baked,daylightVisible;
   float visibleSun(vec3 p,vec3 n){
     float light=throughWindow(p);
     if(light<.001)return 0.;
@@ -225,14 +250,15 @@ export const sunlight=common+`
   vec3 daylight(vec2 uv,vec3 color,float conductor){
     vec3 p=worldPoint(uv);
     vec3 n=normalize(mat3(worldFromCamera)*(texture2D(normalTex,uv).xyz*2.-1.));
-    vec3 view=worldFromCamera[3].xyz-p;
-    vec2 fog=texture2D(air,uv).rg;
-    float path=length(view);
-    float scattering=fog.r*min(1.,path/max(.02,fog.g))*smoothstep(.12,1.38,path);
-    // Limit veiling glare to light-rich paths, especially in close views.
-    scattering*=smoothstep(.012,.087,scattering)*mix(.17,.86,smoothstep(1.1,3.4,path));
-    float cosine=max(0.,dot(n,towardSun));
-    float direct=visibleSun(p,n)*cosine;
+    float scattering=0.,direct=0.;
+    if(daylightVisible){
+      vec2 fog=texture2D(air,uv).rg;
+      float path=distance(worldFromCamera[3].xyz,p);
+      scattering=fog.r*min(1.,path/max(.02,fog.g))*smoothstep(.12,1.38,path);
+      // Limit veiling glare to light-rich paths, especially in close views.
+      scattering*=smoothstep(.012,.087,scattering)*mix(.17,.86,smoothstep(1.1,3.4,path));
+      direct=visibleSun(p,n)*max(0.,dot(n,towardSun));
+    }
     vec3 light=vec3(.628,.677,.762)+irradiance(p,n)+direct*vec3(2.78,2.26,1.79);
     // Restore broad corner occlusion when the Cycles maps are absent.
     if(!baked){

@@ -1,7 +1,7 @@
 /* ==========================================================================
    BLACK COFFEE BREW · THE CUSTOMERS
    The people behind the tickets of the rail. They come in by the main door,
-   walk to a free seat of the room (the bar, the tables for two, four and six),
+   walk to a free seat in the room (bar, tables for two or sofas),
    sit and order; the waiter takes the order to the kitchen and brings the cup
    back. Nobody but the staff comes near the kitchen.
 
@@ -16,7 +16,7 @@
    (`seat_*`, `anc_*`, `col_*`, `walk_*`); the bodies from people.js.
    ========================================================================== */
 import * as THREE from 'three';
-import { loadPeople, makePerson, pose, handAt, LOOKS } from './people.js';
+import { loadPeople, makePerson, pose, handAt, LOOKS, guestBatches } from './people.js';
 
 const DYNAMIC_LAYER = 1;      // render.js: the layer of what moves
 const WALK = 1.25;            // m/s
@@ -45,8 +45,8 @@ function sign([text, color]) {
 
 /* The way through the room: a grid over the floor people may walk on, without the boxes of
    the furniture (grown by a body's width). Paths are found with A* and straightened. */
-export function createRoutes(scene) {
-  const rects = [], boxes = [];
+export function createRoutes(scene, clutter = []) {
+  const rects = [], boxes = [...clutter];
   const box = new THREE.Box3();
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
@@ -59,7 +59,8 @@ export function createRoutes(scene) {
   const minZ = Math.min(...rects.map((r) => r.minZ)), maxZ = Math.max(...rects.map((r) => r.maxZ));
   const w = Math.ceil((maxX - minX) / CELL) + 1, h = Math.ceil((maxZ - minZ) / CELL) + 1;
   const free = new Uint8Array(w * h);
-  const inside = (list, x, z) => list.some((r) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ);
+  const contains = (r, x, z) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
+  const inside = (list, x, z) => list.some((r) => contains(r, x, z));
   for (let iz = 0; iz < h; iz += 1) for (let ix = 0; ix < w; ix += 1) {
     const x = minX + ix * CELL, z = minZ + iz * CELL;
     free[iz * w + ix] = inside(rects, x, z) && !inside(boxes, x, z) ? 1 : 0;
@@ -67,7 +68,28 @@ export function createRoutes(scene) {
   const cell = (x, z) => [Math.round((x - minX) / CELL), Math.round((z - minZ) / CELL)];
   const at = (ix, iz) => [minX + ix * CELL, minZ + iz * CELL];
   const ok = (ix, iz) => ix >= 0 && iz >= 0 && ix < w && iz < h && free[iz * w + ix] === 1;
-  // The free cell nearest to a point (a seat is inside its chair's box).
+  // Test a shortcut against the actual furniture, including its corners.
+  // The first/last step may cross the seat's own box. Never pick a nearer
+  // approach on the other side of the glass (e.g. the window sofa).
+  function clear(a, b, fromSeat = false) {
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    for (const r of boxes) {
+      if (fromSeat && contains(r, a[0], a[1])) continue;
+      if (Math.max(a[0], b[0]) < r.minX || Math.min(a[0], b[0]) > r.maxX ||
+          Math.max(a[1], b[1]) < r.minZ || Math.min(a[1], b[1]) > r.maxZ) continue;
+      // Intersect the two ranges of fractions along the segment in X and Z.
+      if (!dx || !dz) return false;
+      const x0 = (r.minX - a[0]) / dx, x1 = (r.maxX - a[0]) / dx;
+      const z0 = (r.minZ - a[1]) / dz, z1 = (r.maxZ - a[1]) / dz;
+      if (Math.max(Math.min(x0, x1), Math.min(z0, z1)) <= Math.min(Math.max(x0, x1), Math.max(z0, z1))) return false;
+    }
+    const n = Math.ceil(Math.hypot(dx, dz) / (CELL * 0.5));
+    for (let i = 1; i < n; i += 1) {
+      if (!inside(rects, a[0] + dx * i / n, a[1] + dz * i / n)) return false;
+    }
+    return true;
+  }
+  // The nearest free cell that can reach the point.
   function nearest(x, z) {
     const [cx, cz] = cell(x, z);
     for (let r = 0; r < 12; r += 1) {
@@ -75,27 +97,24 @@ export function createRoutes(scene) {
       for (let dz = -r; dz <= r; dz += 1) for (let dx = -r; dx <= r; dx += 1) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || !ok(cx + dx, cz + dz)) continue;
         const [px, pz] = at(cx + dx, cz + dz), d = Math.hypot(px - x, pz - z);
-        if (d < bestD) { bestD = d; best = [cx + dx, cz + dz]; }
+        if (d < bestD && clear([x, z], [px, pz], true)) { bestD = d; best = [cx + dx, cz + dz]; }
       }
       if (best) return best;
     }
     return null;
   }
-  // A straight walk between two points that stays on free cells.
-  function clear(a, b) {
-    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (CELL * 0.5));
-    for (let i = 1; i < n; i += 1) {
-      const [ix, iz] = cell(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n);
-      if (!ok(ix, iz)) return false;
-    }
-    return true;
-  }
-  const NEAR = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.42], [1, -1, 1.42], [-1, 1, 1.42], [-1, -1, 1.42]];
+  // Keep A* costs exact. Rounding sums of 1.42 to float32 used to put the
+  // same equal-cost path back in the open list many times around the bar.
+  const NEAR = [[1, 0, 100], [-1, 0, 100], [0, 1, 100], [0, -1, 100], [1, 1, 142], [1, -1, 142], [-1, 1, 142], [-1, -1, 142]];
+  // A path is computed synchronously. Reuse these grids even after the
+  // street loads, when allocating both per customer would cost ~500 KiB.
+  const cost = new Float32Array(w * h), came = new Int32Array(w * h);
   function path(from, to) {
     const a = nearest(from[0], from[1]), b = nearest(to[0], to[1]);
     if (!a || !b) return [to];
     const start = a[1] * w + a[0], goal = b[1] * w + b[0];
-    const cost = new Float32Array(w * h).fill(Infinity), came = new Int32Array(w * h).fill(-1);
+    cost.fill(Infinity);
+    came.fill(-1);
     const open = [[0, start]];
     cost[start] = 0;
     while (open.length) {
@@ -110,7 +129,8 @@ export function createRoutes(scene) {
         const next = nz * w + nx, g = cost[cur] + c;
         if (g >= cost[next]) continue;
         cost[next] = g; came[next] = cur;
-        open.push([g + Math.hypot(b[0] - nx, b[1] - nz), next]);
+        const ax = Math.abs(b[0] - nx), az = Math.abs(b[1] - nz);
+        open.push([g + 100 * Math.max(ax, az) + 42 * Math.min(ax, az), next]);
       }
     }
     if (came[goal] < 0 && goal !== start) return [to];
@@ -118,7 +138,7 @@ export function createRoutes(scene) {
     for (let c = goal; c >= 0; c = came[c]) { cells.push(at(c % w, (c - c % w) / w)); if (c === start) break; }
     cells.reverse();
     // Straighten: from each point, go to the furthest one in plain sight.
-    const out = [];
+    const out = [cells[0]];
     let i = 0;
     while (i < cells.length - 1) {
       let jn = cells.length - 1;
@@ -127,9 +147,17 @@ export function createRoutes(scene) {
       i = jn;
     }
     out.push(to);
+    // Getting up needs the same approach as sitting down. Dropping the
+    // first cell unconditionally sends people through their own table.
+    if (clear(from, out[1])) out.shift();
     return out;
   }
-  return { path, free: (x, z) => ok(...cell(x, z)) };
+  function approach(x, z) {
+    const p = nearest(x, z);
+    return p && at(...p);
+  }
+  return { path, approach, free: (x, z) => ok(...cell(x, z)),
+    canSit: (s, x, z) => clear([s.x, s.z], [x, z], true) };
 }
 
 // Walks p along its path. Returns true once at the end.
@@ -157,7 +185,7 @@ export function createCustomers(k) {
   const signs = Object.fromEntries(Object.entries(SIGNS).map(([name, look]) => [name, sign(look)]));
 
   let model = null;
-  let routes = null;
+  let routes = null, clutter = [];
   const seats = [];
   const spot = (name, fallback) => {
     const o = k.scene.getObjectByName(name);
@@ -172,13 +200,15 @@ export function createCustomers(k) {
     const v = o.getWorldPosition(new THREE.Vector3());
     const [fx, fy] = o.userData.face;
     const bar = o.name.includes('Stool'), sofa = o.name.includes('Sofa');
-    seats.push({ name: o.name, x: v.x, z: v.z, top: v.y, yaw: Math.atan2(fx, -fy), fx, fz: -fy, bar, sofa, table: bar ? 1.068 : sofa ? 0.422 : 0.757, reach: bar ? 0.5 : sofa ? 0.68 : 0.44, by: null });
+    seats.push({ name: o.name, x: v.x, z: v.z, top: v.y, yaw: Math.atan2(fx, -fy), fx, fz: -fy, bar, sofa, table: bar ? 1.066 : sofa ? .421 : o.name.includes('_T2_') ? .751 : .756, reach: bar ? .45 : sofa ? .662 : .40, by: null });
   });
   outside = spot('anc_door_main', outside);
   pass = spot('anc_pass', pass);
 
   let queue = [];             // those whose order is on the rail, the one in hand first
   let others = [];            // served and drinking, or on their way out
+  const syncGuests = guestBatches(group, k.camera);
+  k.fx.syncGuests = () => syncGuests(queue, others);
   let waiter = null;            // the first of the crew: the one who stayed with the café
   const crew = [];              // everybody who waits the tables
   let barista = null;           // behind the bar of the room, once somebody is hired for it
@@ -192,26 +222,52 @@ export function createCustomers(k) {
   const jobs = [];            // what the waiter has to do, in order
   let alone = 0;
   let born = 0;
+  let nextEntry = 0; // seconds until the next clear slot at the front door
 
-  // A cup on the table, in the kitchen's own china if it is there.
-  const china = new THREE.MeshStandardMaterial({ color: 0xece6d8, roughness: 0.35 });
+  // All rounds share these five geometries. Only the cup and saucer
+  // transforms belong to a particular customer or waiter.
+  const shapes = {
+    shell: new THREE.CylinderGeometry(0.036, 0.026, 0.055, 20, 1, true),
+    base: new THREE.CylinderGeometry(0.026, 0.024, 0.006, 20),
+    drink: new THREE.CircleGeometry(0.033, 20).rotateX(-Math.PI / 2),
+    saucer: new THREE.CylinderGeometry(0.062, 0.04, 0.008, 24),
+    ear: new THREE.TorusGeometry(0.016, 0.0045, 8, 14),
+  };
+  const china = new THREE.MeshStandardMaterial({ color: 0xece6d8, roughness: 0.35, side: THREE.DoubleSide });
   const coffee = new THREE.MeshStandardMaterial({ color: 0x24140b, roughness: 0.3 });
   function cup() {
     const g = new THREE.Group();
-    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.026, 0.055, 20, 1, true), china);
-    shell.material.side = THREE.DoubleSide;
+    const shell = new THREE.Mesh(shapes.shell, china);
     shell.position.y = 0.0325;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.006, 20), china);
+    const base = new THREE.Mesh(shapes.base, china);
     base.position.y = 0.008;
-    const drink = new THREE.Mesh(new THREE.CircleGeometry(0.033, 20).rotateX(-Math.PI / 2), coffee);
+    const drink = new THREE.Mesh(shapes.drink, coffee);
     drink.position.y = 0.05;
-    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.04, 0.008, 24), china);
+    const saucer = new THREE.Mesh(shapes.saucer, china);
     saucer.position.y = 0.004;
-    const ear = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0045, 8, 14), china);
+    const ear = new THREE.Mesh(shapes.ear, china);
     ear.position.set(0.04, 0.034, 0);
-    g.add(shell, base, drink, saucer, ear);
+    g.china = new THREE.Group();
+    g.china.add(shell, base, drink, ear);
+    g.add(saucer, g.china);
     g.traverse((o) => { if (o.isMesh) { o.layers.set(DYNAMIC_LAYER); o.castShadow = true; o.raycast = () => {}; } });
     return g;
+  }
+
+  // Keep the saucer on the table. The handle is on the guest's right,
+  // and stays against the palm while the cup tilts to meet the lips.
+  const palm = new THREE.Vector3();
+  function placeCup(p,s) {
+    const cup = p.cup, china = cup.china;
+    const side = s.sofa ? .135 : .17;
+    cup.position.set(s.x + s.fx*s.reach - s.fz*side, s.table, s.z + s.fz*s.reach + s.fx*side);
+    const sip = Math.sin(Math.min(1,p.sip)*Math.PI);
+    const grip = THREE.MathUtils.smoothstep(sip,.27,.43);
+    china.rotation.set(.20*THREE.MathUtils.smoothstep(sip,.78,1),s.yaw+Math.PI,0,'YXZ');
+    if (!grip) { china.position.set(0,0,0); return; }
+    p.j.fore_r.localToWorld(palm.set(0,-.285,.004));
+    china.position.set(palm.x + s.fz*.052,Math.max(s.table,palm.y-.035),palm.z - s.fx*.052);
+    china.position.sub(cup.position).multiplyScalar(grip);
   }
 
   function enter(look) {
@@ -222,7 +278,17 @@ export function createCustomers(k) {
     p.bubble.raycast = () => {};
     p.bubble.visible = false;
     p.holder.add(p.bubble);
-    p.x = outside[0] + (Math.random() - 0.5) * 3; p.z = outside[1] + 1.6 + Math.random();
+    // A new rail can fill in one frame. Space the arrivals on the paving
+    // and let them reach the shared doorway one at a time. The first guest
+    // walks straight in. Reservations and order timing stay independent.
+    const waiting = queue.filter(q=>q.state==='in' && q.z>outside[1]+.65).length;
+    const lane = waiting % 12;
+    const offset = Math.ceil(lane/2) * (lane%2 ? -.78 : .78);
+    p.x = outside[0] + offset + (Math.random()-.5)*.14;
+    p.z = outside[1] + (waiting < 12 ? 1.98 : 1.02) + Math.random()*.25;
+    const time = Math.hypot(p.x-outside[0],p.z-outside[1])/WALK;
+    p.delay = Math.max(0,nextEntry-time);
+    nextEntry = time + p.delay + .64;
     p.yaw = Math.PI;
     p.look = 'calm';
     group.add(p.holder);
@@ -258,11 +324,11 @@ export function createCustomers(k) {
   }
   const go = (p, to) => { p.path = routes ? routes.path([p.x, p.z], to) : [to]; };
   // Where the waiter stands to talk to someone seated: beside them, off the chair.
-  const beside = (s) => [s.x - s.fz * 0.5 - s.fx * 0.05, s.z + s.fx * 0.5 - s.fz * 0.05];
+  const beside = (s) => routes?.approach(s.x, s.z) ?? [s.x - s.fz * 0.5 - s.fx * 0.05, s.z + s.fx * 0.5 - s.fz * 0.05];
 
   loadPeople().then((scene) => {
     model = scene;
-    routes = createRoutes(k.scene);
+    routes = createRoutes(k.scene, clutter);
   }).catch(() => { /* no customers: the rail still says who waits */ });
 
   // One more to wait the tables: each has a place of their own along the pass.
@@ -283,6 +349,19 @@ export function createCustomers(k) {
     crew.push(w);
     return w;
   }
+  function retireWaiter() {
+    const w = crew.pop();
+    if (w.job) jobs.unshift(w.job);
+    group.remove(w.holder, w.tray, w.pad);
+    w.pad.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    w.dispose();
+  }
+  function retireBarista() {
+    if (!barista) return;
+    group.remove(barista.holder);
+    barista.dispose();
+    barista = null;
+  }
   // The people hired show: a barista at the bar of the room, then a second and a third waiter.
   function staff(n) {
     // Done again only when the number hired changes, or the first waiter comes or goes.
@@ -291,13 +370,13 @@ export function createCustomers(k) {
     // Other people altogether: everybody goes, and who is wanted now comes.
     if (machines !== wasMachines) {
       wasMachines = machines;
-      while (crew.length) { const w = crew.pop(); if (w.job) jobs.unshift(w.job); group.remove(w.holder, w.tray, w.pad); }
-      if (barista) { group.remove(barista.holder); barista = null; }
+      while (crew.length) retireWaiter();
+      retireBarista();
     }
     hired = key;
     const want = home ? 1 + (n >= 4 ? 1 : 0) + (n >= 9 ? 1 : 0) : 0;
     while (crew.length < want) serve(LOOKS[machines ? 'robot' : crew.length === 0 ? 'waiter' : crew.length === 1 ? 'waiter2' : 'waiter3'], crew.length);
-    while (crew.length > want) { const w = crew.pop(); if (w.job) jobs.unshift(w.job); group.remove(w.holder, w.tray, w.pad); }
+    while (crew.length > want) retireWaiter();
     waiter = crew[0] ?? null;
     if (n >= 2 && !barista) {
       const stools = seats.filter((s) => s.bar);
@@ -309,7 +388,7 @@ export function createCustomers(k) {
         barista.yaw = Math.atan2(-s0.fx, -s0.fz);
         group.add(barista.holder);
       }
-    } else if (n < 2 && barista) { group.remove(barista.holder); barista = null; }
+    } else if (n < 2) retireBarista();
   }
 
   // A few words over somebody's head, for a moment.
@@ -385,6 +464,7 @@ export function createCustomers(k) {
       if (!model || !open || hushed) return;
       staff(people);
       dt = Math.min(dt, 0.1);
+      nextEntry = Math.max(0, nextEntry-dt);
       while (queue.length < count) {
         const p = customer();
         if (!p) break;
@@ -395,8 +475,10 @@ export function createCustomers(k) {
         const s = p.seat;
         let moving = false, mood = 'calm';
         if (p.state === 'in') {
-          moving = true;
-          if (follow(p, dt)) { p.state = 'sit'; jobs.push({ kind: 'ask', p, done: () => { if (p.state === 'sit') p.state = 'asked'; } }); }
+          const step = Math.max(0,dt-p.delay);
+          p.delay = Math.max(0,p.delay-dt);
+          moving = step > 0;
+          if (moving && follow(p, step)) { p.state = 'sit'; jobs.push({ kind: 'ask', p, done: () => { if (p.state === 'sit') p.state = 'asked'; } }); }
         } else if (p.state === 'sit' || p.state === 'asked' || p.state === 'has') {
           p.sit = Math.min(1, p.sit + dt * 2.2);
           p.yaw += Math.atan2(Math.sin(s.yaw - p.yaw), Math.cos(s.yaw - p.yaw)) * Math.min(1, dt * 8);
@@ -419,12 +501,12 @@ export function createCustomers(k) {
         if (p.gladFor > 0) { p.gladFor -= dt; if (p.gladFor <= 0) p.look = 'calm'; }
         pose(p, dt, { moving, mood, seat: s?.top ?? 0.49 });
         place(p);
-        if (p.cup) {
-          const sp = Math.sin(Math.min(1, p.sip) * Math.PI);
-          if (sp > 0.3) { const h = handAt(p); p.cup.position.set(h.x, h.y - 0.015, h.z); }
-          else p.cup.position.set(s.x + s.fx * s.reach + s.fz * 0.1, s.table, s.z + s.fz * s.reach - s.fx * 0.1);
+        if (p.cup) placeCup(p,s);
+        if (p.gone) {
+          group.remove(p.holder);
+          p.bubble.material.dispose();
+          p.dispose();
         }
-        if (p.gone) group.remove(p.holder);
       }
       others = others.filter((p) => !p.gone);
       for (const w of crew) runWaiter(w, dt);
@@ -435,7 +517,12 @@ export function createCustomers(k) {
         talk.left -= dt;
         const p = talk.p;
         talk.sprite.position.set(p.x, (p.seat?.top ?? 0.5) + 1.2, p.z);
-        if (talk.left <= 0 || p.state !== 'has') { group.remove(talk.sprite); talk.sprite.material.map.dispose(); talk = null; }
+        if (talk.left <= 0 || p.state !== 'has') {
+          group.remove(talk.sprite);
+          talk.sprite.material.map.dispose();
+          talk.sprite.material.dispose();
+          talk = null;
+        }
       }
     },
     // The order in hand was paid: the waiter takes the cup over; they stay to drink it, glad if
@@ -451,6 +538,7 @@ export function createCustomers(k) {
         p.stay = STAY[0] + Math.random() * (STAY[1] - STAY[0]);
         p.next = 1.5 + Math.random() * 3;
         p.cup = cup();
+        placeCup(p, p.seat);
         group.add(p.cup);
         if (share > 0.5) { show(p, 'glad'); p.gladFor = 4; }
       };
@@ -467,7 +555,9 @@ export function createCustomers(k) {
         const ox = s.x - x, oz = s.z - z, d = Math.hypot(ox, oz);
         if (d > reach || d < 0.05) continue;
         const facing = (ox * dx + oz * dz) / d;
-        if (facing < 0.75) continue;
+        // Aiming through a clear aisle must not select a chair to its side.
+        if (facing < .82 || Math.abs(ox * dz - oz * dx) > .34) continue;
+        if (routes && !routes.canSit(s, x, z)) continue;  // no sitting through a window or the bar
         const score = d - facing;
         if (score < bestScore) { bestScore = score; best = s; }
       }
@@ -480,9 +570,14 @@ export function createCustomers(k) {
     // The first waiter is back, or not yet: with nobody, orders are heard from the kitchen.
     back(on, robots = 0) { home = Boolean(on); machines = robots; },
     // More of the café came in (render.js › loadLater): the ways through it are found again.
-    reroute() { if (model) routes = createRoutes(k.scene); },
+    reroute() { if (model) routes = createRoutes(k.scene, clutter); },
     // Seats inside these boxes are not to be sat on (something lies over them: idle/world.js).
-    cover(boxes) { for (const s of seats) s.covered = boxes.some((b) => s.x >= b.minX && s.x <= b.maxX && s.z >= b.minZ && s.z <= b.maxZ); },
+    cover(boxes, standing = []) {
+      for (const s of seats) s.covered = boxes.some((b) => s.x >= b.minX && s.x <= b.maxX && s.z >= b.minZ && s.z <= b.maxZ);
+      if (clutter.length === standing.length && standing.every((b,i) => b === clutter[i])) return;
+      clutter = standing;
+      if (model) routes = createRoutes(k.scene, clutter);
+    },
     seat(name) { return seats.find((o) => o.name === name) ?? null; },
     // One of those sitting with a cup says `text` for a few seconds. False when nobody can.
     say(text, secs = 6) {

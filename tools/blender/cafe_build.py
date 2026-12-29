@@ -335,29 +335,45 @@ def main():
     box(R, 'Store_Wall_R', (SX1, SY0 - 0.15, 0), (SX1 + 0.15, SY1 + 0.15, SH + 0.65), sp, bevel=0)
     box(R, 'Store_Wall_B', (SX0 - 0.1, SY1, 0), (SX1, SY1 + 0.15, SH), sp, bevel=0)
     box(R, 'Store_Wall_F', (X1, SY0 - 0.15, 0), (SX1, SY0, SH + 0.65), sp, bevel=0)      # the front of what sticks out
-    # The door stands open, back against the wall.
-    box(R, 'Store_Door_Leaf', (SD1 + 0.01, SY0 + 0.02, 0.01), (SD1 + 0.05, SY0 + 0.80, 2.06), sw, bevel=0.004)
-    cyl(R, 'Store_Door_Knob', (SD1 - 0.03, SY0 + 0.70, 1.0), 0.022, 0.05, sb, axis='X', bevel=0.004)
+    # The sliding door is fitted at runtime in kitchen/fx/storeroom.js.
     # Steel shelving along the right wall.
     for k, y in enumerate([-1.55, -0.45, 0.65, 1.75, 2.85]):
         for x in (SX1 - 0.48, SX1 - 0.06):
             box(R, f'Store_Rack_post_{k}_{x}', (x - 0.02, y - 0.02, 0), (x + 0.02, y + 0.02, 2.2), rack, bevel=0.003)
     for k, z in enumerate([0.25, 0.85, 1.45, 2.05]):
-        box(R, f'Store_Rack_shelf_{k}', (SX1 - 0.50, -1.57, z), (SX1 - 0.04, 2.87, z + 0.03), rack, bevel=0.003)
+        box(R, f'Store_Rack_shelf_{k}', (SX1 - 0.495, -1.565, z), (SX1 - 0.045, 2.865, z + 0.03), rack, bevel=0.003)
     col('col_store_rack', (SX1 - 0.52, -1.6, 0), (SX1, 2.9, 2.2))
     rng = __import__('random').Random(4)
 
-    def sack(name, x, y, z, turn=0.0, m=None, size=(0.36, 0.23, 0.105)):
-        o = sphere(R, name, (x, y, z + size[2]), 1.0, m or burlap, scale=size, segs=14, uv=1.0)
-        if turn:
-            o.data.transform(__import__('mathutils').Matrix.Translation((x, y, 0)) @ __import__('mathutils').Matrix.Rotation(math.radians(turn), 4, 'Z') @ __import__('mathutils').Matrix.Translation((-x, -y, 0)))
-        return o
+    # Keep the stock in the baked batches. UV0 wraps a woven stamp across
+    # the broad side facing the aisle. UV1 will hold the baked room light.
+    def sack(name, x, y, z, m, size, on_rack=False):
+        w, d, h = size
+        o = sphere(R, name, (0, 0, 0), 1.0, m, segs=14)
+        mesh = o.data
+        # A compressed body with pinched ends. The 14-segment sphere
+        # doesn't touch +/-1 on both axes, so normalize its actual span.
+        span = [max(abs(v.co[k]) for v in mesh.vertices) for k in range(3)]
+        def square(a):
+            return math.copysign(abs(a)**0.60, a)
+        uv = []
+        for v in mesh.vertices:
+            u, t, a = [square(v.co[k] / span[k]) for k in range(3)]
+            end = u if w > d else t
+            v.co = (x + u*w/2, y + t*d/2, z + h*(1 + a*(1 - 0.18*end**6))/2)
+            side, facing = (-t, -u) if on_rack else (u, -t)
+            uv.append((0.5 + 0.5*side, 0.43 - 0.37*a + 0.07*facing))
+        mesh.normals_split_custom_set_from_vertices([v.co * 0 for v in mesh.vertices])
+        for j, loop in enumerate(mesh.loops):
+            mesh.uv_layers[0].data[j].uv = uv[loop.vertex_index]
+        mesh.update()
+
     for k, z in enumerate([0.25, 0.85, 1.45]):
         for n, y in enumerate([-1.25, -0.6, 0.1, 0.75, 1.4, 2.0, 2.55]):
             if (k + n) % 3 == 0:
                 box(R, f'Store_Box_{k}_{n}', (SX1 - 0.46, y - 0.2, z + 0.03), (SX1 - 0.08, y + 0.2, z + 0.03 + 0.26 + 0.1 * ((k + n) % 2)), card, bevel=0.006)
             else:
-                sack(f'Store_RackSack_{k}_{n}', SX1 - 0.27, y, z + 0.03, turn=90 + rng.uniform(-8, 8), m=burlap if (k + n) % 2 else burlap2, size=(0.27, 0.19, 0.09))
+                sack(f'Store_RackSack_{k}_{n}', SX1 - 0.27, y, z + 0.03, burlap if (k + n) % 2 else burlap2, (0.37, 0.52, 0.18), True)
     # Sacks of green coffee on pallets, against the back wall.
     for pal, px in enumerate([3.25, 4.1, 4.98]):
         for sl in range(5):
@@ -369,34 +385,58 @@ def main():
             for n in range(2):
                 yy = DY + (1.32 + n * 0.4 if ly % 2 == 0 else 1.52)
                 xx = px if ly % 2 == 0 else px - 0.2 + n * 0.4
-                sack(f'Store_Sack_{pal}_{ly}_{n}', xx + rng.uniform(-0.02, 0.02), yy, 0.115 + ly * 0.19, turn=(0 if ly % 2 == 0 else 90) + rng.uniform(-6, 6), m=burlap if (ly + n + pal) % 3 else burlap2)
+                size = (0.70, 0.385, 0.19) if ly % 2 == 0 else (0.37, 0.67, 0.19)
+                sack(f'Store_Sack_{pal}_{ly}_{n}', xx + rng.uniform(-0.009, 0.009), yy, 0.115 + ly * 0.19, burlap if (ly + n + pal) % 3 else burlap2, size)
+    sack('Store_Sack_top', 4.98, 2.92, 0.495, burlap, (0.70, 0.385, 0.19))
     col('col_store_pallets', (2.8, DY + 1.05, 0), (5.45, SY1, 1.0))
-    # Crates by the door, and a sack that slid to the floor.
-    for k, (x, y, z, sdim) in enumerate([(4.25, -1.45, 0, 0.5), (4.3, -1.45, 0.5, 0.42), (3.9, -1.55, 0, 0.36)]):
-        box(R, f'Store_Crate_{k}', (x - sdim / 2, y - sdim / 2, z), (x + sdim / 2, y + sdim / 2, z + sdim * 0.9), crate, bevel=0.008)
-    col('col_store_crates', (3.7, -1.75, 0), (4.55, -1.2, 0.95))
-    sack('Store_Sack_floor', 2.95, 0.72, 0.0, turn=70, m=burlap2)
-    sack('Store_Sack_floor2', 2.9, 0.75, 0.2, turn=110)
-    col('col_store_floorsacks', (2.62, 0.4, 0), (3.3, 1.05, 0.45))
-    # Beto's corner: a table, his ledger, a lamp, a stool, a cup that has been there a while.
-    box(R, 'Store_Desk_top', (2.64, -0.95, 0.72), (3.16, 0.05, 0.755), sw, bevel=0.006)
-    for n, (px, py) in enumerate([(2.68, -0.91), (3.12, -0.91), (2.68, 0.01), (3.12, 0.01)]):
+
+    # Receiving area along the return wall. The threshold and the route
+    # to the switches stay clear, even when Beto is at his desk.
+    for k, (x, base, width) in enumerate([(6.51, 0, 0.50), (6.51, 0.45, 0.42), (6.005, 0, 0.36)]):
+        r = width / 2
+        height = width * 0.9
+        y = -1.45
+        box(R, f'Store_Crate_{k}', (x-r, y-r, base), (x+r, y+r, base+height), crate, bevel=0.006)
+        for side in (-1, 1):
+            # Narrow cleats recess the handle on each end.
+            for q in (-1, 1):
+                left = x + q*(r-0.038)
+                box(R, f'Store_Cleat_{k}_{side}_{q}', (left-0.021, y+side*r-0.009, base+0.004),
+                    (left+0.021, y+side*r+0.009, base+height-0.004), sw, bevel=0.002)
+            box(R, f'Store_Slot_{k}_{side}', (x-0.059, y+side*r-0.002, base+height-0.093),
+                (x+0.059, y+side*r+0.002, base+height-0.066), sd, bevel=0.001)
+    col('col_store_crates', (5.805, -1.73, 0), (6.785, -1.19, 0.83))
+    box(R, 'Store_Parcel_0', (5.205, -1.7, 0), (5.655, -1.3, 0.30), card, bevel=0.008)
+    box(R, 'Store_Parcel_1', (5.28, -1.7, 0.30), (5.58, -1.3, 0.54), card, bevel=0.008)
+    col('col_store_parcels', (4.96, -1.79, 0), (5.72, -1.27, 0.54))
+    sack('Store_Sack_floor', 2.95, 1.73, 0, burlap2, (0.46, 0.67, 0.20))
+    sack('Store_Sack_floor2', 2.90, 1.76, 0.2, burlap, (0.46, 0.67, 0.20))
+    col('col_store_floorsacks', (2.655, 1.39, 0), (3.225, 2.11, 0.4))
+
+    # Beto's desk faces the door. His own stool is not a customer seat.
+    box(R, 'Store_Desk_top', (3.05, 0.67, 0.72), (4.05, 1.19, 0.755), sw, bevel=0.006)
+    for n, (px, py) in enumerate([(3.09, 0.71), (3.09, 1.15), (4.01, 0.71), (4.01, 1.15)]):
         box(R, f'Store_Desk_leg{n}', (px - 0.02, py - 0.02, 0), (px + 0.02, py + 0.02, 0.72), sd, bevel=0.003)
-    box(R, 'Store_Ledger', (2.74, -0.62, 0.755), (2.98, -0.30, 0.785), M2('StoreLedger', color=(0.10, 0.16, 0.12), rough=0.7), bevel=0.004, rot_z=12)
-    box(R, 'Store_Papers', (2.72, -0.22, 0.755), (2.95, -0.02, 0.765), M2('StorePaper', color=(0.78, 0.74, 0.64), rough=0.9), bevel=0, rot_z=-7)
-    cyl(R, 'Store_Mug', (3.05, -0.78, 0.755), 0.04, 0.085, M2('Crema3'), bevel=0.004, segs=20)
-    cyl(R, 'Store_DeskLamp_base', (2.76, -0.85, 0.755), 0.06, 0.015, sd, bevel=0.003)
-    cyl(R, 'Store_DeskLamp_stem', (2.76, -0.85, 0.77), 0.008, 0.28, sb, bevel=0, segs=8)
-    cyl(R, 'Store_DeskLamp_shade', (2.76, -0.85, 1.03), 0.09, 0.07, M2('StoreLampGreen', color=(0.04, 0.16, 0.10), rough=0.4), top_radius=0.05, bevel=0, segs=20)
-    sphere(S, 'Store_DeskLamp_bulb', (2.76, -0.85, 1.035), 0.022, bulb)
-    col('col_store_desk', (2.62, -0.97, 0), (3.18, 0.07, 0.8))
-    cyl(R, 'Store_Stool_seat', (3.42, -0.55, 0.46), 0.16, 0.03, sw, bevel=0.006, segs=20)
+    paper = M2('StorePaper', color=(0.78, 0.74, 0.64), rough=0.9)
+    ledger = M2('StoreLedger', color=(0.10, 0.16, 0.12), rough=0.7)
+    box(R, 'Store_Ledger', (3.4, 0.77, 0.755), (3.72, 1.01, 0.785), ledger, bevel=0.004, rot_z=12)
+    box(R, 'Store_Pages', (3.413, 0.768, 0.762), (3.709, 1.012, 0.778), paper, bevel=0.002, rot_z=12)
+    box(R, 'Store_Papers', (3.12, 0.755, 0.755), (3.32, 0.985, 0.765), paper, bevel=0, rot_z=-7)
+    cyl(R, 'Store_Mug', (3.95, 1.0, 0.755), 0.04, 0.085, M2('Crema3'), bevel=0.004, segs=20)
+    cyl(R, 'Store_Coffee', (3.95, 1.0, 0.839), 0.036, 0.002, sd, bevel=0, segs=20)
+    cyl(R, 'Store_DeskLamp_base', (3.95, 0.79, 0.755), 0.06, 0.015, sd, bevel=0.003)
+    cyl(R, 'Store_DeskLamp_stem', (3.95, 0.79, 0.77), 0.008, 0.28, sb, bevel=0, segs=8)
+    cyl(R, 'Store_DeskLamp_shade', (3.95, 0.79, 1.03), 0.09, 0.07, M2('StoreLampGreen', color=(0.04, 0.16, 0.10), rough=0.4), top_radius=0.05, bevel=0, segs=20)
+    sphere(S, 'Store_DeskLamp_bulb', (3.95, 0.79, 1.035), 0.022, bulb)
+    col('col_store_desk', (3.03, 0.65, 0), (4.07, 1.21, 0.8))
+    cyl(R, 'Store_Stool_seat', (3.65, 1.53, 0.46), 0.16, 0.03, sw, bevel=0.006, segs=20)
     for q in range(3):
         qa = math.radians(30 + q * 120)
-        cyl(R, f'Store_Stool_leg{q}', (3.42 + math.cos(qa) * 0.12, -0.55 + math.sin(qa) * 0.12, 0), 0.014, 0.46, sd, bevel=0, segs=8)
-    # A broom against the wall, a bare bulb on its flex.
-    cyl(R, 'Store_Broom', (2.7, -1.45, 0.02), 0.012, 1.35, sw, bevel=0, segs=8)
-    box(R, 'Store_Broom_head', (2.64, -1.55, 0.0), (2.78, -1.35, 0.06), burlap2, bevel=0.01)
+        cyl(R, f'Store_Stool_leg{q}', (3.65 + math.cos(qa) * 0.12, 1.53 + math.sin(qa) * 0.12, 0), 0.014, 0.46, sd, bevel=0, segs=8)
+    col('col_store_stool', (3.36, 1.30, 0), (3.94, 1.76, 0.49))
+    # Broom and the two bare bulbs on their flexes.
+    cyl(R, 'Store_Broom', (5.05, -1.68, 0.02), 0.012, 1.35, sw, bevel=0, segs=8)
+    box(R, 'Store_Broom_head', (4.99, -1.78, 0.0), (5.13, -1.58, 0.06), crate, bevel=0.01)
     for k, (bx, by) in enumerate([(3.9, 0.3), (6.0, 1.1)]):
         tag = '' if k == 0 else f'_{k}'
         cyl(R, f'Store_Bulb{tag}_flex', (bx, by, 2.15), 0.004, SH - 2.15, sd, bevel=0, segs=6)
@@ -445,13 +485,7 @@ def main():
     box(R, 'Store_FuseBox_lampbase', ((FX0 + FX1) / 2 - 0.03, FY - 0.05, FZ1 + 0.06), ((FX0 + FX1) / 2 + 0.03, FY, FZ1 + 0.12), enamel, bevel=0.004)
     sphere(S, 'Store_FuseBox_Lamp', ((FX0 + FX1) / 2, FY - 0.06, FZ1 + 0.09), 0.022, mat('FuseLamp', color=(0.8, 0.08, 0.05), rough=0.3, emission=(1.0, 0.1, 0.05), strength=2.0))
     empty(N, 'anc_fusebox', ((FX0 + FX1) / 2, FY - 0.16, (FZ0 + FZ1) / 2))
-    # What fell from the shelves, on the floor near it.
-    box(R, 'Store_Fallen_Box_0', (5.75, 2.75, 0.0), (6.2, 3.15, 0.3), card, bevel=0.008, rot_z=18)
-    box(R, 'Store_Fallen_Box_1', (6.75, 2.2, 0.0), (7.05, 2.6, 0.24), card, bevel=0.008, rot_z=-25)
-    sack('Store_Sack_fallen', 5.6, 1.9, 0.0, turn=35, m=burlap)
-    col('col_store_fallen', (5.7, 2.7, 0), (6.25, 3.2, 0.32))
-
-    for name, at, e in (('Store_BulbLight', (3.9, 0.3, 2.0), 22), ('Store_BulbLight_1', (6.0, 1.1, 2.0), 22), ('Store_DeskLight', (2.78, -0.82, 0.98), 4)):
+    for name, at, e in (('Store_BulbLight', (3.9, 0.3, 2.0), 22), ('Store_BulbLight_1', (6.0, 1.1, 2.0), 22), ('Store_DeskLight', (3.935, 0.815, 0.98), 4)):
         light = bpy.data.lights.new(name, 'POINT')
         light.energy = e
         light.color = (1.0, 0.70, 0.40)
@@ -459,8 +493,9 @@ def main():
         lo = bpy.data.objects.new(name, light)
         lo.location = at
         bpy.data.collections[lib.REF].objects.link(lo)
-    e = empty(N, 'anc_beto', (3.55, -0.5, 0))
-    e['face'] = [-0.35, -0.94]
+    e = empty(N, 'anc_beto', (3.65, 1.53, 0))
+    e['face'] = [0, -1]
+    e['seated'] = True
 
     # ---- What the years left: gone as the café comes back to life -------------------
     # (kitchen/idle/life.js shows each `Cafe_Mess_<level>_*` until the reputation reaches <level>.)

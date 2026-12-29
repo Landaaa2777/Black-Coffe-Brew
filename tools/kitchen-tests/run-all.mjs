@@ -55,7 +55,7 @@ const env = { ...process.env, CHROME_PATH: process.env.CHROME_PATH || 'C:/Progra
 const timed = { espresso: 4, pourover: 5, frenchpress: 6, moka: 8, physics: 7 };
 const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, collisions: 342, colour: 7, fire: 16, ice: 15, walking: 38,
   cafe: 14, 'cafe-methods': 22, 'cafe-island': 20, languages: 17, tower: 61, till: 15, upgrades: 15, extras: 21,
-  dialogue: 26, guests: 19, locals: 15, reputation: 12, sabotage: 20, 'tower-story': 27, world: 16,
+  dialogue: 26, guests: 19, locals: 15, reputation: 12, sabotage: 20, 'tower-story': 27, world: 17,
   // null: the test counts its own checks, and all of them have to pass.
   day: null, file: null, films: null, summons: null, regulars: null, fixes: null, direct: null, shore: null, back: null, 'tower-truth': null, menu: null, arrival: null };
 const checks = new Set(['physics', ...Object.keys(untimed)]);   // report { end: { ok, passed } } instead of recipe steps
