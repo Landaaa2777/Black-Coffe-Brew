@@ -32,7 +32,7 @@ import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, FEAT, FEATS, PHONE, LOGIS
 import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS, BETO_HELLO, GOSSIP, REGULARS } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
-import { restore, store, erase, secondsAway, exportText, importText } from './save.js';
+import { restore, store as writeSave, erase as eraseSave, secondsAway, exportText, importText } from './save.js';
 
 const { t } = window.I18N;    // languages (i18n/i18n.js)
 
@@ -64,6 +64,10 @@ export function createCafe(root, hooks) {
   const ready = new Set(hooks.rigReady ?? []);
 
   /* ---- State: the save, plus what was earned while away ------------------ */
+  // The building tour can display unlocked gear, but its timer, pagehide
+  // handler and controls must never replace or delete the real save.
+  const store = hooks.readOnly ? () => false : writeSave;
+  const erase = hooks.readOnly ? () => {} : eraseSave;
   const saved = restore();
   let state = saved?.state ?? E.newState();
   const earnedAway = saved ? E.away(state, secondsAway(saved.savedAt)) : 0;

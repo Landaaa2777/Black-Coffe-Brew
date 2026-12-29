@@ -1,3 +1,4 @@
+import {buildResidence,inResidence} from './residence.js';
 import * as T from 'three';
 
 // +Z faces the sea. The first and last corners are the two posts at the
@@ -17,6 +18,7 @@ const clamp = t => Math.min(1,Math.max(0,t));
 // The same perimeter defines the coping, railings and player clearance.
 // Do not use the dining room's furniture blockers on the storey above it.
 export function onLookout(x,z) {
+  if(inResidence(x,z)) return true;
   if(x<left+margin || x>5.21-margin || z>foot || z<1.88+margin) return false;
   let inside = false;
   for(let i=0,j=outline.length-1;i<outline.length;j=i++){
@@ -275,6 +277,11 @@ export function addLookout(group) {
   rail(left,foot,left,top,0,lift,5);
   for(let i=1;i<deck.length;i++){
     const [x,z]=deck[i-1],[a,b]=deck[i];
+    if(i===2) {
+      // Only the short return beyond the study wall needs a railing.
+      rail(-3.1,z,a,b,lift,lift,1);
+      continue;
+    }
     rail(x,z,a,b,lift,lift,Math.max(1,Math.round(Math.hypot(a-x,b-z)/1.43)));
   }
   rail(right,top,right,foot,lift,0,5);
@@ -293,5 +300,6 @@ export function addLookout(group) {
   const frame=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,map:stairFinish(stairShadow.field)}));
   frame.name='Lookout_Stairs';
   group.add(frame);
+  buildResidence(group);
 }
 

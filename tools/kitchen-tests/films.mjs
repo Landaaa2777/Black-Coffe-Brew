@@ -47,7 +47,11 @@ if (part === 1) {
   const from = await eyeX();
   check('a new game opens down the street of the game', from < -30 && (await dbg((k) => k.kitchen().hours.lamps)) > 10, String(Math.round(from)));
   const seen = await watch('d', async () => Boolean(await talking()) || (await eyeX()) > -20);
-  check('the drive says its four lines', seen.length >= 4 && /apron/.test(seen[0]) && /above the sea/.test(seen[3]), seen.join(' | '));
+  // drive() now has four captions of its own. The aerial shot after it
+  // introduces the cliff; verify that transition separately and in order.
+  const lines = [/apron/, /Closed, every one/, /same cup/, /One address left/];
+  check('the drive says its four lines', lines.every((line, i) => line.test(seen[i])), seen.join(' | '));
+  check('the aerial shot introduces the cliff after the drive', /above the sea/.test(seen[4]), seen[4]);
   check('the car comes up the street towards the café', (await eyeX()) > from + 20, `${Math.round(from)} → ${Math.round(await eyeX())}`);
   for (let i = 0; i < 150 && !(await talking()); i += 1) { await dbg((k) => k.world().skip()); await wait(2000); }
   const t = await talking();
