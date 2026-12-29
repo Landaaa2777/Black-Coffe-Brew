@@ -66,6 +66,9 @@ export const GUESTS = {
   ],
   // The critic: the full tip gives `gain` reputation, anything less gives none.
   critic: { rep: 4, chance: 0.06, gain: 15 },
+  // The cup test: somebody brings a cup of the rival's and asks for the same method, to drink one beside
+  // the other. The full tip wins it: it pays `pay` times and gives `gain` reputation. Lost, it pays as any order.
+  taste: { rep: 1, chance: 0.1, pay: 2, gain: 5 },
   // The infiltrator, a robot of the rival: while the rival is not bought. It shows `odd` or more odd
   // signs of the three; a person shows one at most (`quirk`: how often). Turned away it leaves a proof
   // and `gain` reputation; served, the rival gets `ahead` seconds; a person turned away costs `wrong`.
@@ -81,6 +84,8 @@ export const PRESTIGE = {
   starScale: 5e7,        // stars = floor(sqrt(lifetime coins / starScale))
   minStars: 5,           // a new café needs at least this many stars
   bonusPerStar: 0.1,     // each star adds 10 % to all income
+  full: 100,             // stars that count whole; past them each new one adds a little less...
+  fade: 0.5,             // ...as this power of how many times `full` they are (1: never less)
 };
 
 // The cafés left behind (a new café, prestige) stay open: each pays a rent, a share of what
@@ -290,6 +295,29 @@ export const TECH = [
 
 // The summons to the tower: with this many cafés (counting the one in play) the rival offers a contract.
 export const SUMMONS = { at: 8 };
+// The day of the café: it runs only while the café is played, and waits at closing time for the till
+// to be counted. Each part of it pays in its own way, and none takes anything away.
+export const DAY = {
+  parts: [
+    { id: 'morning', name: 'Morning', lasts: 240, pay: 1.2 },        // orders pay this much more
+    { id: 'afternoon', name: 'Afternoon', lasts: 240, wait: 1.3 },   // customers wait this much longer
+    { id: 'evening', name: 'Evening', lasts: 240, rep: 1 },          // an order with the whole tip gives this much more reputation
+  ],
+  // The aim of the day: this many orders served, one more every `every` days, up to `most`.
+  goal: { first: 4, every: 3, most: 9 },
+  // What reaching it gives: seconds of the stations' income, or this many orders, whichever is more; and reputation.
+  prize: { seconds: 60, orders: 3, rep: 5 },
+};
+// The blind tasting: the rival's cup against the player's, before its company can be bought. So many
+// flawless orders one after another; won, the company costs `price` of what it did. One try a day.
+export const DUEL = { share: 0.3, cups: 3, price: 0.7, rep: 20 };
+// What the man from the tower hears (story.js › envoy), until the tower sends for the player: the sabotages
+// come this much sooner or later, and saying no to his face gives reputation.
+export const ENVOY = { no: 0.8, maybe: 1.3, rep: 5 };
+// The cheap beans: offered with `at` cafés. While they are used every station earns `stations` times, but a
+// perfect cup gives no reputation and wins nobody from the rival. After `after` orders somebody notices.
+export const BEANS = { at: 4, stations: 1.25, after: 8, refused: 10, thrown: 15, kept: 15, seconds: 60 };
+
 // The contract, signed: what every income is multiplied by, and the orders served between one
 // thing it takes away and the next.
 export const PACT = { income: 2, every: 3 };

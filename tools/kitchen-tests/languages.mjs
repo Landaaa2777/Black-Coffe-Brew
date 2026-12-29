@@ -110,7 +110,7 @@ try {
   check('card, tickets and shop in es', !left.length && !wide.length, [...left, ...wide].join(' | '));
   await shot('game_es');
 
-  await p.select('.kitchen__card [data-lang]', 'pt');
+  await p.select('.pause [data-lang]', 'pt');
   await wait(800);
   const after = await kitchen((d) => d.state());
   left = await english(); wide = await overflow();

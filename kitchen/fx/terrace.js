@@ -74,7 +74,9 @@ export function buildTerrace(scene) {
   const pt=(x,z)=>new T.Vector2(x,z);
   const rails=[
     terraceRail(group,[pt(-10.6,5),...perimeter.slice(3,-1)],TURF),
-    terraceRail(group,[pt(-10.6,5),pt(-10.6,2),pt(-6.24,2)],STREET)
+    // Open at the back, where the path comes down from the street (tools/blender/street.py).
+    terraceRail(group,[pt(-10.6,5),pt(-10.6,2),pt(-9.5,2)],STREET),
+    terraceRail(group,[pt(-7.3,2),pt(-6.24,2)],STREET)
   ];
   buildGround(group,m,tables,rails);
   terraceRoof(group);

@@ -118,16 +118,19 @@ check('an infiltrator served pays, and the rival gets two minutes ahead', spy.co
 await next();
 
 /* ---- The customer who leaves ------------------------------------------------------------ */
-await cafe((c) => { c.guest(null); c.justTaken(); c.tired(3600); });
-check('at reputation 2 nobody leaves', await cafe((c) => c.mood()) > 0);
-await cafe((c) => { c.edit((s) => { s.rep = 150; }); c.guest(null); c.justTaken(); });
+await cafe((c) => { c.guest(null); c.justTaken(); c.tired(20); });
+check('at reputation 2 they wait too, for longer', await cafe((c) => c.mood()) > 0);
+await cafe((c) => { c.edit((s) => { s.rep = 160; }); c.guest(null); c.justTaken(); });
 const had = await cafe((c) => ({ coins: c.state().coins, served: c.state().served, rep: c.state().rep }));
 check('at reputation 3 they wait at first', await cafe((c) => { c.tired(20); return c.mood(); }) > 0);
 await cafe((c) => c.tired(3600));
 const left = await cafe((c) => ({ coins: c.state().coins, served: c.state().served, rep: c.state().rep }));
-check('past four pars the customer leaves without paying', left.served === had.served && left.rep === had.rep && left.coins - had.coins < 5000 && /got tired of waiting and left without paying/.test(await text('[data-cafe-proof]')), JSON.stringify({ had, left }) + await text('[data-cafe-proof]'));
+check('past four pars the customer leaves without paying', left.served === had.served && left.rep === had.rep - 2 && left.coins - had.coins < 5000 && /got tired of waiting and left without paying/.test(await text('[data-cafe-proof]')), JSON.stringify({ had, left }) + await text('[data-cafe-proof]'));
+// The next order stays on the screen until it is taken: no clock runs meanwhile.
+const held = await cafe((c) => c.mood()) === 0;
+await key('Enter');
 const back = await p.waitForFunction(() => document.querySelector('[data-kitchen]').cafeDebug.mood() > 0, { timeout: 60000 }).then(() => true, () => false);
-check('and the next order starts by itself', back && await rail() === 4);
+check('and the next order waits to be taken', held && back && await rail() === 4);
 } catch (err) {
   check('the test ran to its end', false, String(err.stack ?? err).slice(0, 600));
 }

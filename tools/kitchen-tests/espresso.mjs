@@ -11,6 +11,8 @@ await p.setViewport({ width: +w, height: +h });
 await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
 await new Promise(r => setTimeout(r, 6000));
 await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
+// The kitchen measures the machine before it starts: until then nothing can be used.
+await p.waitForFunction(() => document.querySelector('.kitchen.is-playing'), { timeout: 120000 });
 await new Promise(r => setTimeout(r, 6000));
 const fps = await p.evaluate(() => new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 < 1000 ? requestAnimationFrame(f) : res(n); }; requestAnimationFrame(f); }));
 // The beans are in the hopper already (game.js › prepare): four steps.

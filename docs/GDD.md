@@ -1,6 +1,6 @@
 # Black Coffee Brew: Café Tycoon — Documento de diseño
 
-**Versión:** 0.21 · **Actualizado:** 2026-12-26 · [Funciones](#índice-de-funciones) · [Decisiones](#decisiones) · [Historial](#historial-de-cambios) · [Arquitectura](ARCHITECTURE.md)
+**Versión:** 0.22 · **Actualizado:** 2026-12-28 · [Funciones](#índice-de-funciones) · [Decisiones](#decisiones) · [Historial](#historial-de-cambios) · [Arquitectura](ARCHITECTURE.md)
 
 ## Resumen
 Diriges una barra de café de especialidad desde su cocina 3D en primera persona. Los pedidos llegan como tickets; los preparas a mano con las herramientas reales de la encimera y cobras, con propina si lo haces rápido y sin errores. Con las monedas compras métodos nuevos, máquinas pro que reducen un método a un solo paso y estaciones que preparan solas, incluso cuando no estás. Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas de cero con estrellas que suben todos los ingresos y llegas a los métodos siguientes. Mientras tanto contratas personal y abres sucursales, y le ganas terreno a MegaBrew Corp., la cadena rival, que hace trampa con su café: las noticias de lo que esconde llegan a la cocina según creces. Con la mitad del mercado sus accionistas te la venden, pero su directiva no la entrega: para quedártela subes los diez pisos de su torre peleando a tazazos hasta su director general, Hugo Brandt. Detrás hay tres empresas más y el mismo hombre en todas ([historia](../historia.md)).
@@ -9,7 +9,7 @@ Diriges una barra de café de especialidad desde su cocina 3D en primera persona
 |---|---|
 | Género y cámara | Incremental / idle tycoon, 3D en primera persona |
 | Público | Jugadores casuales a los que les gusta el café y los juegos idle; 16+ |
-| Plataformas y controles | Navegadores de escritorio (Chrome, Edge, Firefox), teclado y ratón. Sin móvil ([D-001](#decisiones)) |
+| Plataformas y controles | Navegadores de escritorio (Chrome, Edge, Firefox) con teclado y ratón; la cocina también en el celular en horizontal, con controles táctiles ([D-028](#decisiones)) |
 | Sesión | De 5 a 30 min, varias al día; los 15 métodos en una semana aprox. |
 | Motor | three.js r170 + Rapier 0.21, JS sin framework, Vite (la cocina actual) |
 | Alcance | Lanzamiento pequeño; la monetización después ([D-002](#decisiones)) |
@@ -63,6 +63,8 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | Clientes más difíciles | in progress | MVP | Con la reputación la cola crece, los pedidos traen condición, el cliente se cansa y se va, llega un crítico y el rival manda infiltrados que hay que reconocer | [diseño](features/guests/design.md) |
 | El salón, el malecón y su gente | in progress | MVP | La cafetería entera con el aspecto de la cocina: salón, almacén de Beto, terraza sobre el barranco y el mar; películas de apertura y del enviado; televisor; el salón abandonado que se despeja; recetas de cinco pasos como mucho | [diseño](features/salon/design.md) |
 | El mapa de la ciudad | in progress | MVP | Ocho distritos que toman tu color con la cuota de mercado; tus cafeterías como luces cálidas con nombre, las del rival blancas | [diseño](features/city/design.md) |
+| El día, la cata y las decisiones | in progress | MVP | Mañana, tarde, noche y cierre de caja con meta; la prueba del vaso; una cata a ciegas que abarata al rival; granos baratos y respuesta al enviado, con consecuencia | [diseño](features/day/design.md) |
+| Opciones y música | in progress | MVP | Volumen, música y velocidad de la vista (tecla O); música sintetizada para el salón, la noche, la torre y los jefes | [implementación](features/day/implementation.md) |
 | Monetización | idea | después | Por diseñar ([D-002](#decisiones)) | — |
 
 ## Etapas
@@ -103,12 +105,19 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
 | D-025 | 2026-12-26 | La cafetería que dejas sigue abierta: paga de renta el 1 % de lo que ganaban sus estaciones y conserva a su gente; sin encargada paga la mitad | renta del 5 %; cerrar el local como hasta ahora | Paso 5 de [historia](../historia.md). Con 5 % el simulador compraba la primera empresa a las 3 h 36 en vez de 4 h 43; con 1 %, a las 4 h 00 | Nueva cafetería, Sabotajes y logística, La torre |
 | D-026 | 2026-12-26 | Los clientes dejan de ser solo imagen: se cansan y se van sin pagar, traen condiciones, y entre ellos hay críticos e infiltrados. Cambia D-018 | dejarlos como imagen; cambiar la receta según el cliente | Paso 6 de [historia](../historia.md): la dificultad sube en la cola, no en la preparación. Todo entra por reputación, para que el principio siga siendo el de antes | Clientes más difíciles, Vida de la cafetería |
 | D-027 | 2026-12-26 | El mapa es un dibujo de lo que ya se cuenta (cuota, locales, sabotajes) y no añade reglas; lugar y nombre de cada cafetería salen de su número | elegir distrito al abrir; un mapa con reglas propias | Paso 7 de [historia](../historia.md): «la misma cuota de mercado de ahora, dibujada». Sin reglas nuevas no hay nada que equilibrar ni que guardar | El mapa de la ciudad, Nueva cafetería |
+| D-028 | 2026-12-28 | La cocina se juega también en el celular, con palanca y teclas táctiles. Cambia D-001 en lo de «solo escritorio» | seguir diciendo que no hay móvil | Los controles táctiles ya estaban en código desde la 0.20; el documento no lo decía | todo |
+| D-029 | 2026-12-28 | Las primeras 100 estrellas cuentan enteras; a partir de ahí suman según su raíz (`PRESTIGE.full`, `PRESTIGE.fade`). Cambia D-004 | dejar el +10 % sin freno; topes de 50 o 300 | Simulador: los 15 métodos vuelven al día 7 (se habían ido al 4) y la primera empresa sigue cayendo el día 4 | Nueva cafetería |
+| D-030 | 2026-12-28 | El día no castiga: cada parte da algo y fallar la meta no quita nada. Las decisiones sí tienen precio, pero siempre se pueden deshacer | cuotas diarias con multa; elecciones sin vuelta atrás | Principio 4: irse está bien. Una mala elección no puede bloquear el expediente, que hace falta para el final | El día, la cata y las decisiones |
+| D-031 | 2026-12-28 | Una partida nueva empieza con la cafetería cerrada y sin luz: primero el tablero del cuarto de logística, después las tablas del frente; recién abierta llegan los clientes, y con ellos los pedidos y las recetas | Empezar con el primer pedido en pantalla | Decisión del dueño: nadie pide un café en un local a oscuras y sucio; el orden es menú, llegada, arreglar, abrir, pedidos | Salón, Pedidos |
+| D-032 | 2026-12-28 | La calle de la película de llegada es un lugar del juego, hecho y horneado en Blender (`tools/blender/street.py`), no un decorado aparte | Ciudad falsa solo para la película; piezas con sculta-3d movidas por código | Decisión del dueño: lo que se ve al llegar tiene que estar después, y las piezas del mundo llevan luz horneada | Salón |
+| D-033 | 2026-12-28 | La hora del día no se hornea: un pase de pantalla completa oscurece lo de afuera por la posición de cada píxel y el cielo se pinta por shader (`kitchen/fx/hours.js`) | Hornear varios juegos de luz y mezclarlos; cambiar materiales uno por uno | Un solo horneado, cuesta casi nada, alcanza a todo lo que hay afuera sea del material que sea y deja el interior con sus lámparas | Salón, Día |
+| D-034 | 2026-12-28 | El cierre del día se ve: las luces se apagan y, el primer día y cada cinco, el dueño va hasta su carro. El resto de días es la versión de tres segundos | Solo un cartel de «día siguiente»; la película larga todos los días | Da cierre sin cansar: se salta con Enter | Día |
 
 ## Preguntas abiertas
 - **Supuestos por confirmar:** cada `[ASSUMPTION]` de las notas de funciones; el orden de métodos en [Progresión](features/progression/design.md); 4 sesiones de 30 min al día como jugador objetivo.
 - **Riesgos:**
   - *¿Sigue siendo divertido preparar a mano el espresso número 50?* La máquina pro es la respuesta; se comprueba en la prueba de M1 midiendo cuánto siguen preparando a mano después de comprarla.
-  - *El final se dispara:* tras unas 20 cafeterías, en el simulador las estrellas se duplican con cada una (día 7+). El final de juego no está diseñado; revisar después de M3.
+  - *El final se disparaba:* frenado con D-029. Falta comprobarlo con una persona.
   - *El jugador simulado es codicioso y perfecto;* los reales van más lento. Comparar los tiempos de M1 con `node tools/idle-sim.mjs 1 --log`.
   - *Comprar al rival dispara el final:* en el simulador, de 211 estrellas el día 3 a 4.7 millones el día 4. Con la torre el juego ya tiene un final; falta decidir qué queda después.
   - *El simulador no compra mejoras:* sus tiempos son ahora un máximo. Enseñarle el [árbol](features/upgrades/design.md) y volver a medir antes de tocar precios.
@@ -117,6 +126,10 @@ Estados: `idea` → `designed` (diseñada) → `in progress` (en código) → `i
   - *Los tiempos de preparación a mano son estimados* en la parte humana (4 s para apuntar y hacer clic en cada paso, 15 s con máquina pro); lo que tardan las recetas en ejecutarse ya está medido. Medir el resto con una persona jugando.
 
 ## Historial de cambios
+**0.23 (2026-12-28):** en [el salón](features/salon/design.md): la calle de atrás con sus locales y su plaza, caminable; la cafetería empieza sin luz y cerrada (tablero de luz en el cuarto de logística, caja de herramientas de Don Anselmo) y los pedidos llegan recién al abrir (D-031, D-032); la planta pasa a una punta del acantilado y la ventana a la pared derecha; techo para la cocina; media puerta que se empuja; solo el utensilio del paso en blanco; menú de pausa con Esc; música de ascensor en la cocina y murmullo en el salón; la hora del día con cielo, luna y faroles (D-033) y el cierre del día (D-034). Diálogos reescritos: frases más largas y seguidas, y los secretos no se le dicen al jugador a la cara (regla de tono en `historia.md`). Correr con Shift y saltar con Espacio; ya no entra solo a pantalla completa; barra de carga con porcentaje desde el inicio y carga más corta; mar con oleaje y reflejos, brillo del aire en los faroles de noche y cosas rotas en la cafetería abandonada (reglas 95 a 101).
+
+**0.22 (2026-12-28):** [el día de la cafetería](features/day/design.md): mañana, tarde, noche y cierre de caja, prueba del vaso, cata a ciegas, granos baratos y respuesta al enviado (D-030). Opciones y música. Las estrellas pasan a rendir menos desde la 100 (D-029). En [la torre](features/tower/design.md), pisos 1 a 3 limpios y, desde el 4, rastros de la gente, luz de emergencia y ruidos del edificio. La carga ya no se congela en equipos sencillos. Guardado versión 9.
+
 **0.1 (2026-12-16):** primer borrador; Pedidos, Progresión y Estaciones diseñadas; D-001 a D-004 registradas. Traducido al español el mismo día.
 
 **0.2 (2026-12-16):** M1 en código para espresso: [Pedidos](features/orders/implementation.md), [Progresión](features/progression/implementation.md), [Estaciones](features/stations/implementation.md); [Arquitectura](ARCHITECTURE.md) escrita.

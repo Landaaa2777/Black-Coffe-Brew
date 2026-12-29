@@ -2,9 +2,9 @@ import { defineConfig } from 'vite';
 import { cpSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-// main.js and i18n/ (plain scripts), the scroll frames, the kitchen model and the kitchen's textures and sounds are loaded
+// web-cafeteria/main.js and i18n/ (plain scripts), the scroll frames, the kitchen model and the kitchen's textures and sounds are loaded
 // at run time by path, so the build copies them into dist/ as they are.
-const STATIC_DIRS = ['main.js', 'menu.js', 'web-cafeteria/main.js', 'i18n', 'images', 'models', 'kitchen/assets'];
+const STATIC_DIRS = ['web-cafeteria/main.js', 'i18n', 'images', 'models', 'kitchen/assets'];
 
 function copyStaticDirs() {
   let outDir = 'dist';

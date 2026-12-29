@@ -21,14 +21,17 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `kitchen/game.js` | La cocina; llama a `cafe.begin`, `cafe.mistake`, `cafe.served`, `cafe.next`, `cafe.hasRig`, `cafe.stations`, `cafe.shop`; recibe `paid` y `spent` para la caja y el sonido |
 | `kitchen/idle/customers.js` | Los clientes del salón (entran, se sientan, piden, toman y se van), los mozos, el barista y lo que comentan. Caminos por una rejilla del suelo libre |
 | `kitchen/idle/people.js` | El cuerpo de toda la gente (`models/person.glb`): vestirlo y moverlo |
-| `kitchen/idle/world.js` | El reparto con nombre (Beto, Don Anselmo, el enviado), las películas, las fotos de las charlas, el televisor y lo que se despeja del salón |
-| `tools/blender/*.py` | Construyen `models/cafe.glb`, `models/vista.glb` y `models/person.glb` y hornean su luz |
+| `kitchen/idle/world.js` | El reparto con nombre (Beto, Don Anselmo, el enviado), las películas (la llegada por la calle, el cierre del día), las fotos de las charlas, el televisor, lo que se despeja del salón, el tablero de luz, la caja de herramientas y la media puerta de la cocina |
+| `kitchen/fx/hours.js` | La hora del día sobre la luz horneada: el cielo (un cubo pintado por un shader, con sol, luna y estrellas), un pase de pantalla completa que oscurece lo que está fuera del edificio según la profundidad de cada píxel, y los faroles con el brillo del aire a su alrededor. Apagado, y sin costo, mientras es la tarde |
+| `kitchen/fx/sea.js` | El mar de la vista lejana: oleaje por píxel sobre la lámina plana, cielo reflejado y destellos del sol y de la luna. `hours.js` le da el sol, la luna y el cielo de cada hora |
+| `tools/blender/*.py` | Construyen `models/cafe.glb`, `models/vista.glb` y `models/person.glb` y hornean su luz. `street.py` hace la calle de atrás (locales, plaza, carros, faroles) dentro de `vista_build.py`, que hornea tres atlas: `LM_Terrace`, `LM_Street` y `LM_Vista`. Se corren con Blender 5.3 (`blender --background --python tools/blender/vista_build.py`; `cafe_build.py -- --lm 2048`); Blender necesita Pillow en su carpeta de módulos. `--preview archivo.png --views a,b` saca vistas sin hornear |
 | `tower/people.js` | La gente de la torre, con el mismo cuerpo |
 | `kitchen/idle/upgrades.js` | Las mejoras compradas, a la vista en la cocina. Modelo: `models/src/upgrades.sculta` → `models/upgrades.glb`, un nodo por mejora |
 | `tower.html`, `tower/game.js` | La torre: una página y una escena propias; comparte con la cocina el guardado, `economy.js`, los textos de `story.js` y los retratos de `portraits.js` |
 | `tower/config.js` | Los números de la pelea de la torre |
 | `tower/sound.js` | El sonido de la torre, sintetizado con Web Audio |
 | `models/src/tower/*.sculta` → `models/tower/*.glb` | Los modelos de la torre, generados con sculta-3d |
+| `index.html`, `menu.css`, `menu.js` | El menú del juego: lee el guardado, sus opciones son las de `kitchen/options.js` y sus objetos son los cuadros de `images/seq/` (`SCENES`) |
 | `i18n/i18n.js` | Los idiomas: traduce la página, `I18N.t()` para el código y el selector; ver [Idiomas](#idiomas) |
 | `i18n/es.js`, `i18n/pt.js` | Un diccionario por idioma: texto en inglés → traducción |
 | `tools/idle-sim.mjs` | Simulador de ritmo; ejecuta `economy.js` |
@@ -52,7 +55,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 `{ coins, earned, lifetime, stars, staff, branches, tech: [id], served, feats: [id], daily: { day, streak }, rival: { age, paid, floor, bought, level, perks: [id] }, methods: [{ unlocked, rig, n }] }`, un elemento de `methods` por método, en el orden de `METHOD_ORDER`. Solo `economy.js` lo modifica.
 
 ## Guardado
-- Clave de `localStorage`: `black-coffee-brew.cafe`. Versión actual: `SAVE_VERSION = 8` (la 7 no tenía los locales dejados: `MIGRATIONS[7]` los deja vacíos; la 6 no tenía reputación ni cafetera; `MIGRATIONS[6]` da la reputación de los pedidos y pisos ya hechos. la 4 no tenía escenas; `MIGRATIONS[4]` las añade. La 5 no tenía logística ni pruebas; `MIGRATIONS[5]` las añade en cero. Antes: la 1 no tenía personal, sucursales ni rival; `MIGRATIONS[1]` los añade en cero. La 2 no tenía mejoras; `MIGRATIONS[2]` añade el árbol vacío. La 3 no tenía pedidos servidos, logros, especial del día ni empresas sucesivas; `MIGRATIONS[3]` los añade en cero).
+- Clave de `localStorage`: `black-coffee-brew.cafe`. Versión actual: `SAVE_VERSION = 9` (la 8 no tenía el día, la cata ni los granos: `MIGRATIONS[8]` abre en la primera mañana; la 7 no tenía los locales dejados: `MIGRATIONS[7]` los deja vacíos; la 6 no tenía reputación ni cafetera; `MIGRATIONS[6]` da la reputación de los pedidos y pisos ya hechos. la 4 no tenía escenas; `MIGRATIONS[4]` las añade. La 5 no tenía logística ni pruebas; `MIGRATIONS[5]` las añade en cero. Antes: la 1 no tenía personal, sucursales ni rival; `MIGRATIONS[1]` los añade en cero. La 2 no tenía mejoras; `MIGRATIONS[2]` añade el árbol vacío. La 3 no tenía pedidos servidos, logros, especial del día ni empresas sucesivas; `MIGRATIONS[3]` los añade en cero).
 - Formato: `{ v, savedAt, coins, earned, lifetime, stars, staff, branches, rival, methods: { <id>: { unlocked, rig, n } } }`. Los métodos van por id, no por posición, para que cambiar el orden no rompa partidas.
 - Se guarda cada 10 s, al ocultar la pestaña, al salir y tras cada compra o pedido servido. La torre guarda al despejar cada piso y al ocultar la pestaña, y antes paga el tiempo pasado como tiempo fuera.
 - Al cargar, cada número se comprueba (NaN o negativo → 0) y no se aceptan estados imposibles (método desbloqueado tras uno bloqueado, estaciones sin máquina pro, pisos de la torre sin la compra pagada).
@@ -69,7 +72,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 - En el código: `t('For {name} choose {n} · {grade}.', { name, n, grade })`. Una palabra con dos traducciones lleva contexto en el HTML: `data-i18n="verb"` busca `verb|Grind`.
 - La lógica nunca compara textos visibles: usa la clave del método (`pourover`) o el id del paso.
 - La elección se guarda en `localStorage`, clave `black-coffee-brew.lang`; sin elección, manda el idioma del navegador.
-- Al cambiar de idioma, `I18N.onChange` avisa a `main.js` y a `game.js`, que reescriben sus textos sin reiniciar la preparación.
+- Al cambiar de idioma, `I18N.onChange` avisa a `menu.js` y a `game.js`, que reescriben sus textos sin reiniciar la preparación.
 - Añadir un idioma: un diccionario nuevo en `i18n/`, su `<script>` en las tres páginas y su entrada en `LANGS` y `LOCALES`.
 - Al cambiar o añadir un texto, ejecutar `node tools/i18n-tests.mjs`.
 

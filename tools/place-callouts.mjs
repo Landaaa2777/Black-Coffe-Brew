@@ -5,14 +5,14 @@
        node tools/place-callouts.mjs
 
    It reads images/renders/renders.json (where each "anc_..." anchor lands in
-   each image) and rewrites the annotation callouts in index.html between the
+   each image) and rewrites the annotation callouts in web-cafeteria/index.html between the
    <!-- callouts:... --> and <!-- render:... --> markers, so the thin lines
    always end on the right part of the rendered object.
    ========================================================================== */
 import fs from 'node:fs';
 
 const meta = JSON.parse(fs.readFileSync('images/renders/renders.json', 'utf8'));
-let html = fs.readFileSync('index.html', 'utf8');
+let html = fs.readFileSync('web-cafeteria/index.html', 'utf8');
 const r1 = (n) => Math.round(n * 10) / 10;
 const pct = (n) => `${r1(n * 100)}%`;
 
@@ -100,5 +100,5 @@ for (const [shot, labels] of Object.entries(BREWERS)) {
   replaceBetween(open, '<!-- /render -->', body);
 }
 
-fs.writeFileSync('index.html', html);
+fs.writeFileSync('web-cafeteria/index.html', html);
 console.log('callouts placed for', Object.keys(meta).length, 'renders');

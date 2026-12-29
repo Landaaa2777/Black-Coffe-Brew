@@ -25,6 +25,8 @@ if (process.env.GLB_OVERRIDE) {
 await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
 await new Promise(r => setTimeout(r, 7000));
 await p.evaluate(() => document.querySelector('[data-method=moka]').click());
+// The kitchen measures the machine before it starts: until then nothing can be used.
+await p.waitForFunction(() => document.querySelector('.kitchen.is-playing'), { timeout: 120000 });
 await new Promise(r => setTimeout(r, 6000));
 const fps = await p.evaluate(() => new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 < 1000 ? requestAnimationFrame(f) : res(n); }; requestAnimationFrame(f); }));
 const wait = (ms) => new Promise(r => setTimeout(r, ms));

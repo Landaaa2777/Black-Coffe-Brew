@@ -6,7 +6,7 @@ Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas otra vez 
 
 ## Reglas
 1. Las estrellas salen de las monedas ganadas en toda la vida del guardado: ⌊√(total / `starScale`)⌋ ([D-004](../../GDD.md#decisiones)).
-2. Cada estrella suma `bonusPerStar` a todos los ingresos: estaciones y pedidos.
+2. Cada estrella suma `bonusPerStar` a todos los ingresos: estaciones y pedidos. Las primeras `full` cuentan enteras; pasadas esas, el total que cuenta es `full` × (estrellas / `full`)^`fade` ([D-029](../../GDD.md#decisiones)).
 3. Se puede abrir con `minStars` estrellas o más, y solo si da más estrellas que las actuales.
 4. En la cafetería nueva empiezas sin monedas, métodos, máquinas pro ni estaciones. Se conservan las estrellas y el total de toda la vida.
 5. La tienda muestra la fila "A new café" desde la primera estrella: cuántas estrellas da, o cuántas monedas faltan (principio 3). Antes de abrir se pide confirmación.
@@ -24,6 +24,7 @@ En `PRESTIGE` y `LOCAL`, `kitchen/idle/config.js`.
 |---|---|---|---|
 | `starScale` | 5 × 10^7 | monedas | La primera cafetería nueva, tras 1 h de juego |
 | `bonusPerStar` | 0.1 | parte de los ingresos por estrella | |
+| `full` / `fade` | 100 / 0.5 | estrellas / exponente | Los 15 métodos hacia el día 7 |
 | `minStars` | 5 | estrellas | Que la primera vez se note: +50 % |
 | `LOCAL.rent` | 0.01 | parte de los ingresos de las estaciones | Simulador: primera empresa a las 4 h 00 (sin renta, 4 h 43) |
 | `LOCAL.noLead` | 0.5 | parte de la renta | |

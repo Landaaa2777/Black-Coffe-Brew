@@ -1,6 +1,6 @@
 # Clientes más difíciles
 
-**Status:** in progress · **Actualizado:** 2026-12-26 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md) · [Historia](../../../historia.md)
+**Status:** in progress · **Actualizado:** 2026-12-28 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md) · [Historia](../../../historia.md)
 
 Preparar sigue igual de sencillo. Lo que sube, con la [reputación](../reputation/design.md), es la cola: más tickets, pedidos con condición, clientes que se cansan, un crítico y los infiltrados del rival. Es el paso 6 de la [historia](../../../historia.md) y cambia D-018 ([D-026](../../GDD.md#decisiones)).
 
@@ -11,14 +11,15 @@ Preparar sigue igual de sencillo. Lo que sube, con la [reputación](../reputatio
    - **Doble:** paga más, deja menos margen para la propina.
    - **Para llevar:** menos margen todavía, paga algo más.
    - **Sin prisa pero perfecto:** el doble de margen; con un error que la máquina no perdone, no hay propina.
-4. **Paciencia:** desde la reputación `patience.rep`, el cliente en mano se va sin pagar si espera más de `patience.pars` veces el margen de su pedido. Baja `perCafe` por cada [cafetería dejada](../new-cafe/design.md), con un mínimo. El siguiente pedido empieza solo. Una escena de diálogo no cuenta.
-5. **El crítico:** se ve en el ticket. Con la propina completa da `critic.gain` de reputación; con menos, ninguna.
-6. **El infiltrado:** un robot del rival, mientras haya rival que actúe (los mismos requisitos que los [sabotajes](../sabotage/design.md)) y desde la reputación `spy.rep`. No se ve en el ticket.
-7. **Mirar (V):** muestra tres señales del cliente que tienes delante: si parpadea, cómo pide, cómo paga. Un infiltrado tiene dos o tres raras; una persona, una como mucho. **Las señales no mienten nunca.**
-8. **Echar (N, mientras miras):** si era un infiltrado, Beto guarda una prueba y ganas reputación. Si era una persona, pierdes `spy.wrong` puntos de reputación, sin bajar nunca del nivel alcanzado.
-9. **Servir a un infiltrado:** paga como cualquiera, pero el reloj del rival adelanta `spy.ahead` segundos.
-10. Beto lo explica una vez, en una escena, en cuanto pueden empezar a venir.
-11. La empresa cuyo sabotaje preferido es el infiltrado (la cuarta) los manda el doble de veces (`spy.liked`).
+4. **Prueba del vaso:** un cliente con un café del rival; reglas en [El día](../day/design.md).
+5. **Paciencia:** desde la reputación `patience.rep`, el cliente en mano se va sin pagar si espera más de `patience.pars` veces el margen de su pedido. Baja `perCafe` por cada [cafetería dejada](../new-cafe/design.md), con un mínimo. El siguiente pedido espera en pantalla hasta que se toma. Una escena de diálogo no cuenta.
+6. **El crítico:** se ve en el ticket. Con la propina completa da `critic.gain` de reputación; con menos, ninguna.
+7. **El infiltrado:** un robot del rival, mientras haya rival que actúe (los mismos requisitos que los [sabotajes](../sabotage/design.md)) y desde la reputación `spy.rep`. No se ve en el ticket.
+8. **Mirar (V):** muestra tres señales del cliente que tienes delante: si parpadea, cómo pide, cómo paga. Un infiltrado tiene dos o tres raras; una persona, una como mucho. **Las señales no mienten nunca.**
+9. **Echar (N, mientras miras):** si era un infiltrado, Beto guarda una prueba y ganas reputación. Si era una persona, pierdes `spy.wrong` puntos de reputación, sin bajar nunca del nivel alcanzado.
+10. **Servir a un infiltrado:** paga como cualquiera, pero el reloj del rival adelanta `spy.ahead` segundos.
+11. Beto lo explica una vez, en una escena, en cuanto pueden empezar a venir.
+12. La empresa cuyo sabotaje preferido es el infiltrado (la cuarta) los manda el doble de veces (`spy.liked`).
 
 ## Números
 En `GUESTS`, `kitchen/idle/config.js`. Todos son [ASSUMPTION]: el simulador no juega a los clientes.

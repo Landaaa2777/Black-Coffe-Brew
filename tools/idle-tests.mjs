@@ -1,7 +1,7 @@
 // Tests of the café economy and its save. No browser needed:
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
-import { METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, FILE } from '../kitchen/idle/config.js';
+import { DAY, DUEL, BEANS, METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, FILE } from '../kitchen/idle/config.js';
 import { STORY, tale, SCENES, callFor, NOTE, BETO_SAYS } from '../kitchen/idle/story.js';
 import * as E from '../kitchen/idle/economy.js';
 import { encode, decode, secondsAway, SAVE_VERSION, exportText, importText } from '../kitchen/idle/save.js';
@@ -478,11 +478,11 @@ test('the save as a text: out and back in, and what is not a save', () => {
 });
 
 test('the scenes: well formed, played once, kept in a new café and in the save', () => {
-  // Every scene: a title, lines of a face and a text, six at most before the replies (nine for the
+  // Every scene: a title, lines of a face and a text, six at most before the replies (eleven for the
   // opening: the story of the café is told once, without hurry), and an answer to each reply.
   for (const scene of [SCENES.opening, SCENES.envoy, ...SCENES.calls]) {
     assert.ok(scene.title && scene.who, 'a title and somebody');
-    assert.ok(scene.lines.length >= 1 && scene.lines.length <= (scene === SCENES.opening ? 9 : 6), `${scene.title}: one to six lines`);
+    assert.ok(scene.lines.length >= 1 && scene.lines.length <= (scene === SCENES.opening ? 11 : 6), `${scene.title}: one to six lines`);
     for (const [face, text] of [...scene.lines, ...(scene.after ?? []).flat()]) assert.ok(['calm', 'worried', 'angry', NOTE].includes(face) && text.length > 3, `${scene.title}: ${face}`);
     if (scene.replies) {
       assert.ok(scene.replies.length >= 2 && scene.replies.length <= 3, 'two or three replies');
@@ -901,7 +901,7 @@ test('harder customers: a longer queue, patience, conditions', () => {
   assert.equal(pays(null, 1, 1).tip > 0, true);
   // One condition at most, and only on plain customers.
   s.rep = E.repFor(1);
-  for (let k = 0; k < 200; k++) { const g = E.rollGuest(s); assert.equal(g.kind, 'plain'); assert.ok(g.cond === null || GUESTS.conds.some((c) => c.id === g.cond)); }
+  for (let k = 0; k < 200; k++) { const g = E.rollGuest(s); assert.ok(['plain', 'taste'].includes(g.kind)); assert.ok(g.cond === null || GUESTS.conds.some((c) => c.id === g.cond)); }
   assert.equal(E.rollGuest(s, () => 0.99).cond, null);
 });
 
@@ -912,7 +912,7 @@ test('the critic: a perfect cup gives a lot of reputation, anything less none', 
   const seq = (list) => { let k = 0; return () => list[Math.min(k++, list.length - 1)]; };
   assert.equal(E.rollGuest(s, seq([0.01, 0.99])).kind, 'critic');
   s.rep = E.repFor(3);
-  assert.equal(E.rollGuest(s, seq([0.01, 0.99])).kind, 'plain', 'not before reputation 4');
+  assert.notEqual(E.rollGuest(s, seq([0.01, 0.99])).kind, 'critic', 'not before reputation 4');
   const critic = { kind: 'critic', cond: null, signs: [false, false, false] };
   let had = s.rep;
   assert.equal(E.serve(s, 0, 1, 0, 1, critic).full, true);
@@ -1012,6 +1012,120 @@ test('the file: five parts, and the first company is not bought without it', () 
   assert.ok(E.canTakeover(next));
   // The file survives a save.
   assert.equal(decode(encode(s)).state.quit, s.quit);
+});
+
+test('the day: its parts, its closing and its aim', () => {
+  const s = E.newState();
+  s.methods[0].n = 10;
+  assert.equal(E.dayPart(s).id, 'morning');
+  assert.equal(E.dayTick(s, 1), false);
+  assert.equal(E.dayTick(s, DAY.parts[0].lasts), true);
+  assert.equal(E.dayPart(s).id, 'afternoon');
+  E.dayTick(s, 1e6);
+  assert.ok(E.dayOver(s));
+  assert.equal(E.dayPart(s).id, 'evening', 'it waits for the till, however long it takes');
+  for (let k = 0; k < E.dayGoal(s); k++) E.serve(s, 0, 0);
+  E.walkOut(s);
+  assert.equal(s.shift.served, E.dayGoal(s));
+  assert.equal(s.shift.lost, 1);
+  assert.ok(E.dayWon(s));
+  const had = s.coins, rep = s.rep, back = decode(encode(s)).state;
+  assert.equal(back.shift.served, s.shift.served, 'a day under way survives a save');
+  const { won, prize } = E.closeDay(s);
+  assert.ok(won && prize > 0);
+  near(s.coins, had + prize);
+  assert.equal(s.rep, rep + DAY.prize.rep);
+  assert.deepEqual(s.shift, E.newShift(2));
+  assert.deepEqual(E.closeDay(s), { won: false, prize: 0 }, 'an aim missed takes nothing away');
+});
+
+test('the evening gives reputation for a whole tip, and only then', () => {
+  const day = E.newState(), evening = E.newState();
+  E.dayTick(evening, 1e6);
+  E.serve(day, 0, 0); E.serve(evening, 0, 0);
+  assert.equal(evening.rep, day.rep + 1);
+  E.serve(day, 0, 1e6); E.serve(evening, 0, 1e6);
+  assert.equal(evening.rep, day.rep + 1);
+});
+
+test('the cup test pays only with the whole tip', () => {
+  const a = E.newState(), b = E.newState(), taste = { kind: 'taste', cond: null, signs: [] };
+  near(E.serve(a, 0, 0, 0, 1, taste).pay, E.serve(b, 0, 0).pay * GUESTS.taste.pay);
+  assert.equal(a.rep, b.rep + GUESTS.taste.gain);
+  near(E.serve(a, 0, 1e6, 0, 1, taste).pay, E.serve(b, 0, 1e6).pay);
+  assert.equal(a.rep, b.rep + GUESTS.taste.gain);
+});
+
+test('the blind tasting: one try a day, three flawless cups, a cheaper company', () => {
+  const s = E.newState();
+  assert.equal(E.startDuel(s), false, 'not without a share of the market');
+  s.lifetime = E.rivalWorth(s);
+  const price = E.takeoverPrice(s);
+  assert.ok(E.startDuel(s));
+  assert.equal(E.serve(s, 0, 0).duel, 'cup');
+  assert.equal(E.serve(s, 0, 0, 3).duel, 'lost');
+  assert.equal(E.serve(s, 0, 0).duel, null);
+  assert.equal(E.canDuel(s), false, 'not twice in a day');
+  E.closeDay(s);
+  assert.ok(E.startDuel(s));
+  E.walkOut(s);
+  assert.equal(s.duel.left, 0, 'a customer who leaves loses it');
+  E.closeDay(s);
+  E.startDuel(s);
+  E.serve(s, 0, 0); E.serve(s, 0, 0);
+  assert.equal(decode(encode(s)).state.duel.left, 1);
+  assert.equal(E.serve(s, 0, 0).duel, 'won');
+  near(E.takeoverPrice(s), price * DUEL.price);
+  assert.equal(E.duelOpen(s), false);
+});
+
+test('the cheap beans: more coins, no reputation, and a way out', () => {
+  const s = E.newState();
+  s.methods[0].n = 10;
+  const rate = E.stationIncome(s), rep = s.rep;
+  E.seeScene(s, 'beans', 1); E.sceneAnswered(s, 'beans', 1);
+  near(E.stationIncome(s), rate * BEANS.stations);
+  E.serve(s, 0, 0);
+  assert.equal(s.rep, rep + REP.order, 'a perfect cup is only one more order');
+  assert.equal(E.beansNoticed(s), false);
+  s.served += BEANS.after;
+  assert.ok(E.beansNoticed(s));
+  assert.ok(E.beansOn(decode(encode(s)).state));
+  s.coins = 1;
+  assert.ok(E.throwBeans(s));
+  assert.equal(s.coins, 0, 'it never leaves a debt');
+  near(E.stationIncome(s), rate);
+  assert.equal(E.throwBeans(s), false);
+  const no = E.newState();
+  E.seeScene(no, 'beans', 2); E.sceneAnswered(no, 'beans', 2);
+  assert.equal(no.rep, BEANS.refused);
+  assert.equal(E.beansOn(no), false);
+});
+
+test('what the man from the tower hears moves the sabotages until the summons', () => {
+  const s = E.newState(), gap = E.sabotageGap(s);
+  s.scenes.envoy = 1; assert.ok(E.sabotageGap(s) < gap);
+  s.scenes.envoy = 2; assert.ok(E.sabotageGap(s) > gap);
+  s.scenes.summons = 2; near(E.sabotageGap(s), gap);
+  s.scenes = { envoy: 0 }; near(E.sabotageGap(s), gap);
+});
+
+test('a save from before the day opens on its first morning', () => {
+  const old = JSON.parse(encode(rich(50)));
+  const data = old.state ?? old;
+  delete data.shift; delete data.duel; delete data.beansAt; data.v = 8; old.v = 8;
+  const { state } = decode(JSON.stringify(old));
+  assert.deepEqual(state.shift, E.newShift(1));
+  assert.deepEqual(state.duel, { day: 0, left: 0, won: false });
+  assert.equal(state.coins, 50);
+});
+
+test('a new café keeps the day; a tasting won stays won, one under way does not', () => {
+  const s = E.newState();
+  s.shift.day = 4; s.duel = { day: 4, left: 2, won: false };
+  const next = E.newCafe(s);
+  assert.equal(next.shift.day, 4);
+  assert.equal(next.duel.left, 0);
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

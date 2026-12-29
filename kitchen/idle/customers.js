@@ -188,6 +188,7 @@ export function createCustomers(k) {
   let machines = 0;             // the contract: 1, robots wait the tables; 2, a robot at the bar too
   let home = false;             // the first waiter is back with the café (idle/world.js › back)
   let hushed = false;           // a film wants the room empty for a moment
+  const hushes = new Set();
   const jobs = [];            // what the waiter has to do, in order
   let alone = 0;
   let born = 0;
@@ -472,7 +473,8 @@ export function createCustomers(k) {
       }
       return best && { name: best.name, x: best.x, z: best.z, top: best.top, fx: best.fx, fz: best.fz };
     },
-    hush(on) { hushed = on; },
+    // `why`: who asks (a film, the café not open yet): the room is empty while anybody does.
+    hush(on, why = 'film') { if (on) hushes.add(why); else hushes.delete(why); hushed = hushes.size > 0; },
     // How many of those who come in from now on shake (0 to 1).
     hooked(share) { if (share === hooked) return; hooked = share; for (const p of queue) p.hooked = Math.random() < share; if (share > 0 && queue.length && !queue.some((p) => p.hooked)) queue[queue.length - 1].hooked = true; }, shaking: () => queue.filter((p) => p.hooked).length,
     // The first waiter is back, or not yet: with nobody, orders are heard from the kitchen.
@@ -502,6 +504,8 @@ export function createCustomers(k) {
     list: () => queue.map((p) => ({ x: p.x, z: p.z, look: p.look, state: p.state, seat: p.seat?.name })),
     others: () => others.map((p) => ({ x: p.x, z: p.z, state: p.state, seat: p.seat?.name, cup: Boolean(p.cup) })),
     leaving: () => others.filter((p) => p.state === 'up' || p.state === 'out').length,
+    // How many customers are in the room just now: what it sounds like (kitchen/music.js › murmur).
+    count: () => (hushed ? 0 : queue.length + others.length),
     seats: () => seats.map((s) => ({ name: s.name, x: s.x, z: s.z, fx: s.fx, fz: s.fz, bar: Boolean(s.bar), taken: Boolean(s.by) })),
     waiter: () => waiter && { x: waiter.x, z: waiter.z, state: waiter.state, jobs: jobs.length },
     routes: () => routes,

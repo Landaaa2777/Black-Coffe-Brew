@@ -1,6 +1,6 @@
-// The rival's plant on the shore and the window of the room (kitchen/idle/shore.js, world.js):
+// The rival's plant on its headland and the window of the room (kitchen/idle/shore.js, world.js):
 // the far view comes in after the game is on, the plant stands in it, the shutters open with E
-// on a film and a word from Beto, and stay open on another day.
+// on a film with nobody speaking, and stay open on another day.
 // Usage: node tools/kitchen-tests/shore.mjs <outDir>   (dev server on 5180)
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
@@ -37,15 +37,15 @@ await start(SAVE);
 await p.evaluate(() => document.querySelector('[data-kitchen]').kitchenDebug.kitchen().loadLater());
 await wait(1500);
 const shore = await dbg((k) => k.world().shore());
-check('the plant stands on the shore once the far view is in', shore.there && shore.x < -300, JSON.stringify(shore));
+check('the plant stands on its headland of the cliff once the far view is in', shore.there && shore.x > 200 && shore.y > 20, JSON.stringify(shore));
 await dbg((k, c, s) => k.standAt(-3.5, 12.6, s.x, s.y - 40, s.z), shore);
 await wait(2500);
 await shot('s1-plant-from-terrace');
 
-// 2. The window: shut, E opens it on a film; Beto has a word; it is open after.
+// 2. The window: shut, E opens it on a film; nobody speaks, the notes say what is seen; it is open after.
 const win = await dbg((k) => k.world().window());
 check('the room has its shuttered window', win.there === 2 && !win.open, JSON.stringify(win));
-await dbg((k, c, w) => k.standAt(w.x + 1.6, w.z, w.x, 1.6, w.z), win);
+await dbg((k, c, w) => k.standAt(w.x + (w.x > 0 ? -1.6 : 1.6), w.z, w.x, 1.6, w.z), win);      // the window is on the right wall
 await wait(1500);
 await shot('s2-window-shut');
 await dbg((k) => k.use());
@@ -58,7 +58,7 @@ for (let i = 0; i < 150 && !(await talking()); i += 1) { await dbg((k) => k.worl
 await wait(1500);
 await shot('s4-window-talk');
 const said = await talking();
-check('Beto has a word about it', Boolean(said) && await p.evaluate(() => /Beto/.test(document.querySelector('.talk')?.textContent ?? '')), JSON.stringify(said));
+check('nobody speaks: the notes say what is out there', Boolean(said) && !said.name && /shutters/.test(said.text), JSON.stringify(said));
 for (let i = 0; i < 40 && await talking(); i += 1) { await p.keyboard.press('Enter'); await wait(150); }
 await p.waitForFunction(() => !document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 60000 }).catch(() => {});
 check('the film ends and the window stays open', !(await dbg((k) => k.world().filming())) && (await dbg((k) => k.world().window())).open);

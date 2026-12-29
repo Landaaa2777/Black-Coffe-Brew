@@ -4,6 +4,7 @@
 // Usage: node tools/kitchen-tests/dialogue.mjs <outDir> [width height]   (dev server on 5180)
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
+import { SCENES } from '../../kitchen/idle/story.js';
 const [outDir, w = '1600', h = '900'] = process.argv.slice(2);
 // CHROME_ARGS replaces the graphics flags where Chrome is not on Windows.
 const args = process.env.CHROME_ARGS?.split(' ') ?? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'];
@@ -30,8 +31,7 @@ const comes = (sel) => p.waitForFunction((s) => { const el = document.querySelec
 const key = async (code) => { await p.keyboard.press(code); await wait(60); };
 
 // The first two lines of the opening (story.js › SCENES).
-const SAID = ['So it is you. Come in. Mind the dust: nobody has swept in two years.',
-  'Thirty years I opened this door. The sea was already there, before the first cup.'];
+const SAID = SCENES.opening.lines.slice(0, 2).map((line) => line[1]);
 const log = [];
 let passed = 0, ok = true;
 function check(name, good, detail = '') {
@@ -96,6 +96,9 @@ await p.evaluate(() => document.querySelector('.talk__box').click());
 check('a click goes on like Enter', (await peek()).line === 5);
 const end = await toTheEnd();
 check('after the last line the scene closes and is saved', end === null && !(await shown('.talk')) && (await scenes()).opening === 0, JSON.stringify(await scenes()));
+// A café that has sold something is one whose light was mended and whose boards are off
+// (idle/cafe.js): the rest of this test is about a café that is open.
+await cafe((c) => c.edit((s) => { s.lifetime = Math.max(s.lifetime, 1); }));
 await cafe((c) => c.save());
 await open();
 await wait(1000);
@@ -157,7 +160,7 @@ await cafe((c) => { c.tell('opening'); });
 await wait(200);
 await key('Enter');
 const es = await peek();
-check('the scenes speak the language of the page', es?.text === 'Así que eres tú. Pasa. Cuidado con el polvo: nadie barre desde hace dos años.', es?.text);
+check('the scenes speak the language of the page', es?.text === 'Tú debes ser quien compra. Yo soy Anselmo, y vas a tener que disculpar cómo está el local, porque nadie abre esta puerta desde hace dos años.', es?.text);
 await key('Enter'); await key('Enter');
 await wait(200);
 await p.screenshot({ path: `${outDir}/spanish.jpg`, type: 'jpeg', quality: 88 });

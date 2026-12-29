@@ -37,6 +37,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createLooks } from './looks.js';
+import { createHours } from './fx/hours.js';
+import { seaWaves } from './fx/sea.js';
+import { breath } from './fx/breath.js';
 
 const STATIC_LAYER = 0;
 const DYNAMIC_LAYER = 1;
@@ -959,7 +962,7 @@ function createDynamicContactShadows({ scene, nodes, DYNAMIC_LAYER, THREE }) {
     receiverMat.dispose();
   }
 
-  return { setQuality, update, dispose, receiverMesh };
+  return { setQuality, update, dispose, receiverMesh, light: shadowLight };
 }
 
 
@@ -1009,6 +1012,8 @@ export async function createKitchen(
     // Extras marked `later` wait for loadLater(), so that the game starts sooner. False: all at once.
     defer = true,
     quality = 'high',
+    // Told how much of the files is in, from 0 to 1, as they come.
+    onProgress = null,
   } = {}
 ) {
   let qualityTier = QUALITY_PRESETS[quality] ? quality : 'high';
@@ -1035,6 +1040,8 @@ export async function createKitchen(
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.localClippingEnabled = true;
+  // Asking for the errors of a shader makes the browser wait for it: only while developing.
+  renderer.debug.checkShaderErrors = Boolean(import.meta.env?.DEV);
   renderer.toneMappingExposure = TONE_MAPPING_EXPOSURE;
   renderer.shadowMap.enabled = preset.shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1120,13 +1127,31 @@ export async function createKitchen(
 
   // 5. Load Kitchen GLB & Index Named Nodes
   const gltfLoader = new GLTFLoader();
-  const gltf = await gltfLoader.loadAsync(glbUrl);
+  // The models are most of what is downloaded: their bytes are the figure of the loading bar,
+  // with what they hold (pictures, lightmaps) counted as it is read. All of them are asked for
+  // at once, so the room and the street come down while the kitchen does.
+  const wanted = [glbUrl, ...extras.filter((x) => !(x.later && defer)).map((x) => x.glbUrl)];
+  const bytes = new Map(wanted.map((url) => [url, [0, /kitchen/.test(url) ? 19e6 : /cafe/.test(url) ? 11e6 : 6e6]]));
+  let items = 0;
+  const tell = () => {
+    if (!onProgress) return;
+    let got = 0, all = 0;
+    for (const [a, b] of bytes.values()) { got += Math.min(a, b); all += b; }
+    onProgress(Math.min(1, 0.8 * (all ? got / all : 0) + 0.2 * items));
+  };
+  const manager = THREE.DefaultLoadingManager, managerProgress = manager.onProgress;
+  manager.onProgress = (url, loaded, total) => { items = Math.max(items, loaded / (total + 4)); tell(); managerProgress?.(url, loaded, total); };
+  const fetchGlb = (url) => new Promise((done, fail) => gltfLoader.load(url, (g) => { const b = bytes.get(url); if (b) b[0] = b[1]; tell(); done(g); },
+    (e) => { const b = bytes.get(url); if (b) { b[0] = e.loaded; if (e.lengthComputable && e.total) b[1] = e.total; else b[1] = Math.max(b[1], e.loaded * 1.15); tell(); } }, fail));
+  const extraLoads = extras.filter((x) => !(x.later && defer)).map((x) => fetchGlb(x.glbUrl).then((extra) => ({ x, extra }), (err) => { console.warn('[kitchen/render] Not loaded:', x.glbUrl, err); return null; }));
+  const gltf = await fetchGlb(glbUrl);
   scene.add(gltf.scene);
 
   // 5b. The rest of the café. Its files carry no textures: a material named like one of the
   // kitchen's (before `__LM_`) becomes a copy of it, so that every room is made of the same things.
   const extraManifests = [];
   const vista = [];             // what moves in the far view: the sea, its foam, the gliders
+  let seaLook = null;           // the swells and glints of the sea (fx/sea.js)
   const byBase = new Map();
   {
     gltf.scene.traverse((obj) => {
@@ -1138,10 +1163,7 @@ export async function createKitchen(
         if (!byBase.has(base) || m.name === base) byBase.set(base, m);
       }
     });
-    const loaded = await Promise.all(extras.filter((x) => !(x.later && defer)).map(async (x) => {
-      try { return { x, extra: await gltfLoader.loadAsync(x.glbUrl) }; }
-      catch (err) { console.warn('[kitchen/render] Not loaded:', x.glbUrl, err); return null; }
-    }));
+    const loaded = await Promise.all(extraLoads);
     for (const item of loaded) if (item) mountExtra(item);
     // Until the far view is in (it can come later), the sky is already there.
     if (!scene.background) scene.background = paintSky(new THREE.Vector3(-0.3, 0.37, 0.88).normalize());
@@ -1168,12 +1190,14 @@ export async function createKitchen(
           if (!flat.map) flat.color.copy(from.emissive?.getHex() ? from.emissive : from.color);
           if (obj.name.startsWith('Vista_Foam')) { flat.transparent = true; flat.opacity = 0.85; }
           if (obj.name.startsWith('Vista_Glider')) flat.side = THREE.DoubleSide;
-          if (obj.name === 'Vista_Sea') flat.color.setScalar(1.7);      // the afternoon on the water
+          if (obj.name === 'Vista_Sea') { flat.color.setScalar(1.7); seaLook = seaWaves(flat); }      // the afternoon on the water
           flat.userData.warmed = true;
           obj.material = flat;
           obj.userData.backdrop = true;
           obj.raycast = () => {};
-          vista.push(obj);
+          // A glider is one thing of several pieces (wing, lines, pilot): it flies whole.
+          const whole = obj.name.startsWith('Vista_Glider') && obj.parent?.name.startsWith('Vista_Glider') ? obj.parent : obj;
+          if (!vista.includes(whole)) vista.push(whole);
           return;
         }
         if (obj.name.startsWith('Vista_')) { obj.userData.backdrop = true; obj.raycast = () => {}; }
@@ -1406,8 +1430,12 @@ export async function createKitchen(
 
   const outputPass = new OutputPass();
 
+  // The hour of the day (fx/hours.js): off, and free, while it is the baked afternoon.
+  const hours = createHours({ renderer, scene, camera, target: composer.renderTarget2 });
+
   composer.addPass(staticPass);
   composer.addPass(dynamicPass);
+  composer.addPass(hours.pass);
   composer.addPass(gtaoPass);
   composer.addPass(outputPass);
 
@@ -1742,10 +1770,12 @@ export async function createKitchen(
       return qualityTier;
     },
     set quality(val) {
-      applyQualityTier(val);
+      share = 1;
+      changeTier(val);
     },
     setQuality(val) {
-      applyQualityTier(val);
+      share = 1;
+      return changeTier(val);
     },
     get lightmapsLoaded() {
       return lightmapsLoaded;
@@ -1784,6 +1814,10 @@ export async function createKitchen(
   let vistaTime = 0;
   function updateVista(step) {
     vistaTime += step;
+    if (seaLook) {
+      seaLook.time.value = vistaTime;
+      if (!seaLook.wired) { seaLook.wired = true; hours.sea(seaLook); }
+    }
     for (const o of vista) {
       if (o.name === 'Vista_Sea' && o.material.map) { o.material.map.offset.set(vistaTime * 0.004, vistaTime * 0.0025); }
       else if (o.name.startsWith('Vista_Foam')) {
@@ -1791,10 +1825,12 @@ export async function createKitchen(
         if (o.material.map && n === 0) o.material.map.offset.x = vistaTime * 0.006;
         o.position.z = Math.sin(vistaTime * 0.35 + n * 2.1) * 2.5;       // the wash comes in and goes out
       } else if (o.name.startsWith('Vista_Glider')) {
-        const n = Number(o.name.at(-1)) || 0;
+        const n = Number(/^Vista_Glider_(\d+)/.exec(o.name)?.[1]) || 0;
+        o.visible = hours.night < 0.35;                                   // nobody flies at night
         o.userData.home ??= o.position.clone();
         const a = vistaTime * (0.05 + n * 0.012) + n * 2.2;
-        o.position.set(o.userData.home.x + Math.sin(a) * (45 + n * 12), o.userData.home.y + Math.sin(a * 2.3) * 5, o.userData.home.z + Math.sin(a * 2) * 9);
+        // Out over the water and well above the terrace: near, a wing is a crude thing.
+        o.position.set(o.userData.home.x + Math.sin(a) * (45 + n * 12), o.userData.home.y + 16 + Math.sin(a * 2.3) * 5, o.userData.home.z + 38 + Math.sin(a * 2) * 9);
         o.rotation.y = Math.cos(a) > 0 ? Math.PI / 2 : -Math.PI / 2;
       }
     }
@@ -1804,6 +1840,7 @@ export async function createKitchen(
     if (step <= 0) return;
     updateVista(step);
 
+    if (lookPass.day?.sunUp) lookPass.day.sunUp.value = hours.sun;      // no shaft of sun in the kitchen at night
     lookPass.update(step);
     camera.updateMatrixWorld();
     looks.update(step);
@@ -1862,35 +1899,83 @@ export async function createKitchen(
     if (o.isInstancedMesh && !o.instanceColor && /instanceColor/.test(o.material.vertexShader ?? '')) o.setColorAt(0, new THREE.Color(1, 1, 1));
     return o;
   };
-  // Draw everything once while the loading text is still up: what is behind the player, what
-  // is still hidden and the pieces that things will break into. Otherwise each material is
-  // compiled, and each texture sent to the graphics card, the first time it comes into view,
-  // and the picture stops for up to 150 ms.
-  async function warm(extra = []) {
-    const hidden = [], culled = [], stage = new THREE.Group();
-    for (const mesh of extra) { mesh.layers.set(DYNAMIC_LAYER); stage.add(mesh); }
-    fxGroup.add(stage);
-    // Compile side by side, on the graphics driver's own threads, and wait without blocking.
+  // Compile every material side by side, on the graphics driver's own threads, and wait without blocking.
+  // `onProgress` is told how much of it is ready, from 0 to 1.
+  async function compileAll(around = (start) => start(), onProgress = null) {
     const passes = [[staticPass.scene, STATIC_LAYER], [dynamicPass.scene, DYNAMIC_LAYER], [glassPass.view, GLASS_LAYER]];
     const mask = camera.layers.mask, target = renderer.getRenderTarget();
     renderer.setRenderTarget(composer.readBuffer);
-    for (const [view, layer] of passes) {
+    around(() => { for (const [view, layer] of passes) {
       camera.layers.set(layer);
       const meshes = [];
       scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.layers.test(camera.layers)) meshes.push(tinted(o)); });
       renderer.compile({ traverse: (f) => meshes.forEach(f), traverseVisible() {} }, camera, view);
-    }
+    } });
     camera.layers.mask = mask;
     renderer.setRenderTarget(target);
     const patience = performance.now() + 30000;
-    while (renderer.info.programs.some((p) => !p.isReady()) && performance.now() < patience) await new Promise((done) => setTimeout(done, 15));
+    for (;;) {
+      const all = renderer.info.programs.length, left = renderer.info.programs.filter((p) => !p.isReady()).length;
+      onProgress?.(all ? 1 - left / all : 1);
+      if (!left || performance.now() > patience) return;
+      await new Promise((done) => setTimeout(done, 30));
+    }
+  }
+  // Draw everything once while the loading text is still up: what is behind the player, what
+  // is still hidden and the pieces that things will break into. Otherwise each material is
+  // compiled, and each texture sent to the graphics card, the first time it comes into view,
+  // and the picture stops for up to 150 ms.
+  async function warm(extra = [], onProgress = null) {
+    const hidden = [], culled = [], stage = new THREE.Group();
+    for (const mesh of extra) { mesh.layers.set(DYNAMIC_LAYER); stage.add(mesh); }
+    fxGroup.add(stage);
+    // The compiling is the first half of the figure; the drawing, the second: a part of the
+    // scene at a time, so that the figure moves and the page never looks stuck.
+    await compileAll(undefined, onProgress && ((part) => onProgress(part * 0.35)));
+    await new Promise((done) => setTimeout(done, 30));
+    // The pictures go to the graphics card one by one, with a breath now and then: sent all at
+    // once inside the first draw, they are most of a long stop with nothing moving.
+    {
+      const pictures = new Set();
+      scene.traverse((o) => {
+        for (const m of [o.material].flat()) {
+          if (!m) continue;
+          for (const key of ['map', 'lightMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap', 'clearcoatMap', 'transmissionMap']) {
+            const tex = m[key];
+            if (tex?.isTexture && !tex.isRenderTargetTexture && !tex.isCubeTexture && tex.image && (tex.image.width || tex.image.data)) pictures.add(tex);
+          }
+        }
+      });
+      let sent = 0, since = performance.now();
+      for (const tex of pictures) {
+        try { renderer.initTexture(tex); } catch { /* sent with the first draw, as before */ }
+        sent += 1;
+        if (performance.now() - since < 40) continue;
+        onProgress?.(0.35 + 0.4 * sent / pictures.size);
+        await breath();
+        since = performance.now();
+      }
+      onProgress?.(0.75);
+    }
     scene.traverse((o) => {
       // Not the spare lights: with them on, every material of the room is compiled again, for nothing.
-      if (!o.visible && !o.isLight) { hidden.push(o); o.visible = true; }
+      if (!o.visible && !o.isLight) hidden.push(o);
       if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
     });
     renderer.shadowMap.needsUpdate = true;
-    try { render(); } finally {
+    try {
+      // What can be seen first, then what is hidden, a share at a time.
+      const SHARES = 6, each = Math.ceil(hidden.length / SHARES) || 1;
+      render();
+      onProgress?.(0.75 + 0.25 / (SHARES + 1));
+      for (let n = 0; n * each < hidden.length; n += 1) {
+        const share = hidden.slice(n * each, (n + 1) * each);
+        await breath();
+        for (const o of share) o.visible = true;
+        render();
+        onProgress?.(0.75 + 0.25 * (n + 2) / (SHARES + 1));
+      }
+    } finally {
       for (const o of hidden) o.visible = false;
       for (const o of culled) o.frustumCulled = true;
       stage.removeFromParent();
@@ -1913,17 +1998,45 @@ export async function createKitchen(
     draw();
     return performance.now() - t;
   }
+  const TIER_ORDER = ['high', 'medium', 'low', 'lowest'];
   let level = 0;
+  // The levels lighter than what is drawn now. The game may start at a lower tier (quality.js):
+  // going "down" from there must never turn the shadows back on.
+  const lighter = () => {
+    const at = TIER_ORDER.indexOf(qualityTier);
+    return LEVELS.map((_, n) => n).filter((n) => {
+      const rank = TIER_ORDER.indexOf(LEVELS[n][0]);
+      return rank > at || (rank === at && LEVELS[n][1] < share);
+    });
+  };
+  // With and without shadows every material is another program. Compile the ones about to be
+  // needed first, off the frame: switched at once, the picture stops for half a minute on a slow card.
+  let changing = Promise.resolve();
+  function changeTier(tier) {
+    const next = QUALITY_PRESETS[tier] ? tier : 'high';
+    changing = changing.then(async () => {
+      if (QUALITY_PRESETS[next].shadows !== preset.shadows) {
+        const lights = [studioKeyLight, contactShadows.light], was = lights.map((l) => l.castShadow), on = renderer.shadowMap.enabled;
+        const swap = (enabled, cast) => { renderer.shadowMap.enabled = enabled; lights.forEach((l, n) => { l.castShadow = cast[n]; }); };
+        await compileAll((start) => {
+          swap(!on, lights.map(() => !on));
+          try { start(); } finally { swap(on, was); }
+        });
+      }
+      applyQualityTier(next);
+    });
+    return changing;
+  }
   function setLevel(n) {
     level = Math.min(LEVELS.length - 1, n);
     share = LEVELS[level][1];
-    applyQualityTier(LEVELS[level][0]);
+    return changeTier(LEVELS[level][0]);
   }
-  function fit(limit = 13) {
+  async function fit(limit = 13) {
     for (;;) {
-      const ms = cost();
-      if (ms <= limit || level === LEVELS.length - 1) return { level, ms };
-      setLevel(level + (ms > limit * 4 ? 2 : 1));
+      const ms = cost(), next = lighter();
+      if (ms <= limit || !next.length) return { level, ms };
+      await setLevel(next[Math.min(next.length - 1, ms > limit * 4 ? 1 : 0)]);
     }
   }
   // While playing: `ms` is how long a frame took and `work` how much of it was the game's own
@@ -1938,9 +2051,9 @@ export async function createKitchen(
     pace.n++;
     if (ms > 21 && work < ms * .4) pace.slow++;
     if (pace.t < 1500) return;
-    const slow = pace.slow > pace.n * .6 && level < LEVELS.length - 1;
+    const slow = pace.slow > pace.n * .6 && lighter().length > 0;
     pace.slow = pace.t = pace.n = 0;
-    if (slow) { fit(18); pace.t = -8000; }
+    if (slow) { pace.t = -Infinity; fit(18).finally(() => { pace.t = -8000; }); }
   }
 
   // 12. Resize Handler
@@ -1992,6 +2105,7 @@ export async function createKitchen(
     renderer,
     scene,
     camera,
+    hours,
     nodes,
     update,
     render,

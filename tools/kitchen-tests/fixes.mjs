@@ -24,7 +24,8 @@ const start = async (save) => {
   await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => document.querySelector('[data-method=espresso]') && document.querySelector('[data-kitchen]')?.kitchenDebug?.phys());
   await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
-  await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world()?.loaded());
+  // Loaded is not playing yet: the kitchen still measures the machine before its first frame.
+  await p.waitForFunction(() => document.querySelector('.kitchen.is-playing') && document.querySelector('[data-kitchen]').kitchenDebug.world()?.loaded());
   await wait(4000);
 };
 const where = (name) => p.evaluate((n) => { const k = document.querySelector('[data-kitchen]').kitchenDebug.kitchen(); const o = k.scene.getObjectByName(n); if (!o) return null; o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements; return { x: e[12], y: e[13], z: e[14], yaw: Math.atan2(e[8], e[10]), seen: o.visible }; }, name);
@@ -53,7 +54,7 @@ check('changed and pulled off: the bulb is lit, the boards are gone, and it is k
 }
 if (process.env.ONLY !== '1') {
 // 2. The contract refused, the file half made: the board beside Beto, and customers who shake.
-const scenes = { opening: 0, envoy: 0, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, summons: 2, file: 0, 'carmen:list': 0, 'vidal:papers': 0 };
+const scenes = { opening: 0, envoy: 0, beans: 2, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, summons: 2, file: 0, 'carmen:list': 0, 'vidal:papers': 0 };
 const game = (more, proofs, quit) => JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 1.2e9, served: 60, staff: 2, proofs, quit, scenes: { ...scenes, ...more },
   locals: Array(9).fill({ rent: 1, staff: 1, lead: true }), methods: { espresso: { unlocked: true, rig: true, n: 3 } } });
 await start(game({}, 2, 7));

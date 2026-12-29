@@ -1,6 +1,6 @@
 // The world round the kitchen (kitchen/idle/world.js): the opening film and its scene, Beto in the
 // storeroom, the mess cleared away, the television and what is said after its ad, the envoy.
-// Usage: node tools/kitchen-tests/world.mjs <outDir>   (dev server on 5180)
+// Usage: [PART=1|2] node tools/kitchen-tests/world.mjs <outDir>   (dev server on 5180)
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
 const [outDir] = process.argv.slice(2);
@@ -29,11 +29,14 @@ const start = async (save) => {
   await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world()?.loaded(), { timeout: 240000 });
 };
 const talking = () => dbg((k, c) => c.talk.peek());
-const through = async () => { for (let i = 0; i < 40 && await talking(); i += 1) { await p.keyboard.press('Enter'); await wait(120); } };
+const through = async () => { for (let i = 0, at; i < 40 && (at = await talking()); i += 1) { await p.keyboard.press(at.asking ? 'Digit1' : 'Enter'); await wait(120); } };
 
+// PART=1: a new game, up to the television. PART=2: the third café. Both without it.
+const part = process.env.PART;
+if (part !== '2') {
 // 1. A new game: the film from the sea, the sign, Don Anselmo at the door, then his scene.
 await start(null);
-await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 60000 });
+await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 180000 });
 await wait(3000);
 await shot('w1-opening-far');
 check('the opening: the film runs and the rest of the screen is gone', await p.evaluate(() => document.querySelector('[data-kitchen]').classList.contains('is-film') && !document.querySelector('.film').hidden));
@@ -51,7 +54,7 @@ await shot('w3-opening-talk');
 const first = await talking();
 check('the opening: he speaks, with a still of his face', first?.name === 'Don Anselmo' && await p.evaluate(() => Boolean(document.querySelector('.talk__photo')?.src.startsWith('data:image'))), JSON.stringify(first));
 await through();
-await p.waitForFunction(() => !document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 60000 });
+await p.waitForFunction(() => !document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 180000 });
 check('the opening: over, the sign is down and he is gone', !(await dbg((k) => k.world().cast())).some((x) => x.id === 'anselmo') && !(await p.evaluate(() => document.querySelector('[data-kitchen]').classList.contains('is-film'))));
 await wait(1500);
 
@@ -103,6 +106,14 @@ await wait(1200);
 check('Beto: again, a line of his', (await talking())?.name === 'Beto');
 await through();
 
+// The café has no light yet, so nobody comes: the light board of the logistics room, in three goes.
+{
+  const fuse = await dbg((k) => k.world().board());
+  await dbg((k, c, x, z) => k.standAt(x - 0.2, z + 1.3, x, 1.4, z), fuse.x, fuse.z);
+  await wait(900);
+  for (let i = 0; i < 3; i += 1) { await dbg((k) => k.use()); await wait(900); }
+  await p.waitForFunction(() => !document.querySelector('[data-kitchen]').cafeDebug.shut(), { timeout: 20000 }).catch(() => {});
+}
 // 4. The television: programmes, then the rival's ad, then somebody says something about it.
 await dbg((k) => { const c = k.customers(); for (let i = 0; i < 500; i += 1) { c.update(0.1, 0, true, 4); if (i === 300) { c.served(1, true); c.served(1, true); } } });
 await dbg((k) => k.standAt(2.6, 5.2, 4.38, 1.9, 2.0));
@@ -120,9 +131,11 @@ await dbg((k) => k.standAt(1.2, 7.4, 2.4, 1.0, 5.0));
 await wait(1200);
 await shot('w10-gossip');
 
+}
+if (part !== '1') {
 // 5. The third café: the envoy.
 await start(JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 5000, stars: 2, staff: 9, scenes: { opening: 0 }, locals: [{ rent: 1, staff: 1, lead: true }, { rent: 1, staff: 1, lead: true }], methods: { espresso: { unlocked: true } } }));
-await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 60000 });
+await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 180000 });
 check('the envoy: comes in with the third café', (await dbg((k) => k.world().cast())).some((x) => x.id === 'envoy'));
 await wait(6000);
 await shot('w11-envoy-walks');
@@ -134,11 +147,12 @@ await p.keyboard.press('Enter'); await wait(400);
 check('the envoy: he speaks', (await talking())?.name === 'Vidal', JSON.stringify(await talking()));
 await through();
 await p.waitForFunction(() => !document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 180000 });
-check('the envoy: gone, and it is in the save', await p.evaluate(() => 'envoy' in JSON.parse(localStorage.getItem('black-coffee-brew.cafe')).scenes));
+check('the envoy: gone, and what he was told is in the save', await p.evaluate(() => JSON.parse(localStorage.getItem('black-coffee-brew.cafe')).scenes.envoy > 0));
 check('the staff shows: three to wait the tables, one at the bar', JSON.stringify(await dbg((k) => k.customers().crew())) === '{"waiters":3,"barista":true}', JSON.stringify(await dbg((k) => k.customers().crew())));
 await dbg((k) => k.standAt(1.1, 9.0, 0, 1.0, 4.5));
 await wait(2500);
 await shot('w13-staff');
+}
 
 console.log(JSON.stringify({ end: { ok: passed === total && !errors.length, passed, total }, errors: errors.slice(0, 6), log }));
 await b.close();

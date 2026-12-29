@@ -41,18 +41,21 @@ const watch = async (name, until, most = 60) => {
 };
 if (part === 1) {
   await start(null);
-  const city = () => dbg((k) => Boolean(k.kitchen().scene.getObjectByName('City_Drive')));
-  check('a new game opens on the avenue', await city());
-  const seen = await watch('d', async () => !(await city()));
-  check('the drive says its four lines', seen.length === 4 && /apron/.test(seen[0]) && /by the sea/.test(seen[3]), seen.join(' | '));
-  check('the avenue is thrown away after it', !(await city()));
+  // The drive is down the street of the game itself (tools/blender/street.py), not a set.
+  const eyeX = () => dbg((k) => k.kitchen().camera.position.x);
+  await p.waitForFunction(() => document.querySelector('[data-film-caption]')?.textContent, { timeout: 60000 }).catch(() => {});
+  const from = await eyeX();
+  check('a new game opens down the street of the game', from < -30 && (await dbg((k) => k.kitchen().hours.lamps)) > 10, String(Math.round(from)));
+  const seen = await watch('d', async () => Boolean(await talking()) || (await eyeX()) > -20);
+  check('the drive says its four lines', seen.length >= 4 && /apron/.test(seen[0]) && /above the sea/.test(seen[3]), seen.join(' | '));
+  check('the car comes up the street towards the café', (await eyeX()) > from + 20, `${Math.round(from)} → ${Math.round(await eyeX())}`);
   for (let i = 0; i < 150 && !(await talking()); i += 1) { await dbg((k) => k.world().skip()); await wait(2000); }
   const t = await talking();
   check('and the film goes on to Don Anselmo at his door', t?.name === 'Don Anselmo', JSON.stringify(t).slice(0, 90));
 }
 if (part === 2) {
   await start(JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 1.2e9, served: 60, staff: 2,
-    scenes: { opening: 0, envoy: 0, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, summons: 2, file: 0, 'vidal:papers': 0, window: 0 },
+    scenes: { opening: 0, envoy: 0, beans: 2, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, summons: 2, file: 0, 'vidal:papers': 0, window: 0 },
     rival: { paid: true, floor: 7, level: 0, age: 0, perks: [] }, locals: Array(9).fill({ rent: 1, staff: 1, lead: true }), methods: { espresso: { unlocked: true, rig: true, n: 3 } } }));
   const seen = await watch('l', async () => Boolean(await talking()), 120);
   const said = seen.filter(Boolean);

@@ -14,6 +14,7 @@ import bpy, bmesh
 import numpy as np
 from mathutils import Vector, Matrix, noise
 import lib
+import street
 from lib import box, cyl, sphere, quad, empty, mat
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
@@ -23,6 +24,15 @@ X0, X1, Y0 = -4.2, 5.2, -10.0          # the room's walls and its glass front
 TX0, TX1, TY = X0 - 2.0, X1 + 2.0, -14.0   # the terrace
 SEA = -62.4
 BEND = 0.0009                           # how the bay bends out to sea, per metre of x squared
+# The headland the rival's plant stands on (kitchen/idle/shore.js): the top of the cliff goes
+# HEAD_OUT metres further out to sea, flat, round x = HEAD_X.
+HEAD_X, HEAD_FLAT, HEAD_RAMP, HEAD_OUT = 250.0, 78.0, 45.0, 130.0
+SX1, SY1 = 7.6, 3.4                     # the far corner of the logistics room (tools/blender/cafe_build.py)
+
+
+def head(x):
+    t = max(0.0, min(1.0, (HEAD_FLAT + HEAD_RAMP - abs(x - HEAD_X)) / HEAD_RAMP))
+    return HEAD_OUT * t * t * (3 - 2 * t)
 
 
 def height(d):
@@ -43,7 +53,7 @@ def height(d):
 
 def ground(x, d):
     z = height(d)
-    y = TY - d - BEND * x * x
+    y = TY - d - BEND * x * x - (head(x) * min(1.0, d / 1.2) if d > 0 else 0.0)
     if 8 < d < 57:
         # Gullies and ribs down the face.
         w = min(1.0, (d - 8) / 6, (57 - d) / 8)
@@ -101,7 +111,8 @@ def textures():
 
 
 def terrain(C, mats):
-    xs = sorted(set([float(x) for x in range(-48, 49, 3)] + [s * v for s in (-1, 1) for v in (56, 66, 78, 92, 110, 135, 165, 200, 245, 300, 370, 460, 580, 720)]))
+    xs = sorted(set([float(x) for x in range(-48, 49, 3)] + [s * v for s in (-1, 1) for v in (56, 66, 78, 92, 110, 135, 165, 200, 245, 300, 370, 460, 580, 720)]
+                    + [124.0, 130, 137, 145, 152, 160, 168, 175, 190, 210, 230, 250, 270, 290, 310, 325, 332, 340, 348, 355, 362, 380]))
     ds = [-420, -180, -70, -28, -10, 0, 1.2, 2.5, 4, 5.5, 7, 8, 9.5, 11.5, 14, 17, 20, 23.5, 27, 31, 35, 39, 43, 47, 50, 52, 55, 58, 59, 64, 70.5, 71.5, 77, 83, 84, 90, 98, 108, 120, 135, 160]
     parts = {}
     for i in range(len(xs) - 1):
@@ -243,11 +254,43 @@ def main():
     cols = []
 
     # ---- The building, seen from outside -----------------------------------------
-    N_(box(C, 'Vista_Roof', (X0 - 0.45, Y0 - 1.5, 3.25), (X1 + 0.45, 2.5, 3.42), plaster, bevel=0.02))
+    N_(box(C, 'Vista_Roof', (X0 - 0.45, Y0 - 1.5, 3.25), (X1 + 0.45, -1.9, 3.42), plaster, bevel=0.02))
     N_(box(C, 'Vista_Roof_Fascia', (X0 - 0.47, Y0 - 1.52, 3.12), (X1 + 0.47, Y0 - 1.44, 3.27), walnut, bevel=0.01))
-    for k, (lo, hi) in enumerate([((-2.95, -1.85, -0.2), (-2.78, 2.35, 3.25)), ((-2.95, 2.2, -0.2), (2.5, 2.35, 3.25)),
-                                  ((X0 - 0.15, -1.88, -0.2), (-2.78, -1.84, 3.25))]):
+    # The kitchen's outer walls. Its window (x -2.7, y -0.4..1.6, z 0.9..2.5 in models/kitchen.glb) is a real
+    # opening: it looks west, at the path to the gate and the street.
+    KW = (-0.4, 1.6, 0.9, 2.5)
+    for k, (lo, hi) in enumerate([((-2.95, -1.85, -0.2), (-2.78, KW[0], 3.25)), ((-2.95, 2.2, -0.2), (2.5, 2.35, 3.25)),
+                                  ((X0 - 0.15, -1.88, -0.2), (-2.78, -1.84, 3.25)), ((-2.95, KW[1], -0.2), (-2.78, 2.35, 3.25)),
+                                  ((-2.95, KW[0], -0.2), (-2.78, KW[1], KW[2])), ((-2.95, KW[0], KW[3]), (-2.78, KW[1], 3.25))]):
         N_(box(C, f'Vista_Shell_{k}', lo, hi, plaster, bevel=0))
+    sill = mat('StreetSill', A, color=(0.13, 0.07, 0.04), rough=0.4)
+    for k, (lo, hi) in enumerate([((-3.0, KW[0] - 0.06, KW[2] - 0.06), (-2.7, KW[1] + 0.06, KW[2])), ((-2.99, KW[0] - 0.06, KW[3]), (-2.7, KW[1] + 0.06, KW[3] + 0.06)),
+                                  ((-2.99, KW[0] - 0.06, KW[2]), (-2.7, KW[0], KW[3])), ((-2.99, KW[1], KW[2]), (-2.7, KW[1] + 0.06, KW[3])),
+                                  ((-2.86, (KW[0] + KW[1]) / 2 - 0.02, KW[2]), (-2.82, (KW[0] + KW[1]) / 2 + 0.02, KW[3]))]):
+        N_(box(C, f'Vista_KitchenWindow_{k}', lo, hi, sill, bevel=0.004))
+    quad(S, 'Vista_KitchenWindow_glass', [(-2.84, KW[1], KW[2]), (-2.84, KW[0], KW[2]), (-2.84, KW[0], KW[3]), (-2.84, KW[1], KW[3])], glass)
+    # The roof over the kitchen and the logistics room: seen from the lookout upstairs. Gravel, a
+    # parapet, what a kitchen leaves on its roof.
+    gravel = mat('StreetRoofing', A, color=(0.33, 0.31, 0.29), rough=0.95)
+    coping = mat('StreetCoping', A, color=(0.80, 0.74, 0.64), rough=0.85)
+    unit = mat('StreetRoofUnit', A, color=(0.70, 0.71, 0.70), rough=0.5)
+    R0 = (-2.95, -1.9, 2.62, 2.35)            # over the kitchen
+    R1 = (2.62, -2.0, SX1 + 0.15, SY1 + 0.15) # over the logistics room
+    for k, (xa, ya, xb, yb) in enumerate((R0, R1)):
+        N_(box(C, f'Vista_BackRoof_{k}', (xa, ya, 3.25), (xb, yb, 3.37), gravel, bevel=0))
+    for k, (lo, hi) in enumerate([((R0[0], R0[3] - 0.14, 3.37), (R1[0], R0[3], 3.62)), ((R0[0], R0[1], 3.37), (R0[0] + 0.14, R0[3], 3.62)),
+                                  ((R1[0], R1[3] - 0.14, 3.37), (R1[2], R1[3], 3.62)), ((R1[2] - 0.14, R1[1], 3.37), (R1[2], R1[3], 3.62)),
+                                  ((X1 + 0.3, R1[1], 3.37), (R1[2], R1[1] + 0.14, 3.62)), ((R1[0], R0[3], 3.37), (R1[0] + 0.14, R1[3], 3.62))]):
+        N_(box(C, f'Vista_BackRoof_coping{k}', lo, hi, coping, bevel=0.01))
+    N_(box(C, 'Vista_BackRoof_unit', (-1.6, 0.2, 3.37), (-0.5, 1.1, 4.0), unit, bevel=0.02))
+    N_(box(C, 'Vista_BackRoof_unit_grille', (-1.5, 0.17, 3.47), (-0.6, 0.2, 3.9), dark, bevel=0))
+    N_(box(C, 'Vista_BackRoof_hatch', (4.2, 1.2, 3.37), (5.1, 2.1, 3.52), unit, bevel=0.01))
+    for k, (x, y, r, hh) in enumerate([(0.9, 1.3, 0.16, 0.9), (1.5, 1.3, 0.11, 0.6), (6.3, 2.4, 0.13, 0.7)]):
+        N_(cyl(C, f'Vista_BackRoof_vent{k}', (x, y, 3.37), r, hh, unit, bevel=0, segs=14))
+        N_(cyl(C, f'Vista_BackRoof_vent{k}_cap', (x, y, 3.37 + hh), r * 1.5, 0.05, dark, bevel=0, segs=14))
+    N_(cyl(C, 'Vista_BackRoof_tank', (6.4, 0.2, 3.5), 0.62, 1.25, mat('StreetTank', A, color=(0.05, 0.05, 0.06), rough=0.6), bevel=0.03, segs=24))
+    for k, (dx, dy) in enumerate([(-0.4, -0.4), (0.4, -0.4), (-0.4, 0.4), (0.4, 0.4)]):
+        N_(box(C, f'Vista_BackRoof_tank_leg{k}', (6.4 + dx - 0.04, 0.2 + dy - 0.04, 3.37), (6.4 + dx + 0.04, 0.2 + dy + 0.04, 3.5), dark, bevel=0))
     # The sign over the doors.
     N_(box(C, 'Vista_Sign_Board', (-1.9, Y0 - 1.5, 3.42), (4.1, Y0 - 1.42, 4.06), walnut, bevel=0.012))
     for k, x in enumerate([-1.6, 1.1, 3.8]):
@@ -401,11 +444,12 @@ def main():
         x = side * (38 + rng.random() * 640)
         back = 14 + rng.random() * 55
         w, dp, h = 14 + rng.random() * 16, 14 + rng.random() * 12, 18 + rng.random() ** 2 * 62
+        back = max(back, 47 + dp / 2)          # behind the street and its shops (tools/blender/street.py)
         g = ground(x, -back)
         deg = math.degrees(math.atan(-2 * BEND * x))
         F_(box(C, f'Vista_Tower_{k}', (g.x - w / 2, g.y - dp / 2, -0.3), (g.x + w / 2, g.y + dp / 2, h), towers[k % 3], bevel=0, rot_z=deg))
     # Behind the café: the street's own buildings.
-    for k, (x, y, w, dp, h) in enumerate([(-22, 22, 20, 16, 34), (2, 26, 22, 18, 52), (27, 21, 18, 16, 28), (-46, 30, 22, 18, 44), (52, 30, 24, 18, 60), (-14, 52, 30, 20, 70), (30, 56, 26, 20, 48)]):
+    for k, (x, y, w, dp, h) in enumerate([(-22, 41, 20, 16, 34), (2, 43, 22, 18, 52), (27, 41, 18, 16, 28), (-46, 45, 22, 18, 44), (52, 45, 24, 18, 60), (-14, 68, 30, 20, 70), (30, 70, 26, 20, 48)]):
         F_(box(C, f'Vista_Street_{k}', (x - w / 2, y - dp / 2, -0.3), (x + w / 2, y + dp / 2, h), towers[k % 3], bevel=0))
     # The headland at the south end of the bay, and the island out at sea.
     haze1 = mat('VistaHeadland', 'Vista', color=(0.42, 0.38, 0.33), rough=1.0)
@@ -462,7 +506,18 @@ def main():
                 parts.append(quad(S, f'g{k}_{s}_{rr}', [(rr * math.sin(a0), -1.4, rr * math.cos(a0)), (rr * math.sin(a1), -1.4, rr * math.cos(a1)), (rr * math.sin(a1), 1.4, rr * math.cos(a1)), (rr * math.sin(a0), 1.4, rr * math.cos(a0))], wing[k % 3]))
             for yy in (-1.4, 1.4):
                 parts.append(quad(S, f'g{k}_{s}_e{yy}', [(5.5 * math.sin(a0), yy, 5.5 * math.cos(a0)), (5.5 * math.sin(a1), yy, 5.5 * math.cos(a1)), (5.1 * math.sin(a1), yy, 5.1 * math.cos(a1)), (5.1 * math.sin(a0), yy, 5.1 * math.cos(a0))], wing[k % 3]))
-        parts.append(sphere(S, f'g{k}_pilot', (0, 0, -0.9), 0.38, unlit('VistaPilot', (0.08, 0.08, 0.1)), scale=(0.8, 1.2, 1.5), segs=8))
+        # The pilot sits in a harness well under the wing, on lines to both ends of it.
+        pm, lm = unlit('VistaPilot', (0.08, 0.08, 0.1)), unlit('VistaLine', (0.16, 0.16, 0.18))
+        parts.append(box(S, f'g{k}_seat', (-0.24, -0.34, -1.35), (0.24, 0.42, -0.62), pm, bevel=0.08))
+        parts.append(box(S, f'g{k}_legs', (-0.2, -0.95, -1.30), (0.2, -0.3, -1.08), pm, bevel=0.06))
+        parts.append(sphere(S, f'g{k}_head', (0, 0.05, -0.42), 0.17, unlit('VistaHelmet', (0.85, 0.82, 0.75)), segs=8))
+        for s in range(-4, 5):
+            a = math.radians(s * 12.0)
+            tip = Vector((5.1 * math.sin(a), 0.0, 5.1 * math.cos(a)))
+            for yy in (-1.0, 1.0):
+                foot, end = Vector((0.2 if s > 0 else -0.2, 0.1, -0.6)), tip + Vector((0, yy, 0))
+                side = Vector((0.03, 0, 0)) if abs(s) < 2 else Vector((0, 0, 0.03))
+                parts.append(quad(S, f'g{k}_line{s}_{yy}', [foot - side, foot + side, end + side, end - side], lm))
         g = lib.join(parts, f'Vista_Glider_{k}')
         g.location = (x, y, z)
 
@@ -475,17 +530,26 @@ def main():
     for lp, uv in zip(range(4), [(0, 0), (1, 0), (1, 1), (0, 1)]):
         uvs[lp].uv = uv
 
+    # ---- The street behind the café: shops, the square, the path to the gate, the car -----
+    road, road_far, more_cols, walks, _ = street.build(C, S, N, T, BEND, globe, 6)
+    far += road_far
+    cols += more_cols
+    for name, lo, hi in walks:
+        e = empty(N, name, ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 0))
+        e['rect'] = [lo[0], lo[1], hi[0], hi[1]]
+
     for name, lo, hi in cols:
         o = box(N, name, lo, hi, mat('Collider', color=(1, 0, 1)), bevel=0)
+        o.hide_render = True          # nothing of it in the baked light
     empty(N, 'anc_vista_far', (1.1, -30.0, 6.0))        # where the first picture of the café is taken from
     empty(N, 'anc_vista_sun', tuple(T['sun_dir'] * 100))
-    finish(C, S, N, near, far)
+    finish(C, S, N, near, far, road)
 
 
-def finish(C, S, N, near, far):
+def finish(C, S, N, near, far, road):
     lib.daylight()
     loose = [o for o in S.objects if o.type == 'MESH']
-    print(f'[vista] {len(near)} near pieces, {len(far)} far, {len(loose)} loose')
+    print(f'[vista] {len(near)} near pieces, {len(road)} of the street, {len(far)} far, {len(loose)} loose')
     lib.setup_cycles(int(arg('--samples', 48)))
     if arg('--preview'):
         sc = bpy.context.scene
@@ -499,7 +563,10 @@ def finish(C, S, N, near, far):
         sc.camera = cam
         sc.render.resolution_x, sc.render.resolution_y = 960, 540
         sc.view_settings.view_transform = 'AgX'
-        views = {'a': ((1.0, -11.0, 1.65), (-8, -60, -8)), 'b': ((1.1, -34, 9.0), (1.1, -10, 1.5)), 'c': ((5.5, -13.0, 1.65), (-200, -160, -40)), 'd': ((-5, -13.2, 1.65), (300, -200, -30))}
+        views = {'a': ((1.0, -11.0, 1.65), (-8, -60, -8)), 'b': ((1.1, -34, 9.0), (1.1, -10, 1.5)), 'c': ((5.5, -13.0, 1.65), (-200, -160, -40)), 'd': ((-5, -13.2, 1.65), (300, -200, -30)),
+                 # the street: from the west as the car comes, the shops across it, the square, the roof from above, the headland
+                 'e': ((-60, 13.0, 1.5), (0, 11, 2.0)), 'f': ((-8.4, 8.6, 1.6), (-6, 19.5, 2.4)), 'g': ((-24, 9.0, 1.6), (-34, -2, 0.6)),
+                 'h': ((0.5, -6, 5.1), (2.5, 3, 3.3)), 'i': ((5.4, -6.2, 1.6), (250, -180, 30)), 'j': ((-3.2, 0.6, 1.6), (-12, 1.5, 1.2)), 'k': ((-30, 60, 40), (-6, 4, 0))}
         for tag in (arg('--views', 'a,b')).split(','):
             eye, look = views[tag]
             cam.location = eye
@@ -511,7 +578,7 @@ def finish(C, S, N, near, far):
     out = []
     for o in loose:
         o.hide_render = True
-    for tag, objs, size in (('Terrace', near, int(arg('--lm', 2048))), ('Vista', far, int(arg('--lm', 2048)))):
+    for tag, objs, size in (('Terrace', near, int(arg('--lm', 2048))), ('Street', road, int(arg('--lm', 2048))), ('Vista', far, int(arg('--lm', 2048)))):
         by_mat = {}
         for o in objs:
             by_mat.setdefault(o.material_slots[0].material.name, []).append(o)

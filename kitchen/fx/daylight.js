@@ -4,11 +4,13 @@ import * as THREE from 'three';
 // sun vector keeps the patches of sun, airborne dust and shafts registered.
 const opening = `
   uniform sampler2D aperture;
+  uniform float sunUp;
   vec2 windowUV(vec3 p) {
     return (p.zy + (p.x+2.62)*vec2(.47,.335)-vec2(-1.57,.95))/vec2(1.89,1.48);
   }
   float throughWindow(vec3 p) {
-    return textureLod(aperture,windowUV(p),0.).r*smoothstep(-2.66,-2.49,p.x);
+    // Only in the kitchen (behind its back wall is the street), and only while the sun is up.
+    return sunUp*textureLod(aperture,windowUV(p),0.).r*smoothstep(-2.66,-2.49,p.x)*smoothstep(-2.46,-2.38,p.z);
   }`;
 
 // Penumbra of the window frame and partially shaded daylight outside. This
@@ -34,7 +36,7 @@ function makeAperture(){
   return t;
 }
 
-function dust(context,aperture,time){
+function dust(context,aperture,time,sunUp){
   const {fxGroup,DYNAMIC_LAYER}=context;
   const count=950, points=new Float32Array(count*3);
   let seed=1931;
@@ -45,7 +47,7 @@ function dust(context,aperture,time){
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(points,3));
   const mat=new THREE.ShaderMaterial({
-    uniforms:{aperture,time,screenHeight:{value:900}},
+    uniforms:{aperture,time,sunUp,screenHeight:{value:900}},
     transparent:true,depthTest:true,depthWrite:false,blending:THREE.AdditiveBlending,
     vertexShader:opening+`
       uniform float time,screenHeight;
@@ -108,9 +110,10 @@ export class Daylight {
     }
     const aperture={value:makeAperture()};
     this.time={value:0};
-    this.motes=dust(context,aperture,this.time);
+    this.sunUp={value:1};
+    this.motes=dust(context,aperture,this.time,this.sunUp);
     this.uniforms={
-      aperture, baked:{value:context.lightmapsLoaded},
+      sunUp:this.sunUp, aperture, baked:{value:context.lightmapsLoaded},
       shadowTex:{value:depth},
       worldFromCamera:{value:camera.matrixWorld}, invProj:{value:camera.projectionMatrixInverse},
       toSun:{value:new THREE.Matrix4().multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)},

@@ -1,3 +1,4 @@
+import { breath } from './breath.js';
 import { createFracture } from './fracture.js';
 import { createSpill } from './spill.js';
 import { createDents } from './dents.js';
@@ -328,16 +329,25 @@ export function createShatterFx({fxGroup,nodes,camera,getPreset,environment,liqu
   shatter.setPhysics=world=>{physics=world;spill.setPhysics(world);};
   // Cut everything that can break, a few at a time, and hand each batch of new pieces to
   // `upload`, which draws them once out of sight.
-  shatter.prepare=async(list,apart,upload)=>{
-    let batch=[],since=performance.now();
+  // `onProgress` is told how far it has gone, from 0 to 1. Gives back how many were cut, and
+  // which took the longest, for whoever is timing the loading.
+  shatter.prepare=async(list,apart,upload,onProgress)=>{
+    let batch=[],since=performance.now(),done_=0,most=0,worst='';
     for(const {object,glass} of list){
+      const t=performance.now();
       batch.push(...fracture.prepare(object,glass,physics,apart));
+      const took=performance.now()-t;
+      if(took>most){most=took;worst=object.name;}
+      done_+=1;
       if(performance.now()-since<30)continue;
       upload?.(batch);batch=[];
-      await new Promise(done=>setTimeout(done));
+      onProgress?.(done_/list.length);
+      await breath();
       since=performance.now();
     }
     if(batch.length)upload?.(batch);
+    onProgress?.(1);
+    return {count:list.length,most,worst};
   };
   shatter.stats=()=>({...fracture.stats(),laid:[...laid.values()].reduce((n,m)=>n+m.count,0),air:particles.length});
   return {shatter,update,precompile};

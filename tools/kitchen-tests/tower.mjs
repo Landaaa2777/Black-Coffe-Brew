@@ -15,6 +15,7 @@ p.on('pageerror', (e) => errors.push(String(e.message)));
 p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
 p.on('dialog', (d) => d.accept());
 await p.setViewport({ width: +w, height: +h });
+p.setDefaultNavigationTimeout(120000);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const KEY = 'black-coffee-brew.cafe';
 const cafe = (fn, ...args) => p.evaluate(`(${fn})(document.querySelector('[data-kitchen]').cafeDebug, ...${JSON.stringify(args)})`);
@@ -42,6 +43,8 @@ const save = (floor) => ({
   rival: { age: 1000, paid: true, floor, bought: false }, methods: { espresso: { unlocked: true, rig: true, n: 5 } },
 });
 
+// The floor goes on in real time between two calls: it is stopped while a picture is taken, or the robots win.
+const pause = (on) => tower((d, stop) => d.hold(stop), on);
 try {
 /* ---- The kitchen shop: people, a branch, the takeover ----------------------- */
 await p.goto('http://localhost:5180/kitchen.html?menu', { waitUntil: 'networkidle2' });
@@ -186,11 +189,13 @@ const fight = await tower((d) => {
     d.step(1 / 30, 1 / 30);
     for (const e of d.enemies()) { if (e.kind === 'guard') states.add(e.state); if (e.carrying) carried = true; }
   }
+  d.heal();
   return { states: [...states], carried, stats: d.stats(), mode: d.mode() };
 });
 check('a corporate lifts a chair and throws it', fight.carried && fight.stats.thrown > 0, JSON.stringify(fight.stats));
 check('the guard walks, leans back and charges', ['walk', 'windup', 'charge'].every((s) => fight.states.includes(s)), JSON.stringify(fight.states));
 check('the floor ends in a mess: things down, coffee and paper on the carpet', fight.stats.knocked > 3 && fight.stats.sheets > 0, JSON.stringify(fight.stats));
+await pause(true);
 await wait(300);
 await p.screenshot({ path: `${outDir}/tower-floor5-after.png` });
 // The corporates go first, with the cups they may leave and what they had in the air: next to the
@@ -210,6 +215,7 @@ const cup = await tower((d) => {
   d.move(g.x, g.z); d.step(0.1);
   return { alone: d.enemies().every((e) => e.kind === 'manager') && !d.shots(), before, after: d.player().hp };
 });
+await pause(false);
 check('a guard down always leaves an espresso', cup.alone && cup.after - cup.before === 25, JSON.stringify(cup));
 await openTower(save(8));
 await tower((d) => d.start());

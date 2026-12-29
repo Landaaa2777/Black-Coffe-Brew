@@ -59,11 +59,12 @@ export function terraceRoof(group) {
     const y=(i+.5)*.074;
     const course=(x,z0,z1)=>beam([x,y,z0],[x,y,z1],.074,.048,
       [0x97593a,0x84452d,0x784631,0x955c43,0x673a29][i%5],X);
-    course(5.37,2,10.04);
-    course(-4.37,y>.93 && y<2.37 ? 6.6 : 2,10.04);
-    if(y>.93 && y<2.37) course(-4.37,2,4.6);
+    // The window of the room is on the right return (tools/blender/cafe_build.py: y -7.2..-5.2).
+    course(-4.37,2,10.04);
+    course(5.37,y>.93 && y<2.37 ? 7.2 : 2,10.04);
+    if(y>.93 && y<2.37) course(5.37,2,5.2);
   }
-  for (const [x,zs] of [[5.41,[3,5.3,7.6,10]],[-4.41,[6.62,8.31,10]]]){
+  for (const [x,zs] of [[5.41,[3,5.08,7.32,10]],[-4.41,[6.62,8.31,10]]]){
     for(const z of zs) beam([x,0,z],[x,3.14,z],.11,.12,wood);
   }
   beam([-4.25,2.81,10.178],[5.26,2.81,10.178],.22,.04,wood);

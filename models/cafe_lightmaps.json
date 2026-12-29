@@ -7,21 +7,21 @@
   "LM_Salon": {
    "file": "cafe_lightmaps/LM_Salon.webp",
    "resolution": 2048,
-   "intensity": 1.9156,
+   "intensity": 1.9038,
    "stats": {
-    "p90": 0.9286,
-    "p997": 1.9156,
-    "max": 37.6962
+    "p90": 0.9428,
+    "p997": 1.9038,
+    "max": 36.076
    }
   },
   "LM_Store": {
    "file": "cafe_lightmaps/LM_Store.webp",
    "resolution": 1024,
-   "intensity": 1.6046,
+   "intensity": 2.1713,
    "stats": {
     "p90": 1.235,
-    "p997": 1.6046,
-    "max": 17.5602
+    "p997": 2.1713,
+    "max": 15.0153
    }
   }
  },
@@ -30,6 +30,7 @@
   "ClayPlaster__LM_Salon": "LM_Salon",
   "WalnutVeneer__LM_Salon": "LM_Salon",
   "KitchenWood__LM_Salon": "LM_Salon",
+  "CafePrint__LM_Salon": "LM_Salon",
   "EspressoDark__LM_Salon": "LM_Salon",
   "MarbleCounter__LM_Salon": "LM_Salon",
   "Brass__LM_Salon": "LM_Salon",
@@ -55,6 +56,10 @@
   "StoreLedger__LM_Store": "LM_Store",
   "StorePaper__LM_Store": "LM_Store",
   "Crema3__LM_Store": "LM_Store",
-  "StoreLampGreen__LM_Store": "LM_Store"
+  "StoreLampGreen__LM_Store": "LM_Store",
+  "StoreBoardInside__LM_Store": "LM_Store",
+  "StoreBoardEnamel__LM_Store": "LM_Store",
+  "StorePorcelain__LM_Store": "LM_Store",
+  "StoreWire__LM_Store": "LM_Store"
  }
 }

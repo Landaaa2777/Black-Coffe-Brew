@@ -60,13 +60,14 @@ def main():
     # ---- The shell ---------------------------------------------------------------
     box(C, 'Cafe_Floor', (X0, Y0, -0.12), (X1, Y1, 0.0), parquet, bevel=0)
     box(C, 'Cafe_Ceiling', (X0 - 0.15, Y0 - 0.15, H), (X1 + 0.15, Y1 + 0.15, H + 0.15), plaster, bevel=0)
-    # Left wall, with the shuttered window; right wall.
-    WY0, WY1, WZ0, WZ1 = -6.6, -4.6, 0.95, 2.35
-    box(C, 'Cafe_Wall_L_a', (X0 - 0.15, Y0, 0), (X0, WY0, H), plaster, bevel=0)
-    box(C, 'Cafe_Wall_L_b', (X0 - 0.15, WY1, 0), (X0, Y1, H), plaster, bevel=0)
-    box(C, 'Cafe_Wall_L_c', (X0 - 0.15, WY0, 0), (X0, WY1, WZ0), plaster, bevel=0)
-    box(C, 'Cafe_Wall_L_d', (X0 - 0.15, WY0, WZ1), (X0, WY1, H), plaster, bevel=0)
-    box(C, 'Cafe_Wall_R', (X1, Y0, 0), (X1 + 0.15, Y1, H), plaster, bevel=0)
+    # Left wall, whole: the stairs to the lookout run along it outside. Right wall, with the
+    # shuttered window: it looks along the cliff, over the side terrace.
+    WY0, WY1, WZ0, WZ1 = -7.2, -5.2, 0.95, 2.35
+    box(C, 'Cafe_Wall_L', (X0 - 0.15, Y0, 0), (X0, Y1, H), plaster, bevel=0)
+    box(C, 'Cafe_Wall_R_a', (X1, Y0, 0), (X1 + 0.15, WY0, H), plaster, bevel=0)
+    box(C, 'Cafe_Wall_R_b', (X1, WY1, 0), (X1 + 0.15, Y1, H), plaster, bevel=0)
+    box(C, 'Cafe_Wall_R_c', (X1, WY0, 0), (X1 + 0.15, WY1, WZ0), plaster, bevel=0)
+    box(C, 'Cafe_Wall_R_d', (X1, WY0, WZ1), (X1 + 0.15, WY1, H), plaster, bevel=0)
     # The wall it shares with the kitchen: full at both ends, a header over the opening, a pier by the door.
     box(C, 'Cafe_Wall_B_left', (X0, Y1, 0), (-2.5, Y1 + 0.15, H), plaster, bevel=0)
     # ...and with the storeroom: a doorway next to the kitchen's.
@@ -81,7 +82,7 @@ def main():
     box(C, 'Cafe_Wall_B_overdoor', (1.13, Y1, 2.12), (2.07, Y1 + 0.15, 2.46), plaster, bevel=0)
     box(C, 'Cafe_Header_Beam', (-2.56, Y1 - 0.04, 2.36), (2.56, Y1 + 0.19, 2.50), walnut, bevel=0.008)
     # Wainscot and skirting round the room.
-    for name, lo, hi in [('L1', (X0, Y0, 0), (X0 + 0.02, WY0, 0.95)), ('L2', (X0, WY1, 0), (X0 + 0.02, Y1, 0.95)), ('L3', (X0, WY0, 0), (X0 + 0.02, WY1, 0.95)),
+    for name, lo, hi in [('L', (X0, Y0, 0), (X0 + 0.02, Y1, 0.95)),
                          ('R', (X1 - 0.02, Y0, 0), (X1, Y1, 0.95)), ('Bl', (X0, Y1 - 0.02, 0), (-2.5, Y1, 0.95)), ('Br', (3.57, Y1 - 0.02, 0), (X1, Y1, 0.95)), ('Br0', (2.5, Y1 - 0.02, 0), (2.67, Y1, 0.95))]:
         box(C, f'Cafe_Wainscot_{name}', lo, hi, wood, bevel=0.003)
     for name, lo, hi in [('L', (X0 + 0.02, Y0, 0.95), (X0 + 0.05, Y1, 0.99)), ('R', (X1 - 0.05, Y0, 0.95), (X1 - 0.02, Y1, 0.99)),
@@ -92,21 +93,31 @@ def main():
         box(C, f'Cafe_Beam_{k}', (x - 0.07, Y0, H - 0.2), (x + 0.07, Y1, H), walnut, bevel=0.008)
 
     # ---- The shuttered window (it opens later in the story) ------------------------
-    box(C, 'Cafe_Shutter_Frame_T', (X0 - 0.02, WY0 - 0.05, WZ1), (X0 + 0.05, WY1 + 0.05, WZ1 + 0.06), walnut)
-    box(C, 'Cafe_Shutter_Frame_B', (X0 - 0.02, WY0 - 0.08, WZ0 - 0.05), (X0 + 0.09, WY1 + 0.08, WZ0), walnut)
+    box(C, 'Cafe_Shutter_Frame_T', (X1 - 0.05, WY0 - 0.05, WZ1), (X1 + 0.02, WY1 + 0.05, WZ1 + 0.06), walnut)
+    box(C, 'Cafe_Shutter_Frame_B', (X1 - 0.09, WY0 - 0.08, WZ0 - 0.05), (X1 + 0.02, WY1 + 0.08, WZ0), walnut)
     for k, y in enumerate([WY0 - 0.05, WY1 - 0.01]):
-        box(C, f'Cafe_Shutter_Frame_S{k}', (X0 - 0.02, y, WZ0), (X0 + 0.05, y + 0.06, WZ1), walnut)
+        box(C, f'Cafe_Shutter_Frame_S{k}', (X1 - 0.05, y, WZ0), (X1 + 0.02, y + 0.06, WZ1), walnut)
+    # The reveal of the opening, through the wall: the eye must not see the edge of the plaster.
+    box(C, 'Cafe_Window_Reveal_B', (X1, WY0, WZ0 - 0.03), (X1 + 0.19, WY1, WZ0), walnut, bevel=0.004)
+    box(C, 'Cafe_Window_Reveal_T', (X1, WY0, WZ1), (X1 + 0.19, WY1, WZ1 + 0.03), walnut, bevel=0.004)
+    for k, y in enumerate([WY0 - 0.03, WY1]):
+        box(C, f'Cafe_Window_Reveal_S{k}', (X1, y, WZ0 - 0.03), (X1 + 0.19, y + 0.03, WZ1 + 0.03), walnut, bevel=0.004)
     # The two leaves and the board behind them are loose pieces: the game swings the leaves open
     # and takes the board away (kitchen/idle/world.js). They stay shut while the light is baked.
     for leaf, (ya, yb) in enumerate([(WY0 + 0.01, (WY0 + WY1) / 2 - 0.005), ((WY0 + WY1) / 2 + 0.005, WY1 - 0.01)]):
-        parts = [box(S, f'Cafe_Shutter_{leaf}_stileA', (X0 + 0.0, ya, WZ0), (X0 + 0.035, ya + 0.06, WZ1), wood),
-                 box(S, f'Cafe_Shutter_{leaf}_stileB', (X0 + 0.0, yb - 0.06, WZ0), (X0 + 0.035, yb, WZ1), wood)]
+        parts = [box(S, f'Cafe_Shutter_{leaf}_stileA', (X1 - 0.035, ya, WZ0), (X1, ya + 0.06, WZ1), wood),
+                 box(S, f'Cafe_Shutter_{leaf}_stileB', (X1 - 0.035, yb - 0.06, WZ0), (X1, yb, WZ1), wood)]
         n = 16
         for s in range(n):
             z = WZ0 + 0.03 + s * (WZ1 - WZ0 - 0.06) / n
-            parts.append(box(S, f'Cafe_Shutter_{leaf}_slat{s}', (X0 + 0.004, ya + 0.06, z), (X0 + 0.03, yb - 0.06, z + 0.06), wood, bevel=0.003))
+            parts.append(box(S, f'Cafe_Shutter_{leaf}_slat{s}', (X1 - 0.03, ya + 0.06, z), (X1 - 0.004, yb - 0.06, z + 0.06), wood, bevel=0.003))
         lib.join(parts, f'Cafe_Window_Leaf_{leaf}')
-    box(S, 'Cafe_Window_Back', (X0 - 0.15, WY0, WZ0), (X0 - 0.10, WY1, WZ1), dark, bevel=0)
+    box(S, 'Cafe_Window_Back', (X1 + 0.10, WY0, WZ0), (X1 + 0.15, WY1, WZ1), dark, bevel=0)
+    # Where the window was, two frames: the coast in old prints.
+    print_m = mat('CafePrint', A, color=(0.72, 0.66, 0.52), rough=0.9)
+    for k, (ya, yb, za, zb) in enumerate([(-6.35, -5.55, 1.35, 2.05), (-5.25, -4.7, 1.45, 2.15)]):
+        box(C, f'Cafe_Print_{k}_frame', (X0, ya, za), (X0 + 0.03, yb, zb), walnut, bevel=0.006)
+        box(C, f'Cafe_Print_{k}_paper', (X0 + 0.02, ya + 0.07, za + 0.07), (X0 + 0.034, yb - 0.07, zb - 0.07), print_m, bevel=0)
 
     # ---- The divider between the kitchen and the room ------------------------------
     DX0, DX1 = -2.5, 1.11
@@ -315,22 +326,25 @@ def main():
     card = M2('StoreCardboard', color=(0.50, 0.37, 0.24), rough=0.9)
     crate = M2('StoreCrate', color=(0.40, 0.27, 0.15), rough=0.8)
     rack = M2('StoreSteel', color=(0.25, 0.26, 0.27), rough=0.5, metal=0.0)
-    SX0, SX1, SY0, SY1, SH = 2.62, 5.2, Y1 + 0.15, 2.0, 2.6
+    # The logistics room: it goes past the room's right wall and further back than the kitchen.
+    SX0, SX1, SY0, SY1, SH = 2.62, 7.6, Y1 + 0.15, 3.4, 2.6
+    DY = SY1 - 2.0                       # how far back the far wall went, when the room grew
     box(R, 'Store_Floor', (SX0 - 0.1, SY0 - 0.15, -0.12), (SX1, SY1, 0.0), conc, bevel=0)
-    box(R, 'Store_Ceiling', (SX0 - 0.1, SY0, SH), (SX1 + 0.15, SY1 + 0.15, SH + 0.5), sp, bevel=0)
-    box(R, 'Store_Wall_L', (SX0 - 0.1, SY0, 0), (SX0, SY1, SH), sp, bevel=0)
-    box(R, 'Store_Wall_R', (SX1, SY0 - 0.15, 0), (SX1 + 0.15, SY1 + 0.15, SH + 0.5), sp, bevel=0)
+    box(R, 'Store_Ceiling', (SX0 - 0.1, SY0, SH), (SX1 + 0.15, SY1 + 0.15, SH + 0.65), sp, bevel=0)
+    box(R, 'Store_Wall_L', (SX0 - 0.1, SY0, 0), (SX0, SY1 + 0.15, SH), sp, bevel=0)
+    box(R, 'Store_Wall_R', (SX1, SY0 - 0.15, 0), (SX1 + 0.15, SY1 + 0.15, SH + 0.65), sp, bevel=0)
     box(R, 'Store_Wall_B', (SX0 - 0.1, SY1, 0), (SX1, SY1 + 0.15, SH), sp, bevel=0)
+    box(R, 'Store_Wall_F', (X1, SY0 - 0.15, 0), (SX1, SY0, SH + 0.65), sp, bevel=0)      # the front of what sticks out
     # The door stands open, back against the wall.
     box(R, 'Store_Door_Leaf', (SD1 + 0.01, SY0 + 0.02, 0.01), (SD1 + 0.05, SY0 + 0.80, 2.06), sw, bevel=0.004)
     cyl(R, 'Store_Door_Knob', (SD1 - 0.03, SY0 + 0.70, 1.0), 0.022, 0.05, sb, axis='X', bevel=0.004)
     # Steel shelving along the right wall.
-    for k, y in enumerate([-1.55, -0.45, 0.65, 1.75]):
-        for x in (4.72, 5.14):
+    for k, y in enumerate([-1.55, -0.45, 0.65, 1.75, 2.85]):
+        for x in (SX1 - 0.48, SX1 - 0.06):
             box(R, f'Store_Rack_post_{k}_{x}', (x - 0.02, y - 0.02, 0), (x + 0.02, y + 0.02, 2.2), rack, bevel=0.003)
     for k, z in enumerate([0.25, 0.85, 1.45, 2.05]):
-        box(R, f'Store_Rack_shelf_{k}', (4.70, -1.57, z), (5.16, 1.77, z + 0.03), rack, bevel=0.003)
-    col('col_store_rack', (4.68, -1.6, 0), (5.2, 1.8, 2.2))
+        box(R, f'Store_Rack_shelf_{k}', (SX1 - 0.50, -1.57, z), (SX1 - 0.04, 2.87, z + 0.03), rack, bevel=0.003)
+    col('col_store_rack', (SX1 - 0.52, -1.6, 0), (SX1, 2.9, 2.2))
     rng = __import__('random').Random(4)
 
     def sack(name, x, y, z, turn=0.0, m=None, size=(0.36, 0.23, 0.105)):
@@ -339,24 +353,24 @@ def main():
             o.data.transform(__import__('mathutils').Matrix.Translation((x, y, 0)) @ __import__('mathutils').Matrix.Rotation(math.radians(turn), 4, 'Z') @ __import__('mathutils').Matrix.Translation((-x, -y, 0)))
         return o
     for k, z in enumerate([0.25, 0.85, 1.45]):
-        for n, y in enumerate([-1.25, -0.6, 0.1, 0.75, 1.4]):
+        for n, y in enumerate([-1.25, -0.6, 0.1, 0.75, 1.4, 2.0, 2.55]):
             if (k + n) % 3 == 0:
-                box(R, f'Store_Box_{k}_{n}', (4.74, y - 0.2, z + 0.03), (5.12, y + 0.2, z + 0.03 + 0.26 + 0.1 * ((k + n) % 2)), card, bevel=0.006)
+                box(R, f'Store_Box_{k}_{n}', (SX1 - 0.46, y - 0.2, z + 0.03), (SX1 - 0.08, y + 0.2, z + 0.03 + 0.26 + 0.1 * ((k + n) % 2)), card, bevel=0.006)
             else:
-                sack(f'Store_RackSack_{k}_{n}', 4.93, y, z + 0.03, turn=90 + rng.uniform(-8, 8), m=burlap if (k + n) % 2 else burlap2, size=(0.27, 0.19, 0.09))
+                sack(f'Store_RackSack_{k}_{n}', SX1 - 0.27, y, z + 0.03, turn=90 + rng.uniform(-8, 8), m=burlap if (k + n) % 2 else burlap2, size=(0.27, 0.19, 0.09))
     # Sacks of green coffee on pallets, against the back wall.
-    for pal, px in enumerate([3.25, 4.1]):
+    for pal, px in enumerate([3.25, 4.1, 4.98]):
         for sl in range(5):
-            box(R, f'Store_Pallet_{pal}_slat{sl}', (px - 0.42, 1.12 + sl * 0.17, 0.09), (px + 0.42, 1.24 + sl * 0.17, 0.115), crate, bevel=0.003)
+            box(R, f'Store_Pallet_{pal}_slat{sl}', (px - 0.42, DY + 1.12 + sl * 0.17, 0.09), (px + 0.42, DY + 1.24 + sl * 0.17, 0.115), crate, bevel=0.003)
         for sl, dx in enumerate([-0.38, 0.0, 0.38]):
-            box(R, f'Store_Pallet_{pal}_foot{sl}', (px + dx - 0.04, 1.12, 0), (px + dx + 0.04, 1.92, 0.09), crate, bevel=0.003)
+            box(R, f'Store_Pallet_{pal}_foot{sl}', (px + dx - 0.04, DY + 1.12, 0), (px + dx + 0.04, DY + 1.92, 0.09), crate, bevel=0.003)
         layers = 4 - pal
         for ly in range(layers):
             for n in range(2):
-                yy = 1.32 + n * 0.4 if ly % 2 == 0 else 1.52
+                yy = DY + (1.32 + n * 0.4 if ly % 2 == 0 else 1.52)
                 xx = px if ly % 2 == 0 else px - 0.2 + n * 0.4
                 sack(f'Store_Sack_{pal}_{ly}_{n}', xx + rng.uniform(-0.02, 0.02), yy, 0.115 + ly * 0.19, turn=(0 if ly % 2 == 0 else 90) + rng.uniform(-6, 6), m=burlap if (ly + n + pal) % 3 else burlap2)
-    col('col_store_pallets', (2.8, 1.05, 0), (4.55, 2.0, 1.0))
+    col('col_store_pallets', (2.8, DY + 1.05, 0), (5.45, SY1, 1.0))
     # Crates by the door, and a sack that slid to the floor.
     for k, (x, y, z, sdim) in enumerate([(4.25, -1.45, 0, 0.5), (4.3, -1.45, 0.5, 0.42), (3.9, -1.55, 0, 0.36)]):
         box(R, f'Store_Crate_{k}', (x - sdim / 2, y - sdim / 2, z), (x + sdim / 2, y + sdim / 2, z + sdim * 0.9), crate, bevel=0.008)
@@ -383,10 +397,61 @@ def main():
     # A broom against the wall, a bare bulb on its flex.
     cyl(R, 'Store_Broom', (2.7, -1.45, 0.02), 0.012, 1.35, sw, bevel=0, segs=8)
     box(R, 'Store_Broom_head', (2.64, -1.55, 0.0), (2.78, -1.35, 0.06), burlap2, bevel=0.01)
-    cyl(R, 'Store_Bulb_flex', (3.9, 0.1, 2.15), 0.004, SH - 2.15, sd, bevel=0, segs=6)
-    cyl(R, 'Store_Bulb_socket', (3.9, 0.1, 2.1), 0.018, 0.05, sb, bevel=0.002, segs=12)
-    sphere(S, 'Store_Bulb', (3.9, 0.1, 2.07), 0.035, bulb)
-    for name, at, e in (('Store_BulbLight', (3.9, 0.1, 2.0), 22), ('Store_DeskLight', (2.78, -0.82, 0.98), 4)):
+    for k, (bx, by) in enumerate([(3.9, 0.3), (6.0, 1.1)]):
+        tag = '' if k == 0 else f'_{k}'
+        cyl(R, f'Store_Bulb{tag}_flex', (bx, by, 2.15), 0.004, SH - 2.15, sd, bevel=0, segs=6)
+        cyl(R, f'Store_Bulb{tag}_socket', (bx, by, 2.1), 0.018, 0.05, sb, bevel=0.002, segs=12)
+        sphere(S, f'Store_Bulb{tag}', (bx, by, 2.07), 0.035, bulb)
+
+    # The light board, on the far wall: the café has no light until somebody mends it
+    # (kitchen/idle/world.js opens its door, throws its switches and lights its lamp).
+    FX0, FX1, FZ0, FZ1, FY = 6.0, 6.6, 1.0, 1.8, SY1
+    enamel = M2('StoreBoardEnamel', color=(0.33, 0.38, 0.36), rough=0.55)
+    inside = M2('StoreBoardInside', color=(0.07, 0.07, 0.075), rough=0.8)
+    box(R, 'Store_FuseBox_back', (FX0, FY - 0.035, FZ0), (FX1, FY, FZ1), inside, bevel=0)
+    for n, (lo, hi) in enumerate([((FX0, FY - 0.16, FZ0), (FX0 + 0.02, FY, FZ1)), ((FX1 - 0.02, FY - 0.16, FZ0), (FX1, FY, FZ1)),
+                                  ((FX0, FY - 0.16, FZ0), (FX1, FY, FZ0 + 0.02)), ((FX0, FY - 0.16, FZ1 - 0.02), (FX1, FY, FZ1))]):
+        box(R, f'Store_FuseBox_side{n}', lo, hi, enamel, bevel=0.003)
+    for n, z in enumerate([1.30, 1.56]):
+        box(R, f'Store_FuseBox_rail{n}', (FX0 + 0.05, FY - 0.05, z), (FX1 - 0.05, FY - 0.035, z + 0.03), rack, bevel=0)
+    # Old porcelain fuse holders on the upper rail, the cables down to the main switch.
+    for n in range(4):
+        x = FX0 + 0.115 + n * 0.123
+        box(R, f'Store_FuseBox_holder{n}', (x - 0.035, FY - 0.075, 1.52), (x + 0.035, FY - 0.035, 1.66), M2('StorePorcelain', color=(0.80, 0.77, 0.70), rough=0.5), bevel=0.006)
+        cyl(R, f'Store_FuseBox_wire{n}', (x, FY - 0.045, 1.33), 0.006, 0.19, M2('StoreWire', color=(0.45, 0.07, 0.05), rough=0.6) if n % 2 else sd, bevel=0, segs=6)
+    for n, x in enumerate([FX0 + 0.14, FX1 - 0.14]):
+        cyl(R, f'Store_FuseBox_conduit{n}', (x, FY - 0.045, FZ1), 0.017, SH - FZ1, rack, bevel=0, segs=10)
+    box(R, 'Store_FuseBox_plate', (FX0 + 0.08, FY - 0.045, 1.06), (FX0 + 0.30, FY - 0.035, 1.16), M2('StorePaper'), bevel=0)
+    # Loose: the door (hinged at the left), the four switches, the main lever and the pilot lamp.
+    fuse_m = mat('FuseBlack', color=(0.05, 0.05, 0.055), rough=0.5)
+    door_m = mat('FuseEnamel', color=(0.33, 0.38, 0.36), rough=0.55)
+    g = [box(S, 'fd_panel', (FX0 - 0.012, FY - 0.178, FZ0 - 0.012), (FX1 + 0.012, FY - 0.16, FZ1 + 0.012), door_m, bevel=0.004),
+         box(S, 'fd_latch', (FX1 - 0.07, FY - 0.195, 1.36), (FX1 - 0.03, FY - 0.178, 1.44), mat('Brass'), bevel=0.004)]
+    o = lib.join(g, 'Store_FuseBox_Door')
+    hinge = Vector((FX0 - 0.012, FY - 0.169, 0.0))
+    o.data.transform(__import__('mathutils').Matrix.Translation(-hinge))
+    o.location = hinge
+    for n in range(4):
+        x = FX0 + 0.115 + n * 0.123
+        o = box(S, f'Store_Fuse_{n}', (x - 0.022, FY - 0.115, 1.555), (x + 0.022, FY - 0.075, 1.625), fuse_m, bevel=0.005)
+        at = Vector((x, FY - 0.075, 1.59))
+        o.data.transform(__import__('mathutils').Matrix.Translation(-at))
+        o.location = at
+    o = lib.join([box(S, 'fm_arm', (FX0 + 0.42, FY - 0.10, 1.18), (FX0 + 0.45, FY - 0.045, 1.36), mat('Brass'), bevel=0.003),
+                  box(S, 'fm_grip', (FX0 + 0.385, FY - 0.125, 1.33), (FX0 + 0.485, FY - 0.085, 1.37), fuse_m, bevel=0.008)], 'Store_Fuse_Main')
+    at = Vector((FX0 + 0.435, FY - 0.06, 1.18))
+    o.data.transform(__import__('mathutils').Matrix.Translation(-at))
+    o.location = at
+    box(R, 'Store_FuseBox_lampbase', ((FX0 + FX1) / 2 - 0.03, FY - 0.05, FZ1 + 0.06), ((FX0 + FX1) / 2 + 0.03, FY, FZ1 + 0.12), enamel, bevel=0.004)
+    sphere(S, 'Store_FuseBox_Lamp', ((FX0 + FX1) / 2, FY - 0.06, FZ1 + 0.09), 0.022, mat('FuseLamp', color=(0.8, 0.08, 0.05), rough=0.3, emission=(1.0, 0.1, 0.05), strength=2.0))
+    empty(N, 'anc_fusebox', ((FX0 + FX1) / 2, FY - 0.16, (FZ0 + FZ1) / 2))
+    # What fell from the shelves, on the floor near it.
+    box(R, 'Store_Fallen_Box_0', (5.75, 2.75, 0.0), (6.2, 3.15, 0.3), card, bevel=0.008, rot_z=18)
+    box(R, 'Store_Fallen_Box_1', (6.75, 2.2, 0.0), (7.05, 2.6, 0.24), card, bevel=0.008, rot_z=-25)
+    sack('Store_Sack_fallen', 5.6, 1.9, 0.0, turn=35, m=burlap)
+    col('col_store_fallen', (5.7, 2.7, 0), (6.25, 3.2, 0.32))
+
+    for name, at, e in (('Store_BulbLight', (3.9, 0.3, 2.0), 22), ('Store_BulbLight_1', (6.0, 1.1, 2.0), 22), ('Store_DeskLight', (2.78, -0.82, 0.98), 4)):
         light = bpy.data.lights.new(name, 'POINT')
         light.energy = e
         light.color = (1.0, 0.70, 0.40)
@@ -422,7 +487,7 @@ def main():
     for name, lo, hi in colliders:
         o = box(N, name, lo, hi, mat('Collider', color=(1, 0, 1)), bevel=0)
         o.hide_render = True
-    walk = [('walk_salon', (X0 + 0.25, Y0 + 0.2), (X1 - 0.25, Y1 - 0.55)), ('walk_doorway', (1.22, -2.6), (1.98, -1.4)), ('walk_storedoor', (2.86, -2.7), (3.38, -1.3)), ('walk_store', (2.95, -1.6), (4.6, 1.0)),
+    walk = [('walk_salon', (X0 + 0.25, Y0 + 0.2), (X1 - 0.25, Y1 - 0.55)), ('walk_doorway', (1.22, -2.6), (1.98, -1.4)), ('walk_storedoor', (2.86, -2.7), (3.38, -1.3)), ('walk_store', (2.95, -1.6), (7.0, 2.4)),
             ('walk_frontdoor', (DOOR0 + 0.2, Y0 - 0.6), (DOOR1 - 0.2, Y0 + 0.4)), ('walk_terrace', (X0 - 1.6, Y0 - 3.6), (X1 + 1.6, Y0 - 0.35))]
     for name, lo, hi in walk:
         e = empty(N, name, ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 0))
@@ -453,7 +518,9 @@ def finish(C, S, N):
         cam.lens = 18
         co = bpy.data.objects.new('Preview', cam)
         bpy.context.scene.collection.objects.link(co)
-        views = {'a': ((4.6, -9.4, 1.7), (-1.0, -4.0, 1.1)), 'b': ((0.0, -0.6, 1.6), (0.6, -7.0, 1.0)), 'c': ((-3.6, -2.6, 1.7), (2.0, -8.0, 0.9)), 'd': ((1.1, -12.5, 1.7), (1.1, -5, 1.4))}
+        views = {'a': ((4.6, -9.4, 1.7), (-1.0, -4.0, 1.1)), 'b': ((0.0, -0.6, 1.6), (0.6, -7.0, 1.0)), 'c': ((-3.6, -2.6, 1.7), (2.0, -8.0, 0.9)), 'd': ((1.1, -12.5, 1.7), (1.1, -5, 1.4)),
+                 # the logistics room and its light board, the window of the room, the wall where it was
+                 'e': ((3.1, -1.3, 1.6), (6.3, 3.3, 1.3)), 'f': ((1.6, -6.2, 1.6), (5.2, -6.2, 1.55)), 'g': ((0.5, -5.4, 1.6), (-4.2, -5.4, 1.5)), 'h': ((6.9, -1.2, 1.6), (4.6, 3.0, 0.9))}
         sc = bpy.context.scene
         sc.camera = co
         sc.render.resolution_x, sc.render.resolution_y = 960, 540

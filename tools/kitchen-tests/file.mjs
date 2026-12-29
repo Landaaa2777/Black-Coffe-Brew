@@ -40,7 +40,7 @@ const can = () => dbg((k, c) => { let ok; c.edit((s, E) => { ok = E.canTakeover(
 
 // Ten cafés, half the market, the contract refused: nothing of the file yet.
 const save = JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 1.2e9, served: 60, staff: 2,
-  scenes: { opening: 0, envoy: 0, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, 'carmen:hello': 0, 'lucho:hello': 0, summons: 2 },
+  scenes: { opening: 0, envoy: 0, beans: 2, 'tomas:back': 0, 'beto:back': 0, 'rosa:back': 0, 'beto:hello': 0, 'beto:spy': 0, 'carmen:hello': 0, 'lucho:hello': 0, summons: 2 },
   locals: Array(9).fill({ rent: 1, staff: 1, lead: true }), methods: { espresso: { unlocked: true, rig: true, n: 3 } } });
 await p.goto('http://localhost:5180/tools/kitchen-tests/blank.html', { waitUntil: 'domcontentloaded' });
 await p.evaluate((s) => { localStorage.clear(); localStorage.setItem('black-coffee-brew.cafe', s); }, save);
@@ -49,7 +49,7 @@ await p.waitForFunction(() => document.querySelector('[data-method=espresso]') &
 await p.evaluate(() => document.querySelector('[data-method=espresso]').click());
 await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world()?.loaded());
 
-await scene(/You said no to him/, 'refused: Beto starts the file');
+await scene(/you said no to him/, 'refused: Beto starts the file');
 check('half the market and ten cafés are not enough', (await can()) === false);
 // Mr. Vidal comes back with his papers, on a film of his own.
 await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 90000 }).catch(() => {});
@@ -64,7 +64,7 @@ for (let i = 0; i < 150 && await dbg((k) => k.world().filming()); i += 1) { awai
 await dbg((k, c) => c.talkTo('beto'));
 await scene(/I count sacks/, 'Beto gives his counts');
 await dbg((k, c) => c.talkTo('carmen'));
-await scene(/Then this is yours/, 'Doña Carmen gives her list');
+await scene(/keeping a file on those people/, 'Doña Carmen gives her list');
 const s1 = await stored();
 check('the three are kept', ['vidal:papers', 'beto:count', 'carmen:list'].every((id) => id in s1), Object.keys(s1).join());
 check('the story is not out before the file is complete', !('scandal' in s1) && (await can()) === false);
@@ -79,7 +79,7 @@ await p.keyboard.press('KeyB');
 await wait(800);
 // The last proofs and the last customers: the story goes out, and the company can be bought.
 await dbg((k, c) => c.edit((s) => { s.proofs = 3; s.quit = 12; }));
-await scene(/A journalist is holding up a school notebook/, 'the file complete: the story is on television', 'f3-news');
+await scene(/a journalist is holding a school notebook/, 'the file complete: the story is on television', 'f3-news');
 await wait(1500);
 // On a slow machine the rival has grown meanwhile: the market is put back, the file is what is tested.
 const share = await dbg((k, c) => { let v; c.edit((s, E) => { v = E.marketShare(s); s.lifetime = Math.max(s.lifetime, E.rivalWorth(s) * 10); }); return v; });

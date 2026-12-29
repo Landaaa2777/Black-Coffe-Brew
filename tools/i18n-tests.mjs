@@ -10,7 +10,7 @@ const window = {};
 for (const lang of ['es', 'pt']) vm.runInNewContext(read(`i18n/${lang}.js`), { window });
 
 // The same word in every language, or a text that the code replaces at once.
-const SAME = new Set(['Black Coffee Brew', 'Espresso', 'AeroPress', 'Cold brew', 'Hario Switch', 'Cuccumella', 'Chemex', 'Tamper', 'mg', 'Graphics: auto']);
+const SAME = new Set(['Black Coffee Brew', 'Espresso', 'AeroPress', 'Cold brew', 'Hario Switch', 'Cuccumella', 'Chemex', 'Tamper', 'mg', 'Graphics: auto', 'Shift', 'Esc', 'Enter']);
 const wordless = (s) => !/\p{L}{2}/u.test(s.replace(/\d+ (ml|mg|min|bar|°C)/g, ''));
 const found = new Map();            // English text → where it was found
 const add = (text, from) => { if (!SAME.has(text) && !wordless(text) && !found.has(text)) found.set(text, from); };
@@ -47,13 +47,16 @@ function calls(code, name) {
   }
   return out;
 }
-const game = read('kitchen/game.js'), cafe = read('kitchen/idle/cafe.js'), physics = read('kitchen/physics.js'), cooler = read('kitchen/fx/cooler.js'), site = read('main.js');
+const game = read('kitchen/game.js'), cafe = read('kitchen/idle/cafe.js'), physics = read('kitchen/physics.js'), cooler = read('kitchen/fx/cooler.js'), site = read('web-cafeteria/main.js');
 const between = (code, a, b) => { const from = code.indexOf(a); if (from < 0) throw new Error(`not found: ${a}`); return code.slice(from, code.indexOf(b, from)); };
 const pouring = read('kitchen/pouring.js'), lab = read('kitchen/fx/brew-lab.js'), kit = read('kitchen/fx/kit.js');
-for (const [file, code] of Object.entries({ 'game.js': game, 'cafe.js': cafe, 'main.js': site, 'pouring.js': pouring, 'world.js': read('kitchen/idle/world.js') }))
+for (const [file, code] of Object.entries({ 'game.js': game, 'cafe.js': cafe, 'web-cafeteria/main.js': site, 'pouring.js': pouring, 'world.js': read('kitchen/idle/world.js') }))
   for (const name of ['t', 'low', 'setStatus']) for (const text of calls(code, name)) if (text) add(text, file);
 // doing(name, 'What to do'): the texts are after the name.
 for (const m of game.matchAll(/(?<![\w.])doing\(\w+, ([^;]+?)\);/g)) literals(m[1].replace(/===? ?'[^']*'/g, '')).forEach((s) => add(s, 'game.js'));
+// job('What to do', how, 'why not now'): the hands on the counter and the reason they cannot. And what free play is about.
+for (const text of calls(game, 'job')) if (text) add(text, 'game.js');
+for (const line of game.split('\n')) if (/(?<![\w.])job\(|^\s+: .*under the chute|^\s+const empty = |^\s+about: '/.test(line)) literals(line).filter((s) => / /.test(s) && /^[A-Z].*\.$/.test(s)).forEach((s) => add(s, 'game.js'));
 // The labels of the pouring steps, the button that pours, and the pieces of the brewing kits.
 for (const [, text] of between(game, 'function counterPours', '\n  }').matchAll(/label: '([^']+)'/g)) add(text, 'game.js');
 literals(between(game, 'const BUTTON', ';')).filter((s) => !s.startsWith('(')).forEach((s) => add(s, 'game.js'));
@@ -73,12 +76,12 @@ for (const [, text] of game.matchAll(/(?:^|[{ ,])text:'([^']+)'/g)) add(text, 's
 for (const [, head] of game.matchAll(/facts:\[(\['Coffee'.+)\]/g)) for (const [, text] of head.matchAll(/\['([^']+)'/g)) add(text, 'specialties');
 for (const [, text] of between(game, 'const PARTS', '\n};').matchAll(/(?:label|verb): ?'([^']+)'/g)) add(text, 'PARTS');
 for (const m of between(game, 'const RIGS', '\n  };').matchAll(/text: '([^']+)'/g)) add(m[1], 'RIGS');
-literals(between(site, 'const states = [', ';')).forEach((s) => add(s, 'main.js'));
-// The game's menu: its own t(…) calls, the three states of a level and the five steps its page names.
+literals(between(site, 'const states = [', ';')).forEach((s) => add(s, 'web-cafeteria/main.js'));
+// The game's menu: its own t(…) calls, the three states of a level and the word of each option.
 const menu = read('menu.js');
 for (const text of calls(menu, 't')) if (text) add(text, 'menu.js');
 for (const text of ['Continue', 'Play', 'Done', 'You are here', 'Locked']) add(text, 'menu.js');
-for (const text of /data-states="([^"]+)"/.exec(read('index.html'))[1].split('|')) add(text, 'index.html');
+for (const [, text] of menu.matchAll(/word: '([^']+)'/g)) add(text, 'menu.js');
 // The tower: its own t(…) calls, the story of each floor and the texts of its panel.
 const tower = read('tower/game.js');
 for (const text of calls(tower, 't')) if (text) add(text, 'tower/game.js');
@@ -96,6 +99,8 @@ literals(between(read('kitchen/idle/story.js'), 'export const REGULARS', '\n};')
 // What is heard in a tower: the speakers, the recorded voice, Beto.
 literals(between(read('kitchen/idle/story.js'), 'export const TOWER', '\n};')).forEach((s) => add(s, 'story.js'));
 for (const text of calls(read('kitchen/idle/dialogue.js'), 't')) if (text) add(text, 'dialogue.js');
+for (const text of calls(read('kitchen/options.js'), 't')) if (text) add(text, 'options.js');
+literals(between(cafe, 'const PART_SAYS', ';')).filter((x) => / /.test(x)).forEach((x) => add(x, 'cafe.js'));
 literals(between(cafe, 'const SCENES_SAID', ';')).forEach((s) => add(s, 'cafe.js'));
 for (const [, text] of cafe.matchAll(/data-cafe-t="([^"]+)"/g)) add(text, 'cafe.js');
 literals(between(game, 'againText = paid', ';')).forEach((s) => add(s, 'game.js'));

@@ -13,12 +13,16 @@ Los textos del juego viven en [kitchen/idle/story.js](kitchen/idle/story.js) (en
 Lo que ya se puede jugar de la versión 3. Ojo: cuenta parte de la historia.
 
 **El comienzo**
-- La partida abre contigo manejando por una avenida donde todas las cafeterías están cerradas, cada una de un color, y en cada esquina hay un quiosco de MegaBrew con una cola que no se mueve.
+- La partida abre contigo manejando por la calle de la costa, la misma que después se puede caminar: tiendas abiertas, una plaza con su pileta, y entre ellas las cafeterías cerradas, con la persiana baja y tablas en el vidrio. En las esquinas, quioscos de MegaBrew «24 H · SIN PERSONAL» con una cola que no se mueve. Al final de la calle aparecen el mar, el acantilado y la cafetería.
+- Don Anselmo te espera en la puerta. Cuenta por qué vende, te pone en las manos su caja de herramientas y se va caminando. Tú te quedas afuera, frente a la puerta, y entras cuando quieras. Tu carro viejo queda estacionado en la calle.
+- La cafetería no tiene luz. El tablero está en el cuarto de logística, al fondo: se abre, se cambian los fusibles quemados y se sube la llave general. Hasta entonces no entra nadie y no hay pedidos ni recetas.
+- Con luz y sin tablas en la ventana del frente, la cafetería abre. El primer pedido llega a la pantalla cuando el primer cliente ya pidió; la receta sale recién al tomar ese pedido.
 - Empiezas solo. La gente de Don Anselmo vuelve de a uno mientras levantas la cafetería: Tomás frena su bici de reparto y se queda de mozo, un hombre de gorra entra y se va al almacén sin decir su nombre, Rosa pide la barra, y Don Anselmo regresa como cliente.
 
 **El salón y el mar**
 - Dos habituales, Don Lucho y Doña Carmen, que dicen cosas distintas según cómo va la ciudad.
-- La ventana del salón se abre: afuera se ve la planta del rival echando desechos al mar. El mar se limpia por cuartos, uno por cada empresa que compras.
+- La ventana del salón, en la pared derecha según se entra, se abre: afuera se ve todo el acantilado y, en una punta para ella sola, la planta del rival, enorme, con un tubo que baja por la roca y echa desechos al mar. El mar se limpia por cuartos, uno por cada empresa que compras.
+- La cocina tiene media puerta de vaivén que hay que empujar, una ventana a la calle y, arriba, un techo con sus equipos que se ve desde el mirador.
 
 **La cita en la torre**
 - Con 8 cafeterías te citan en la torre. No hay nadie: un vestíbulo automático, una pantalla que dice que te esperan y una sala de reuniones. Hugo Brandt aparece en pantalla y propone una alianza.
@@ -36,7 +40,7 @@ Lo que ya se puede jugar de la versión 3. Ojo: cuenta parte de la historia.
 
 **Además**
 - Cocina con presión: cada pedido se toma en la pantalla de comandas, sus utensilios se pintan de blanco y el cliente tiene un reloj; si se va, la reputación baja. Y la historia la cuentan los propios personajes en vez de un narrador.
-- La página de inicio ahora es el menú del juego (cómo se juega, niveles, tu avance) y la web de café quedó guardada en `web-cafeteria/`. El juego empieza de frente y los pedidos llegan a una pantalla de comandas en la cocina, registrados por el mozo en su tablet.
+- La página de inicio ahora es el menú del juego, en una sola pantalla. No adelanta nada de esta historia: los niveles bloqueados no enseñan su nombre. La web de café quedó guardada en `web-cafeteria/`. El juego empieza de frente y los pedidos llegan a una pantalla de comandas en la cocina, registrados por el mozo en su tablet.
 - El recorrido inicial ahora son pensamientos del jugador; cada personaje tiene su voz y hay pisadas y más sonidos al interactuar.
 - El reportaje ya es una película frente al televisor; el final malo muestra el salón limpio y con cola; Lucho, Carmen y Anselmo entran por la puerta; los clientes comentan que tu café no «pega» como el otro.
 - Sonidos propios para la historia, un tablero de corcho donde se va clavando el expediente, más cosas que arreglar al llegar (polvo, focos, un vidrio tapiado junto a la puerta), clientes que tiemblan y el reportaje en el televisor del salón.
@@ -48,7 +52,7 @@ Acordada con el dueño el 2026-12-27. Lo que no lleve marca está **[diseñado]*
 
 ### Una sola causa
 
-Todo lo malo de la ciudad sale del mismo sitio. La planta del mar es de MegaBrew y ahí se fabrica **el aditivo**. El aditivo no mejora el café: **engancha**. Quien lo toma no puede pasar un día sin su vaso, duerme mal y tiembla. Por eso la gente sigue comprando un café malo, y por eso MegaBrew no quiebra sola. Lo que la planta bota al mar es el residuo del aditivo.
+Todo lo malo de la ciudad sale del mismo sitio. La planta de la punta, sobre el mar, es de MegaBrew y ahí se fabrica **el aditivo**. El aditivo no mejora el café: **engancha**. Quien lo toma no puede pasar un día sin su vaso, duerme mal y tiembla. Por eso la gente sigue comprando un café malo, y por eso MegaBrew no quiebra sola. Lo que la planta bota al mar es el residuo del aditivo.
 
 Para hacer eso sin que nadie lo cuente hacen falta robots: un obrero habría hablado. Eso es **Cero Manos**. Y el que lo dirige tampoco es una persona.
 
@@ -58,7 +62,7 @@ Para hacer eso sin que nadie lo cuente hacen falta robots: un obrero habría hab
 |---|---|
 | Hace 30 años | Don Anselmo abre la cafetería sobre el barranco. |
 | Hace unos 10 | Hugo Brandt, el de verdad, empieza a cambiar personas por máquinas. «Las manos se equivocan.» |
-| Hace unos 8 | Se levanta la planta en el mar. Anselmo cierra la ventana del salón. Brandt deja de aparecer en público: desde entonces solo sale en pantallas. |
+| Hace unos 8 | Se levanta la planta en la punta del acantilado, a la vista del salón. Anselmo clava las contraventanas de esa ventana. Brandt deja de aparecer en público: desde entonces solo sale en pantallas. |
 | Hace unos 5 | Los camiones se manejan solos. Beto pierde su ruta de reparto y Anselmo lo recibe. |
 | La pandemia | La cafetería cierra. MegaBrew abre con robots en cada esquina y la ciudad se engancha. Las otras cafeterías van cerrando una por una. |
 | Después | Anselmo intenta reabrir: le cortan los proveedores, le llenan la puerta de reseñas falsas, encuentra una oferta sin firma en la persiana. Su gente se va a buscarse la vida. Pone el cartel de «se vende». |
@@ -88,7 +92,7 @@ Brandt, en detalle. El Hugo Brandt de verdad fundó la empresa y lo primero que 
 
 **0. El camino.** Película. Vas en tu carro por la ciudad: edificios, y cafetería tras cafetería cerrada, con la persiana abajo, cada una de otro color. Llegas al barranco. El cartel de «se vende».
 
-**1. La llegada.** Don Anselmo te recibe en la puerta, te cuenta por qué vende y te da las llaves. La cafetería está triste y abandonada: sucia, la puerta descuadrada, la ventana trabada, focos quemados, sábanas sobre los muebles. Estás solo.
+**1. La llegada.** Llegas en tu carro por la calle de la costa. Don Anselmo te recibe en la puerta, te cuenta por qué vende, te da su caja de herramientas y deja la llave puesta. La cafetería está triste y abandonada: sin luz, sucia, la puerta descuadrada, la ventana clavada, tablas en el vidrio del frente, sábanas sobre los muebles, cajas y sacos caídos en el cuarto de logística. Estás solo y todavía no viene nadie: primero la luz, después las tablas.
 
 **2. Resurgir.** Arreglas y limpias con tus manos. A medida que la cafetería revive vuelve su gente, cada uno un día distinto y con una escena corta en la puerta: Tomás, Beto, Rosa, Lucho, Carmen, Anselmo. En el televisor, Brandt sonríe siempre igual. Los primeros clientes que vienen de MegaBrew dicen que tu café «no pega».
 
@@ -260,7 +264,7 @@ Reglas:
 
 1. Un retrato dibujado por personaje, con dos o tres caras (normal, preocupado, enfadado). El retrato tiembla un poco y parpadea; nada más se mueve.
 2. El texto se escribe letra a letra. Un clic lo completa; otro pasa a la línea siguiente.
-3. Seis líneas como máximo por escena. Si hay que decir más, son dos escenas en dos momentos.
+3. Seis líneas como máximo por escena. Si hay que decir más, son dos escenas en dos momentos. La única excepción es la apertura, que es una conversación entera en la puerta. Cada línea responde a la anterior: nada de frases sueltas.
 4. Como mucho una respuesta a elegir por escena, entre dos o tres. La respuesta cambia el tono de la contestación, no los números, salvo donde este documento diga otra cosa.
 5. Las estaciones siguen ganando mientras se habla, y el pedido en mano no cuenta ese tiempo contra la propina. Toda escena se puede saltar y se puede releer en la tienda, en la fila «La historia».
 6. Los retratos son inquietantes a propósito: mucha sombra, ojos demasiado abiertos, colores apagados. El de Brandt es el único con color vivo: el rojo de los ojos.
@@ -271,7 +275,7 @@ Dónde hay diálogos:
 
 | Momento | Quién habla | Para qué |
 |---|---|---|
-| Partida nueva **[en código]** | Don Anselmo | Por qué vende; presenta a Beto y a MegaBrew |
+| Partida nueva **[en código]** | Don Anselmo | Por qué vende; la caja de herramientas y el tablero de luz |
 | Tras cada noticia 2 **[en código]** | Brandt, por teléfono | Oferta, luego amenaza |
 | Primera compra de cada tipo **[diseñado]** | Don Anselmo, como cliente | Explicar en una frase |
 | Antes de un sabotaje **[en código]** | Beto | Avisar: qué viene y cuánto falta |
@@ -281,21 +285,31 @@ Dónde hay diálogos:
 
 ### Escena de apertura **[en código]**
 
-Persiana a medio bajar, la cocina a oscuras, solo la luz de la calle. Retrato de Don Anselmo.
+En la puerta de la cafetería, al final de la película de llegada. Retrato de Don Anselmo. No avisa de las llamadas: son parte de la sorpresa. Tampoco presenta a Beto: llega después y dice él mismo cómo llamarlo.
 
-> **Anselmo:** Treinta años aquí. Y la vendo en una tarde.
+> **Anselmo:** Tú debes ser quien compra. Yo soy Anselmo, y vas a tener que disculpar cómo está el local, porque nadie abre esta puerta desde hace dos años.
 >
-> **Anselmo:** No es por el dinero. Primero dejaron de traerme leche. Luego el grano. Luego amaneció esto en la persiana.
+> **Anselmo:** Antes de eso la abrí yo mismo cada mañana durante treinta años, y en todo ese tiempo la gente entraba por el café y después se quedaba un rato más por el mar.
 >
-> *(Enseña un papel: OFERTA DE COMPRA. Sin firma. Un sello: MegaBrew Corp.)*
+> **Anselmo:** Después la cadena puso un quiosco en cada esquina, con una taza a mitad de precio y nadie detrás del mostrador para prepararla, y mis mesas se fueron vaciando una por una.
 >
-> **Anselmo:** Enfrente ya no trabaja nadie. Entra a mirar si quieres. Hay luz, hay café, no hay nadie.
+> **Anselmo:** Aguanté hasta que mis proveedores dejaron de contestar el teléfono, uno tras otro y sin una palabra de explicación, y después de eso ya no hubo nada que servir.
 >
-> **Anselmo:** Te dejo la máquina. Y a Beto: él sabe por dónde entra todo en esta ciudad.
+> *(Saca un sobre del saco y le da vueltas entre las manos: lleva un solo sello, MegaBrew Corp., y nunca fue abierto.)*
 >
-> **Anselmo:** Solo una cosa. Cuando te llamen para comprarte, y te van a llamar, no contestes que no. No contestes.
+> **Anselmo:** Nunca me hizo falta leerlo para saber lo que querían, que era comprar esta cafetería y cerrarla, y yo prefiero mil veces vendérsela a alguien que perdió el mandil por una de sus máquinas.
+>
+> **Anselmo:** Necesita trabajo y en eso no te voy a mentir: la luz se fue el invierno en que cerré, el tablero está en el cuarto de logística, al fondo, y hay que arreglarlo antes que cualquier otra cosa.
+>
+> *(Te pone en las manos una caja de herramientas roja y abollada, que resulta pesar más de lo que parece.)*
+>
+> **Anselmo:** En esa caja hay treinta años de arreglos, así que lo que encuentres roto ahí adentro, con ella se compone. Cuando vuelva la luz, quita las tablas de la ventana del frente y limpia el polvo, que el barrio se va a dar cuenta.
+>
+> **Anselmo:** Mi gente tuvo que irse a buscarse la vida en otra parte, y no los culpo por eso, pero cuando vean las luces prendidas otra vez creo que algunos van a volver.
+>
+> **Anselmo:** Eso es todo lo que tenía que decirte. La llave está en la puerta y el local ya es tuyo, así que cuídalo.
 
-Se enciende la luz. Primer ticket.
+Anselmo se va caminando por la calle. Tú quedas afuera, frente a la puerta. No hay pedidos hasta que haya luz, la ventana del frente esté libre y el primer cliente haya pedido.
 
 ### Las llamadas de Brandt **[en código]**
 
@@ -306,7 +320,7 @@ Suena el teléfono de la barra tras la segunda noticia de cada empresa, durante 
 3. **Tueste Negro:** ya no ofrece nada. Enumera lo que sabe de ti.
 4. **Bean Empire:** no habla. Se le oye beber.
 
-Responder que no adelanta el siguiente sabotaje. Callar o no descolgar, como pidió Anselmo, lo retrasa. Es la única elección de diálogo que toca un número.
+Responder que no adelanta el siguiente sabotaje. Callar o no descolgar lo retrasa; nadie te lo avisa antes. Es la única elección de diálogo que toca un número.
 
 Lo respondido ya se guarda (1 plantarle cara, 2 callar, −1 no descolgar) y cuenta solo la primera vez. Todavía no cambia nada: lo leerán los sabotajes cuando existan.
 
@@ -441,7 +455,7 @@ En código (2026-12-26), con reglas y números en [Clientes más difíciles](doc
 
 ### Un edificio donde ya no trabaja nadie **[en código]** en parte
 
-En código (2026-12-25): los robots esperan apagados y despiertan, la megafonía con Brandt en cada piso y la voz grabada una vez por piso. Siguen **[diseñado]**: los rastros de la gente, los robots sentados en los escritorios y los que no se encienden nunca, la luz de emergencia desde el piso 4, los sonidos de fondo y el escaparate de los pisos 1 a 3.
+En código (2026-12-25): los robots esperan apagados y despiertan, la megafonía con Brandt en cada piso y la voz grabada una vez por piso. Desde el 2026-12-28 también: los rastros de la gente, la luz de emergencia desde el piso 4, los sonidos de fondo y el escaparate de los pisos 1 a 3. Siguen **[diseñado]**: los robots sentados en los escritorios y los que no se encienden nunca.
 
 En la torre las frases no detienen la pelea: salen abajo, con un retrato pequeño, mientras se juega.
 
@@ -499,23 +513,36 @@ La emboscada pasa una sola vez por partida: queda guardada. En las torres siguie
 
 ## Ideas para elegir **[por confirmar]**
 
-Ninguna está decidida. Están ordenadas de más barata a más cara.
+Las que no dicen **[en código]** no están decididas. Están ordenadas de más barata a más cara.
 
-1. **La prueba del vaso.** Un cliente trae un café del rival y pide el mismo método. Sirves el tuyo al lado. Paga doble y da reputación.
+1. **La prueba del vaso.** **[en código]** Un cliente trae un café del rival y pide el mismo método. Sirves el tuyo al lado. Paga doble y da reputación.
 2. **El lote de la caficultora.** Beto trae de vez en cuando un saco excepcional: los próximos pedidos pagan mucho más. Es el premio raro que hace mirar la pantalla.
 3. **Contestar que sí.** En la llamada de Brandt se puede aceptar la oferta. Pantalla de final falso: «Ahora sirves café sin café». Un botón devuelve a antes de la llamada. Es un chiste y un logro.
 4. **Robots reciclados.** Los robots de una torre ganada cargan cajas para Beto y suben un nivel de Rutas. Nunca preparan café: esa es la regla del juego entero.
 5. **La radio de la cocina.** Las noticias dejan de ser un texto junto a las monedas y salen de una radio en la encimera, entre anuncios de MegaBrew cada vez más desesperados.
-6. **Duelo de catación.** Antes de poder comprar una empresa, una cata a ciegas en directo: tu taza contra la de un robot. Tres pedidos seguidos sin error. Ganar baja el precio de compra.
+6. **Duelo de catación.** **[en código]**, con el nombre de «cata a ciegas»: no es obligatoria para comprar, solo baja el precio. Antes de poder comprar una empresa, una cata a ciegas en directo: tu taza contra la de un robot. Tres pedidos seguidos sin error. Ganar baja el precio de compra.
 7. **El turno de noche.** Con la mejora «turno de noche», la cocina se puede jugar a oscuras: menos clientes, más raros, más infiltrados, más reputación.
 
 De dónde salen: clientes con historia que hablan mientras preparas (Coffee Talk, VA-11 Hall-A); mirar a quien tienes delante antes de dejarle pasar (Papers, Please y los juegos de terror de visitantes); un premio raro que aparece de vez en cuando (Cookie Clicker); encargados que mantienen lo que dejas atrás (AdVenture Capitalist, Idle Miner Tycoon); un aliado que se une a mitad de la subida y un tablero que cuenta la historia que se ganó (Hades).
+
+## Las decisiones **[en código]**
+
+Hasta aquí solo se elegía una vez: firmar o no el contrato. Ahora hay dos decisiones antes, más pequeñas, y las dos se notan. Reglas y números en [El día](docs/features/day/design.md).
+
+- **La respuesta al enviado.** Vidal se sienta, hace su oferta y espera. «Este café no se vende»: las dos mesas de la pared lo oyen, y los sabotajes llegan antes. «Lo voy a pensar»: deja una tarjeta bajo la azucarera y por un tiempo nadie molesta. No cambia lo que pasa después en la torre.
+- **Los granos baratos.** Con cuatro cafeterías llega un camión que Beto no conoce: cuarenta sacos a mitad de precio, sin finca en la etiqueta. Beto los pone donde le digan, pero esos no los cuenta. Si se aceptan, la cafetería gana más y sus tazas dejan de significar algo. Unos pedidos después Doña Carmen deja la suya a medias: «No sabe a nada, y aun así antes de llegar a la mitad ya quería otra». Conoce esa sensación; tiene un cuaderno lleno. No acusa: pregunta si lo sabes.
+
+Lo que no puede pasar: que aceptar los sacos cierre el camino bueno. Se pueden tirar siempre.
+
+**La cata, en directo.** Brandt acepta porque cree que no puede perder: «Las mías son siempre iguales, todas, en cada cafetería y a cualquier hora. ¿Puede decir eso de las suyas?». Es la misma idea del final, dicha antes y por él.
 
 ## El tono
 
 La cocina es seria con el café; la historia es una sátira que da un poco de miedo. El puente son las noticias y los diálogos: empiezan creíbles (una clienta enferma, un hombre cansado que vende) y se vuelven absurdos poco a poco (un director «que se parece mucho a Hugo Brandt con bigote»), de modo que una pelea a tazazos contra un hombre hipercafeinado ya no sale de la nada. Reglas para escribir textos nuevos:
 
-- Frases cortas y secas. El humor está en lo que dice el documento, no en chistes añadidos.
+- Frases secas y sin adorno, pero completas. Cada línea de un diálogo son de una a tres oraciones que fluyen, unidas con comas y conjunciones, y responde a la anterior, como habla la gente. Nada de frases cortadas a punto seguido («Sacos. Cuento sacos. Es lo que hago.»). El humor está en lo que dice el documento, no en chistes añadidos.
+- Los secretos no se dicen a la cara. Antes de que la historia los revele (el expediente, el reportaje, el laboratorio, la última torre), los personajes solo dan detalles que se pueden ver y el malestar que dejan: manos que tiemblan, una cola antes de abrir, un hombre que nunca toma el café de su propia empresa, una cuenta de sacos que no cuadra. Quien juega une los puntos. Las escenas que revelan lo hacen con pruebas y con lo que el personaje vio, y no explican más de lo que esa escena necesita.
+- Lo que se lee en plena acción sigue corto: la megafonía y Beto en la torre, y el comentario suelto de un cliente.
 - Lo que la empresa hace mal es siempre una trampa con el café: lo que lleva, de dónde sale o a quién se le quita.
 - Nunca se bromea con los enfermos, con los caficultores ni con la gente despedida; la burla es para Brandt y su directiva.
 - Tu café nunca es mágico. Gana porque es café de verdad, y porque está caliente.
@@ -607,7 +634,7 @@ Lo que pidió el dueño, tal como manda a partir de aquí. Hecho por fases; el e
 
 10. **Más ligero.** [en código] La vista lejana se carga con el juego ya en marcha; la gente ya no obliga a redibujar las sombras; la mira solo prueba lo que está al alcance.
 11. **El celular.** [en código] Palanca para caminar, teclas E, X y R en pantalla, tarjeta de receta plegada, pantalla ordenada en vertical y en horizontal.
-12. **La planta del rival en el mar y la ventana.** [en código] A lo lejos, a la izquierda de la terraza, la planta bota desperdicios al mar; la mancha y el humo crecen con la parte del mercado que tiene el rival. La ventana del salón se abre con E: película, y Beto cuenta que su padre pescaba ahí.
+12. **La planta del rival y la ventana.** [en código] La planta está sobre una punta del acantilado, a la izquierda de la terraza mirando al mar: enorme, con un tubo que baja por la roca y bota desperdicios al mar; la mancha y el humo crecen con la parte del mercado que tiene el rival. La ventana del salón está en la pared derecha según se entra y se abre con E: una película sin personaje que hable, solo lo que ves. Beto ya no aparece ahí: se presenta él mismo cuando vuelve al almacén («Dime Beto»).
 13. **Los habituales.** [en código] Don Lucho, pescador, en la barra; Doña Carmen, maestra jubilada, junto a la pared cuando el salón está medio despejado. Lo que dicen cambia con el agua: sucia, mejorando, limpia o con la planta parada.
 
 **Por confirmar** [por confirmar]: si despejar el salón debe dar reputación; más cosas que comprar para el salón; si el mar sucio debe quitar clientes.
