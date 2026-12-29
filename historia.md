@@ -37,6 +37,7 @@ Lo que ya se puede jugar de la versión 3. Ojo: cuenta parte de la historia.
 **Además**
 - Cocina con presión: cada pedido se toma en la pantalla de comandas, sus utensilios se pintan de blanco y el cliente tiene un reloj; si se va, la reputación baja. Y la historia la cuentan los propios personajes en vez de un narrador.
 - La página de inicio ahora es el menú del juego (cómo se juega, niveles, tu avance) y la web de café quedó guardada en `web-cafeteria/`. El juego empieza de frente y los pedidos llegan a una pantalla de comandas en la cocina, registrados por el mozo en su tablet.
+- El recorrido inicial ahora son pensamientos del jugador; cada personaje tiene su voz y hay pisadas y más sonidos al interactuar.
 - El reportaje ya es una película frente al televisor; el final malo muestra el salón limpio y con cola; Lucho, Carmen y Anselmo entran por la puerta; los clientes comentan que tu café no «pega» como el otro.
 - Sonidos propios para la historia, un tablero de corcho donde se va clavando el expediente, más cosas que arreglar al llegar (polvo, focos, un vidrio tapiado junto a la puerta), clientes que tiemblan y el reportaje en el televisor del salón.
 - Controles táctiles para jugar en el celular y un juego más ligero: lo lejano se carga después.

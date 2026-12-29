@@ -36,6 +36,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createLooks } from './looks.js';
 
 const STATIC_LAYER = 0;
 const DYNAMIC_LAYER = 1;
@@ -1507,6 +1508,19 @@ export async function createKitchen(
   const lookPass = new KitchenLookPass(scene,camera,gtaoPass,{...effectContext,lightmapsLoaded});
   composer.insertPass(lookPass,composer.passes.indexOf(outputPass));
   gtaoPass.enabled = preset.useGTAO;
+  // The layers over the room and its people (looks.js). Its mirror draws the scene as the two
+  // passes above do: the baked layer, then what moves over it, each with its own lights.
+  const mirrorViews = [new PassView(scene), new PassView(scene)];
+  const looks = createLooks({ renderer, scene, camera, composer, gtaoPass, before: outputPass, tier: qualityTier,
+    draw(view, target) {
+      const bg = scene.background, auto = renderer.autoClear, was = renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
+      renderer.autoClear = true;
+      view.layers.set(STATIC_LAYER); renderer.render(mirrorViews[0], view);
+      renderer.autoClear = false; scene.background = null;
+      view.layers.set(DYNAMIC_LAYER); renderer.render(mirrorViews[1], view);
+      scene.background = bg; renderer.autoClear = auto; renderer.setRenderTarget(was);
+    } });
   const updatePenumbra = installContactPenumbra(scene,nodes);
   const setOpticsQuality = width => {
     glassPass.setQuality(preset.particleBudget,width < 700);
@@ -1704,6 +1718,7 @@ export async function createKitchen(
     composer.setSize(w, h);
     sizeOcclusion(w, h);
     setOpticsQuality(w);
+    looks.tier(qualityTier); looks.resize(w, h);
     const nextAnisotropy = Math.min(preset.maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
     for (const mat of calibratedMaterials) applyMaterialAnisotropy(mat, nextAnisotropy);
   }
@@ -1790,6 +1805,8 @@ export async function createKitchen(
     updateVista(step);
 
     lookPass.update(step);
+    camera.updateMatrixWorld();
+    looks.update(step);
     updateCaustics();
     grindFx.update(step, preset);
     brewFx.update(step);
@@ -1941,6 +1958,7 @@ export async function createKitchen(
     composer.setSize(w, h);
     sizeOcclusion(w, h);
     setOpticsQuality(w);
+    looks.resize(w, h);
   }
 
   // The parts of the café that can wait (extras with `later`): loaded once the game is on, mounted
@@ -1987,5 +2005,6 @@ export async function createKitchen(
     fx,
     irradiance,
     composer,
+    looks,
   };
 }

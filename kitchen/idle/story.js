@@ -131,7 +131,7 @@ export const SCENES = {
       [CALM, 'Thirty years I opened this door. The sea was already there, before the first cup.'],
       [WORRIED, 'Then the chain put a robot on every corner. And then the pandemic: the chairs went up on the tables and stayed there.'],
       [WORRIED, 'I tried to open again. My suppliers stopped answering. The door filled up with reviews from people who had never come in.'],
-      [NOTE, 'On the bar, a letter with one stamp: MegaBrew Corp. An offer to buy. It was never answered.'],
+      [NOTE, 'That letter on the bar. One stamp: MegaBrew Corp. An offer to buy, and he never answered it.'],
       [CALM, 'To them I would not sell. To a barista they put out on the street for a machine, yes.'],
       [CALM, 'My people had to go and find a living. If this place wakes up, they will see the lights.'],
       [CALM, 'I am selling you everything, and with it I leave you all my dreams. Clear it up little by little: it comes back.'],

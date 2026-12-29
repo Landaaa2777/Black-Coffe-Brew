@@ -8,6 +8,7 @@
    ========================================================================== */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { dress, SOFT } from '../looks.js';
 
 const DYNAMIC_LAYER = 1;      // render.js: the layer of what moves
 const JOINTS = ['hips', 'torso', 'head', 'arm_l', 'arm_r', 'fore_l', 'fore_r', 'leg_l', 'leg_r', 'shin_l', 'shin_r', 'brow_l', 'brow_r'];
@@ -51,6 +52,24 @@ function blobMaterial() {
   g.fillStyle = fade; g.fillRect(0, 0, 64, 64);
   blobMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false, fog: false });
   return blobMat;
+}
+
+const SHADE_TURN = Math.atan2(0.59, 0.81);     // the way the shadows fall, from the light of the windows
+let softMat = null;
+function softMaterial() {
+  if (softMat) return softMat;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const wide = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  wide.addColorStop(0, 'rgba(0,0,0,0.66)'); wide.addColorStop(0.35, 'rgba(0,0,0,0.56)'); wide.addColorStop(0.7, 'rgba(0,0,0,0.2)'); wide.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = wide; g.fillRect(0, 0, 128, 128);
+  // Darkest at the feet, which are towards one end of it.
+  const core = g.createRadialGradient(64, 86, 1, 64, 86, 22);
+  core.addColorStop(0, 'rgba(0,0,0,0.75)'); core.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = core; g.fillRect(0, 0, 128, 128);
+  softMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false, fog: false });
+  return softMat;
 }
 
 let loading = null;
@@ -100,6 +119,8 @@ export function makePerson(model, look = {}) {
       if (!own.has(m)) {
         const c = m.clone();
         if (colors[m.name] !== undefined) c.color.setHex(colors[m.name]);
+        // Skin, hair and cloth each take the layers of their kind (looks.js).
+        dress(c, /skin|sleeve/.test(m.name) && c.color.getHex() === skin ? 'skin' : /hair|stubble/.test(m.name) ? 'hair' : 'cloth');
         own.set(m, c);
       }
       return own.get(m);
@@ -118,7 +139,7 @@ export function makePerson(model, look = {}) {
   const size = (look.scale ?? 0.95 + rand() * 0.1);
   body.scale.setScalar(size);
   const rest = j.hips.position.y;
-  return { holder, body, j, look, size, rest, colors, t: rand() * 10, step: rand() * 6, sit: 0, sip: 0, stoop: look.stoop ?? 0, x: 0, z: 0 };
+  return { holder, body, j, look, size, rest, colors, blob, soft: false, t: rand() * 10, step: rand() * 6, sit: 0, sip: 0, stoop: look.stoop ?? 0, x: 0, z: 0 };
 }
 
 const ease = (t) => t * t * (3 - 2 * t);
@@ -129,6 +150,20 @@ const mix = (a, b, t) => a + (b - a) * t;
 export function pose(p, dt, { moving = false, mood = 'calm', seat = 0.49, carry = false, talk = false } = {}) {
   const j = p.j, s = ease(p.sit), walk = moving ? Math.sin(p.step) : 0, walk2 = moving ? Math.cos(p.step) : 0;
   p.t += dt;
+  // Soft shadows (looks.js): a dark contact under the feet inside a wide penumbra, drawn away from the light.
+  if (p.blob && p.soft !== SOFT.on) {
+    p.soft = SOFT.on;
+    p.blob.material = SOFT.on ? softMaterial() : blobMaterial();
+    p.blob.scale.set(SOFT.on ? 1.9 : 1, SOFT.on ? 3.4 : 1, 1);
+    if (!SOFT.on) { p.blob.position.set(0, 0.012, 0); p.blob.rotation.z = 0; }
+  }
+  // It lies away from the light of the windows wherever the body turns, longer for who stands.
+  if (p.soft) {
+    const yaw = p.holder.rotation.y, reach = 0.5 - 0.3 * s, wx = -0.59 * reach, wz = -0.81 * reach;
+    p.blob.position.set(wx * Math.cos(yaw) - wz * Math.sin(yaw), 0.012, wx * Math.sin(yaw) + wz * Math.cos(yaw));
+    p.blob.rotation.z = SHADE_TURN - yaw;
+    p.blob.scale.y = 3.4 - 1.2 * s;
+  }
   if (moving) p.step += dt * 8.5;
   // Legs: a stride, or thighs forward and shins down when seated (bent back a little on a high stool).
   const high = seat > 0.6 ? 0.35 : 0;

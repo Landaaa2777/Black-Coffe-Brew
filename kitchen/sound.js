@@ -9,9 +9,10 @@
 // recordings: the crackle of a campfire and the breath of the flames of a log fire.
 // The extinguisher, bubbles and rinse are CC0 field recordings, edited
 // in codex/v47/prepare.py. The torch, whoosh and sizzle use filtered noise.
-// The sounds of the story are cut from CC0 packs by Kenney in tools/story-sfx.py.
+// The sounds of the story are cut from CC0 packs by Kenney in tools/story-sfx.py, and those of
+// walking about and of the panels in tools/play-sfx.py. The voices are a few short tones.
 
-const SFX_V = 3;
+const SFX_V = 4;
 // From the page's address, like the model and the textures in render.js: in the built site
 // this module lives in assets/ with a hashed name, so its own address would point one folder off.
 const BASE = new URL('kitchen/assets/sfx/', document.baseURI).href;
@@ -31,7 +32,11 @@ const SHOTS = {
   valve_open: 1, valve_close: 1,
   // The story (tools/story-sfx.py): the blow, a door, a bicycle bell, the lift, a screen, paper, a pin, the news.
   blow: 1, rumble: 1, door: 1, bell: 1, ding: 1, screen: 1, paper: 1, pin: 1, sting: 1,
+  // Walking about and the panels (tools/play-sfx.py).
+  step: 5, step_soft: 3, cloth: 3, chair: 2, panel_open: 1, panel_close: 1, select: 1, deny: 1, page: 1,
 };
+// How each of them speaks: the pitch of the tones under the letters (Hz), and a wave of its own for the machine.
+const VOICES = { anselmo: 138, beto: 118, tomas: 182, rosa: 288, carmen: 246, lucho: 128, envoy: 162, brandt: 104, double: 150 };
 // How loud each sound of the story is, and each of the two beds under its films.
 const STORY = { blow: 1, rumble: 0.7, door: 0.5, bell: 0.4, ding: 0.35, screen: 0.4, paper: 0.55, pin: 0.6, sting: 0.4 };
 const BEDS = { car: 0.34, tower_hum: 0.22 };
@@ -236,6 +241,30 @@ export function createSound() {
 
     // One-shots
     click() { play('click', { gain: 0.55, rate: rand(0.97, 1.03) }); },
+    // A step of the player: on the boards, or softer on a carpet. `weight`: 1 a walk.
+    step(soft = false, weight = 1) { play(soft ? 'step_soft' : 'step', { gain: rand(0.3, 0.42) * weight, rate: rand(0.9, 1.1), late: 0.12 }); },
+    cloth(gain = 0.5) { play('cloth', { gain, rate: rand(0.9, 1.08) }); },
+    chair() { play('chair', { gain: 0.4, rate: rand(0.8, 0.95) }); play('cloth', { gain: 0.28, rate: rand(0.95, 1.1) }); },
+    panel(open) { play(open ? 'panel_open' : 'panel_close', { gain: 0.4 }); },
+    select() { play('select', { gain: 0.4, rate: rand(0.97, 1.03) }); },
+    deny() { play('deny', { gain: 0.4, rate: 0.8 }); },
+    page() { play('page', { gain: 0.55, rate: rand(0.95, 1.08) }); },
+    // Somebody speaks: one short tone at their pitch. A thought (nobody's voice) is a soft tick.
+    voice(who) {
+      if (paused || !ensure()) return;
+      const t0 = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      const hz = VOICES[who];
+      o.type = who === 'brandt' ? 'square' : 'triangle';
+      o.frequency.value = hz ? hz * (who === 'brandt' ? 1 : rand(0.92, 1.12)) : rand(520, 560);
+      if (hz && who !== 'brandt') o.frequency.linearRampToValueAtTime(o.frequency.value * rand(0.94, 1.05), t0 + 0.06);
+      f.type = 'lowpass'; f.frequency.value = hz ? 1500 : 900;
+      const peak = hz ? (who === 'brandt' ? 0.035 : 0.075) : 0.02, len = hz ? 0.07 : 0.03;
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(peak, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+      o.connect(f).connect(g).connect(master);
+      o.start(t0); o.stop(t0 + len + 0.02);
+    },
     // The story: a sound of its own, and the bed that runs under a film (null: none).
     story(name) { if (name in STORY) play(name, { gain: STORY[name], late: 1.5 }); },
     bed(name) { if (!name) { stop('bed', 1); return; } if (name in BEDS && ensure()) loop('bed', name, { gain: BEDS[name], fadeIn: 1.2 }); },

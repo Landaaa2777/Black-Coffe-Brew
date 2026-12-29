@@ -17,6 +17,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `kitchen/idle/stations.js` | Las estaciones en 3D: copias de las herramientas en la encimera y en las repisas, y su vapor; solo decorado |
 | `kitchen/idle/till.js` | La caja registradora de la isla: abre la tienda con un clic; su cajón y sus monedas al cobrar. Modelo: `models/src/till.sculta` → `models/till.glb` |
 | `kitchen/fx/look.js` | La imagen de la cocina (`KitchenLookPass`) y su lente sola (`LensPass`), que usa la torre |
+| `kitchen/looks.js` | Las doce capas sobre el salón y su gente: lo que se añade a los materiales (`dress`) y las pasadas de niebla, profundidad de campo, resplandor y curva; `set(n)` deja las capas hasta `n` |
 | `kitchen/game.js` | La cocina; llama a `cafe.begin`, `cafe.mistake`, `cafe.served`, `cafe.next`, `cafe.hasRig`, `cafe.stations`, `cafe.shop`; recibe `paid` y `spent` para la caja y el sonido |
 | `kitchen/idle/customers.js` | Los clientes del salón (entran, se sientan, piden, toman y se van), los mozos, el barista y lo que comentan. Caminos por una rejilla del suelo libre |
 | `kitchen/idle/people.js` | El cuerpo de toda la gente (`models/person.glb`): vestirlo y moverlo |

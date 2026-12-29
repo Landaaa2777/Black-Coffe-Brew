@@ -121,6 +121,14 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 76. Vidal se sienta en una mesa ya descubierta, si queda alguna.
 77. Tras el reportaje del rival, los clientes también comentan que el café de la casa no «pega» como el otro.
 78. Un toque de E cuenta por la hora en que se pulsó y se soltó, no por la hora en que se atendió: en un equipo lento no se vuelve lanzamiento.
+79. Las sábanas son telas: caen en pliegues hasta el piso, se abultan sobre lo que tapan y están grises de polvo y manchas.
+80. Caminar suena: una pisada por cada 0,7 m andados de verdad (ninguna contra una pared).
+81. Suenan también sentarse y levantarse, quitar una sábana, abrir y cerrar la tienda, tomar la comanda y el cliente que se va.
+82. Quien habla se oye: un tono corto cada tres letras, a la altura de su voz; Brandt suena plano, como máquina. Un pensamiento es un tic suave.
+83. El recorrido inicial lo piensa el jugador en primera persona; nadie lo narra.
+84. La imagen del salón tiene doce capas en orden (`kitchen/looks.js`): ruido procedural, relieve, rugosidad, oclusión más ancha, sombras suaves de la gente, luz bajo la piel, reflejo plano del piso, luz de contorno, niebla bajo las lámparas, profundidad de campo, resplandor y curva tonal.
+85. La profundidad de campo solo actúa en las películas: jugando, todo se ve nítido.
+86. En los niveles gráficos bajos no hay niebla, resplandor, reflejo ni relieve; en el más bajo tampoco ruido.
 
 ## Fuera de alcance
 

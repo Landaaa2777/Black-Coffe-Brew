@@ -347,6 +347,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   function begin(caption = '') {
     film = { back: camera.position.clone(), run: null, skip: null };
     veil.hidden = false;
+    k.looks?.film(true);          // what is not looked at goes soft (looks.js)
     root.classList.add('is-film');
     captionEl.textContent = caption;
     skipEl.textContent = matchMedia('(pointer: coarse)').matches ? t('Tap: skip') : t('Enter: skip');
@@ -358,6 +359,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     camera.position.copy(film.back);
     film = null;
     sfx?.bed(null);
+    k.looks?.film(false);
     veil.hidden = true;
     root.classList.remove('is-film');
     window.removeEventListener('keydown', onKey);
@@ -445,10 +447,10 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   async function drive() {
     const city = buildCity();
     const lane = CITY_X + 2.1, says = [
-      t('Two years since they gave your apron to a machine.'),
-      t('Every café on the avenue, closed. One after another.'),
-      t('And on every corner, the same cup.'),
-      t('One address left on the list. An old café, by the sea.'),
+      t('Two years since they gave my apron to a machine.'),
+      t('I worked in half of these. Closed, every one of them.'),
+      t('And on every corner, that same cup. I never liked it.'),
+      t('One address left on my list. An old café, by the sea. Let it be this one.'),
     ];
     fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
     camera.position.set(lane, CITY_Y + 1.3, 0);
@@ -903,6 +905,81 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   /* ---- The mess ---------------------------------------------------------- */
   const mess = [];
   scene.traverse((o) => { if (/^Cafe_Mess_\d+_/.test(o.name) && !mess.some((m) => m.node === o.parent)) mess.push({ node: o, name: o.name, mid: new THREE.Box3().setFromObject(o).getCenter(v3(0, 0, 0)) }); });
+  // The dust sheets are boxes in the model: each is drawn here as a cloth thrown over what stands
+  // under it. It hangs in folds to the floor, sags between the shapes below, and is grey with dust.
+  {
+    const cloth = new THREE.CanvasTexture((() => {
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = '#d3cab6'; g.fillRect(0, 0, 256, 256);
+      let seed = 29; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      // The weave, then stains of damp and dust.
+      for (let i = 0; i < 256; i += 2) { g.fillStyle = `rgba(90,80,62,${0.05 + rnd() * 0.05})`; g.fillRect(i, 0, 1, 256); g.fillRect(0, i, 256, 1); }
+      for (let i = 0; i < 26; i += 1) {
+        const x = rnd() * 256, y = rnd() * 256, r = 14 + rnd() * 44, b = g.createRadialGradient(x, y, r * 0.2, x, y, r);
+        const tone = rnd() > 0.5 ? '96,84,60' : '130,122,104';
+        b.addColorStop(0, `rgba(${tone},${0.18 + rnd() * 0.2})`); b.addColorStop(0.8, `rgba(${tone},${0.1 + rnd() * 0.14})`); b.addColorStop(1, `rgba(${tone},0)`);
+        g.fillStyle = b; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      }
+      return c;
+    })());
+    cloth.colorSpace = THREE.SRGBColorSpace; cloth.wrapS = cloth.wrapT = THREE.RepeatWrapping;
+    const linen = new THREE.MeshStandardMaterial({ map: cloth, vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+    const drape = (box, seed0) => {
+      let seed = seed0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const w = box.max.x - box.min.x, d = box.max.z - box.min.z, h = box.max.y - box.min.y, cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+      // What is under it: a few humps (chairs on a table, a till), each a centre, a radius and a height.
+      const humps = Array.from({ length: 2 + Math.floor(w * d * 1.6) }, () => [(rnd() - 0.5) * w * 0.7, (rnd() - 0.5) * d * 0.7, 0.16 + rnd() * 0.14, 0.1 + rnd() * 0.2]);
+      const top = (x, z) => { let y = 0; for (const [hx, hz, r, up] of humps) y = Math.max(y, up * Math.exp(-((x - hx) ** 2 + (z - hz) ** 2) / (r * r))); return y; };
+      const pos = [], col = [], uv = [], idx = [];
+      const put = (x, y, z, shade) => { pos.push(cx + x, box.min.y + y, cz + z); col.push(shade, shade * 0.985, shade * 0.95); uv.push(x * 0.9 + z * 0.13, y * 0.9 + z * 0.9); return pos.length / 3 - 1; };
+      // The top: a grid that keeps a little inside the edge, lifted over the humps.
+      const NX = 14, NZ = 14, hw = w / 2 + 0.01, hd = d / 2 + 0.01, grid = [];
+      for (let j = 0; j <= NZ; j += 1) for (let i = 0; i <= NX; i += 1) {
+        const x = -hw + 2 * hw * i / NX, z = -hd + 2 * hd * j / NZ, y = top(x, z);
+        grid.push(put(x, h + 0.012 + y, z, 0.74 + y * 0.5 + rnd() * 0.04));
+      }
+      for (let j = 0; j < NZ; j += 1) for (let i = 0; i < NX; i += 1) { const a = grid[j * (NX + 1) + i], b = a + 1, c = a + NX + 1, e = c + 1; idx.push(a, c, b, b, c, e); }
+      // The skirt: from the edge of the top to the floor, flaring out in folds.
+      const rim = [];
+      for (let i = 0; i <= NX; i += 1) rim.push([i, 0]);
+      for (let j = 1; j <= NZ; j += 1) rim.push([NX, j]);
+      for (let i = NX - 1; i >= 0; i -= 1) rim.push([i, NZ]);
+      for (let j = NZ - 1; j >= 1; j -= 1) rim.push([0, j]);
+      const ROWS = 9, n = rim.length, phase = rnd() * 6, folds = Math.round((w + d) * 3.2), rows = [];
+      for (let k = 0; k < n; k += 1) {
+        const [i, j] = rim[k], x = -hw + 2 * hw * i / NX, z = -hd + 2 * hd * j / NZ;
+        // Outwards from the edge (the corners go out along both axes).
+        let ox = i === 0 ? -1 : i === NX ? 1 : 0, oz = j === 0 ? -1 : j === NZ ? 1 : 0; const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
+        const u = k / n * Math.PI * 2, fold = Math.sin(u * folds + phase) * 0.5 + Math.sin(u * folds * 2.3 + phase * 1.7) * 0.25, hem = 0.01 + (0.5 + 0.5 * Math.sin(u * 5 + phase)) * 0.05 * (rnd() * 0.5 + 0.75);
+        const col = [grid[j * (NX + 1) + i]];
+        for (let r = 1; r <= ROWS; r += 1) {
+          const v = r / ROWS, out = 0.015 + v * (0.03 + 0.03 * (fold + 0.75)) + v * v * (0.07 + 0.06 * (fold + 0.75)), y = (h + 0.012) * (1 - v) + hem * v;
+          col.push(put(x + ox * out, y, z + oz * out, (0.7 + fold * 0.14 * v) * (1 - 0.3 * v * v)));
+        }
+        rows.push(col);
+      }
+      for (let k = 0; k < n; k += 1) { const A = rows[k], B = rows[(k + 1) % n]; for (let r = 0; r < ROWS; r += 1) idx.push(A[r], A[r + 1], B[r], B[r], A[r + 1], B[r + 1]); }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    };
+    mess.filter((m) => /Sheet/.test(m.name)).forEach((m, i) => {
+      const box = new THREE.Box3().setFromObject(m.node);
+      m.node.updateWorldMatrix(true, false);
+      const sheet = new THREE.Mesh(drape(box, 41 + i * 13).applyMatrix4(m.node.matrixWorld.clone().invert()), linen);
+      sheet.name = `${m.name}_Cloth`;
+      sheet.userData.cafe = true; sheet.layers.set(DYNAMIC_LAYER); sheet.raycast = () => {};
+      sheet.castShadow = true; sheet.receiveShadow = true;
+      // The box of the model is not drawn any more: only what hangs over it.
+      m.node.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.visible = false; } });
+      m.node.add(sheet);
+    });
+  }
   // More of what the closed years left, made here: grime on the floor, dead bulbs, boards over a pane by the door.
   {
     const far = { minX: 1e6, maxX: 1e6, minZ: 1e6, maxZ: 1e6 };      // nothing of this keeps anybody from a seat

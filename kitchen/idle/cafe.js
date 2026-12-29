@@ -221,7 +221,7 @@ export function createCafe(root, hooks) {
   chain.hidden = true;
   chain.setAttribute('role', 'dialog');
   hud.append(box, shop, vault, lab, hall, tales, freight, bar, chain);
-  const talk = createDialogue(hud, { t, click: () => hooks.click?.(), photo: (who, face, guise) => hooks.photo?.(who, face, guise) ?? '' });
+  const talk = createDialogue(hud, { t, voice: (who) => hooks.voice?.(who), click: () => hooks.click?.(), photo: (who, face, guise) => hooks.photo?.(who, face, guise) ?? '' });
   const phoneEl = box.querySelector('[data-cafe-phone]');
   const sabotageEl = box.querySelector('[data-cafe-sabotage]'), proofEl = box.querySelector('[data-cafe-proof]');
   const lookEl = box.querySelector('[data-cafe-look]'), lookHint = box.querySelector('[data-cafe-look-hint]');
@@ -849,6 +849,7 @@ export function createCafe(root, hooks) {
     chain.hidden = true;
     if (shop.hidden === !open) return;
     shop.hidden = !open;
+    hooks.panel?.(open);
     if (open) { document.exitPointerLock?.(); draw(); } else hooks.lock?.();
   }
   function openVault() {

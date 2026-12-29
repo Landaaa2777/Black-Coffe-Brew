@@ -727,6 +727,7 @@ export function initKitchen(root) {
     look.yaw = Math.atan2(-seat.fx, -seat.fz); look.pitch = -0.12;
     applyLook();
     flash(t('E or a step to get up'), 2600);
+    sound.chair();
     return true;
   }
   function standUp() {
@@ -734,6 +735,7 @@ export function initKitchen(root) {
     customers.free(sitting.name);
     k.camera.position.x = sitting.back[0]; k.camera.position.z = sitting.back[1];
     sitting = null;
+    sound.chair();
     return true;
   }
   // The eye settles on the seat, or comes back up; and a word when a seat is in reach.
@@ -752,6 +754,8 @@ export function initKitchen(root) {
     seatTold = told;
   }
 
+  const STRIDE = 0.7;       // metres between two footfalls
+  let strode = STRIDE * 0.6;
   function walk(dt) {
     if (sitting) { if (moving()) standUp(); return; }
     const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - pad.y;
@@ -771,8 +775,11 @@ export function initKitchen(root) {
       p.x = x;
       p.z = z;
     }
+    const x0 = p.x, z0 = p.z;
     stepTo(p.x+dx,p.z);
     stepTo(p.x,p.z+dz);
+    // A footfall for every stride really walked (none against a wall).
+    if ((strode += Math.hypot(p.x - x0, p.z - z0)) > STRIDE) { strode = 0; sound.step(false, Math.min(1, 0.6 + 0.4 * len)); }
   }
 
   /* ---- What is under the crosshair -------------------------------------- */
@@ -991,12 +998,12 @@ export function initKitchen(root) {
     if (busy && snatch()) return;
     if (standUp()) return;
     // An order waiting to be taken: a click on the order screen takes it.
-    if (!busy && !again.hidden && cafe.open() && !carrying && atOrderScreen() && nextOrder()) { sound.click(); return; }
+    if (!busy && !again.hidden && cafe.open() && !carrying && atOrderScreen() && nextOrder()) { sound.page(); return; }
     if (!busy && !aimed()) {
       const near = thingAhead();
       if (near?.talk) { cafe.talkTo(near.talk); return; }
-      if (near?.tidy) { if (cafe.tidy(near.tidy)) sound.click(); return; }
-      if (near?.window) { if (cafe.openWindow()) sound.click(); return; }
+      if (near?.tidy) { if (cafe.tidy(near.tidy)) { if (/Sheet/.test(near.tidy)) sound.cloth(0.7); else sound.hit('wood', 0.35); } else sound.deny(); return; }
+      if (near?.window) { if (cafe.openWindow()) sound.story('door'); return; }
       const seat = seatAhead();
       if (seat && sitDown(seat)) return;
     }
@@ -2291,11 +2298,13 @@ export function initKitchen(root) {
     next: (id) => nextOrder(id),
     lock: () => { if (running) lockPointer(); },
     click: () => sound.click(),
+    voice: (who) => sound.voice(who),
+    panel: (open) => sound.panel(open),
     sfx: (name) => sound.story(name),
     // An order paid: the till rings, and the better the brew the more coins jump from it.
     paid: (coins, share) => { sound.till(); till?.pay(3 + Math.round(share * 9)); customers?.served(share, true); },
     // The customer in front left without the order.
-    gone: () => customers?.served(0, false),
+    gone: () => { customers?.served(0, false); sound.deny(); },
     hold: (why) => hold(why),
     // The films and the faces of the talks (idle/world.js).
     film: (name, talk) => (world ? world.play(name, talk) : talk()),
@@ -2639,7 +2648,7 @@ export function initKitchen(root) {
     if (running && !document.fullscreenElement && direct && !wentFull) { wentFull = true; goFull(); }
   });
   restart.addEventListener('click', () => { startOver(); lockPointer(); });
-  again.addEventListener('click', () => { nextOrder(); lockPointer(); });
+  again.addEventListener('click', () => { if (nextOrder()) sound.page(); lockPointer(); });
   leave.addEventListener('click', stop);
 
   canvas.addEventListener('click', () => {

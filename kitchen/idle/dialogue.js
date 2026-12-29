@@ -18,7 +18,7 @@ const LETTER = 26;          // ms for each letter
 const PAUSE = 240;          // ms more after a full stop, a colon or a question mark
 const NOTE = 'note';        // story.js: a line that nobody says
 
-export function createDialogue(host, { t, click, photo }) {
+export function createDialogue(host, { t, click, photo, voice }) {
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const box = document.createElement('section');
   box.className = 'talk';
@@ -69,6 +69,8 @@ export function createDialogue(host, { t, click, photo }) {
     shown += 1;
     write();
     const last = text()[shown - 1];
+    // Heard as well as read: a tone every third letter, at the pitch of who speaks (sound.js › voice).
+    if (shown % 3 === 1 && /\p{L}/u.test(last)) voice?.(lines[at][0] === NOTE ? null : scene.who);
     timer = setTimeout(type, LETTER + ('.:?'.includes(last) ? PAUSE : 0));
   }
   // Put line `at` on the screen: who says it and with what face, then its letters.
