@@ -802,6 +802,8 @@ export function initKitchen(root) {
       if (/Grime/.test(near.tidy)) return t('E: sweep up debris');
       if (/Bulb/.test(near.tidy)) return t('E: repair the light');
       if (/Sheet/.test(near.tidy)) return t('E: remove the cover');
+      if (/Boxes$/.test(near.tidy)) return t('E: remove the boxes');
+      if (/Corner$/.test(near.tidy)) return t('E: remove the boxes and bucket');
       return t('E: clear this away');
     }
     return seatAhead() ? t('E: sit down') : '';

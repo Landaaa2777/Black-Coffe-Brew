@@ -15,7 +15,10 @@ try {
   p.on('pageerror',e=>errors.push(e.message));
   await keepMouse(p);
   await p.evaluateOnNewDocument(()=>{
-    try {localStorage.removeItem('black-coffee-brew.scenes');} catch {}
+    try {
+      localStorage.removeItem('black-coffee-brew.scenes');
+      localStorage.setItem('black-coffee-brew.lang','es');
+    } catch {}
   });
   await p.setViewport({width:1280,height:720});
   await p.goto(base+'/tools/kitchen-tests/blank.html');
@@ -112,6 +115,9 @@ try {
     await stand(x,z,m.x,y,m.z);
     const prompt=await p.evaluate(()=>promptText());
     assert.ok(prompt,id+' missing prompt');
+    if (id==='Boxes') assert.equal(prompt,'E · Retirar las cajas');
+    if (id==='Corner') assert.equal(prompt,'E · Recoger las cajas y el balde');
+    if (id==='Boards') assert.equal(prompt,'E · Retirar las tablas');
     await shot('before-'+id);
     await p.keyboard.press('e');
     await frames();
