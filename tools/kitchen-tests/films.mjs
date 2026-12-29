@@ -33,6 +33,7 @@ const watch = async (name, until, most = 60) => {
   const seen = [];
   for (let i = 0; i < most && !(await until()); i += 1) {
     const c = await caption();
+    if (await until()) break;          // the film ended while the caption was read: that line is the next film's
     if (c && !seen.includes(c)) { seen.push(c); if (outDir) await p.screenshot({ path: `${outDir}/${name}-${seen.length}.png` }); }
     await wait(2500);
   }
