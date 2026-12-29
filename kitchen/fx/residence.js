@@ -7,32 +7,73 @@ const cream=0xffe7be, teal=0x29655f, mint=0x85af95, terra=0xbf5838,
   oak=0xc38a55, walnut=0x623825, ink=0x283e3b, gold=0xf4b756, white=0xfff3da;
 const doors=[
   {z:9,a:2.79,b:4.16,dir:-1},
-  {x:2.7,a:2.58,b:3.9,dir:-1},
-  {x:2.7,a:4.81,b:6.08,dir:1}
+  {x:2.7,a:2.45,b:3.94,dir:-1},
+  {x:2.7,a:4.73,b:6.17,dir:1}
 ];
+
+// For each plane keep only the exposed part of a face when two boxes
+// end flush. Later finishes (trim, frames) take priority over plaster.
+function shellGeometry(boxes){
+  const pos=[],rgb=[],indices=[],planes=new Map(),color=new T.Color();
+  for(let i=boxes.length-1;i>=0;i--){
+    const {lo,hi,tint}=boxes[i];
+    color.setHex(tint);
+    for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
+      const at=(sign>0?hi:lo)[axis], u=(axis+1)%3,v=(axis+2)%3;
+      const key=axis+':'+sign+':'+Math.round(at*1e5);
+      const plane=planes.get(key)??[];
+      const face=[lo[u],lo[v],hi[u],hi[v]];
+      let parts=[face];
+      for(const [l,t,r,b] of plane){
+        const next=[];
+        for(const [x,y,X,Y] of parts){
+          const a=Math.max(x,l),c=Math.min(X,r),d=Math.max(y,t),e=Math.min(Y,b);
+          if(c<=a || e<=d){next.push([x,y,X,Y]);continue;}
+          if(a>x)next.push([x,y,a,Y]);
+          if(c<X)next.push([c,y,X,Y]);
+          if(d>y)next.push([a,y,c,d]);
+          if(e<Y)next.push([a,e,c,Y]);
+        }
+        parts=next;
+        if(!parts.length)break;
+      }
+      plane.push(face);
+      planes.set(key,plane);
+      const light=.74+sign*[-.09,.22,.06][axis];
+      for(const [x,y,X,Y] of parts){
+        if(X-x<1e-5||Y-y<1e-5)continue;
+        const start=pos.length/3;
+        for(const [a,b] of [[x,y],[X,y],[X,Y],[x,Y]]){
+          const p=[];
+          p[axis]=at;p[u]=a;p[v]=b;
+          const shade=light*(.74+.25*(p[1]-lo[1])/(hi[1]-lo[1]));
+          pos.push(...p);
+          rgb.push(color.r*shade,color.g*shade,color.b*shade);
+        }
+        for(const n of sign>0?[0,1,2,0,2,3]:[0,2,1,0,3,2])indices.push(start+n);
+      }
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
 
 export function buildResidence(parent){
   const root=new T.Group();
   root.name='BuenavistaResidence';
   root.position.set(X,0,Z);
   parent.add(root);
-  const cube=new T.BoxGeometry(), pos=[],rgb=[],indices=[], solids=[],ground=[];
-  const c=new T.Color();
+  const boxes=[],solids=[],ground=[];
   let level=H;
   // Batch the static joinery, plaster and furniture. Bake face shading and
   // lower-edge occlusion so the rooms don't depend on the old GLB lightmaps.
   function box(x,z,w,d,y,h,color,solid=false){
     if(solid) (level===H?solids:ground).push([x,z,x+w,z+d]);
-    const start=pos.length/3;
-    const {position:p,normal:n}=cube.attributes;
-    c.setHex(color);
-    for(let i=0;i<p.count;i++){
-      const t=p.getY(i)+.5;
-      const shade=(.74+.22*n.getY(i)-.09*n.getX(i)+.06*n.getZ(i))*(t ? .99 : .74);
-      pos.push(x+w*(p.getX(i)+.5),level+y+h*t,z+d*(p.getZ(i)+.5));
-      rgb.push(c.r*shade,c.g*shade,c.b*shade);
-    }
-    for(const i of cube.index.array) indices.push(start+i);
+    boxes.push({lo:[x,level+y,z],hi:[x+w,level+y+h,z+d],tint:color});
   }
   function wall(vertical,q,start,end,openings=[],color=cream,height=2.85){
     function strip(a,b,y,h,col,t=.13,solid=false){
@@ -95,20 +136,21 @@ export function buildResidence(parent){
   wall(false,6.6,0,2.7);
   wall(true,2.7,0,6.6,doors.slice(1).map(d=>[d.a,d.b]));
   wall(false,9,0,4.3,[[.37,2.16,1.02],[doors[0].a,doors[0].b]],teal);
-  box(.22,.2,1.38,2,0,.31,walnut,true);
-  box(.22,.2,1.38,2,.31,.22,white);
-  box(.22,.91,1.38,1.29,.53,.075,teal);
-  box(.22,1,1.38,.13,.605,.008,mint);
-  box(.34,.3,1.13,.45,.53,.12,white);
+  box(.13,.2,1.38,2,0,.31,walnut,true);
+  box(.13,.2,1.38,2,.31,.22,white);
+  box(.13,.91,1.38,1.29,.53,.075,teal);
+  box(.13,1,1.38,.13,.605,.008,mint);
+  box(.25,.3,1.13,.45,.53,.12,white);
   box(.2,3.62,1.51,.55,0,2.2,walnut,true);
   for(let i=0;i<3;i++){
     box(.23+i*.49,3.594,.465,.04,.09,2,oak);
     box(.61+i*.49,3.56,.035,.04,.94,.22,gold);
   }
   wc(4.53);
-  desk(.19,6.84,1.88);
-  box(.16,8.52,1.92,.32,0,.94,teal,true);
-  box(.12,8.49,2,.38,.94,.05,oak);
+  // Keep the strip behind the chair open and put storage above the desk.
+  desk(.19,6.75,1.88);
+  box(.19,6.68,1.88,.26,1.58,.06,oak);
+  for(let i=0;i<10;i++)box(.36+i*.082,6.69,.077,.18,1.64,.22+.04*(i%3),[terra,teal,walnut][i%3]);
   // Low sea-facing benches stay away from the top of the stairs.
   for(const x of [4.9,8.47]){
     box(x,15.66,2,.5,0,.41,teal,true);
@@ -136,36 +178,62 @@ export function buildResidence(parent){
   }
   // Threshold between the sloping path and level tiled floor.
   box(-.65,6.91,.65,1.8,-.19,.19,oak);
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-  geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const shell=new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true}));
+  const shell=new T.Mesh(shellGeometry(boxes),new T.MeshBasicMaterial({vertexColors:true}));
   shell.name='Residence_shell';
   root.add(shell);
-  cube.dispose();
+  // The leaf slides into a pocket. Clip each panel separately at the
+  // jamb so the handle and inlay travel with the door at their own size.
   const leaves=doors.map(d=>{
-    const leaf=new T.Group(), width=d.b-d.a-.08;
-    for(const [w,h,t,x,y,col] of [[width,2.19,.05,0,1.095,teal],[width-.16,1.68,.065,0,1.16,oak],[.055,.24,.14,-d.dir*(width/2-.15),1,gold]]){
-      const m=new T.Mesh(new T.BoxGeometry(w,h,t),new T.MeshBasicMaterial({color:col}));
-      m.position.set(x,y,0);leaf.add(m);
+    const leaf=new T.Group(), width=d.b-d.a-.086;
+    const panels=[];
+    const handle=-d.dir*(width/2-.15);
+    for(const [w,h,t,x,y,col] of [
+      [width,2.18,.05,0,1.095,teal],
+      [width-.22,.59,.064,0,.49,oak],
+      [width-.22,1.08,.064,0,1.49,oak],
+      [.09,.34,.082,handle,1.04,walnut],
+      [.038,.235,.14,handle,1.04,gold]
+    ]){
+      const m=new T.Mesh(new T.BoxGeometry(1,h,t),new T.MeshBasicMaterial({color:col}));
+      m.position.y=y;
+      m.userData.slidingPanel=true;
+      panels.push({m,start:x-w/2,end:x+w/2});
+      leaf.add(m);
     }
     if(d.x)leaf.rotation.y=-Math.PI/2;
-    root.add(leaf);
     const mid=(d.a+d.b)/2;
-    return {...d,mid,width,leaf,open:true,amount:1};
+    leaf.position.set(d.x??mid,H,d.z??mid);
+    root.add(leaf);
+    return {...d,mid,width,leaf,panels,open:true,progress:1,span:0};
   });
-  function animate(dt){
+  function touches(d,x,z,span=d.span){
+    const along=d.x?z:x;
+    const center=d.mid+d.dir*(d.width-span)/2;
+    return span>0 && Math.abs(d.x?x-d.x:z-d.z)<.39 && Math.abs(along-center)<span/2+.32;
+  }
+  function animate(dt,player){
     for(const d of leaves){
-      d.amount=T.MathUtils.clamp(d.amount+(d.open?1:-1)*dt*3,0,1);
-      const q=d.mid+d.dir*d.width*d.amount/2;
-      d.leaf.position.set(d.x??q,H,d.z??q);
-      d.leaf.scale.x=Math.max(.001,1-d.amount);
-      d.leaf.visible=d.amount<1;
+      const progress=T.MathUtils.clamp(d.progress+(d.open?1:-1)*dt/.55,0,1);
+      if(dt && progress===d.progress)continue;
+      const offset=d.width*progress*progress*(3-2*progress);
+      const span=Math.max(0,d.width-offset);
+      if(!d.open && player && touches(d,player.x-X,player.z-Z,span)){
+        d.open=true;
+        continue;
+      }
+      d.progress=progress;
+      d.span=span;
+      for(const {m,start,end} of d.panels){
+        const l=Math.max(-d.width/2,start+d.dir*offset);
+        const r=Math.min(d.width/2,end+d.dir*offset);
+        m.visible=r-l>.00001;
+        m.scale.x=Math.max(.00001,r-l);
+        m.position.x=(l+r)/2;
+      }
     }
   }
   animate(0);
+
   function near(p,yaw){
     const x=p.x-X,z=p.z-Z;
     return leaves.find(d=>{
@@ -174,24 +242,21 @@ export function buildResidence(parent){
       return distance<1.48 && dx*Math.sin(yaw)+dz*Math.cos(yaw)>distance*.62;
     });
   }
-  function touches(d,x,z){
-    const a=d.x?z:x;
-    return Math.abs(d.x?x-d.x:z-d.z)<.37&&a>d.a-.32&&a<d.b+.32;
-  }
   root.controller={
     animate,
+    panels:leaves.map(d=>d.panels[0].m),
     near,
     toggle(p,yaw){
       const d=near(p,yaw);
       if(!d)return false;
-      if(d.open&&touches(d,p.x-X,p.z-Z)) return false;
+      if(d.open&&touches(d,p.x-X,p.z-Z,d.width)) return false;
       d.open=!d.open;
       return true;
     },
     clear(x,z){
       x-=X;z-=Z;
       return !solids.some(([a,b,c,e])=>x>a-.32&&x<c+.32&&z>b-.32&&z<e+.32)
-        &&!leaves.some(d=>!d.open&&touches(d,x,z));
+        &&!leaves.some(d=>touches(d,x,z));
     },
     ground:ground.map(([a,b,c,e])=>({minX:X+a-.32,maxX:X+c+.32,minZ:Z+b-.32,maxZ:Z+e+.32})),
     rooms:[

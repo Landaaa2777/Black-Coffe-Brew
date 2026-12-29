@@ -2591,7 +2591,7 @@ export function initKitchen(root) {
     // A frame can be stamped earlier than the moment the game started: time never runs back.
     const took = Math.max(0, now - last || 0), dt = Math.min(0.05, took / 1000), began = performance.now();
     quality.frame(took / 1000);
-    residence?.animate(dt);
+    residence?.animate(dt,upstairs ? k.camera.position : null);
     last = now;
     const filming = world?.filming();
     if (filming) stroll = null;

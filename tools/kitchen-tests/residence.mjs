@@ -21,6 +21,19 @@ for(const [i,name] of ['study','bed','deck','patio','stairs','salon'].entries())
  console.log(name,a);points.push(a)
  if(process.argv[2])await p.screenshot({path:process.argv[2]+'/bv-'+name+'.jpg'})
 }
+// A real E key cycle: the physics ray and player should agree at each stop.
+await p.evaluate(()=>D.standAt(-3.9,.46,-3.9,4.45,2,true))
+for(const closed of [true,false]){
+ await p.keyboard.press('e')
+ await p.waitForFunction(closed=>{
+   const ctrl=D.kitchen().nodes.BuenavistaResidence.controller
+   const leaf=ctrl.panels[0]
+   return (closed ? leaf.scale.x>1.2839 : !leaf.visible) &&
+     ctrl.clear(-3.9,1.88)!==closed &&
+     !!D.phys().ray({x:-3.9,y:4.8,z:1.2},{x:0,y:0,z:1},1.3)===closed
+ },{timeout:16000},closed)
+ if(process.argv[2])await p.screenshot({path:process.argv[2]+'/bv-door-'+closed+'.jpg'})
+}
 const results=await p.evaluate(()=>{
  const k=D.kitchen(),ctrl=k.nodes.BuenavistaResidence.controller
  const check=(roof,start,targets)=>{
@@ -34,23 +47,32 @@ const results=await p.evaluate(()=>{
   }
   return targets.filter(([u,v])=>!queue.some(([x,z])=>Math.hypot(x-u,z-v)<.11))
  }
- const top=check(true,[-5.3,9.4],[[-3.9,1.2],[-5.2,-4],[-5.6,-1.7],[2,7]])
+ const top=check(true,[-5.3,9.4],[[-3.9,1.2],[-5.2,-4],[-5.6,-1.7],[2,7],[-6.9,1.4],[-5.28,-6.4],[-5.55,-4.22]])
  const ground=check(false,[1.1,10.6],[[-5.3,9.8],[-8.2,.8],[-5,.1],[-5.5,-5.4],[-5.5,-3.4],[1.1,9.3]])
  const door=[]
  for(const [x,z,dx,dz] of [[-3.9,1.2,-3.9,1.88],[-3.91,-3.88,-4.7,-3.88],[-3.91,-1.7,-4.7,-1.7]]){
   D.standAt(x,z,dx,5,dz,true)
-  door.push(ctrl.clear(dx,dz))
+  const near=ctrl.near({x,z},Math.atan2(x-dx,z-dz))
+  const advance=n=>{for(let i=0;i<n;i++)ctrl.animate(.025)}
+  const sample=()=>door.push(ctrl.clear(dx,dz))
+  sample()
   D.use()
-  door.push(ctrl.clear(dx,dz))
+  advance(3);sample()
+  advance(20);sample()
   D.use()
-  door.push(ctrl.clear(dx,dz))
+  advance(3);sample()
+  advance(20);sample()
+  D.use()
+  for(let i=0;i<24;i++)ctrl.animate(.025,{x:dx,z:dz})
+  advance(24)
+  if(!near.open||!ctrl.clear(dx,dz))throw Error('Door closed on player')
  }
  // Centre of bed, closed corner, desk, bench, then a strip beside the bed.
  const corners=[[-6.5,-6],[-7.3,-7],[-6.5,.1],[-1.3,8.8],[-5.25,-6]].map(([x,z])=>D.free(x,z))
  return {top,ground,door,corners}
 })
 console.log(results)
-assert.deepEqual(results,{top:[],ground:[],door:[true,false,true,true,false,true,true,false,true],corners:[false,false,false,false,true]})
+assert.deepEqual(results,{top:[],ground:[],door:Array(3).fill([true,true,false,false,true]).flat(),corners:[false,false,false,false,true]})
 assert.ok(points.every(a=>a[3]))
 assert.equal(new Set(points.map(a=>a[0]+','+a[2])).size,6)
 await p.keyboard.press('5')

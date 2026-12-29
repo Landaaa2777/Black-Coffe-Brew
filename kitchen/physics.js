@@ -177,7 +177,18 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
     if (half.x * half.z > .02) tops.push({ x0: centre.x - half.x, x1: centre.x + half.x, z0: centre.z - half.z, z1: centre.z + half.z, y: centre.y + half.y });
     return RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setTranslation(centre.x, centre.y, centre.z);
   }
+  // Only the exposed part of each pocket door collides with loose objects.
+  // Registering its initially retracted shape as a thin static wall creates
+  // a permanent invisible obstruction at the jamb.
+  const sliders = (k.nodes.BuenavistaResidence?.controller?.panels ?? []).map(panel => {
+    const c = world.createCollider(RAPIER.ColliderDesc.cuboid(.01,1.09,.035), fixedBody);
+    byCollider.set(c.handle,'static');
+    c.setEnabled(false);
+    return {panel,c,width:0};
+  });
+  const panelBounds = new THREE.Box3(), halfPanel = new THREE.Vector3(), panelCentre = new THREE.Vector3();
   k.scene.traverse((o) => {
+    if (o.userData.slidingPanel) return;
     if (!o.isMesh || !o.geometry?.attributes?.position || isShadowMesh(o)) return;
     if (!o.layers.isEnabled(0) || underDynamic(o) || o.userData.backdrop) return;      // render.js keeps moving parts off layer 0
     if (o.name === 'Kitchen_WindowLightPlane') return;
@@ -1621,6 +1632,17 @@ export async function createPhysics(k, { sound, onBreak, onSettle, isAnimating, 
   let loadTimer=0, acc = 0;
   function step(dt) {
     tick++;
+    for(const slider of sliders){
+      const {panel,c}=slider;
+      const width=panel.visible ? panel.scale.x : 0;
+      if(width===slider.width)continue;
+      slider.width=width;
+      c.setEnabled(width>0);
+      if(!width)continue;
+      panelBounds.setFromObject(panel);
+      c.setHalfExtents(panelBounds.getSize(halfPanel).multiplyScalar(.5));
+      c.setTranslationWrtParent(panelBounds.getCenter(panelCentre));
+    }
     acc = Math.min(acc + Math.max(0, dt), STEP * 4);
     loadTimer-=dt;
     for(const e of variableLoads){
