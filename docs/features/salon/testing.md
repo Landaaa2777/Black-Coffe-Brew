@@ -1,6 +1,6 @@
 # El salón, el malecón y su gente · Pruebas
 
-**Status:** in progress · **Actualizado:** 2026-12-29 · [Diseño](design.md)
+**Status:** in progress · **Actualizado:** 2026-12-30 · [Diseño](design.md)
 
 ## Visita sin modificar la partida
 
@@ -28,6 +28,7 @@ Inicia Vite en el puerto 5180. En la [visita al salón](http://127.0.0.1:5180/ki
 | `node tools/i18n-tests.mjs` | Todos los textos nuevos tienen español y portugués. |
 | `node tools/kitchen-tests/world.mjs <carpeta>` | La película de apertura y su escena, los catorce elementos que se despejan con E y la luz que vuelve, Beto, el anuncio del televisor y el comentario, el enviado, el personal que se ve. |
 | `node tools/kitchen-tests/shore.mjs <carpeta>` | La vista lejana llega después y la planta está en su punta del acantilado; la ventana se abre con E, corre su película sin que hable nadie, queda abierta y se guarda. |
+| `node tools/kitchen-tests/coast.mjs <carpeta>` | La costa sola: playa llena y pocos botes, nadie en el aire ni junto al desagüe, cinco minutos sin choques de carros ni de botes, la hora, ninguna ave de noche, el nivel bajo, el costo y los pelícanos. |
 | `node tools/kitchen-tests/regulars.mjs <carpeta>` | Don Lucho está en la barra desde el primer día y Doña Carmen llega con el salón despejado; la primera charla se guarda y después dicen una frase. |
 | `PART=1 node tools/kitchen-tests/summons.mjs <carpeta>` (y `PART=2`, `PART=3`) | La cita en la torre: rechazar (1); firmar, el ingreso se duplica y los tres pasos del contrato (2); el final y empezar otra vez (3). |
 | `node tools/kitchen-tests/file.mjs <carpeta>` | El expediente: Beto lo abre, Vidal vuelve, Beto y Carmen dan lo suyo, la tienda lo muestra, y el reportaje sale solo cuando está completo. |
@@ -73,7 +74,7 @@ Ejecuta `node tools/kitchen-tests/scene-memory.mjs http://127.0.0.1:5180/ 10` co
 2. Caminar de la cocina al salón por la media puerta, al almacén y a la terraza. Intentar salir por los bordes.
 3. Sentarse en una silla, un taburete y un sillón. Levantarse con E y con un paso.
 4. Despejar todo y comparar la luz del salón antes y después.
-5. Mirar el mar y la costa desde la terraza en una máquina modesta: que no baje el ritmo.
+5. Mirar el mar y la costa desde la terraza en una máquina modesta: que no baje el ritmo. Con Z se ven de cerca la playa y el muelle.
 6. En un celular de verdad: caminar con la palanca hasta la terraza, mirar con el otro dedo, preparar un espresso entero, abrir la ventana.
 7. En una computadora potente y en una modesta: que no baje el ritmo con el salón lleno de clientes.
 8. De noche (dejar correr un día entero, 12 minutos): que el cielo oscurezca, salgan la luna y las estrellas, los faroles alumbren la vereda y la cafetería se vea encendida desde la calle. Que se pueda caminar por la calle sin perderse.

@@ -1466,6 +1466,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       if (opened && !win.open && !film) setWindow(true, true);       // opened on another day
       runWindow(dt);
       shore.update(dt, open ? sea : 0.5, rival);
+      if (k.coast) k.coast.dirty = open ? sea : 0.5;
       film?.run?.(dt);
     },
     filming: () => Boolean(film),

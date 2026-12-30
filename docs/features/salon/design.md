@@ -1,6 +1,6 @@
 # El salón, el malecón y su gente
 
-**Status:** in progress · **Actualizado:** 2026-12-29 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md)
+**Status:** in progress · **Actualizado:** 2026-12-30 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md)
 
 La cafetería entera, fuera de la cocina: el salón donde se sientan los clientes, el almacén de Beto, la terraza sobre el barranco y el mar. Todo con el aspecto de la cocina. Lo que manda está en [historia.md](../../../historia.md), «La tercera tanda».
 
@@ -172,11 +172,21 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 108. La profundidad de campo solo actúa en las películas: jugando, todo se ve nítido.
 109. En los niveles gráficos bajos no hay niebla, resplandor, reflejo ni relieve; en el más bajo tampoco ruido.
 
+### La playa y el barranco
+111. La playa al pie del barranco está viva: sombrillas, toldos, toallas, gente echada, sentada y caminando, bañistas, vóley y fulbito, heladeros, quioscos, salvavidas y un paseo con palmeras. Hacia el oeste está llena; al pie de la cafetería hay menos gente y junto al desagüe del rival no hay nadie.
+112. En el agua hay olas que revientan, tablistas, un muelle con pescadores y restaurante, y **pocos** botes: cuatro de pesca, dos veleros, una lancha y un barco de carga lejano.
+113. El barranco tiene plantas y dos caminos en zigzag por donde baja gente, cada uno con su puente sobre la pista. Los carros y los buses circulan, cada carril a su velocidad.
+114. La playa se llena en la mañana y se vacía al atardecer. De noche alumbran los faroles, los carros, el muelle y los botes. En la partida libre es siempre una tarde llena.
+115. Con el mar sucio (la parte del mercado del rival) pasan menos pelícanos, como dice Don Lucho.
+116. En los niveles gráficos bajos hay un tercio de la gente; los botes y el muelle están siempre.
+
 ## Fuera de alcance
 
 - Que el mar sucio quite clientes o reputación: por ahora solo se ve.
+- Bajar a la playa: se mira desde la terraza y el mirador.
 - Que los clientes ocupen la terraza de la planta baja (el mirador de arriba sí, regla 5).
 - Que despejar el salón dé reputación o monedas.
 
 ## Historial
+- 2026-12-30: la playa, el mar y el barranco con vida (reglas 111 a 116).
 - 2026-12-29: el mirador recibe clientes con el segundo piso abierto (regla 5, D-041).
