@@ -102,7 +102,8 @@ export function decode(text) {
   state.rep = Math.floor(num(data.rep));
   for (const k of Object.keys(state.shift)) state.shift[k] = num(data.shift?.[k]);
   state.shift.day = Math.max(1, Math.floor(state.shift.day));
-  state.shift.t = Math.min(dayLength(), state.shift.t);
+  state.shift.night = state.shift.night ? 1 : 0;
+  state.shift.t = Math.min(dayLength(state), state.shift.t);
   for (const k of ['served', 'perfect', 'lost']) state.shift[k] = Math.floor(state.shift[k]);
   const won = Boolean(data.duel?.won);
   state.duel = { day: Math.floor(num(data.duel?.day)), left: won ? 0 : Math.min(DUEL.cups, Math.floor(num(data.duel?.left))), won };

@@ -2568,8 +2568,8 @@ export function initKitchen(root) {
     card.classList.add('is-waiting');
     // Not open yet: no light, or the boards still on the front. No order to take.
     if (cafe.shut() || cafe.quiet()) {
-      title.textContent = cafe.shut() ? t('The café is shut') : t('The café is open');
-      ended = () => (!cafe.shut() ? t('No orders yet. The first customer is on the way.') : cafe.lit() ? t('The light is on. Take the boards off the front window and the café opens.') : t('No light. The light board is in the logistics room, behind the room: mend it.'));
+      title.textContent = cafe.shut() ? t('The café is shut') : cafe.lull() ? t('The night shift') : t('The café is open');
+      ended = () => (!cafe.shut() ? (cafe.lull() ? t('Nobody at the counter. By night they come one at a time.') : t('No orders yet. The first customer is on the way.')) : cafe.lit() ? t('The light is on. Take the boards off the front window and the café opens.') : t('No light. The light board is in the logistics room, behind the room: mend it.'));
       flash(ended(), 0);
       again.hidden = true;
       refresh();

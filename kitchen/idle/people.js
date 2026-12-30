@@ -37,6 +37,9 @@ export const LOOKS = {
   // The regulars (idle/world.js): an old fisherman and a retired teacher.
   lucho: { seed: 83, top: 0x2e4a63, long: true, bottom: 0x3b3a34, shoes: 0x2a2018, opts: ['opt_beard', 'opt_open'], accent: 0x8a8272, hair: 'hair_cap', hairColor: 0xbdb7ab, skin: 0x8a5a3c, scale: 0.97, stoop: 0.05 },
   carmen: { seed: 89, top: 0x7a3f4a, long: true, bottom: 0x2f2b33, shoes: 0x1a1414, opts: ['opt_glasses', 'opt_bag'], accent: 0xc9b89a, hair: 'hair_bun', hairColor: 0xcfcac2, skin: 0xc98f68, scale: 0.9, stoop: 0.04 },
+  // A nurse on nights, in her cardigan over the uniform; and a grower down from the valley.
+  ines: { seed: 101, top: 0x7fa6a0, long: true, bottom: 0xd8d2c4, shoes: 0xd8d2c4, opts: ['opt_open', 'opt_bag'], accent: 0x3b4a63, hair: 'hair_bun', hairColor: 0x1c120c, skin: 0xa9714b, scale: 0.94 },
+  ofelia: { seed: 107, top: 0xb8923a, long: true, bottom: 0x4a3b2a, shoes: 0x3a2414, opts: ['opt_bag'], accent: 0x6b5d49, hair: 'hair_long', hairColor: 0x2b1a10, skin: 0x7d5033, scale: 0.93, stoop: 0.03 },
   envoy: { seed: 41, top: 0x121317, long: true, bottom: 0x121317, shoes: 0x08080a, opts: ['opt_suit', 'opt_shades'], accent: 0x6e1414, hair: 'hair_side', hairColor: 0x0c0c0c, skin: 0xe0b08c, scale: 1.04 },
 };
 

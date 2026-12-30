@@ -334,6 +334,8 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 /* The light of the hour, over the kitchen and under its panels (cafe.js › phase). */
 .kitchen__hour { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0; transition: opacity 4s linear, background-color 4s linear; }
 .kitchen[data-phase="morning"] .kitchen__hour { background-color: oklch(0.93 0.05 85); opacity: 0.7; }
+/* The night shift: a cold wash on top of the lamps put out by kitchen/idle/world.js › roomLight. */
+.kitchen[data-phase="night"] .kitchen__hour { background-color: oklch(0.86 0.04 255); opacity: 0.5; }
 /* The evening is not a wash over the whole picture any more: kitchen/fx/hours.js darkens what is outdoors and leaves the rooms their lamps. */
 .kitchen.is-film .kitchen__hour { opacity: 0; }
 /* The options card (kitchen/options.js), on the kitchen and the tower. */

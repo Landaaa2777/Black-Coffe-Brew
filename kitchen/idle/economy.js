@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, PACT, FILE, SOFT, DAY, DUEL, BEANS, ENVOY, UPSTAIRS } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, PACT, FILE, SOFT, DAY, DUEL, BEANS, ENVOY, UPSTAIRS, NIGHT } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -56,19 +56,30 @@ export function newState(stars = 0) {
 }
 
 /* ---- The day of the café ----------------------------------------------------- */
-export function newShift(day) { return { day, t: 0, served: 0, perfect: 0, lost: 0, coins: 0, tips: 0 }; }
-export const dayLength = () => DAY.parts.reduce((sum, p) => sum + p.lasts, 0);
-export const dayOver = (s) => s.shift.t >= dayLength();
+// `night`: 1 once the café has stayed open for the night shift of this day.
+export function newShift(day) { return { day, t: 0, served: 0, perfect: 0, lost: 0, coins: 0, tips: 0, night: 0 }; }
+// How long the day is: its three parts and, for a save that stayed open, the night after them.
+export const dayLength = (s = null) => DAY.parts.reduce((sum, p) => sum + p.lasts, 0) + (s?.shift.night ? NIGHT.part.lasts : 0);
+export const dayOver = (s) => s.shift.t >= dayLength(s);
+// The night shift is on: from the moment it is asked for until the till is counted.
+export const nightOn = (s) => Boolean(s.shift.night);
+// It can be asked for at closing time, once a day, by a café that has the upgrade.
+export const canNight = (s) => hasTech(s, 'night') && !nightOn(s) && dayOver(s);
+export function startNight(s) {
+  if (!canNight(s)) return false;
+  s.shift.night = 1;
+  return true;
+}
 // The part of the day it is now: the last one until the till is counted.
 export function dayPart(s) {
   let t = s.shift.t;
   for (const p of DAY.parts) { if (t < p.lasts) return p; t -= p.lasts; }
-  return DAY.parts.at(-1);
+  return nightOn(s) ? NIGHT.part : DAY.parts.at(-1);
 }
 // Seconds of play pass. True when that takes it to the next part of the day.
 export function dayTick(s, dt) {
   const was = dayPart(s);
-  s.shift.t = Math.min(dayLength(), s.shift.t + Math.max(0, dt));
+  s.shift.t = Math.min(dayLength(s), s.shift.t + Math.max(0, dt));
   return dayPart(s) !== was;
 }
 export const dayGoal = (s) => Math.min(DAY.goal.most, DAY.goal.first + Math.floor((s.shift.day - 1) / DAY.goal.every));
@@ -314,7 +325,8 @@ export function serve(s, i, seconds, mistakes = 0, times = 1, guest = null) {
   if (refused(s) && s.rival.level === 0 && share === 1 && honest) s.quit += 1;
   // The critic writes about a perfect cup, and about nothing else.
   if (guest?.kind === 'critic') s.rep += share === 1 ? GUESTS.critic.gain : 0;
-  else s.rep += REP.order + (share === 1 && honest ? REP.full + (dayPart(s).rep ?? 0) : 0) + (taste ? GUESTS.taste.gain : 0);
+  // By night the order itself is worth more of it (NIGHT.rep); what a cup test gives is the same at any hour.
+  else s.rep += (REP.order + (share === 1 && honest ? REP.full + (dayPart(s).rep ?? 0) : 0)) * (nightOn(s) ? NIGHT.rep : 1) + (taste ? GUESTS.taste.gain : 0);
   // An infiltrator served went back with what it saw: the rival is that much nearer.
   if (guest?.kind === 'spy' && !s.rival.paid && !s.rival.bought) s.rival.age += GUESTS.spy.ahead;
   // Orders with the full quality bury the fake reviews; one brewed on a flame answers a blackout.
@@ -324,8 +336,8 @@ export function serve(s, i, seconds, mistakes = 0, times = 1, guest = null) {
 }
 
 /* ---- Who orders ------------------------------------------------------------ */
-// Tickets on the rail: more with reputation, and one for the floor upstairs.
-export const queueSize = (s) => 3 + GUESTS.queue.filter((n) => repLevel(s) >= n).length + (upstairsOpen(s) ? UPSTAIRS.queue : 0);
+// Tickets on the rail: more with reputation, and one for the floor upstairs. By night, a few.
+export const queueSize = (s) => (nightOn(s) ? NIGHT.queue : 3 + GUESTS.queue.filter((n) => repLevel(s) >= n).length + (upstairsOpen(s) ? UPSTAIRS.queue : 0));
 // Pars of its order a customer waits before leaving without paying; null while nobody leaves
 // (the first orders of a save, which are for learning the counter). `early`: the longer wait
 // of a café with little reputation counts too.
@@ -349,18 +361,22 @@ export function rollGuest(s, rand = Math.random) {
   const level = repLevel(s);
   if (level < GUESTS.condRep) return null;
   const likes = SABOTAGE.prefer[s.rival.level % SABOTAGE.prefer.length] === null;
+  // By night more of them are machines, and the people are odder and ask for more.
+  const night = nightOn(s);
   let kind = 'plain';
-  if (spiesOn(s) && rand() < (likes ? GUESTS.spy.liked : GUESTS.spy.chance)) kind = 'spy';
+  if (spiesOn(s) && rand() < (likes ? GUESTS.spy.liked : GUESTS.spy.chance) * (night ? NIGHT.spy : 1)) kind = 'spy';
   else if (level >= GUESTS.critic.rep && rand() < GUESTS.critic.chance) kind = 'critic';
   else if (!s.rival.bought && level >= GUESTS.taste.rep && rand() < GUESTS.taste.chance) kind = 'taste';
-  const cond = kind === 'plain' && rand() < GUESTS.condChance ? GUESTS.conds[Math.min(GUESTS.conds.length - 1, Math.floor(rand() * GUESTS.conds.length))].id : null;
+  const cond = kind === 'plain' && rand() < (night ? NIGHT.cond : GUESTS.condChance) ? GUESTS.conds[Math.min(GUESTS.conds.length - 1, Math.floor(rand() * GUESTS.conds.length))].id : null;
   // A robot shows two or three odd signs; a person one at most.
   const signs = [false, false, false];
   const at = Math.min(2, Math.floor(rand() * 3));
   if (kind === 'spy') { signs.fill(true); if (rand() < 0.5) signs[at] = false; }
-  else if (rand() < GUESTS.spy.quirk) signs[at] = true;
+  else if (rand() < (night ? NIGHT.quirk : GUESTS.spy.quirk)) signs[at] = true;
   return { kind, cond, signs };
 }
+// One of the talks of a regular was heard (story.js › REGULARS.talks): the café is a little more theirs.
+export function heard(s) { s.rep += REP.talk; return REP.talk; }
 // The customer in front is turned away. 'caught': it was an infiltrator, a proof is kept.
 // 'wrong': it was a person, and the word gets around (never under the level already reached).
 export function refuse(s, guest) {

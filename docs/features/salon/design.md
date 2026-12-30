@@ -1,6 +1,6 @@
 # El salón, el malecón y su gente
 
-**Status:** in progress · **Actualizado:** 2026-12-29 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md)
+**Status:** in progress · **Actualizado:** 2026-12-30 · [GDD](../../GDD.md) · [Arquitectura](../../ARCHITECTURE.md)
 
 La cafetería entera, fuera de la cocina: el salón donde se sientan los clientes, el almacén de Beto, la terraza sobre el barranco y el mar. Todo con el aspecto de la cocina. Lo que manda está en [historia.md](../../../historia.md), «La tercera tanda».
 
@@ -172,6 +172,16 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 108. La profundidad de campo solo actúa en las películas: jugando, todo se ve nítido.
 109. En los niveles gráficos bajos no hay niebla, resplandor, reflejo ni relieve; en el más bajo tampoco ruido.
 
+### Las conversaciones de los habituales
+111. Cuatro personas tienen, además de su primera charla y sus frases del agua (reglas 37 y 38), tres conversaciones cortas cada una (`REGULARS`, campo `talks`): Don Anselmo, Rosa, Inés y Ofelia.
+112. Cada conversación pide una cuota de mercado: 10 %, 25 % y 40 % (`TALKS`). Salen en orden y una sola vez. Cada persona dice como mucho una por día de juego. Pasada la primera empresa ya no piden cuota.
+113. Mientras no tienen conversación nueva, dicen su frase del agua.
+114. **Rosa** está detrás de la barra del salón desde que pide trabajo, y con E se le habla como a un habitual. Con el contrato firmado y una máquina en su barra, no.
+115. **Inés**, enfermera de noches en el hospital de la loma, viene solo en el turno de noche ([el día](../day/design.md), regla 23) y se sienta en un taburete de la barra. Lucho, Carmen, Anselmo y Ofelia no están de madrugada.
+116. **Ofelia**, la caficultora, baja con su lote: cuando Beto trae el saco entra por la puerta, toma una mesa junto a la pared y se queda hasta el cierre de caja. No se guarda: al volver a abrir la partida no está hasta el lote siguiente.
+117. Ninguna conversación revela lo que la historia todavía no ha contado. Dicen lo que vieron: manos que tiemblan, un papel con el precio ya puesto, dos toques de algo transparente.
+118. Una conversación terminada da reputación (`REP.talk`, +3). La primera charla y las frases del agua no dan.
+
 ## Fuera de alcance
 
 - Que el mar sucio quite clientes o reputación: por ahora solo se ve.
@@ -180,3 +190,4 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 
 ## Historial
 - 2026-12-29: el mirador recibe clientes con el segundo piso abierto (regla 5, D-041).
+- 2026-12-30: las conversaciones de los habituales, con Inés y Ofelia (reglas 111 a 118, D-047).

@@ -1,8 +1,8 @@
 // Tests of the café economy and its save. No browser needed:
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
-import { DAY, DUEL, BEANS, METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, FILE, UPSTAIRS } from '../kitchen/idle/config.js';
-import { STORY, tale, SCENES, callFor, NOTE, BETO_SAYS } from '../kitchen/idle/story.js';
+import { DAY, DUEL, BEANS, METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, FILE, UPSTAIRS, NIGHT, TALKS } from '../kitchen/idle/config.js';
+import { STORY, tale, SCENES, callFor, NOTE, BETO_SAYS, REGULARS } from '../kitchen/idle/story.js';
 import * as E from '../kitchen/idle/economy.js';
 import { encode, decode, secondsAway, SAVE_VERSION, exportText, importText } from '../kitchen/idle/save.js';
 
@@ -1229,6 +1229,91 @@ test('the achievements the café shows by itself: each from its own condition, a
   for (const m of near1.methods.slice(1)) m.unlocked = true;
   near1.methods[0].unlocked = false;
   assert.deepEqual(E.checkFeats(near1), []);
+});
+
+test('the night shift: only with its upgrade, once a day at closing time, and gone with the day', () => {
+  const s = rich();
+  E.dayTick(s, 1e6);
+  assert.ok(E.dayOver(s));
+  assert.equal(E.canNight(s), false, 'not without the upgrade');
+  assert.equal(E.startNight(s), false);
+  assert.ok(E.buyTech(s, 'grinder') && E.buyTech(s, 'night'));
+  const early = rich(); early.tech = ['grinder', 'night'];
+  assert.equal(E.canNight(early), false, 'not before the evening is over');
+  assert.ok(E.canNight(s) && E.startNight(s));
+  assert.equal(E.nightOn(s), true);
+  assert.equal(E.dayOver(s), false, 'the day goes on');
+  assert.equal(E.dayPart(s).id, 'night');
+  assert.equal(E.dayLength(s), E.dayLength() + NIGHT.part.lasts);
+  assert.equal(E.canNight(s), false, 'once a day');
+  const back = decode(encode(s)).state;
+  assert.equal(E.nightOn(back), true, 'a night under way survives a save');
+  assert.equal(back.shift.t, s.shift.t);
+  assert.equal(E.dayTick(s, NIGHT.part.lasts - 1), false);
+  assert.equal(E.dayOver(s), false);
+  E.dayTick(s, 1e6);
+  assert.ok(E.dayOver(s));
+  assert.equal(E.dayPart(s).id, 'night', 'it waits for the till');
+  assert.equal(E.canNight(s), false);
+  E.closeDay(s);
+  assert.deepEqual(s.shift, E.newShift(2));
+  assert.equal(E.nightOn(s), false);
+  assert.equal(E.dayLength(s), E.dayLength());
+});
+
+test('by night: a short rail, twice the reputation, more infiltrators and odder people', () => {
+  const day = grown(), night = grown();
+  for (const s of [day, night]) { s.rep = E.repFor(6); s.tech = ['grinder', 'night']; E.dayTick(s, 1e6); }
+  E.startNight(night);
+  assert.equal(E.queueSize(night), NIGHT.queue);
+  assert.ok(E.queueSize(day) > NIGHT.queue);
+  // The reputation of the order itself: the evening's extra point by day, and all of it twice by night.
+  let a = day.rep, b = night.rep;
+  E.serve(day, 0, 0); E.serve(night, 0, 0);
+  assert.equal(day.rep - a, REP.order + REP.full + 1);
+  assert.equal(night.rep - b, (REP.order + REP.full) * NIGHT.rep);
+  a = day.rep; b = night.rep;
+  E.serve(day, 0, 1e6); E.serve(night, 0, 1e6);
+  assert.equal(day.rep - a, REP.order);
+  assert.equal(night.rep - b, REP.order * NIGHT.rep);
+  // What a cup test gives is the same at any hour.
+  const taste = { kind: 'taste', cond: null, signs: [] };
+  b = night.rep;
+  E.serve(night, 0, 0, 0, 1, taste);
+  assert.equal(night.rep - b, (REP.order + REP.full) * NIGHT.rep + GUESTS.taste.gain);
+  // Who comes: the same dice, another night.
+  const seq = (list) => { let k = 0; return () => list[Math.min(k++, list.length - 1)]; };
+  const chance = [GUESTS.spy.chance, GUESTS.spy.liked].find((c) => E.rollGuest(day, seq([c - 0.001, 0.9, 0.9])).kind === 'spy' && E.rollGuest(day, seq([c + 0.001, 0.9, 0.9])).kind !== 'spy');
+  assert.ok(chance, 'the chance of an infiltrator by day');
+  const between = chance * (1 + NIGHT.spy) / 2;
+  assert.notEqual(E.rollGuest(day, seq([between, 0.9, 0.9])).kind, 'spy');
+  assert.equal(E.rollGuest(night, seq([between, 0.9, 0.9])).kind, 'spy');
+  // A plain customer: the condition and the odd habit come more often.
+  const cond = (GUESTS.condChance + NIGHT.cond) / 2, quirk = (GUESTS.spy.quirk + NIGHT.quirk) / 2;
+  // The dice of a plain customer, in the order they are thrown: infiltrator, critic, cup test, condition; then which sign, and whether it shows.
+  assert.equal(E.rollGuest(day, seq([0.999, 0.999, 0.999, cond, 0.1])).cond, null);
+  assert.notEqual(E.rollGuest(night, seq([0.999, 0.999, 0.999, cond, 0.1])).cond, null);
+  assert.equal(E.rollGuest(day, seq([0.999, 0.999, 0.999, 0.999, 0.1, quirk])).signs.filter(Boolean).length, 0);
+  assert.equal(E.rollGuest(night, seq([0.999, 0.999, 0.999, 0.999, 0.1, quirk])).signs.filter(Boolean).length, 1);
+  for (let k = 0; k < 300; k++) {
+    const g = E.rollGuest(night), odd = g.signs.filter(Boolean).length;
+    assert.equal(odd >= GUESTS.spy.odd, g.kind === 'spy', 'by night the signs do not lie either');
+  }
+});
+
+test('the regulars: a first talk, a line for each water, and a talk for each share of the market', () => {
+  const lines = (scene) => { assert.ok(scene.who && scene.title && scene.lines.length, 'a scene has somebody, a title and lines'); return scene.lines.length; };
+  for (const [id, r] of Object.entries(REGULARS)) {
+    assert.ok(lines(r.first) >= 2, `${id} says hello`);
+    for (const water of ['dirty', 'mid', 'clean', 'won']) { assert.ok(r[water]?.length, `${id}: ${water}`); r[water].forEach(lines); }
+    if (r.talks) { assert.equal(r.talks.length, TALKS.length, `${id}: one talk for each share`); r.talks.forEach((x) => assert.ok(lines(x) <= 3, 'a talk is short')); }
+  }
+  assert.deepEqual(Object.keys(REGULARS).filter((id) => REGULARS[id].talks).sort(), ['anselmo', 'ines', 'ofelia', 'rosa']);
+  assert.deepEqual([...TALKS].sort((a, b) => a - b), TALKS, 'each talk asks for more of the market than the one before');
+  assert.ok(TALKS.at(-1) < RIVAL.share, 'all of them said before the company can be bought');
+  const s = E.newState(), had = s.rep;
+  assert.equal(E.heard(s), REP.talk);
+  assert.equal(s.rep, had + REP.talk, 'a talk heard gives reputation');
 });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

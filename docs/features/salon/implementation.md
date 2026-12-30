@@ -15,7 +15,8 @@
 | Reparto, películas, fotos, televisor, despejar | `kitchen/idle/world.js` |
 | La planta del rival, su humo y la mancha en el mar | `kitchen/idle/shore.js` (hecha en código, sin Blender) |
 | La ventana que se abre y su película | `kitchen/idle/world.js` (`setWindow`, `FILMS.window`), hojas `Cafe_Window_Leaf_0/1` de `cafe.glb`. `fx/salon.js` quita el fondo opaco `Cafe_Window_Back` al cargar |
-| Los habituales: dónde se sientan y qué dicen | `kitchen/idle/world.js` (`runRegulars`), `story.js` (`REGULARS`), `cafe.js` (`talkTo`, `SEA_MID`, `SEA_CLEAN`), `people.js` (`LOOKS.lucho`, `LOOKS.carmen`) |
+| Los habituales: dónde se sientan y qué dicen | `kitchen/idle/world.js` (`runRegulars`), `story.js` (`REGULARS`), `cafe.js` (`talkTo`, `SEA_MID`, `SEA_CLEAN`), `people.js` (`LOOKS.lucho`, `LOOKS.carmen`, `LOOKS.ines`, `LOOKS.ofelia`) |
+| Las conversaciones por cuota de mercado (D-047) | `story.js` (`REGULARS.*.talks`), `config.js` (`TALKS`, `REP.talk`), `cafe.js` (`talkTo`, `toldOn`: una por día, sin guardar), `economy.js` (`heard`). Rosa no es de `world.js`: `customers.js` da dónde está (`baristaAt`) y `world.js` › `ahead` la ofrece para hablar. Quién se sienta de madrugada o con el lote: `world.js` (`REGULARS`, campo `when`; `comes`) |
 | Palanca y teclas táctiles | `kitchen.html` (`.pad`), `kitchen/game.js` (`pad`, `push`), `styles.css` (`.is-touch`) |
 | Textos de las escenas | `kitchen/idle/story.js` (`SCENES.opening`, `SCENES.envoy`, `BETO_HELLO`, `GOSSIP`) |
 | Cuándo empieza cada escena, qué se guarda | `kitchen/idle/cafe.js` (`film`, `talkTo`, `tidy`) |

@@ -143,7 +143,7 @@ export const ANSELMO = 'anselmo', BRANDT = 'brandt', ENVOY = 'envoy';
 export const CALM = 'calm', WORRIED = 'worried', ANGRY = 'angry', NOTE = 'note';
 const MOUSTACHE = 'moustache', HAT = 'hat';
 const BETO = 'beto', TOMAS = 'tomas', ROSA = 'rosa';
-const LUCHO = 'lucho', CARMEN = 'carmen';
+const LUCHO = 'lucho', CARMEN = 'carmen', INES = 'ines', OFELIA = 'ofelia';
 // The sound a scene opens with (kitchen/sound.js › STORY).
 const DOOR = 'door', SCREEN = 'screen', PIN = 'pin', PAPER = 'paper', STING = 'sting';
 export const SCENES = {
@@ -523,6 +523,8 @@ export const BETO_HELLO = {
 // The regulars (idle/world.js): each has a first talk, and then one line at a time that goes
 // with the water. `dirty`: the rival holds most of the market; `mid`; `clean`: the player does;
 // `won`: the rival is bought and its plant stands still.
+// `talks`: what some of them have to say as the market turns, one for each share of config.js › TALKS,
+// in order and once each (cafe.js › talkTo); the lines of the water come when there is none left to say.
 const one = (who, title, face, text) => ({ who, title, lines: [[face, text]] });
 export const REGULARS = {
   lucho: {
@@ -565,6 +567,20 @@ export const REGULARS = {
         [CALM, 'Whatever you decide to do next, somebody is going to tell you that it cannot be done. They told me the same for thirty years, and I opened the door every morning anyway.'],
       ],
     },
+    talks: [
+      { who: ANSELMO, title: 'Don Anselmo and the cups', lines: [
+        [CALM, 'I knew every one of them by what they drank before I knew their names: the cortado by the wall, the two blacks at the bar. Learn the cups first, and the names come by themselves.'],
+        [CALM, 'When one of them stops coming, do not tell yourself that he has moved away. Go and find out, because the day I stopped asking was the day I began to lose them.'],
+      ] },
+      { who: ANSELMO, title: 'Don Anselmo and the year he closed', lines: [
+        [WORRIED, 'I did not close because of the money, whatever they say on this street. The money was bad, but it had been bad before and I had stayed open.'],
+        [WORRIED, 'I closed the morning my oldest customer walked past the door with one of their cups in his hand and did not look in. He was not being rude. He simply did not see the café any more.'],
+      ] },
+      { who: ANSELMO, title: 'Don Anselmo and an old customer', lines: [
+        [CALM, 'He came in yesterday, the one I told you about. He sat down where he always sat and asked for a black, and his hand shook a little when he picked it up.'],
+        [CALM, 'I did not say a word about the years in between, and neither did he. That is what a café is for.'],
+      ] },
+    ],
     dirty: [
       one(ANSELMO, 'Don Anselmo, at his old table', WORRIED, 'They telephoned me too, at the start, and it was a very polite voice, so polite and so even that I remember thinking nobody speaks like that for a whole call.'),
       one(ANSELMO, 'Don Anselmo, at his old table', CALM, 'When they offer you a good price for this place, do not ask yourself whether it is enough. Ask yourself what it is that they are really buying.'),
@@ -609,6 +625,94 @@ export const REGULARS = {
       one(CARMEN, 'Doña Carmen, by the wall', CALM, 'The plant is quiet at last, so quiet that last night I slept with the window open, and I woke up to the sound of the sea.'),
       one(CARMEN, 'Doña Carmen, by the wall', CALM, 'My list was on the television, in my own handwriting, and I thought it was about time that somebody other than me had read it.'),
     ],
+  },
+  // Rosa, behind the bar of the room from the day she is hired (idle/customers.js › staff).
+  rosa: {
+    first: {
+      who: ROSA, title: 'Rosa, behind the bar',
+      lines: [
+        [CALM, 'The grinder was set too fine, so I moved it one mark. You will not mind, and by tomorrow you will think that you did it yourself.'],
+        [CALM, 'For three years I made a hundred cups an hour and never once tasted what I sold. Here I taste every one of them, and I am slower for it, and nobody has complained.'],
+      ],
+    },
+    talks: [
+      { who: ROSA, title: 'Rosa and the machine she trained', lines: [
+        [WORRIED, 'I walked past my old counter yesterday. The machine I trained was there, wiping the steam wand twice after every cup, the way I do, and for the same reason, which is none at all.'],
+        [CALM, 'It did not know me, of course. I cannot tell you why I stood there and waited to see whether it would.'],
+      ] },
+      { who: ROSA, title: 'Rosa and four letters', lines: [
+        [CALM, 'Four of the girls from my year at MegaBrew have written to me. They have heard that there is a bar in this city where a person still pulls the shot.'],
+        [CALM, 'I said that I would ask you. I am asking you now, and you do not have to answer today: only remember them the next time you open a door.'],
+      ] },
+      { who: ROSA, title: 'Rosa and the two pumps', lines: [
+        [WORRIED, 'A woman came in today and asked me for the two pumps. She did not know what they were either. She only knew that the coffee at the corner has them, and that ours does not.'],
+        [CALM, 'I made her a cortado, and she sat with it for an hour. She told me it was the first cup in a year that she had finished without wanting another one at once.'],
+      ] },
+    ],
+    dirty: [one(ROSA, 'Rosa, behind the bar', WORRIED, 'The queue at the corner was out of the door again this morning. I counted it on my way in, out of habit.')],
+    mid: [one(ROSA, 'Rosa, behind the bar', CALM, 'Somebody asked for me by name today. Three years at that counter, and nobody there ever knew that I had one.')],
+    clean: [one(ROSA, 'Rosa, behind the bar', CALM, 'I burnt my hand on the wand again this morning, and I was glad of it.')],
+    won: [one(ROSA, 'Rosa, behind the bar', CALM, 'They have switched off the one I trained. I thought that I would feel something about it, and I do not.')],
+  },
+  // Inés, a nurse on nights: she comes in only on the night shift (config.js › NIGHT).
+  ines: {
+    first: {
+      who: INES, title: 'Inés, on her break',
+      lines: [
+        [CALM, 'A black one, please, and strong. I am on nights at the hospital on the hill, and yours is the only door with a light in it between the ward and my bus.'],
+        [CALM, 'I have done twelve years of nights. You come to know a city by what brings its people in before dawn, and for eleven of those years it was the same things as anywhere.'],
+        [WORRIED, 'This last year they come in with their hands shaking and nothing else the matter with them. They are not ill, they tell me: they only could not get to the kiosk before it shut.'],
+        [CALM, 'I write it on the chart all the same. Nobody has asked me for it yet, but I have never thrown a chart away.'],
+      ],
+    },
+    talks: [
+      { who: INES, title: 'Inés and a man who could not sleep', lines: [
+        [WORRIED, 'We had a man in on Tuesday who had not slept since Saturday. He asked for one thing only, and it was not a doctor: he wanted the cup from the corner.'],
+        [CALM, 'I gave him water and sat with him until it passed, which took the whole of the night. In the morning he thanked me, and he went straight down the hill to the kiosk.'],
+      ] },
+      { who: INES, title: 'Inés counts the beds', lines: [
+        [CALM, 'I counted the beds before I came out, as I always do. There were two of the shaking ones tonight, and a month ago I could not have told you where to put them all.'],
+        [CALM, 'One of them asked me where the night nurse gets her coffee. I told her, and I wrote the name of your street on the back of her hand so that she would not lose it.'],
+      ] },
+      { who: INES, title: 'Inés and a quiet ward', lines: [
+        [CALM, 'The ward was so quiet tonight that I heard the lift. I had forgotten that it makes a noise.'],
+        [WORRIED, 'I still have a year of charts in my locker, and every one of them has the same line on it. If anybody ever wants to read them, tell them to ask for Inés, on nights.'],
+      ] },
+    ],
+    dirty: [one(INES, 'Inés, on her break', WORRIED, 'Four of them before midnight, and it is only Tuesday. Make it a strong one.')],
+    mid: [one(INES, 'Inés, on her break', CALM, 'It was a slow night up there, and I had forgotten how much I like a slow night.')],
+    clean: [one(INES, 'Inés, on her break', CALM, 'I read a whole chapter of my book on the ward tonight. Twelve years of nights, and it is the first.')],
+    won: [one(INES, 'Inés, on her break', CALM, 'They have closed the kiosk at the hospital gate. I stood and looked at it for a minute, and then I came here.')],
+  },
+  // Ofelia, who grows the lot that Beto brings (cafe.js › bringLot): she comes down with it and stays the day.
+  ofelia: {
+    first: {
+      who: OFELIA, title: 'Ofelia, down from the valley',
+      lines: [
+        [NOTE, 'A woman with a canvas bag at her feet sits very straight at the table with both hands round the cup, and she smells it for a long time before she drinks.'],
+        [CALM, 'So this is where my sack went. I am Ofelia, and I grow it up the valley, on the slope my grandfather cleared. Beto was carrying it down for me long before you came.'],
+        [CALM, 'I come down with the best lot myself, once it is picked, because I like to see who is going to drink it. You would be surprised how few people have ever asked me to.'],
+        [WORRIED, 'The buyers who come up in the lorries pay by the kilo and never open a sack. I could fill them with stones, and they would sign for it just the same.'],
+      ],
+    },
+    talks: [
+      { who: OFELIA, title: 'Ofelia and the price', lines: [
+        [CALM, 'Do you know what they paid me for a kilo this year? Less than you ask for one cup, and I am not complaining of your price, which is a fair one.'],
+        [WORRIED, 'They do not bargain, and that is the odd thing, because a man bargains. These send a paper with the price already on it, and the same paper goes to every farm in the valley.'],
+      ] },
+      { who: OFELIA, title: 'Ofelia and her neighbours', lines: [
+        [WORRIED, 'Three farms above mine have sold, and nobody lives on them now. The trees are still there, picked by a machine that does not know a ripe cherry from a green one.'],
+        [CALM, 'I told my neighbours about your café, and two of them are keeping a lot back this year, as I do. It is not much, but it is the best of what we have.'],
+      ] },
+      { who: OFELIA, title: 'Ofelia plants a row', lines: [
+        [CALM, 'I planted a new row on the top terrace this month. A coffee tree takes four years to give anything, so you can tell them in the city that somebody up there thinks you will last.'],
+        [CALM, 'When it gives, the first sack is yours, and I will bring it down myself.'],
+      ] },
+    ],
+    dirty: [one(OFELIA, 'Ofelia, down from the valley', WORRIED, 'The river by my farm ran brown again on the way down. It goes to the same sea as yours.')],
+    mid: [one(OFELIA, 'Ofelia, down from the valley', CALM, 'They asked for my coffee by name at the market. I did not know that it had one.')],
+    clean: [one(OFELIA, 'Ofelia, down from the valley', CALM, 'The lorries did not come up this week, and the valley was so quiet that I could hear the picking.')],
+    won: [one(OFELIA, 'Ofelia, down from the valley', CALM, 'They sent no paper this harvest. We set the price ourselves, at my kitchen table, and it took us all night.')],
   },
 };
 // What somebody at a table says after the rival has been on the television ({name}: the company).

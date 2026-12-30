@@ -33,6 +33,8 @@
 //   world        the room beyond the kitchen: the people, the films, the mess to clear, the staff
 //   day          the parts of the day, the till counted, the cup test, the blind tasting, the cheap beans, the options
 //   arrival      the first hour of a new game: the drive down the street, the light board, the boards, the first order
+//   night        the night shift: asked for at closing time, the lamps out, a short rail, twice the reputation, Inés at the bar;
+//                and the talks of the regulars: Rosa behind the bar, by the share of the market, and Ofelia with her lot
 //   upstairs     the floor upstairs: the tables and parasols on the deck, a customer who goes up, is served and leaves, the floor shut
 //   file, films, summons, back, regulars, fixes, direct, shore, tower-truth   the scenes of the story, each as its file says
 //   tower-story  the tower's story: robots, announcements, the manager
@@ -58,7 +60,7 @@ const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, 
   cafe: 17, 'cafe-methods': 22, 'cafe-island': 20, languages: 17, tower: 61, till: 15, upgrades: 15, extras: 23,
   dialogue: 33, guests: 19, locals: 15, reputation: 14, sabotage: 20, 'tower-story': 27, world: 17,
   // null: the test counts its own checks, and all of them have to pass.
-  day: null, file: null, films: null, summons: null, regulars: null, fixes: null, direct: null, shore: null, back: null, 'tower-truth': null, menu: null, arrival: null, upstairs: null };
+  day: null, file: null, films: null, summons: null, regulars: null, fixes: null, direct: null, shore: null, back: null, 'tower-truth': null, menu: null, arrival: null, upstairs: null, night: null };
 const checks = new Set(['physics', ...Object.keys(untimed)]);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 

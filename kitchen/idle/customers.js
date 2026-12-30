@@ -646,6 +646,8 @@ export function createCustomers(k) {
     },
     saying: () => (talk ? { x: talk.p.x, z: talk.p.z } : null),
     crew: () => ({ waiters: crew.length, barista: Boolean(barista) }),
+    // Where the barista of the room stands, for whoever wants a word with her: nowhere while a machine has the bar.
+    baristaAt: () => (barista && machines < 2 ? { x: barista.x, z: barista.z, yaw: barista.yaw } : null),
     take(name) { const s = seats.find((o) => o.name === name); if (s && !s.by) { s.by = 'player'; return true; } return false; },
     free(name) { const s = seats.find((o) => o.name === name); if (s?.by === 'player') s.by = null; },
     // For the tests: who is where, and how the first one looks.

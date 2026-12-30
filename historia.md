@@ -217,7 +217,7 @@ En la pelea sustituyen a los corporativos y a seguridad de la versión anterior.
 ### Los gerentes generales **[en código]**
 Un humano por torre, en el piso 5. Es el mini jefe: dirige a los robots del piso desde un mando, así que al derribarlo los robots que quedan se apagan. Sustituye al jefe de seguridad. Es directiva, de modo que la burla le alcanza.
 
-### Los habituales **[por confirmar]**
+### Los habituales **[en código]** (2026-12-30)
 Tres o cuatro clientes con nombre que vuelven y hablan mientras preparas:
 
 - **Una barista despedida de MegaBrew.** Entrenó al robot que la sustituyó. Es la primera persona que puedes contratar.
@@ -226,6 +226,8 @@ Tres o cuatro clientes con nombre que vuelven y hablan mientras preparas:
 - **Don Anselmo.**
 
 Cada uno tiene tres o cuatro conversaciones cortas a lo largo de la partida, atadas a la cuota de mercado, no al azar.
+
+Cómo quedó (D-047 del GDD, reglas 111 a 118 de [el salón](docs/features/salon/design.md)): la barista despedida es **Rosa**, que ya atendía la barra del salón y ahora conversa; la caficultora es **Ofelia**, que baja con su lote y se queda hasta el cierre; la enfermera es **Inés**, que solo viene en el turno de noche; y **Don Anselmo**, en su mesa. Tres conversaciones cada uno, al 10, 25 y 40 % del mercado, en orden, una vez y como mucho una por día. Se piden hablándoles con E; no saltan solas. Cada una da reputación. Don Lucho y Doña Carmen siguen con sus frases del agua y sus escenas de cada empresa.
 
 ## Por qué hay una pelea **[en código]**
 
@@ -252,7 +254,7 @@ Después de la cuarta **[por confirmar]**: el modo sin fin tiene explicación. B
 
 1. **Al empezar, un diálogo.** **[en código]** Don Anselmo te vende la barra ([escena](#escena-de-apertura-en-código)).
 2. **En la cocina, antes de comprar.** **[en código]** Al llegar al 10 %, al 25 % y al 40 % del mercado aparece una noticia junto a las monedas, y la última se queda en la tienda, bajo «Comprar». La primera es una queja de un cliente o de una caficultora, la segunda es Brandt hablando, la tercera son los accionistas queriendo vender.
-3. **Entre pedidos, diálogos cortos.** **[en código]** en parte: Beto avisa y Brandt llama. Falta el habitual.
+3. **Entre pedidos, diálogos cortos.** **[en código]** en parte: Beto avisa y Brandt llama. Los habituales conversan desde el 2026-12-30, cuando se les habla con E.
 4. **En los sabotajes.** **[en código]** Cada uno deja una prueba. Falta darles texto y sello (el expediente).
 5. **Al comprar.** **[en código]** La tienda dice que los accionistas venden y que a la directiva no le va a gustar.
 6. **En la entrada de la torre.** **[en código]** Un párrafo: qué hace esta empresa, quién está arriba y por qué no te dejan pasar.
@@ -524,7 +526,7 @@ Las que no dicen **[en código]** no están decididas. Están ordenadas de más 
 4. **Robots reciclados.** **[en código]** Los robots de una torre ganada cargan cajas para Beto y suben un nivel de Rutas. Nunca preparan café: esa es la regla del juego entero.
 5. **La radio de la cocina.** **[en código]** (las palabras siguen leyéndose junto a las monedas, con «En la radio:» delante; cada empresa tiene sus tres anuncios). Las noticias dejan de ser un texto junto a las monedas y salen de una radio en la encimera, entre anuncios de MegaBrew cada vez más desesperados.
 6. **Duelo de catación.** **[en código]**, con el nombre de «cata a ciegas»: no es obligatoria para comprar, solo baja el precio. Antes de poder comprar una empresa, una cata a ciegas en directo: tu taza contra la de un robot. Tres pedidos seguidos sin error. Ganar baja el precio de compra.
-7. **El turno de noche.** Con la mejora «turno de noche», la cocina se puede jugar a oscuras: menos clientes, más raros, más infiltrados, más reputación.
+7. **El turno de noche.** **[en código]** (2026-12-30, D-048: una cuarta parte del día, la «madrugada», que se pide en el cierre de caja; reglas 16 a 23 de [el día](docs/features/day/design.md)). Con la mejora «turno de noche», la cocina se puede jugar a oscuras: menos clientes, más raros, más infiltrados, más reputación.
 
 De dónde salen: clientes con historia que hablan mientras preparas (Coffee Talk, VA-11 Hall-A); mirar a quien tienes delante antes de dejarle pasar (Papers, Please y los juegos de terror de visitantes); un premio raro que aparece de vez en cuando (Cookie Clicker); encargados que mantienen lo que dejas atrás (AdVenture Capitalist, Idle Miner Tycoon); un aliado que se une a mitad de la subida y un tablero que cuenta la historia que se ganó (Hades).
 
@@ -582,15 +584,15 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 4. ~~¿Los nombres Don Anselmo y Beto se quedan?~~ **Decidido:** se quedan.
 5. ~~¿El cliente que se cansa se va sin pagar, o solo se pierde la propina como ahora?~~ **Decidido (2026-12-29):** se va sin pagar y nada más; al cierre del turno cuenta como queja y baja la reputación («Quejas y reclamos»).
 6. ~~¿El modo sin fin se explica con el programa que sigue solo?~~ **Decidido (2026-12-29):** sí. Al comprar la cuarta empresa, Beto llega con una factura de una empresa nueva: en la silla de Brandt ya no hay nadie, pero el programa nunca se apagó y sigue fundando empresas solo.
-7. ~~¿Cuáles de las siete ideas para elegir entran?~~ **Decidido (2026-12-29):** el lote de la caficultora, contestar que sí, los robots reciclados y la radio de la cocina (además de la prueba del vaso y la cata, que ya estaban). El turno de noche queda fuera por ahora.
+7. ~~¿Cuáles de las siete ideas para elegir entran?~~ **Decidido (2026-12-29):** el lote de la caficultora, contestar que sí, los robots reciclados y la radio de la cocina (además de la prueba del vaso y la cata, que ya estaban). El turno de noche quedó fuera ese día y **entra el 2026-12-30**.
 
 ## Lo que falta
 
 Los siete pasos del [orden propuesto](#orden-propuesto) están en código (2026-12-26). Queda:
 
 - **Probarlo una persona.** Los números de sabotajes, clientes y reputación son de partida; solo la renta y las cafeteras pasaron por el simulador, con un jugador que no falla.
-- **Por decidir:** los habituales, el expediente y, de las ideas para elegir, el turno de noche. Las [decisiones por confirmar](#decisiones-por-confirmar) están todas cerradas.
-- **Diseñado y sin programar:** nada de la lista anterior (programado el 2026-12-29). Queda a medias: Don Anselmo habla en una escena, no sentado en el salón; el segundo piso no se ve en el edificio; los retratos 2D son provisionales.
+- **Por decidir:** del expediente, dos usos del diseño viejo que no están en código: releer en el tablero la historia que se pasó sin leer, y que cada cinco pruebas rebajen el precio o den ventaja en la torre. Los habituales y el turno de noche están decididos y en código (2026-12-30). Las [decisiones por confirmar](#decisiones-por-confirmar) están todas cerradas.
+- **Diseñado y sin programar:** nada de la lista anterior (programado el 2026-12-29). Queda a medias: los consejos de Don Anselmo salen como escena, no dichos desde su mesa; los retratos 2D son provisionales. (El segundo piso ya se ve y recibe clientes: D-041.)
 - Nadie ha jugado la torre ni leído la historia jugando (riesgos ya apuntados en el GDD).
 
 ## La tercera tanda (2026-12-26): la cafetería entera

@@ -1,12 +1,12 @@
 # Reputación y cafeteras
 
-**Status:** in progress · **Actualizado:** 2026-12-29 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md) · [Historia](../../../historia.md)
+**Status:** in progress · **Actualizado:** 2026-12-30 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md) · [Historia](../../../historia.md)
 
 La reputación es la experiencia del juego: sube con lo que haces a mano y solo baja con las quejas del día. Abre las cinco cafeteras de la barra y los niveles de la [logística](../sabotage/design.md). Es el paso 4 de la [historia](../../../historia.md) ([D-024](../../GDD.md#decisiones)).
 
 ## Reglas
 1. **Reputación:** un número de puntos que no se gasta. Se muestra como nivel, con una barra, bajo las monedas. Una cafetería nueva la conserva. Baja solo por dos cosas: echar a una persona que no era infiltrada y las quejas al cerrar caja (regla 10).
-2. **De dónde sale:** un pedido servido a mano da `REP.order`, y `REP.full` más si lleva la propina completa; abrir una cafetería nueva, `REP.cafe`; un sabotaje respondido, `REP.sabotage`; un piso de torre despejado, `REP.floor`. Las estaciones no dan nada.
+2. **De dónde sale:** un pedido servido a mano da `REP.order`, y `REP.full` más si lleva la propina completa; abrir una cafetería nueva, `REP.cafe`; un sabotaje respondido, `REP.sabotage`; un piso de torre despejado, `REP.floor`; una [conversación de un habitual](../salon/design.md) terminada, `REP.talk`. En el [turno de noche](../day/design.md) lo que da el pedido se multiplica por `NIGHT.rep`. Las estaciones no dan nada.
 3. **Niveles:** el nivel n se alcanza con `REP.step` × n × (n + 1) / 2 puntos. Al subir, la caja lo dice y avisa si ya se puede comprar una cafetera.
 4. **Cafeteras:** cinco modelos (`MACHINES`), comprados en orden con monedas. Cada uno pide un nivel de reputación; el quinto, además, una empresa comprada. Cada modelo conserva lo que daban los anteriores.
 5. **Qué dan:** más margen de tiempo antes de que baje la propina (`par`), que el pedido a mano pague más (`pay`) y errores que la propina perdona (`forgive`). No cambian los pasos ni los tiempos de la receta en la cocina.
@@ -59,3 +59,4 @@ En `kitchen/idle/config.js` (`REP`, `MACHINES`, `MACHINE`, `LOGISTICS.rep`). Med
 - 2026-12-26: diseñada y en código.
 - 2026-12-29: la cafetera va contigo y el segundo piso (D-036); quejas al cierre (D-035); modelo 3D de cada cafetera. `MACHINE.again` retirado.
 - 2026-12-29: el segundo piso se ve en el mirador y recibe clientes (regla 11, D-041).
+- 2026-12-30: las conversaciones de los habituales dan reputación (D-047) y el turno de noche dobla la del pedido (D-048).

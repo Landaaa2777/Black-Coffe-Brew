@@ -115,7 +115,7 @@ function beto() {
 
 const PEOPLE = { anselmo, brandt, beto };
 // The names are the same in every language.
-export const NAMES = { anselmo: 'Don Anselmo', brandt: 'Hugo Brandt', beto: 'Beto', envoy: 'Vidal', lucho: 'Don Lucho', carmen: 'Doña Carmen', tomas: 'Tomás', rosa: 'Rosa' };
+export const NAMES = { anselmo: 'Don Anselmo', brandt: 'Hugo Brandt', beto: 'Beto', envoy: 'Vidal', lucho: 'Don Lucho', carmen: 'Doña Carmen', tomas: 'Tomás', rosa: 'Rosa', ines: 'Inés', ofelia: 'Ofelia' };
 
 // The picture of `who` as SVG text, or nothing for somebody with no picture.
 export const portrait = (who, guise) => PEOPLE[who]?.(guise) ?? '';

@@ -28,6 +28,9 @@ const DIM = 0.2;              // the room's light with all the mess still there 
 const NO_LIGHT = 0.36;        // ...and with no electric light: what the glass lets in
 const NO_LIGHT_KITCHEN = 0.1; // the kitchen has one window (0.3 still read as a lit kitchen: the room is dimmed by its mess as well)
 const NO_LIGHT_STORE = 0.15;  // the logistics room has none: what comes in by its door
+// The night shift puts out a share of the light of the room (config.js › NIGHT.dark). The kitchen and
+// the logistics room are baked brighter and take more of it to read as dark: this many times that share.
+const NIGHT_SHIFT = [1, 1.5, 1.3];
 const NIGHT = 0.6;            // how much of what the glass lets in is gone at night
 const OWNER = { seed: 77 };   // who plays, when a film shows them
 
@@ -313,14 +316,19 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   /* ---- The regulars ------------------------------------------------------ */
   // Don Lucho takes a stool at the bar; Doña Carmen a table by the wall, once the room is half
   // cleared. They sit as long as the café is open, and can be talked to (cafe.js › talkTo).
-  const REGULARS = [{ id: 'lucho', want: /Stool/, from: 0 }, { id: 'carmen', want: /T2/, from: 4 }, { id: 'anselmo', want: /T4/, from: Infinity }];
-  let seating = 0, settledIn = false;
+  // `when`: Ofelia comes down with her lot and stays the day; Inés comes only by night, when
+  // the others have gone home (`comes`, from cafe.js › world).
+  const REGULARS = [{ id: 'lucho', want: /Stool/, from: 0 }, { id: 'carmen', want: /T2/, from: 4 }, { id: 'anselmo', want: /T4/, from: Infinity },
+    { id: 'ofelia', want: /T2/, from: 4, when: 'grower' }, { id: 'ines', want: /Stool/, from: 0, when: 'night' }];
+  const comes = { night: false, grower: false };
+  let seating = 0, settledIn = false, roomWas = [false, 0];
   function runRegulars(dt, on, tidied) {
     if ((seating -= dt) > 0) return;
     seating = 2;
     for (const r of REGULARS) {
       const here = people.get(r.id);
-      if (!on || tidied < Math.min(r.from, mess.length)) { if (here) drop(r.id); continue; }
+      const due = r.when === 'night' ? comes.night : !comes.night && (!r.when || comes[r.when]);
+      if (!on || !due || tidied < Math.min(r.from, mess.length)) { if (here) drop(r.id); continue; }
       if (here) continue;
       const free = customers.seats().filter((s) => !s.taken && r.want.test(s.name) && !customers.seat(s.name)?.covered);
       const pick = free[free.length - 1];
@@ -339,6 +347,8 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     }
     if (on) settledIn = true;
   }
+  // Whoever should be in the room is put there at once, seated: a film has the screen dark.
+  function settle() { seating = 0; runRegulars(0, ...roomWas); }
 
   /* ---- The photos -------------------------------------------------------- */
   const photo = (who, face, guise) => (model ? snap(model, who, face, guise) : '');
@@ -489,6 +499,24 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     lightsOut = false;
     customers.hush(false);
     await wait(0.5);
+    settle();          // after a night shift, the regulars of the day are back at their tables
+    end();
+  }
+
+  /* ---- The night shift ------------------------------------------------------- */
+  // The picture goes dark for a moment and comes back with most of the lamps out (roomLight).
+  // Whoever sat in the room by day has gone home, and Inés is at the bar.
+  let shade = 0, shadeTo = 0;       // how much of the light of the rooms is put out, and where it is going
+  async function nightfall(turn) {
+    begin(t('The night shift.'));
+    customers.hush(true);
+    await fade(1, 0.6);
+    sfx?.shot('door');
+    await turn();
+    await wait(0.6);
+    settle();
+    customers.hush(false);
+    await fade(0, 0.8);
     end();
   }
   function lampMap() {
@@ -841,6 +869,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     // `turn` is the day itself turning, done in the dark; the next morning begins at the door.
     closing: (turn) => goHome(turn, true),
     closingShort: (turn) => goHome(turn, false),
+    nightfall,
     // Somebody who worked here comes back: in at the door, a word, and they are part of the café.
     tomas: (talk) => arrive(talk, 'tomas', LOOKS.tomas, t('Somebody has stopped outside.')),
     beto: (talk) => arrive(talk, 'beto', LOOKS.beto, t('Somebody is at the door.')),
@@ -1390,7 +1419,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   // the kitchen, the logistics room. With no power, what the glass lets in (less at night).
   function roomLight() {
     const on = glow * (glow > 0 && glow < 1 && Math.sin(glow * 41) < 0 ? 0.45 : 1), day = 1 - NIGHT * dusk;
-    return [NO_LIGHT * day, NO_LIGHT_KITCHEN * day, NO_LIGHT_STORE].map((dark) => dark + (1 - dark) * on);
+    return [NO_LIGHT * day, NO_LIGHT_KITCHEN * day, NO_LIGHT_STORE].map((dark, i) => (dark + (1 - dark) * on) * (1 - Math.min(0.9, shade * NIGHT_SHIFT[i])));
   }
   function setTidy(list, dt) {
     if ((looked -= dt) <= 0) {
@@ -1430,6 +1459,9 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       if (rank < score) { score = rank; best = what; }
     };
     for (const p of people.values()) if (p.talks) see(p.x, p.z, { talk: p.id }, p.sit>.5 && p.seat ? p.seat.top+.62 : 1.45);
+    // Rosa, behind the bar of the room (idle/customers.js): she is one of its people, not of these.
+    const rosa = !film && customers.baristaAt?.();
+    if (rosa) see(rosa.x, rosa.z, { talk: 'rosa' });
     for (const m of mess) if (m.node.visible) {
       if (m.points) for (const p of m.points) see(p.x,p.z,{tidy:m.name},p.y);
       else see(m.mid.x,m.mid.z,{tidy:m.name},m.mid.y);
@@ -1440,8 +1472,13 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   }
 
   return {
-    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, crews = 0, file = null, news = false, hooked = 0, orders = [], power: light = true, shut = false, hour = null } = {}) {
+    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, crews = 0, file = null, news = false, hooked = 0, orders = [], power: light = true, shut = false, hour = null, night = 0, grower = false } = {}) {
       dt = Math.min(dt, 0.1);
+      // The night shift: `night` is how much of the light of the rooms is put out (config.js › NIGHT.dark).
+      comes.night = open && night > 0; comes.grower = open && grower;
+      shadeTo = comes.night ? night : 0;
+      shade += (shadeTo - shade) * Math.min(1, dt * 2);
+      roomWas = [open && regulars, tidy.length];
       setPower((!open || light) && !lightsOut, power === null);     // free play: the light is on
       // The hour outdoors (fx/hours.js): the sky, the street and what the glass lets into the room.
       if (k.hours) {
@@ -1475,6 +1512,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     swing: () => ({ a: half.a, z: half.z, x: (half.x0 + half.x1) / 2, there: half.leaves.length }),
     // For the tests.
     cast: () => [...people.values()].map((p) => ({ id: p.id, x: p.x, z: p.z, state: p.state })),
+    shade: () => shade,           // how much of the light of the rooms the night shift has put out
     mess: () => mess.map((m) => ({ name: m.name, x: m.mid.x, y: m.mid.y, z: m.mid.z, there: m.node.visible })),
     life: () => life,
     skip: () => film?.skip?.(),

@@ -162,6 +162,7 @@ export const REP = {
   cafe: 10,              // a new café opened
   sabotage: 5,           // a sabotage answered
   floor: 5,              // a floor of a tower cleared
+  talk: 3,               // a talk of a regular, heard (story.js › REGULARS.talks)
   walkout: 2,            // lost for each complaint when the till is counted: one for every customer who left without the order
 };
 
@@ -335,6 +336,20 @@ export const DAY = {
   goal: { first: 4, every: 3, most: 9 },
   // What reaching it gives: seconds of the stations' income, or this many orders, whichever is more; and reputation.
   prize: { seconds: 60, orders: 3, rep: 5 },
+};
+// The market share at which each regular who has them says the next of their talks (story.js › REGULARS).
+export const TALKS = [0.1, 0.25, 0.4];
+// The night shift (the upgrade «Night shift»): once the evening is over the café can stay open for
+// one more part of the day, with most of its lamps out. Few come in, and they are a stranger lot.
+export const NIGHT = {
+  part: { id: 'night', name: 'Night', lasts: 240 },
+  queue: 2,              // tickets on the rail at most
+  gap: 12,               // seconds with nobody at the counter after an order is served
+  cond: 0.6,             // how often an order comes with a condition (GUESTS.condChance by day)
+  quirk: 0.5,            // how often a person has an odd habit (GUESTS.spy.quirk by day)
+  spy: 2.5,              // the infiltrators come this many times more often
+  rep: 2,                // the reputation an order gives, times this
+  dark: 0.55,            // how much of the light of the rooms is put out
 };
 // The blind tasting: the rival's cup against the player's, before its company can be bought. So many
 // flawless orders one after another; won, the company costs `price` of what it did. One try a day.
