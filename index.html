@@ -57,9 +57,20 @@
       <h2 class="panel__title" id="new-title">Start over?</h2>
       <button class="panel__close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
       <p>The saved game is erased and you start from the closed café. This cannot be undone.</p>
+      <div data-menu-who></div>
       <p class="panel__go">
         <button class="btn" type="button" data-close data-first>Keep my game</button>
         <button class="btn btn--line" type="button" data-menu-erase>Erase it and start over</button>
+      </p>
+    </section>
+
+    <section class="panel" role="dialog" aria-labelledby="who-title" data-panel="who" hidden>
+      <h2 class="panel__title" id="who-title">Your café</h2>
+      <button class="panel__close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+      <p>You will see them wake up, drive to the cliff and, looking down, at work. It can be changed later in the options.</p>
+      <div data-menu-who></div>
+      <p class="panel__go">
+        <button class="btn" type="button" data-menu-begin data-first>Open the café</button>
       </p>
     </section>
 

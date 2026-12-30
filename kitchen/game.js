@@ -688,8 +688,15 @@ export function initKitchen(root) {
     look.pitch = Math.atan2(mid.y + 0.15 - EYE, Math.hypot(mid.x - p.x, mid.z - p.z));
     applyLook();
   }
+  // Seated, the body stays as the chair faces: the view turns as far as a neck and shoulders do.
+  const NECK_SEATED = 1.75;
+  let ahead = null;             // the yaw of the view straight ahead of the seat, while seated
   function applyLook() {
     look.pitch = Math.max(-1.35, Math.min(1.35, look.pitch));
+    if (ahead !== null) {
+      const off = Math.atan2(Math.sin(look.yaw - ahead), Math.cos(look.yaw - ahead));
+      look.yaw = ahead + Math.max(-NECK_SEATED, Math.min(NECK_SEATED, off));
+    }
     k.camera.quaternion.setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, 'YXZ'));
   }
 
@@ -823,8 +830,8 @@ export function initKitchen(root) {
   function sitDown(seat) {
     if (!customers.take(seat.name)) return false;
     const p = k.camera.position;
-    sitting = { ...seat, back: [p.x, p.z] };
-    look.yaw = Math.atan2(-seat.fx, -seat.fz); look.pitch = -0.12;
+    sitting = { ...seat, back: [p.x, p.z], floor: p.y - EYE };
+    look.yaw = ahead = Math.atan2(-seat.fx, -seat.fz); look.pitch = -0.12;
     applyLook();
     flash(t('E or a step to get up'), 2600);
     sound.chair();
@@ -834,7 +841,7 @@ export function initKitchen(root) {
     if (!sitting) return false;
     customers.free(sitting.name);
     k.camera.position.x = sitting.back[0]; k.camera.position.z = sitting.back[1];
-    sitting = null;
+    sitting = null; ahead = null;
     sound.chair();
     return true;
   }
@@ -2685,7 +2692,8 @@ export function initKitchen(root) {
     root.dataset.phase = cafe.phase();
     // Restore covers, carton obstacles and regulars before assigning seats.
     // A reopened save can have orders waiting on its very first frame.
-    world?.update(dt, cafe.world());
+    // The player's own body (world.js › runSelf): where they stand or sit, and whether they walk.
+    world?.update(dt, { ...cafe.world(), body: { eye: EYE, moving: !sitting && (moving() || Boolean(stroll)), seat: sitting ? { x: sitting.x, z: sitting.z, top: sitting.top, floor: sitting.floor, yaw: Math.atan2(sitting.fx, sitting.fz) } : null } });
     customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail(), cafe.staff(), cafe.upstairs());
     glowTick(performance.now());
     upgrades?.update(dt, cafe.tech(), cafe.open());
@@ -3107,6 +3115,8 @@ export function initKitchen(root) {
         applyLook();
         k.scene.updateMatrixWorld(true);
       },
+      // Sit on a seat the room has (customers.seatNear gives them), get up again, and where the view points.
+      sit: (seat) => sitDown(seat), rise: () => standUp(), view: () => ({ ...look, seated: Boolean(sitting) }),
       // Stand somewhere (x and z of the floor) and look at a point: for pictures of the rooms.
       standAt(x, z, lx, ly, lz, roof = false) {
         upstairs = roof && !!k.nodes.Lookout_Stairs && onLookout(x,z);

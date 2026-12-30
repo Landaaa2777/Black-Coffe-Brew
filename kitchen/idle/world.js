@@ -18,7 +18,8 @@ import { finishSacks } from '../fx/storeroom.js';
 import { debrisSites, debris, coverPanes, finishCartons } from '../fx/cleanup.js';
 import { createDirt } from '../fx/dirt.js';
 import { createShore } from './shore.js';
-import { loadPeople, makePerson, pose, snap, LOOKS } from './people.js';
+import { loadPeople, makePerson, pose, snap, LOOKS, OWNERS } from './people.js';
+import { who } from '../options.js';
 import { follow } from './customers.js';
 import { streetHeight, terraceHeight } from '../fx/terrace-ground.js';
 import { buildApartment } from '../fx/apartment.js';
@@ -33,7 +34,7 @@ const NO_LIGHT_STORE = 0.15;  // the logistics room has none: what comes in by i
 // the logistics room are baked brighter and take more of it to read as dark: this many times that share.
 const NIGHT_SHIFT = [1, 1.5, 1.3];
 const NIGHT = 0.6;            // how much of what the glass lets in is gone at night
-const OWNER = { seed: 77 };   // who plays, when a film shows them
+const owner = () => OWNERS[who()] ?? OWNERS.woman;   // who plays, when a film or a look down shows them
 
 const ease = (u) => u * u * (3 - 2 * u);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -103,6 +104,48 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       p.holder.rotation.y = p.yaw;
     }
   }
+  /* ---- The player's own body --------------------------------------------- */
+  // What a look down shows: the person of the films (people.js › OWNERS) without the head and the
+  // neck, which are where the eye is. Standing, it faces the way the eye does; seated it stays as
+  // the chair faces (game.js keeps the view within a neck's turn of it). The eye is ahead of the
+  // spine (SPINE, standing and seated), so a look down finds the chest, the legs and the feet and
+  // not the collar. Not there while a film has the camera.
+  const SPINE = [0.2, 0.16];
+  let self = null, selfIs = '';
+  const viewYaw = new THREE.Euler();
+  function runSelf(dt, { moving = false, seat = null, eye = 1.65 } = {}) {
+    if (!self || selfIs !== who()) {
+      if (self) { group.remove(self.holder); self.dispose(); }
+      selfIs = who();
+      self = makePerson(model, owner());
+      self.j.head.visible = false;
+      // The neck is the skin of the torso's own mesh: the arms and what hangs from them keep theirs.
+      const mine = (o) => { for (const c of o.children) if (c.isMesh) { if (c.material.name === 'skin') c.visible = false; } else if (!Object.values(self.j).includes(c) && !/^opt_/.test(c.name)) mine(c); };
+      if (self.j.torso.isMesh && Array.isArray(self.j.torso.material)) self.j.torso.material = self.j.torso.material.map((m) => { if (m.name !== 'skin') return m; const gone = m.clone(); gone.visible = false; return gone; });
+      mine(self.j.torso);
+      self.holder.traverse((o) => { o.raycast = () => {}; });
+      self.yaw = null;
+      group.add(self.holder);
+    }
+    self.holder.visible = !film;
+    if (film) return;
+    // The way the eye faces, as the yaw of a body.
+    const view = viewYaw.setFromQuaternion(camera.quaternion, 'YXZ').y + Math.PI;
+    if (self.yaw === null) self.yaw = view;
+    if (seat) { self.sit = Math.min(1, self.sit + dt * 2.2); self.yaw = seat.yaw; }
+    else {
+      self.sit = Math.max(0, self.sit - dt * 2.5);
+      self.yaw += Math.atan2(Math.sin(view - self.yaw), Math.cos(view - self.yaw)) * Math.min(1, dt * 14);
+    }
+    const back = SPINE[seat ? 1 : 0];
+    self.x = (seat ? seat.x : camera.position.x) - Math.sin(self.yaw) * back;
+    self.z = (seat ? seat.z : camera.position.z) - Math.cos(self.yaw) * back;
+    self.lift = seat ? seat.floor : camera.position.y - eye;
+    pose(self, dt, { moving: moving && !seat, seat: seat ? seat.top - seat.floor : 0.49 });
+    self.holder.position.set(self.x, self.lift, self.z);
+    self.holder.rotation.y = self.yaw;
+  }
+
   const walkTo = (p, to, then) => { const r = customers.routes(); p.path = r ? r.path([p.x, p.z], to) : [to]; p.state = 'walk'; p.then = then; };
   const headOf = (p) => v3(p.x, (p.lift ?? 0) + (p.sit > 0.5 && p.seat ? p.seat.top + 0.62 : 1.56 * (p.holder.scale.y || 1)), p.z);
 
@@ -470,7 +513,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     if (long && scene.getObjectByName('anc_car')) {
       const car = at('anc_car', v3(-14, 0, -9.5)), ground = streetHeight(car.x, car.z);
       await fade(1, 0.5);
-      const me = cast('owner', OWNER, -8.4, car.z + 0.2, -Math.PI / 2);
+      const me = cast('owner', owner(), -8.4, car.z + 0.2, -Math.PI / 2);
       me.lift = ground;
       const beam = new THREE.SpriteMaterial({ map: lampMap(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 });
       for (const side of [-0.55, 0.55]) {
@@ -553,7 +596,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     let live = true;
     const cut = new Promise((done) => { film.skip = () => { live = false; done(); }; });
     const pause = (secs) => Promise.race([wait(secs), cut]);
-    const me = cast('owner', OWNER, FLAT.x + F.bed.x, FLAT.z + F.bed.foot, 0);
+    const me = cast('owner', owner(), FLAT.x + F.bed.x, FLAT.z + F.bed.foot, 0);
     const scene = async () => {
       // Asleep on their back under the quilt, head on the pillow. The head comes up.
       me.lift = FLAT.y + F.bed.top + 0.11;
@@ -1477,7 +1520,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   }
 
   return {
-    update(dt, { tidy = [], dirt: soiled = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, crews = 0, file = null, news = false, hooked = 0, orders = [], power: light = true, shut = false, hour = null, night = 0, grower = false } = {}) {
+    update(dt, { body = null, tidy = [], dirt: soiled = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, crews = 0, file = null, news = false, hooked = 0, orders = [], power: light = true, shut = false, hour = null, night = 0, grower = false } = {}) {
       dt = Math.min(dt, 0.1);
       // The night shift: `night` is how much of the light of the rooms is put out (config.js › NIGHT.dark).
       comes.night = open && night > 0; comes.grower = open && grower;
@@ -1505,6 +1548,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       if (model && !film) runRegulars(dt, open && regulars, tidy.length);
       if (model) runHaul(dt, open ? crews : 0);
       if (model) runCast(dt);
+      if (model && body) runSelf(dt, body);
       runTv(dt);
       if (opened && !win.open && !film) setWindow(true, true);       // opened on another day
       runWindow(dt);
@@ -1519,6 +1563,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     swing: () => ({ a: half.a, z: half.z, x: (half.x0 + half.x1) / 2, there: half.leaves.length }),
     // For the tests.
     cast: () => [...people.values()].map((p) => ({ id: p.id, x: p.x, z: p.z, state: p.state })),
+    self: () => (self ? { who: selfIs, shown: self.holder.visible, x: self.x, z: self.z, lift: self.lift, yaw: self.yaw, sit: self.sit, head: self.j.head.visible } : null),
     shade: () => shade,           // how much of the light of the rooms the night shift has put out
     mess: () => mess.map((m) => ({ name: m.name, x: m.mid.x, y: m.mid.y, z: m.mid.z, there: m.node.visible })),
     life: () => life,

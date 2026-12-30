@@ -5,7 +5,7 @@
    locked, and the numbers below are theirs. Each option puts its word and its
    object on the stage; going in falls into the cup and opens the game.
    ========================================================================== */
-import { RANGES, option, setOption } from './kitchen/options.js';
+import { RANGES, option, setOption, whoRow } from './kitchen/options.js';
 
 const KEY = 'black-coffee-brew.cafe';
 const t = window.I18N?.t ?? ((text) => text);
@@ -71,9 +71,12 @@ function drawOptions() {
   $('[data-menu-options]').innerHTML = Object.entries(names).map(([k, name]) => {
     const [lo, hi, , step] = RANGES[k], v = Math.round(option(k) * 100);
     return `<label class="opt"><span>${name}</span><input type="range" data-option="${k}" min="${lo}" max="${hi}" step="${step}" value="${v}"><output>${v} %</output></label>`;
-  }).join('');
+  }).join('') + whoRow(t);
+  // Who plays is asked again where a game starts: with no game yet, and on starting over.
+  for (const el of $$('[data-menu-who]')) el.innerHTML = whoRow(t);
 }
 $('[data-menu-options]').addEventListener('input', (e) => {
+  if (!e.target.dataset.option) return;
   setOption(e.target.dataset.option, e.target.value);
   e.target.nextElementSibling.textContent = `${e.target.value} %`;
 });
@@ -189,6 +192,9 @@ function close(back = true) {
 
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-level][data-state="locked"] summary')) { e.preventDefault(); return; }
+  const pick = e.target.closest('[data-who]');
+  if (pick) { setOption('who', pick.dataset.who); for (const b of $$('[data-who]')) b.setAttribute('aria-pressed', String(b.dataset.who === pick.dataset.who)); return; }
+  if (e.target.closest('[data-menu-begin]')) { close(false); goIn(); return; }
   if (e.target.closest('[data-menu-erase]')) { erase(); return; }
   if (e.target.closest('[data-close]')) { close(); return; }
   const el = e.target.closest('[data-item]');
@@ -196,6 +202,8 @@ document.addEventListener('click', (e) => {
   if (el.dataset.item !== 'play') { const again = panel === $(`[data-panel="${el.dataset.item}"]`); if (again) close(); else open(el.dataset.item, el); return; }
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;      // in a tab of its own, as any link
   e.preventDefault();
+  // A first game: who runs the café, then in.
+  if (!save && panel !== $('[data-panel="who"]')) { open('who', el); return; }
   goIn();
 });
 document.addEventListener('keydown', (e) => {

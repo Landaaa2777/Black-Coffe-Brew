@@ -67,6 +67,18 @@ try {
   await Promise.all([p.waitForNavigation(), p.click('[data-menu-erase]')]);
   check('starting over erases it and goes in', p.url().endsWith('/kitchen.html') && await saved() === 'null');
 
+  // Without a game, Play asks first who runs the café (D-053): a woman unless another is picked.
+  await open(null);
+  await p.click('[data-item=play]');
+  const pick = () => p.evaluate(() => [JSON.parse(localStorage.getItem('black-coffee-brew.options') ?? '{}').who ?? '', [...document.querySelectorAll('[data-panel=who] [data-who]')].filter((el) => el.getAttribute('aria-pressed') === 'true').map((el) => el.dataset.who).join()]);
+  const before = await pick();
+  check('without a game, Play asks who runs the café', await panel() === 'who' && before[1] === 'woman', `${await panel()} ${before}`);
+  await p.click('[data-panel=who] [data-who=man]');
+  await shot('who');
+  check('the pick is kept with the options', (await pick()).join() === 'man,man', (await pick()).join());
+  await Promise.all([p.waitForNavigation(), p.click('[data-menu-begin]')]);
+  check('and then the café opens', p.url().endsWith('/kitchen.html'), p.url());
+
   await open(GAME);
   const bad = [];
   for (const [w, h] of [[320, 568], [360, 640], [390, 844], [768, 1024], [844, 390], [1024, 600], [1280, 720], [1920, 1080]]) {

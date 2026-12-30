@@ -347,6 +347,10 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 .options__row input { grid-column: 1 / -1; width: 100%; min-height: 44px; margin: 0; accent-color: var(--brass-deep); }
 .options__row output { grid-area: 1 / 2; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .options__close { min-height: 44px; border: 0; border-radius: var(--radius-pill); background: var(--espresso); color: var(--cream); font: 600 var(--text-sm)/1 var(--font-body); cursor: pointer; }
+.options__pick { display: flex; gap: var(--space-xs); }
+.options__pick button { min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--espresso); border-radius: var(--radius-pill); background: transparent; color: inherit; font: 600 var(--text-sm)/1 var(--font-body); cursor: pointer; }
+.options__pick button[aria-pressed="true"] { background: var(--espresso); color: var(--cream); }
+.options__pick button:focus-visible { outline: 2px solid var(--brass-deep); outline-offset: 2px; }
 .options__close:hover { background: var(--black-coffee); }
 .options__close:focus-visible, .options__row input:focus-visible { outline: 2px solid var(--brass-deep); outline-offset: 2px; }
 /* The save as text (cafe.js › vault). */

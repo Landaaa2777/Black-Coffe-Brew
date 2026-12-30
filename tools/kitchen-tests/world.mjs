@@ -56,6 +56,9 @@ await through();
 await p.waitForFunction(() => !document.querySelector('[data-kitchen]').kitchenDebug.world().filming(), { timeout: 180000 });
 check('the opening: over, the sign is down and he is gone', !(await dbg((k) => k.world().cast())).some((x) => x.id === 'anselmo') && !(await p.evaluate(() => document.querySelector('[data-kitchen]').classList.contains('is-film'))));
 await wait(1500);
+// The owner's own body, for a look down (D-053): the one of the film, without the head.
+const me = await dbg((k) => k.world().self());
+check('the owner has a body under the eye, and no head on it', me?.shown === true && me.head === false && me.who === 'woman', JSON.stringify(me));
 
 // 2. The room as it was left: dim, with sheets and boxes. Each thing is cleared with E.
 const mess = await dbg((k) => k.world().mess());

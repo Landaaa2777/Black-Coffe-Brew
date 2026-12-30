@@ -76,6 +76,12 @@ function softMaterial() {
 }
 
 let loading = null;
+// Who plays, when a film or a look down shows them: the player says which (options.js › WHO).
+export const OWNERS = {
+  woman: { seed: 77, top: 0x8f3a2a, long: true, bottom: 0x39424e, shoes: 0xd8d2c4, opts: [], accent: 0x6b5d49, hair: 'hair_long', hairColor: 0x2b1a10, skin: 0xa9714b, scale: 0.96 },
+  man: { seed: 79, top: 0x2f4d6e, long: true, bottom: 0x2a2a2a, shoes: 0x14100c, opts: [], accent: 0x6b5d49, hair: 'hair_short', hairColor: 0x1c120c, skin: 0xa9714b, scale: 1 },
+};
+
 export function loadPeople() {
   loading ??= new GLTFLoader().loadAsync(new URL('models/person.glb', document.baseURI).href).then((g) => {
     g.scene.traverse((o) => {

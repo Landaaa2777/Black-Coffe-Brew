@@ -190,6 +190,9 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 123. **Ofelia**, la caficultora, baja con su lote: cuando Beto trae el saco entra por la puerta, toma una mesa junto a la pared y se queda hasta el cierre de caja. No se guarda: al volver a abrir la partida no está hasta el lote siguiente.
 124. Ninguna conversación revela lo que la historia todavía no ha contado. Dicen lo que vieron: manos que tiemblan, un papel con el precio ya puesto, dos toques de algo transparente.
 125. Una conversación terminada da reputación (`REP.talk`, +3). La primera charla y las frases del agua no dan.
+126. **Quién eres:** el dueño es una mujer o un hombre, a elección del jugador ([D-053](../../GDD.md#decisiones)). Se elige en el menú al empezar una partida sin guardado («Your café») y al empezar de nuevo, y se cambia en las opciones del menú y del juego. Se guarda con las opciones, en el navegador, no en la partida. Sin elegir es la mujer. Es la misma persona en la película del despertar, en la de volver a casa y en el cuerpo de la regla 127 (`people.js` › `OWNERS`).
+127. **Tu cuerpo:** al mirar hacia abajo se ven el torso, los brazos, las piernas y los pies del dueño, con su sombra. No tiene cabeza: ahí está el ojo. No tiene cuello tampoco: taparía la vista. De pie, el cuerpo mira hacia donde miras, y el ojo va 0.2 m por delante de la columna (`SPINE`) para que al bajar la vista se vean el pecho, las manos y los pies y no el cuello de la camisa. Durante una película no está.
+128. **Sentado:** el cuerpo queda como mira la silla, y la vista gira como mucho `NECK_SEATED` (1.75 rad, unos 100°) a cada lado. Antes daba la vuelta entera.
 
 ## Fuera de alcance
 
@@ -203,3 +206,4 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 - 2026-12-29: el mirador recibe clientes con el segundo piso abierto (regla 5, D-041).
 - 2026-12-30: las conversaciones de los habituales, con Inés y Ofelia (reglas 118 a 125, D-048).
 - 2026-12-30: la arena pasa de 32 m a 112 m de ancho y el parque frente a la terraza se vuelve talud, para que la playa se vea desde las mesas (regla 111); el muelle y el desagüe del rival se alargan lo mismo. La vista lejana ya no congela la escena al entrar (ver [implementación](implementation.md)).
+- 2026-12-30: el dueño se elige, mujer u hombre, y tiene cuerpo en primera persona; sentado, el cuello ya no da la vuelta entera (reglas 126 a 128, D-053).
