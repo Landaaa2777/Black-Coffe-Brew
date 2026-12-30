@@ -1,7 +1,7 @@
 // Tests of the café economy and its save. No browser needed:
 //   node tools/idle-tests.mjs
 import assert from 'node:assert/strict';
-import { DAY, DUEL, BEANS, METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, FILE, UPSTAIRS } from '../kitchen/idle/config.js';
+import { DAY, DIRT, DUEL, BEANS, METHODS, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, FILE, UPSTAIRS } from '../kitchen/idle/config.js';
 import { STORY, tale, SCENES, callFor, NOTE, BETO_SAYS } from '../kitchen/idle/story.js';
 import * as E from '../kitchen/idle/economy.js';
 import { encode, decode, secondsAway, SAVE_VERSION, exportText, importText } from '../kitchen/idle/save.js';
@@ -1071,6 +1071,61 @@ test('the day: its parts, its closing and its aim', () => {
   assert.equal(s.rep, rep + DAY.prize.rep - REP.walkout, 'the aim of the day, less the complaint of who left');
   assert.deepEqual(s.shift, E.newShift(2));
   assert.deepEqual(E.closeDay(s), { won: false, prize: 0, lost: 0 }, 'an aim missed takes nothing away');
+});
+
+test('the room gets dirty with the hours, one place each, and is cleaned by hand', () => {
+  const s = E.newState();
+  E.dayTick(s, DIRT.every - 1);
+  assert.equal(s.dirt.length, 0, 'the day opens clean');
+  E.dayTick(s, 1);
+  assert.equal(s.dirt.length, 1);
+  E.dayTick(s, 1e6);
+  assert.equal(s.dirt.length, Math.min(DIRT.places, Math.floor(E.dayLength() / DIRT.every)));
+  assert.equal(new Set(s.dirt.map((d) => d.at)).size, s.dirt.length, 'never two in one place');
+  E.dayTick(s, 1e6);
+  assert.equal(s.shift.soiled, Math.floor(E.dayLength() / DIRT.every), 'nothing more comes while the till waits');
+  const { at } = s.dirt[0], n = s.dirt.length;
+  assert.ok(E.cleanUp(s, at));
+  assert.equal(E.cleanUp(s, at), false, 'only once');
+  assert.equal(s.dirt.length, n - 1);
+});
+
+test('a room left dirty brings complaints the next day, until it is clean', () => {
+  const left = (n) => { const s = E.newState(); s.rep = 50; E.dayTick(s, 1e6); s.dirt = s.dirt.slice(0, n); E.closeDay(s); return s; };
+  // A whole day played in steps: how many complain.
+  const day = (s, each = () => {}) => { let n = 0; for (let t = 0; t < E.dayLength(); t += 0.5) { E.dayTick(s, 0.5); if (E.dirtComplaint(s)) n += 1; each(s); } return n; };
+  assert.equal(day(left(0)), 0, 'a clean room: none, however dirty the day gets');
+  assert.equal(day(left(1)), 1);
+  assert.equal(day(left(8)), DIRT.most);
+  const early = left(8);
+  assert.equal(day(early, (s) => { if (s.shift.t > DIRT.first + 1) for (const d of [...s.dirt]) if (d.old) E.cleanUp(s, d.at); }), 1, 'cleaned after the first complaint: no more');
+  const quick = left(8);
+  for (const d of [...quick.dirt]) E.cleanUp(quick, d.at);
+  assert.equal(day(quick), 0, 'cleaned before anybody sat down: none');
+  // They cost what a customer who leaves costs, when the till is counted.
+  const s = left(8), rep = s.rep;
+  day(s);
+  assert.equal(E.complaints(s), DIRT.most);
+  assert.equal(E.closeDay(s).lost, DIRT.most * REP.walkout);
+  assert.equal(s.rep, rep - DIRT.most * REP.walkout);
+  assert.equal(E.staleDirt(s), s.dirt.length, 'and what is still there is from a day before again');
+  assert.ok(s.dirt.length <= DIRT.places);
+});
+
+test('the dirt is in the save, and a damaged one does no harm', () => {
+  const s = E.newState();
+  E.dayTick(s, 1e6); E.closeDay(s); E.dayTick(s, DIRT.every);
+  const back = decode(encode(s)).state;
+  assert.deepEqual(back.dirt, s.dirt);
+  assert.deepEqual(back.shift, s.shift);
+  const data = JSON.parse(encode(s));
+  data.dirt = [{ at: 0, old: 1 }, { at: 0 }, { at: -1 }, { at: 1.5 }, { at: DIRT.places }, null, 'x'];
+  assert.deepEqual(decode(JSON.stringify(data)).state.dirt, [{ at: 0, old: true }]);
+  delete data.dirt; delete data.shift.soiled; delete data.shift.sour;
+  const old = decode(JSON.stringify(data)).state;
+  assert.deepEqual(old.dirt, [], 'a save from before the dirt: a clean room');
+  assert.equal(old.shift.sour, 0);
+  assert.deepEqual(E.newCafe(s).dirt, [], 'a new café is clean');
 });
 
 test('the evening gives reputation for a whole tip, and only then', () => {

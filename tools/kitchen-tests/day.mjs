@@ -18,6 +18,7 @@ const KEY = 'black-coffee-brew.cafe';
 const cafe = (fn, ...a) => p.evaluate(`(${fn})(document.querySelector('[data-kitchen]').cafeDebug, ...${JSON.stringify(a)})`);
 const text = (sel) => p.evaluate((s) => { const el = document.querySelector(s); return el && !el.closest('[hidden]') ? el.textContent : ''; }, sel);
 const click = (sel) => p.evaluate((s) => { const el = document.querySelector(s); if (!el || el.disabled) return false; el.click(); return true; }, sel);
+const until = async (fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { if (await fn()) return true; await wait(150); } return false; };
 const saved = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), KEY);
 const shot = (name) => p.screenshot({ path: `${outDir}/${name}.png` });
 const phase = () => p.evaluate(() => document.querySelector('[data-kitchen]').dataset.phase);
@@ -75,13 +76,21 @@ try {
 
   // Closing time waits for the order in hand.
   await order();
-  await cafe((c) => c.day(1000)); await wait(500);
+  // What the day left is cleaned by hand (dirt.mjs): the card comes with nothing to clean.
+  await cafe((c) => { c.day(1000); for (const d of c.dirt()) c.wipe(d.at); }); await wait(500);
   check('it does not close with an order in hand', !(await cafe((c) => c.closing())));
-  await cafe((c) => { c.justTaken(); c.serve(); }); await wait(350); await p.keyboard.press('Enter'); await wait(900);
-  // The Enter meant for the next order does not skip the card.
+  await cafe((c) => { c.justTaken(); c.serve(); });
+  // The Enter meant for the next order arrives as the card opens, and does not skip it.
+  await p.evaluate(async () => {
+    const c = document.querySelector('[data-kitchen]').cafeDebug;
+    for (const t0 = performance.now(); !c.closing() && performance.now() - t0 < 20000;) await new Promise((r) => setTimeout(r, 10));
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', bubbles: true, cancelable: true }));
+  });
+  await wait(900);
   check('closing time: the till is counted', await cafe((c) => c.closing()) && /Day 1: the till is counted/.test(await text('.cafe__books')), (await text('.cafe__books')).replace(/\s+/g, ' ').slice(0, 220));
   await shot('day-closing');
-  await p.keyboard.press('Enter'); await wait(500);
+  await p.keyboard.press('Enter');
+  await until(async () => /Day 2/.test(await text('[data-cafe-day]')));
   check('Enter opens the next day', /Day 2 · Morning · 0 of 4/.test(await text('[data-cafe-day]')), await text('[data-cafe-day]'));
   check('and it is in the save', (await saved()).shift.day === 2);
 
@@ -93,7 +102,7 @@ try {
   await shot('day-duel-scene');
   await read(1); await wait(300);
   check('it waits for the next order', /next order/.test(await text('[data-cafe-duel]')), await text('[data-cafe-duel]'));
-  for (let k = 0; k < 3; k++) { await order(); await cafe((c) => { c.guest(null); c.justTaken(); c.serve(); }); await wait(300); }
+  for (let k = 0; k < 3; k++) { await order(); await cafe((c) => { c.guest(null); c.justTaken(); c.serve(); }); await until(async () => (await saved()).duel.left === 2 - k); }
   check('three flawless cups win it', (await saved()).duel.won, JSON.stringify((await saved()).duel));
 
   // The cheap beans, and the envoy's answer.

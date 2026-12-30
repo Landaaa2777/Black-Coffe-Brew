@@ -807,6 +807,7 @@ export function initKitchen(root) {
     if (near?.talk) return t('E: talk');
     if (near?.window) return t('E: open the shutters');
     if (near?.board !== undefined) return boardSays(near.board);
+    if (near?.dirt) return t({ spill: 'E: wipe up the coffee', crumbs: 'E: sweep up the crumbs', prints: 'E: mop the footprints', cup: 'E: pick up the cup', sand: 'E: sweep up the sand', table: 'E: wipe the table' }[near.dirt.kind]);
     if (near?.tidy) {
       if (/Boards/.test(near.tidy)) return t('E: remove the boards');
       if (/Newspapers/.test(near.tidy)) return t('E: take down the newspapers');
@@ -1116,6 +1117,7 @@ export function initKitchen(root) {
       const near = thingAhead();
       if (near?.talk) { cafe.talkTo(near.talk); return; }
       if (near?.tidy) { if (cafe.tidy(near.tidy)) { if (/Sheet/.test(near.tidy)) sound.cloth(0.7); else sound.hit('wood', 0.35); } else sound.deny(); return; }
+      if (near?.dirt) { if (cafe.wipe(near.dirt.at)) sound.cloth(0.8); else sound.deny(); return; }
       if (near?.window) { if (cafe.openWindow()) sound.story('door'); return; }
       if (near?.board !== undefined) { sound.click(); if (world.mend()) { sound.story('screen'); cafe.mend(); if (running && card.classList.contains('is-waiting')) hold(); } return; }
       const seat = seatAhead();
@@ -2434,6 +2436,10 @@ export function initKitchen(root) {
     film: (name, talk) => (world ? world.play(name, talk) : talk()),
     photo: (who, face, guise) => world?.photo(who, face, guise) ?? '',
     gossip: (text) => customers?.say(text) ?? false,
+    // A customer complains aloud: whoever is sitting there says it.
+    grumble: (text) => { sound.deny(); return customers?.say(text, 6, true) ?? false; },
+    // The room is to be cleaned before the till is counted: the customers go, and nothing is brewed.
+    closing: () => { customers?.goHome(); hold(); },
     spent: () => sound.coin(),
     // A rush hour starts, or an achievement is reached: the bell of the till.
     rush: (on) => { if (on) sound.till(); },
@@ -2455,6 +2461,7 @@ export function initKitchen(root) {
   // Start an order: the given method, or the first ticket. False while an action is running.
   function nextOrder(key) {
     if (!running || busy) return false;
+    if (cafe.open() && cafe.cleaning()) { cafe.count(); return false; }
     if (cafe.open() && (cafe.shut() || cafe.quiet())) { hold(); return false; }
     const to = key ?? cafe.next(method), moved = to !== method;
     method = to;
@@ -2466,7 +2473,7 @@ export function initKitchen(root) {
   }
   // The mode from its beginning, with everything whole again; also while an action is running.
   function startOver() {
-    if (!running) return;
+    if (!running || cafe.cleaning()) return;
     recipe = recipeFor(method);
     reset();
     showRecipe(recipe);
@@ -2566,6 +2573,16 @@ export function initKitchen(root) {
     step = recipe.steps.length;
     cafe.hold();
     card.classList.add('is-waiting');
+    // Closing time, with the room to clean first: the button counts the till as it is.
+    if (cafe.cleaning()) {
+      title.textContent = t('Closing time');
+      ended = () => t('Clean what the day left: look at it and press E. Enter counts the till as it is.');
+      flash(ended(), 0);
+      againText = 'Count the till'; again.textContent = t('Count the till');
+      again.hidden = false;
+      refresh();
+      return;
+    }
     // Not open yet: no light, or the boards still on the front. No order to take.
     if (cafe.shut() || cafe.quiet()) {
       title.textContent = cafe.shut() ? t('The café is shut') : t('The café is open');

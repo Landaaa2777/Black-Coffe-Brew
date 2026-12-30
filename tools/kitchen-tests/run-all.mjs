@@ -37,6 +37,7 @@
 //   file, films, summons, back, regulars, fixes, direct, shore, tower-truth   the scenes of the story, each as its file says
 //   tower-story  the tower's story: robots, announcements, the manager
 //   coast        the beach, the boats, the cliff and its road, on a page of their own (coast.html)
+//   dirt         the room dirtied by the hours: cleaned by hand, offered at closing, complained about the next day
 // The first five are timed, so they run one after the other with nothing else going on. The
 // rest run on a hand-driven clock, report no frame rate, and run side by side, four at a
 // time: all of them at once are a dozen kitchens, and on a busy graphics card some never finish loading.
@@ -59,7 +60,7 @@ const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, 
   cafe: 17, 'cafe-methods': 22, 'cafe-island': 20, languages: 17, tower: 61, till: 15, upgrades: 15, extras: 23,
   dialogue: 33, guests: 19, locals: 15, reputation: 14, sabotage: 20, 'tower-story': 27, world: 17,
   // null: the test counts its own checks, and all of them have to pass.
-  day: null, file: null, films: null, summons: null, regulars: null, fixes: null, direct: null, shore: null, back: null, 'tower-truth': null, menu: null, arrival: null, upstairs: null, coast: null };
+  day: null, file: null, films: null, summons: null, regulars: null, fixes: null, direct: null, shore: null, back: null, 'tower-truth': null, menu: null, arrival: null, upstairs: null, coast: null, dirt: null };
 const checks = new Set(['physics', ...Object.keys(untimed)]);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 

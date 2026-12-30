@@ -179,6 +179,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 114. La playa se llena en la mañana y se vacía al atardecer. De noche alumbran los faroles, los carros, el muelle y los botes. En la partida libre es siempre una tarde llena.
 115. Con el mar sucio (la parte del mercado del rival) pasan menos pelícanos, como dice Don Lucho.
 116. En los niveles gráficos bajos hay un tercio de la gente; los botes y el muelle están siempre.
+117. La arena se ve pisada: montículos, huellas y grano de cerca, y una franja mojada en la orilla que refleja el cielo. Desde la terraza solo se notan los montículos.
 
 ## Fuera de alcance
 
@@ -188,5 +189,5 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 - Que despejar el salón dé reputación o monedas.
 
 ## Historial
-- 2026-12-30: la playa, el mar y el barranco con vida (reglas 111 a 116).
+- 2026-12-30: la playa, el mar y el barranco con vida (reglas 111 a 116), y la arena pisada (regla 117).
 - 2026-12-29: el mirador recibe clientes con el segundo piso abierto (regla 5, D-041).

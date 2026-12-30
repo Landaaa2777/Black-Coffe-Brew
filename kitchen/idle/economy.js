@@ -5,7 +5,7 @@
    (tools/idle-sim.mjs) and the tests (tools/idle-tests.mjs) all run this file.
    Numbers: config.js. Design: docs/features/.
    ========================================================================== */
-import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, PACT, FILE, SOFT, DAY, DUEL, BEANS, ENVOY, UPSTAIRS } from './config.js';
+import { METHODS, MILESTONES, ORDERS, OFFLINE, PRESTIGE, TIER, STAFF, BRANCH, RIVAL, RIVALS, TECH, DAILY, FEAT, FEATS, LOGISTICS, SABOTAGE, SABOTAGES, REP, MACHINES, MACHINE, LOCAL, GUESTS, CITY, PACT, FILE, SOFT, DAY, DIRT, DUEL, BEANS, ENVOY, UPSTAIRS } from './config.js';
 
 let M = METHODS;
 // The simulator tries other tier values: it swaps the method table here.
@@ -48,6 +48,8 @@ export function newState(stars = 0) {
     // The blind tasting of this company: the day of the last try, cups still to pour (0: none on), and whether it is won.
     duel: { day: 0, left: 0, won: false },
     beansAt: 0,       // orders served when the cheap beans were taken
+    // What is dirty in the room (config.js › DIRT): the place, and whether it is from a day before.
+    dirt: [],
     // The sabotage under way, if any, and the seconds of play until the next. Neither is
     // saved: the rival acts only while the café is being played.
     sabotage: null, sabotageIn: 0,
@@ -56,7 +58,8 @@ export function newState(stars = 0) {
 }
 
 /* ---- The day of the café ----------------------------------------------------- */
-export function newShift(day) { return { day, t: 0, served: 0, perfect: 0, lost: 0, coins: 0, tips: 0 }; }
+// `soiled`: places that got dirty today. `sour`: complaints about the dirt of the day before.
+export function newShift(day) { return { day, t: 0, served: 0, perfect: 0, lost: 0, coins: 0, tips: 0, soiled: 0, sour: 0 }; }
 export const dayLength = () => DAY.parts.reduce((sum, p) => sum + p.lasts, 0);
 export const dayOver = (s) => s.shift.t >= dayLength();
 // The part of the day it is now: the last one until the till is counted.
@@ -66,17 +69,18 @@ export function dayPart(s) {
   return DAY.parts.at(-1);
 }
 // Seconds of play pass. True when that takes it to the next part of the day.
-export function dayTick(s, dt) {
+export function dayTick(s, dt, rand = Math.random) {
   const was = dayPart(s);
   s.shift.t = Math.min(dayLength(), s.shift.t + Math.max(0, dt));
+  while (s.shift.soiled < Math.floor(s.shift.t / DIRT.every)) soil(s, rand);
   return dayPart(s) !== was;
 }
 export const dayGoal = (s) => Math.min(DAY.goal.most, DAY.goal.first + Math.floor((s.shift.day - 1) / DAY.goal.every));
 export const dayWon = (s) => s.shift.served >= dayGoal(s);
 export const dayPrize = (s) => Math.max(DAY.prize.seconds * stationIncome(s), DAY.prize.orders * orderPay(s, s.methods.reduce((last, m, i) => (m.unlocked ? i : last), 0)));
-// The complaints of the day, one for each customer who left without the order, and the reputation
-// they cost when the till is counted: never more than there is.
-export const complaints = (s) => s.shift.lost;
+// The complaints of the day, one for each customer who left without the order and those about the
+// dirt, and the reputation they cost when the till is counted: never more than there is.
+export const complaints = (s) => s.shift.lost + s.shift.sour;
 export const complaintCost = (s) => Math.min(s.rep, REP.walkout * complaints(s));
 // The till is counted: the complaints are read, then what the day gave, and the next one begins.
 export function closeDay(s) {
@@ -84,8 +88,31 @@ export function closeDay(s) {
   s.rep -= lost;
   const won = dayWon(s), prize = won ? gain(s, dayPrize(s)) : 0;
   if (won) s.rep += DAY.prize.rep;
+  for (const d of s.dirt) d.old = true;
   s.shift = newShift(s.shift.day + 1);
   return { won, prize, lost };
+}
+
+/* ---- The dirt of the room -------------------------------------------------------- */
+// One more place gets dirty, if there is a clean one left.
+function soil(s, rand) {
+  s.shift.soiled += 1;
+  const clean = Array.from({ length: DIRT.places }, (_, at) => at).filter((at) => !s.dirt.some((d) => d.at === at));
+  if (clean.length) s.dirt.push({ at: clean[Math.floor(rand() * clean.length)], old: false });
+}
+export function cleanUp(s, at) {
+  const had = s.dirt.length;
+  s.dirt = s.dirt.filter((d) => d.at !== at);
+  return s.dirt.length < had;
+}
+// Places dirty since a day before: what the customers complain about.
+export const staleDirt = (s) => s.dirt.filter((d) => d.old).length;
+// A customer complains about the dirt of the day before, if it is time. It counts for the closing.
+export function dirtComplaint(s) {
+  const n = s.shift.sour;
+  if (n >= Math.min(DIRT.most, staleDirt(s)) || s.shift.t < DIRT.first + n * DIRT.each) return false;
+  s.shift.sour += 1;
+  return true;
 }
 
 /* ---- The blind tasting --------------------------------------------------------- */

@@ -573,7 +573,7 @@ export function createCustomers(k) {
         talk.left -= dt;
         const p = talk.p;
         talk.sprite.position.set(p.x, (p.seat?.y ?? 0) + (p.seat?.top ?? 0.5) + 1.2, p.z);
-        if (talk.left <= 0 || p.state !== 'has') {
+        if (talk.left <= 0 || p.state === 'up' || p.state === 'out') {
           group.remove(talk.sprite);
           talk.sprite.material.map.dispose();
           talk.sprite.material.dispose();
@@ -619,6 +619,8 @@ export function createCustomers(k) {
       }
       return best && { name: best.name, x: best.x, z: best.z, top: best.top, fx: best.fx, fz: best.fz };
     },
+    // Closing time: whoever is in the room gets up and goes.
+    goHome() { for (const p of [...queue, ...others]) if (p.state !== 'up' && p.state !== 'out') leave(p, false); },
     // `why`: who asks (a film, the café not open yet): the room is empty while anybody does.
     hush(on, why = 'film') { if (on) hushes.add(why); else hushes.delete(why); hushed = hushes.size > 0; },
     // How many of those who come in from now on shake (0 to 1).
@@ -635,9 +637,10 @@ export function createCustomers(k) {
       if (model) routes = createRoutes(k.scene, clutter);
     },
     seat(name) { return seats.find((o) => o.name === name) ?? null; },
-    // One of those sitting with a cup says `text` for a few seconds. False when nobody can.
-    say(text, secs = 6) {
-      const able = others.filter((p) => p.state === 'has' && p.sit > 0.9);
+    // One of those sitting with a cup says `text` for a few seconds, or, with `anyone`, one of
+    // those still waiting for theirs. False when nobody can.
+    say(text, secs = 6, anyone = false) {
+      const able = [...others.filter((p) => p.state === 'has'), ...(anyone ? queue : [])].filter((p) => p.sit > 0.9);
       if (talk || !able.length) return false;
       const p = able[Math.floor(Math.random() * able.length)];
       talk = { p, sprite: words(text), left: secs };

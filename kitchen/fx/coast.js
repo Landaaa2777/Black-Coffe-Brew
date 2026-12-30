@@ -228,6 +228,18 @@ const NOISE = /* glsl */`
   float ctNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
     return mix(mix(mix(ctHash(i), ctHash(i + vec3(1,0,0)), f.x), mix(ctHash(i + vec3(0,1,0)), ctHash(i + vec3(1,1,0)), f.x), f.y),
                mix(mix(ctHash(i + vec3(0,0,1)), ctHash(i + vec3(1,0,1)), f.x), mix(ctHash(i + vec3(0,1,1)), ctHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  // Soft heaps a stride wide, and the ripples of the wind between them.
+  float ctSand(vec2 p) { return .62 * ctNoise(vec3(p.x * .8, 3., p.y * .8)) + .5 * ctNoise(vec3(p.x * 2.1, 7., p.y * 2.1)) + .16 * ctNoise(vec3(p.x * 1.1 + p.y * .5, 1., p.y * 5.5)); }
+  // Footprints: one hollow in each half metre, longer than wide, turned its own way, missing here and there.
+  float ctSteps(vec2 p) {
+    float deep = 0.; vec2 cell = floor(p / .55);
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec2 c = cell + vec2(i, j); float a = ctHash(vec3(c, 1.)), b = ctHash(vec3(c, 5.)), turn = 6.28 * ctNoise(vec3(c.x * .16, 2., c.y * .16)) + .5 * a;
+      vec2 d = p - (c + .25 + .5 * vec2(a, b)) * .55; d = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * d / vec2(.075, .15);
+      if (ctNoise(vec3(c.x * .11, 6., c.y * .11)) + .3 * b > .48) deep = max(deep, 1. - smoothstep(.35, 1.15, length(d)));
+    }
+    return -deep;
+  }
   varying vec3 vCoastAt;`;
 const GROUND = {
   // The rock: the picture's scrub, the same every eleven metres, goes back to earth (the plants are
@@ -245,15 +257,25 @@ const GROUND = {
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .60, .60), ledge * .75);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105, .135, .05) * (.7 + .8 * fine), smoothstep(.56, .78, .55 * mid + .45 * wide) * .62);
   }`,
-  // The sand: trodden and uneven, a line of weed where the last tide stopped, dark where the wash reaches.
+  // The sand: heaps and hollows, footprints where people go, a line of weed where the last tide
+  // stopped, firm and dark where the wash reaches. `relief` is how much nearer the sun the ground is
+  // than a step further on: what makes a hollow show. It goes where a pixel is too wide to hold it.
   VistaSand: /* glsl */`{
     vec3 P = vCoastAt;
     float wide = ctNoise(P * vec3(.05, 0., .05)), mid = ctNoise(vec3(P.x * .5, 0., P.z * .5)), fine = ctNoise(vec3(P.x * 2.6, 0., P.z * 2.6));
-    float up = P.y + .16 * (wide - .5) + .05 * mid;
-    diffuseColor.rgb *= vec3(1.32, 1.18, .98) * (.80 + .26 * wide + .16 * mid + .12 * fine);
+    float up = P.y + .16 * (wide - .5) + .05 * mid, across = length(fwidth(P.xz));
+    float damp = 1. - smoothstep(-62.12, -61.72, up), dry = 1. - damp;
+    diffuseColor.rgb *= mix(vec3(1.36, 1.22, 1.02), vec3(1.44, 1.31, 1.13), smoothstep(.3, .7, wide)) * (.80 + .26 * wide + .16 * mid + .12 * fine);
+    float relief = across < 1.1 ? (ctSand(P.xz) - ctSand(P.xz + vec2(-.32, .95) * .22)) * (1. - smoothstep(.35, 1.1, across)) : 0.;
+    if (across < .34) relief += .8 * (ctSteps(P.xz) - ctSteps(P.xz + vec2(-.32, .95) * .09)) * (1. - smoothstep(.10, .34, across));
+    diffuseColor.rgb *= 1. + clamp(relief, -.5, .42) * (.25 + .75 * dry);
+    diffuseColor.rgb *= .93 + .14 * ctHash(floor(vec3(P.x * 34., 0., P.z * 34.))) * (1. - smoothstep(.02, .07, across));
     float weed = (1. - smoothstep(0., .10, abs(up + 61.55))) * smoothstep(.45, .8, mid);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .075, .05), weed * .7);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.50, .50, .53), (1. - smoothstep(-62.15, -61.75, up)));
+    // Wet, it is darker and smooth, and the last metre holds some of the sky.
+    vec3 wet = diffuseColor.rgb * vec3(.50, .48, .49);
+    wet = mix(wet, vec3(.42, .47, .52), .38 * (1. - smoothstep(-62.36, -62.08, up)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, wet, damp);
   }`,
 };
 export function dressGround(material) {

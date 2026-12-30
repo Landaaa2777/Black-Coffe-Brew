@@ -329,6 +329,7 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 .cafe__books .cafe__row b { font-size: var(--text-sm); font-weight: 400; }
 .cafe__books .cafe__row i { font: 600 var(--text-md)/1 var(--font-body); font-variant-numeric: tabular-nums; }
 .cafe__books .cafe__foot { margin-top: var(--space-md); }
+.cafe__books .cafe__note.is-warning { color: var(--ink); font-weight: 600; }
 .cafe__day { color: var(--crema); }
 .cafe__stars[hidden] { display: none; }
 /* The light of the hour, over the kitchen and under its panels (cafe.js › phase). */
