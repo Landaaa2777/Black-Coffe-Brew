@@ -28,7 +28,7 @@
    customers leave unpaid when they wait too long (hooks.gone()).
    customers.js reads mood() and rail() to show who is waiting.
    ========================================================================== */
-import { METHODS, PRESTIGE, BRANCH, RIVAL, TECH, RUSH, LOT, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY, SUMMONS, PACT, FILE, DUEL, BEANS, DAY, UPSTAIRS } from './config.js';
+import { METHODS, PRESTIGE, BRANCH, RIVAL, RIVALS, TECH, RUSH, LOT, RADIO, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY, SUMMONS, PACT, FILE, DUEL, BEANS, DAY, UPSTAIRS } from './config.js';
 import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS, BETO_HELLO, GOSSIP, REGULARS, NOTE } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
@@ -41,7 +41,6 @@ const SAVE_EVERY = 10;      // seconds
 const AWAY_AFTER = 5;       // a gap this long between two ticks is time away (a sleeping tab)
 const FEAT_SHOWN = 7;       // seconds an achievement stays on the screen
 const SAID_SHOWN = 9;        // seconds the end of a sabotage stays on the screen
-const NEWS_SHOWN = 12;      // seconds a piece of news about the rival stays on the screen
 // The tests of the kitchen turn the scenes off (tools/kitchen-tests/keep-mouse.mjs): none starts by itself.
 // The market share from which the regulars speak of the water as getting better, and as clean.
 const SEA_MID = 0.25, SEA_CLEAN = 0.6;
@@ -365,8 +364,8 @@ export function createCafe(root, hooks) {
 
   const share = () => Math.floor(E.marketShare(state) * 100);
   // The story of the rival, as it reaches the kitchen (story.js): one piece of news at
-  // each market share of RIVAL.news. The latest stays in the shop; a new one shows by
-  // the coins for a while. Nothing is saved: what was passed while away is only in the shop.
+  // each market share of RIVAL.news. The latest stays in the shop; a new one is read on the
+  // radio of the kitchen (idle/radio.js). Nothing is saved: what was passed while away is only in the shop.
   const newsCount = () => (state.rival.paid ? RIVAL.news.length : RIVAL.news.filter((x) => E.marketShare(state) >= x).length);
   const latestNews = () => { const n = newsCount(); return n ? t(tale(state.rival.level).news[n - 1]) : ''; };
   let newsSeen = newsCount(), newsLevel = state.rival.level, newsTimer = 0;
@@ -375,10 +374,26 @@ export function createCafe(root, hooks) {
     if (state.rival.level !== newsLevel || n < newsSeen) { newsLevel = state.rival.level; newsSeen = n; newsEl.hidden = true; return; }
     if (n === newsSeen) return;
     newsSeen = n;
-    newsEl.textContent = latestNews();
+    onAir(latestNews());
+  }
+  // The radio says something: the words by the coins for a while, and the set on the island lit.
+  function onAir(text) {
+    newsEl.textContent = `${t('On the radio')}: ${text}`;
     newsEl.hidden = false;
     clearTimeout(newsTimer);
-    newsTimer = setTimeout(() => { newsEl.hidden = true; }, NEWS_SHOWN * 1000);
+    newsTimer = setTimeout(() => { newsEl.hidden = true; }, RADIO.shown * 1000);
+    hooks.radio?.();
+  }
+  // Between the news, an advert of the rival: which one goes by the market it has lost.
+  const adGap = () => RADIO.every[0] + Math.random() * (RADIO.every[1] - RADIO.every[0]);
+  let adIn = adGap();
+  const adNow = () => t(tale(state.rival.level).ads[RADIO.tiers.filter((x) => E.marketShare(state) >= x).length]);
+  function advert() {
+    adIn = adGap();
+    // A company that is bought, or one that owns the café, has nothing left to sell here.
+    if (state.rival.bought || E.pact(state) || !newsEl.hidden) return false;
+    onAir(adNow());
+    return true;
   }
   // The rival: how far its takeover is, the takeover itself, then its tower floor by floor.
   function rivalRow() {
@@ -478,6 +493,7 @@ export function createCafe(root, hooks) {
       list.push({ id: `face:${level}`, scene, title: t(scene.title) });
       list.push({ id: E.callId(state, level), scene: callFor(level), title: t('A call from {name}', { name: E.rivalName(state, level) }) });
     }
+    list.push({ id: 'endless', scene: SCENES.endless, title: t(SCENES.endless.title) });
     for (const [kind, scene] of Object.entries({ ...BETO_SAYS, ...GUEST_SAYS })) list.push({ id: `beto:${kind}`, scene, title: t(scene.title) });
     for (const [kind, scene] of Object.entries(SCENES.advice)) list.push({ id: `anselmo:${kind}`, scene, title: t(scene.title) });
     return list.filter((x) => E.sawScene(state, x.id));
@@ -492,6 +508,8 @@ export function createCafe(root, hooks) {
     const t0 = performance.now();
     talk.play(scene).then((reply) => {
       if (order) order.t0 += performance.now() - t0;
+      // Yes to an offer: a false ending. The call is not kept as answered, so the phone rings again.
+      if (id && scene.yes && reply === scene.yes) { if (E.grant(state, 'sold')) { cheer('sold'); store(state); } soldOut(); draw(); return; }
       if (id && E.seeScene(state, id, reply)) { E.sceneAnswered(state, id, reply); store(state); }
       if (then) then(); else hooks.lock?.();
       draw();
@@ -531,7 +549,15 @@ export function createCafe(root, hooks) {
     document.exitPointerLock?.();
     endEl.querySelector('button').focus();
   }
+  // The false ending: the offer on the phone, taken. One button, back to before the call.
+  function soldOut() {
+    endEl.innerHTML = `<div class="ending__card"><h2>${t('Now you serve coffee without coffee')}</h2><p>${t('You said yes. By the end of the week the sign over the door is his, and so is the recipe: two pumps of something clear in every cup. The queue has never been longer.')}</p><button class="kitchen__text-btn" type="button" data-cafe-unsell>${t('Go back to before the call')}</button></div>`;
+    endEl.hidden = false;
+    document.exitPointerLock?.();
+    endEl.querySelector('button').focus();
+  }
   endEl.addEventListener('click', (e) => {
+    if (e.target.closest('[data-cafe-unsell]')) { endEl.hidden = true; ringing = 0; hooks.lock?.(); return; }
     if (!e.target.closest('[data-cafe-again]')) return;
     endEl.hidden = true;
     pactOrders = 0;
@@ -704,7 +730,7 @@ export function createCafe(root, hooks) {
   function bringLot(orders = LOT.orders) {
     lot = orders;
     lotIn = lotGap();
-    if (lot > 0) { say(t('Beto: “A sack from the grower\'s best lot. It will not last: {n} orders.”', { n: lot })); hooks.lot?.(); }
+    if (lot > 0) { say(t('Beto: “A sack from the best lot of the grower. It will not last: {n} orders.”', { n: lot })); hooks.lot?.(); }
     draw();
     return lot;
   }
@@ -960,7 +986,7 @@ export function createCafe(root, hooks) {
     rushEl.hidden = rush <= 0;
     if (rush > 0) rushEl.textContent = t('Rush hour: orders pay ×{x} · {s} s', { x: RUSH.pay, s: Math.ceil(rush) });
     lotEl.hidden = lot <= 0;
-    if (lot > 0) lotEl.textContent = t('The grower\'s lot: {n} more orders pay ×{x}', { n: lot, x: LOT.pay });
+    if (lot > 0) lotEl.textContent = t('The lot of the grower: {n} more orders pay ×{x}', { n: lot, x: LOT.pay });
     phoneEl.hidden = ringing <= 0 || talk.open();
     if (ringing > 0) phoneEl.textContent = t('The phone of the bar is ringing · P: pick up');
     const line = talk.open() ? '' : sabotageLine();
@@ -1241,6 +1267,7 @@ export function createCafe(root, hooks) {
       else if ((rushIn -= dt) <= 0) { rush = RUSH.lasts; hooks.rush?.(true); }
       // The grower's lot: Beto brings it, so not before he is back, nor once the contract has taken him away.
       if (lot <= 0 && !quiet() && E.sawScene(state, 'beto:back') && !E.pact(state) && (lotIn -= dt) <= 0) bringLot();
+      if (!quiet() && !talk.open() && !filming && (adIn -= dt) <= 0) advert();
     }
     if (firstIn > 0 && dt <= AWAY_AFTER && !talk.open() && !filming && (firstIn -= dt) <= 0) { firstIn = 0; hooks.opened?.(); }
     // The scenes start only while the café is being played, and one at a time.
@@ -1264,6 +1291,8 @@ export function createCafe(root, hooks) {
       else if (E.refused(state) && !E.sawScene(state, 'file')) tell(SCENES.file, 'file');
       else if (E.refused(state) && !E.sawScene(state, 'vidal:papers') && E.cafes(state) >= FILE.vidal) film('envoy', SCENES.vidalBack, 'vidal:papers');
       else if (E.refused(state) && !E.sawScene(state, 'scandal') && E.cafes(state) >= FILE.cafes && E.fileDone(state)) film('scandal', SCENES.scandal, 'scandal');
+      // The last company is bought and another one is there already: Beto says why (the endless mode).
+      else if (state.rival.bought && state.rival.level >= RIVALS.length - 1 && !E.sawScene(state, 'endless')) tell(SCENES.endless, 'endless');
       // A word about what was just bought, or from a regular: with every card put away, and one at a time.
       else if (cards.every((c) => c.hidden) && (advice() || face())) { /* it is being said */ }
       else phone(dt);
@@ -1367,7 +1396,7 @@ export function createCafe(root, hooks) {
     // `sea`: how much of the market is the rival's, which is how far its plant stains the water.
     world: () => (settled(), { tidy: tidied(), rival: state.rival.bought ? '' : E.rivalName(state), open: !hud.hidden && !off, onAd: gossip,
       sea: E.pact(state) ? Math.min(1, 0.7 + pactStage() * 0.1) : E.seaDirt(state), window: E.sawScene(state, 'window'),
-      regulars: E.sawScene(state, 'opening') && pactStage() < 3 && !shut(), robots: Math.min(2, pactStage()),
+      regulars: E.sawScene(state, 'opening') && pactStage() < 3 && !shut(), robots: Math.min(2, pactStage()), crews: E.pact(state) ? 0 : E.robotCrews(state),
       power: lit(), shut: shut(),
       // How far the day has gone, from 0 to 1, for the light outdoors: null while no day runs.
       hour: dayOn() ? state.shift.t / E.dayLength() : null,
@@ -1386,6 +1415,7 @@ export function createCafe(root, hooks) {
     open: () => !hud.hidden && !off,
     tech: () => state.tech,
     machine: () => state.machine.model,     // the model of the coffee machine (idle/machines.js)
+    onAir: () => !newsEl.hidden,            // the radio is saying something (idle/radio.js)
     upstairs: () => E.upstairsOpen(state),  // the floor upstairs takes customers (idle/upstairs.js, idle/customers.js)
     next(id) {
       const i = indexOf(id);
@@ -1406,7 +1436,7 @@ export function createCafe(root, hooks) {
       rate: () => E.income(state), save: () => store(state), erase,
       tech(id) { const ok = E.buyTech(state, id); draw(); return ok; },
       rush(seconds = RUSH.lasts) { rush = seconds; if (seconds > 0) hooks.rush?.(true); draw(); return rush; },
-      lot: bringLot, lotLeft: () => lot,
+      lot: bringLot, lotLeft: () => lot, advert, radio: () => (newsEl.hidden ? '' : newsEl.textContent),
       rushing: () => rush, special: () => special, takeSpecial, today, feats,
       serve: () => cafe.served()?.() ?? null,                    // the order in hand is served now
       waited(seconds) { if (order) order.t0 -= seconds * 1000; },

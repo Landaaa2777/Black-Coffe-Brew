@@ -83,7 +83,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
         const near = p.talks && !film && Math.hypot(eye.x - p.x, eye.z - p.z) < 2.6;
         turn(p, near || p.speaks ? Math.atan2(eye.x - p.x, eye.z - p.z) : p.home, dt, 4);
       }
-      pose(p, dt, { moving, seat: p.seat?.top ?? 0.49, talk: Boolean(p.speaks) });
+      pose(p, dt, { moving, seat: p.seat?.top ?? 0.49, talk: Boolean(p.speaks), carry: Boolean(p.load?.visible) });
       if (p.id === 'beto' && p.seat) {
         // Look up from the book when approached without turning the
         // shoulders and legs through the desk.
@@ -139,6 +139,29 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       }
     }
     else if (!back.beto && people.has('beto')) drop('beto');
+  }
+  // The robots of a tower that was won carry boxes for Beto (economy.js › robotCrews): one of
+  // them goes up and down the storeroom, a box in its arms one way and none on the way back.
+  const HAUL = [[5.9, -2.05], [6.35, 0.85]], HAUL_REST = 1.6;
+  function runHaul(dt, crews) {
+    const want = back.beto && crews > 0 && !film;
+    let p = people.get('hauler');
+    if (!want) { if (p) drop('hauler'); return; }
+    if (!p) {
+      p = cast('hauler', LOOKS.robot, HAUL[0][0], HAUL[0][1], 0);
+      p.load = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.3), new THREE.MeshStandardMaterial({ color: 0xb98a55, roughness: 0.85 }));
+      p.load.position.set(0, 1.02, 0.3);
+      p.load.userData.cafe = true; p.load.layers.set(DYNAMIC_LAYER); p.load.raycast = () => {}; p.load.castShadow = true;
+      p.holder.add(p.load);
+      p.far = 0; p.idle = 0; p.speed = 0.8;
+    }
+    if (p.state !== 'stand' || (p.idle += dt) < HAUL_REST) return;
+    p.idle = 0;
+    p.far = 1 - p.far;
+    p.load.visible = p.far === 1;       // it takes a box at one end and sets it down at the other
+    p.path = [HAUL[p.far]];
+    p.home = p.far ? 0 : Math.PI;
+    p.state = 'walk';
   }
   let arriving = '';
 
@@ -1417,7 +1440,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   }
 
   return {
-    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, file = null, news = false, hooked = 0, orders = [], power: light = true, shut = false, hour = null } = {}) {
+    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, crews = 0, file = null, news = false, hooked = 0, orders = [], power: light = true, shut = false, hour = null } = {}) {
       dt = Math.min(dt, 0.1);
       setPower((!open || light) && !lightsOut, power === null);     // free play: the light is on
       // The hour outdoors (fx/hours.js): the sky, the street and what the glass lets into the room.
@@ -1437,6 +1460,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       drawOrders(open ? orders : [], dt);
       if (model) runBack(open ? who : { beto: true, tomas: true }, open ? robots : 0);      // free play: everybody is there
       if (model && !film) runRegulars(dt, open && regulars, tidy.length);
+      if (model) runHaul(dt, open ? crews : 0);
       if (model) runCast(dt);
       runTv(dt);
       if (opened && !win.open && !film) setWindow(true, true);       // opened on another day

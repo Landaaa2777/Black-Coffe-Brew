@@ -245,6 +245,14 @@ export const SABOTAGES = ['reviews', 'supply', 'blackout', 'inspector', 'prices'
 // The same names in every language.
 export const RIVALS = ['MegaBrew Corp.', 'Kolossal Kaffee AG', 'Grupo Tueste Negro', 'Bean Empire Ltd.'];
 
+// The radio of the kitchen: the news of the rival come out of it, and between them the
+// adverts of the company, more desperate at each market share of `tiers` (story.js › ads).
+export const RADIO = {
+  every: [70, 130],      // s of play between two adverts, shortest and longest
+  shown: 12,             // s a piece of news or an advert stays on the screen
+  tiers: [0.2, 0.4],     // market shares of the player at which the adverts change
+};
+
 // The special of the day: one extra order a day, of one method, that pays many orders.
 // Serving it on days in a row builds a streak.
 export const DAILY = {
@@ -289,6 +297,7 @@ export const FEATS = [
   { id: 'star', name: 'A new café', text: 'Open a new café' },
   { id: 'untouched', name: 'Untouched', text: 'Clear floor 5 of a tower without being hit' },
   { id: 'owner', name: 'Takeover', text: 'Buy a rival company' },
+  { id: 'sold', name: 'Sold', text: 'Say yes to an offer on the phone' },
 ];
 
 // The upgrade tree. Each upgrade is bought once, with coins, after the one it `needs`

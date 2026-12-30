@@ -59,12 +59,13 @@ await wait(1500);
 const late = await lit();
 check('and it shows on the screen', late.two[0] > 200 || late.three[0] > 200, JSON.stringify(late));
 if (outDir) await p.screenshot({ path: `${outDir}/d2-screen.png` });
-// The customer in hand runs out of patience: gone, and the reputation pays for it.
-const rep0 = await dbg((k, c) => c.state().rep);
+// The customer in hand runs out of patience: gone, and nothing more there and then. It is a complaint, and the
+// reputation pays for it when the till is counted (D-035).
+const rep0 = await dbg((k, c) => ({ rep: c.state().rep, lost: c.state().shift.lost }));
 await dbg((k, c) => c.tired(100000));
 await wait(800);
-const rep1 = await dbg((k, c) => c.state().rep);
-check('a customer who leaves takes reputation away', rep1 < rep0, `${rep0} -> ${rep1}`);
+const rep1 = await dbg((k, c) => ({ rep: c.state().rep, lost: c.state().shift.lost }));
+check('a customer who leaves is a complaint for the closing, and the reputation waits', rep1.rep === rep0.rep && rep1.lost === rep0.lost + 1, `${JSON.stringify(rep0)} -> ${JSON.stringify(rep1)}`);
 const after = await p.evaluate(() => ({ waiting: document.querySelector('.kitchen__card').classList.contains('is-waiting'), clock: document.querySelector('[data-cafe-clock]').hidden, hint: document.querySelector('[data-kitchen-hint]').textContent }));
 check('the next order waits to be taken, and the line says why', after.waiting && after.clock && /left without paying/.test(after.hint), JSON.stringify(after));
 // The practice menu is still there for whoever asks for it.

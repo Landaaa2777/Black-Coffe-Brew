@@ -519,10 +519,10 @@ La emboscada pasa una sola vez por partida: queda guardada. En las torres siguie
 Las que no dicen **[en código]** no están decididas. Están ordenadas de más barata a más cara.
 
 1. **La prueba del vaso.** **[en código]** Un cliente trae un café del rival y pide el mismo método. Sirves el tuyo al lado. Paga doble y da reputación.
-2. **El lote de la caficultora.** Beto trae de vez en cuando un saco excepcional: los próximos pedidos pagan mucho más. Es el premio raro que hace mirar la pantalla.
-3. **Contestar que sí.** En la llamada de Brandt se puede aceptar la oferta. Pantalla de final falso: «Ahora sirves café sin café». Un botón devuelve a antes de la llamada. Es un chiste y un logro.
-4. **Robots reciclados.** Los robots de una torre ganada cargan cajas para Beto y suben un nivel de Rutas. Nunca preparan café: esa es la regla del juego entero.
-5. **La radio de la cocina.** Las noticias dejan de ser un texto junto a las monedas y salen de una radio en la encimera, entre anuncios de MegaBrew cada vez más desesperados.
+2. **El lote de la caficultora.** **[en código]** Beto trae de vez en cuando un saco excepcional: los próximos pedidos pagan mucho más. Es el premio raro que hace mirar la pantalla.
+3. **Contestar que sí.** **[en código]** (en las dos llamadas que traen oferta: MegaBrew y Kolossal Kaffee). En la llamada de Brandt se puede aceptar la oferta. Pantalla de final falso: «Ahora sirves café sin café». Un botón devuelve a antes de la llamada. Es un chiste y un logro.
+4. **Robots reciclados.** **[en código]** Los robots de una torre ganada cargan cajas para Beto y suben un nivel de Rutas. Nunca preparan café: esa es la regla del juego entero.
+5. **La radio de la cocina.** **[en código]** (las palabras siguen leyéndose junto a las monedas, con «En la radio:» delante; cada empresa tiene sus tres anuncios). Las noticias dejan de ser un texto junto a las monedas y salen de una radio en la encimera, entre anuncios de MegaBrew cada vez más desesperados.
 6. **Duelo de catación.** **[en código]**, con el nombre de «cata a ciegas»: no es obligatoria para comprar, solo baja el precio. Antes de poder comprar una empresa, una cata a ciegas en directo: tu taza contra la de un robot. Tres pedidos seguidos sin error. Ganar baja el precio de compra.
 7. **El turno de noche.** Con la mejora «turno de noche», la cocina se puede jugar a oscuras: menos clientes, más raros, más infiltrados, más reputación.
 
@@ -581,15 +581,15 @@ Cada paso se puede jugar solo y deja el juego mejor que antes.
 3. ~~¿Las cinco cafeteras sustituyen a la rama de máquinas del árbol de mejoras, o conviven?~~ **Decidido (2026-12-29):** conviven.
 4. ~~¿Los nombres Don Anselmo y Beto se quedan?~~ **Decidido:** se quedan.
 5. ~~¿El cliente que se cansa se va sin pagar, o solo se pierde la propina como ahora?~~ **Decidido (2026-12-29):** se va sin pagar y nada más; al cierre del turno cuenta como queja y baja la reputación («Quejas y reclamos»).
-6. ¿El modo sin fin se explica con el programa que sigue solo? *El dueño lo deja para más adelante (2026-12-29).*
-7. ¿Cuáles de las siete ideas para elegir entran?
+6. ~~¿El modo sin fin se explica con el programa que sigue solo?~~ **Decidido (2026-12-29):** sí. Al comprar la cuarta empresa, Beto llega con una factura de una empresa nueva: en la silla de Brandt ya no hay nadie, pero el programa nunca se apagó y sigue fundando empresas solo.
+7. ~~¿Cuáles de las siete ideas para elegir entran?~~ **Decidido (2026-12-29):** el lote de la caficultora, contestar que sí, los robots reciclados y la radio de la cocina (además de la prueba del vaso y la cata, que ya estaban). El turno de noche queda fuera por ahora.
 
 ## Lo que falta
 
 Los siete pasos del [orden propuesto](#orden-propuesto) están en código (2026-12-26). Queda:
 
 - **Probarlo una persona.** Los números de sabotajes, clientes y reputación son de partida; solo la renta y las cafeteras pasaron por el simulador, con un jugador que no falla.
-- **Por decidir:** las [decisiones por confirmar](#decisiones-por-confirmar) 6 y 7, los habituales, el expediente y las ideas para elegir.
+- **Por decidir:** los habituales, el expediente y, de las ideas para elegir, el turno de noche. Las [decisiones por confirmar](#decisiones-por-confirmar) están todas cerradas.
 - **Diseñado y sin programar:** nada de la lista anterior (programado el 2026-12-29). Queda a medias: Don Anselmo habla en una escena, no sentado en el salón; el segundo piso no se ve en el edificio; los retratos 2D son provisionales.
 - Nadie ha jugado la torre ni leído la historia jugando (riesgos ya apuntados en el GDD).
 

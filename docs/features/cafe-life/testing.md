@@ -44,7 +44,8 @@ Cubierto en [El salón](../salon/testing.md): los asientos, las rutas, el mozo y
 - [x] Despejar el piso 5 de la torre sin recibir un golpe concede `untouched`. *(`tools/kitchen-tests/tower.mjs` › `floor 5 cleared without a scratch is an achievement`)*
 - [x] `line`, `chain`, `menu`, `tree`, `week`, `star` y `owner` se conceden cada uno con su condición, una sola vez, y no a falta de uno. *(`tools/idle-tests.mjs` › the achievements the café shows by itself: each from its own condition, and no other)*
 - [ ] `perfect` se concede al servir un espresso con la propina completa y sin errores. *(no probado: lo concede `cafe.js` al servir, y ninguna prueba de cocina lo mira)*
-- [x] La tienda cuenta los logros y lo que suman, y su tarjeta lista los doce con los conseguidos marcados. *(`tools/kitchen-tests/extras.mjs`: `the shop counts the achievements and what they add` y `their card lists the twelve, those reached marked`)*
+- [x] La tienda cuenta los logros y lo que suman, y su tarjeta lista los trece con los conseguidos marcados. *(`tools/kitchen-tests/extras.mjs`: `the shop counts the achievements and what they add` y `their card lists the twelve, those reached marked`)*
+- [x] «Vendido» se concede al contestar que sí a una oferta de Brandt. *(`tools/kitchen-tests/dialogue.mjs` › `a yes is a false ending: its card, an achievement, and the call not saved`)*
 - [ ] Al conseguir uno suena la campana y el aviso se va a los pocos segundos. *(no probado: las pruebas no escuchan ni esperan a que desaparezca)*
 
 ### La siguiente empresa
@@ -65,5 +66,13 @@ Cubierto en [El salón](../salon/testing.md): los asientos, las rutas, el mozo y
 3. Jugar entre 5 y 10 minutos seguidos: suena la campana, aparece «Rush hour» con su cuenta atrás de 60 s y los tickets muestran el doble.
 4. Servir un espresso dentro del par y sin errores: aparece el logro «Perfect espresso» junto a las monedas unos 7 s y suena la campana.
 
+### El lote de la caficultora
+- [x] Con el lote, los tres pedidos siguientes pagan el triple y una línea junto a las monedas lo cuenta. *(`tools/kitchen-tests/cafe.mjs` › `the lot of the grower: three orders that pay three times, and its line by the coins`, vista pasar el 2026-12-30)*
+- [ ] Llega cada 10 a 20 minutos de juego, solo con Beto de vuelta y sin contrato. *(no probado: la prueba lo trae a mano con `cafeDebug.lot()`)*
+
+### El modo sin fin
+- [x] Con la cuarta empresa comprada, Beto explica por qué hay otra, una sola vez. *(`tools/kitchen-tests/dialogue.mjs` › `with the last company bought, Beto says why another one is there`)*
+
 ## Historial
 - 2026-12-29: criterios escritos a partir del código y de las pruebas existentes.
+- 2026-12-29: trece logros, «Vendido» y el modo sin fin; `extras.mjs` 23/23 y `dialogue.mjs` 32/33 con Chrome sin tarjeta gráfica.

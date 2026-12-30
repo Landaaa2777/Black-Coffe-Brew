@@ -15,7 +15,7 @@ La reputación es la experiencia del juego: sube con lo que haces a mano y solo 
 8. **Logística:** cada nivel de una línea de Beto pide la reputación de `LOGISTICS.rep`.
 9. Las cafeteras conviven con el [árbol de mejoras](../upgrades/design.md): sus bonos se multiplican.
 10. **Quejas y reclamos:** cada [cliente que se va sin pagar](../guests/design.md) cuenta como una queja del día. Al [cerrar caja](../day/design.md) cada queja quita `REP.walkout` puntos, sin bajar de cero ([D-035](../../GDD.md#decisiones)). La tarjeta del cierre lo muestra en su fila.
-11. **El segundo piso:** desde la segunda cafetería el local tiene un piso arriba. Abre solo si tu cafetera es al menos el modelo que pide `UPSTAIRS.needs` para ese número de cafeterías. Abierto, cada estación gana `UPSTAIRS.income` y la cola admite `UPSTAIRS.queue` ticket más. Cerrado no quita nada. La tarjeta de la cafetera dice qué máquina pide.
+11. **El segundo piso:** desde la segunda cafetería el local tiene un piso arriba. Abre solo si tu cafetera es al menos el modelo que pide `UPSTAIRS.needs` para ese número de cafeterías. Abierto, cada estación gana `UPSTAIRS.income` y la cola admite `UPSTAIRS.queue` ticket más. Cerrado no quita nada. La tarjeta de la cafetera dice qué máquina pide. El piso se ve: es el mirador de la planta alta, con seis mesas, doce sillas y seis sombrillas que se abren cuando el piso abre y se atan cuando cierra; los clientes suben a sentarse ([El salón](../salon/design.md), regla 5; [D-041](../../GDD.md#decisiones)).
 12. **A la vista:** el modelo comprado está sobre el murete de la barra, del lado de la cocina, y echa vapor con la cafetería abierta.
 
 ## Números
@@ -50,7 +50,7 @@ En `kitchen/idle/config.js` (`REP`, `MACHINES`, `MACHINE`, `LOGISTICS.rep`). Med
 - [ASSUMPTION] La historia situaba la reputación 4 hacia la sexta cafetería; en el simulador llega en la segunda. Los niveles van por pedidos, no por cafeterías: revisar si se quiere más lento.
 - Las cafeteras no aceleran la preparación de verdad: los pasos de la cocina son los mismos con todas. Dan margen, pago y perdón. «Dos pedidos a la vez» es hoy un ×1.5 del pago.
 - La cafetera a la vista es decorado: el espresso de las recetas se sigue haciendo en la máquina de la cocina.
-- El segundo piso es economía y tienda: el edificio no cambia. Los horneados del local se hacen en Blender y no se tocaron.
+- El segundo piso no cambia el edificio: usa el mirador que ya existía. Sus mesas, sillas y sombrillas son un modelo aparte (`models/upstairs.glb`, hecho con sculta-3d) y los horneados del local, que se hacen en Blender, no se tocaron.
 - Los tres accesorios son los mismos para los cinco modelos; la historia pedía tres propios de cada uno.
 - Decidido el 2026-12-29 ([D-037](../../GDD.md#decisiones)): las cafeteras conviven con la rama de máquinas del árbol (regla 9). «Doble caldera» existe en los dos sitios con nombre parecido: puede confundir.
 - La reputación aún no abre los clientes difíciles (paso 6) ni sube con los habituales.
@@ -58,3 +58,4 @@ En `kitchen/idle/config.js` (`REP`, `MACHINES`, `MACHINE`, `LOGISTICS.rep`). Med
 ## Historial
 - 2026-12-26: diseñada y en código.
 - 2026-12-29: la cafetera va contigo y el segundo piso (D-036); quejas al cierre (D-035); modelo 3D de cada cafetera. `MACHINE.again` retirado.
+- 2026-12-29: el segundo piso se ve en el mirador y recibe clientes (regla 11, D-041).

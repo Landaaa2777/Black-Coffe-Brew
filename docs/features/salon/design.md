@@ -11,7 +11,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 2. El salón tiene 22 plazas. Seis están en la barra, seis en las mesas redondas junto a las paredes, cuatro en las dos mesas cuadradas y seis en los sofás enfrentados. Entre las mesas cuadradas queda un paso de 1,01 m. Detrás de la silla junto a la pared, la moldura deja el mismo ancho libre. A ambos lados de la segunda mesa hay 1,25 m hasta la barra y 1,45 m hasta el alféizar.
 3. El televisor está en la pared del fondo. Las contraventanas de la pared derecha se abren desde el interior con E (ver «La ventana y la planta»). Son independientes de las tablas de la apertura.
 4. La entrada central queda abierta hacia la terraza del malecón, entre cinco paños de vidrio fijo. El mural del Pacífico se ve en la pared lateral de la terraza. En la visita de prueba se puede comparar otra ubicación sobre los sofás.
-5. El jugador camina por la cocina, el salón, el almacén, la terraza y la calle de atrás. Desde el patio puede subir por la escalera a la vivienda y al mirador. Los clientes se quedan en el salón.
+5. El jugador camina por la cocina, el salón, el almacén, la terraza y la calle de atrás. Desde el patio puede subir por la escalera a la vivienda y al mirador. Los clientes se sientan en el salón y, con el segundo piso abierto ([Reputación y cafeteras](../reputation/design.md), regla 11), también en el mirador: seis mesas redondas con dos sillas y una sombrilla cada una. Suben por la escalera exterior, pisando los escalones, y el mismo mozo sube a tomarles el pedido y a llevarles la taza. Mientras ninguno de los que esperan está arriba, el siguiente cliente sube. Con el piso cerrado las mesas siguen ahí con la sombrilla atada a su mástil y nadie sube; quien ya estaba arriba es atendido y se va por la escalera. El jugador camina entre las mesas y no las atraviesa ([D-041](../../GDD.md#decisiones)).
 6. En el almacén, los sacos de café se apoyan en parihuelas y estantes. Las cajas y la escoba quedan contra la pared de entrada. Hay 2,52 m entre la cara interior del muro y el escritorio de Beto para girar hacia el tablero de luz. Se entra desde el salón por una corredera de 98 cm. Se maneja con E desde ambos lados y se vuelve a abrir si alguien ocupa el umbral.
 
 ### Sentarse
@@ -175,5 +175,8 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 ## Fuera de alcance
 
 - Que el mar sucio quite clientes o reputación: por ahora solo se ve.
-- Que los clientes ocupen la terraza.
+- Que los clientes ocupen la terraza de la planta baja (el mirador de arriba sí, regla 5).
 - Que despejar el salón dé reputación o monedas.
+
+## Historial
+- 2026-12-29: el mirador recibe clientes con el segundo piso abierto (regla 5, D-041).

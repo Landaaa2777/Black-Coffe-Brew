@@ -106,7 +106,8 @@ check('it does not play again on the next visit', !(await shown('.talk')));
 
 /* ---- The phone ---------------------------------------------------------------------- */
 check('no call before the news', !(await shown('[data-cafe-phone]')));
-await cafe((c) => c.edit((s) => { s.lifetime = 4e8; }));      // 28 % of the market: the second piece of news
+// The rival grows with the clock, and a slow run would let it take the share back: its clock starts again here.
+await cafe((c) => c.edit((s) => { s.lifetime = 5e8; s.rival.age = 0; }));      // 33 % of the market: the second piece of news
 // Before the call, a regular: the share of the market that gives a face to what the company does.
 await comes('.talk');
 const regular = await peek();
@@ -124,9 +125,24 @@ await wait(300);
 const call = await peek();
 check('P picks up: Hugo Brandt, unseen', call?.name === 'Hugo Brandt' && await p.evaluate(() => document.querySelector('.talk').classList.contains('is-dark')) && !(await shown('[data-cafe-phone]')), JSON.stringify(call));
 const asked = await toTheEnd();
-check('the call ends in two replies', asked?.asking && asked.replies === 2, JSON.stringify(asked));
+check('the call ends in three replies', asked?.asking && asked.replies === 3, JSON.stringify(asked));
 await wait(200);
 await p.screenshot({ path: `${outDir}/replies.jpg`, type: 'jpeg', quality: 88 });
+// Yes: a false ending. The call is not kept as answered, and its one button goes back to before it.
+await key('Digit3');
+const pleased = await peek();
+check('3 says yes, and he takes it', pleased && !pleased.asking && pleased.face === 'calm', JSON.stringify(pleased));
+await toTheEnd();
+await wait(300);
+const sold = await p.evaluate(() => { const el = document.querySelector('.ending'); return el && !el.hidden ? el.textContent.replace(/\s+/g, ' ').trim() : null; });
+check('a yes is a false ending: its card, an achievement, and the call not saved', /Now you serve coffee without coffee.*Go back to before the call/.test(sold ?? '')
+  && (await scenes())['call:0'] === undefined && (await cafe((c) => c.state().feats)).includes('sold'), `${sold} ${JSON.stringify(await scenes())}`);
+await p.screenshot({ path: `${outDir}/sold.jpg`, type: 'jpeg', quality: 88 });
+await click('[data-cafe-unsell]');
+check('its button goes back to before the call: the phone rings again', !(await shown('.ending')) && await comes('[data-cafe-phone]'));
+await key('KeyP');
+await wait(300);
+await toTheEnd();
 await key('Enter');
 check('it waits for an answer', (await peek())?.asking === true);
 await key('Digit1');
@@ -177,6 +193,14 @@ await wait(200);
 await p.screenshot({ path: `${outDir}/spanish.jpg`, type: 'jpeg', quality: 88 });
 await key('Escape');
 await p.evaluate(() => window.I18N.set('en'));
+
+/* ---- The endless mode ------------------------------------------------------------------- */
+// The last company bought: Beto says why there is always another one.
+await key('Escape');
+await cafe((c) => c.edit((s) => { s.rival.level = 3; s.rival.bought = true; s.rival.paid = true; }));
+await comes('.talk');
+const more = await peek();
+check('with the last company bought, Beto says why another one is there', more?.name === 'Beto' && await toTheEnd() === null && (await scenes()).endless === 0, JSON.stringify(more));
 
 } catch (err) { check('the test ran to the end', false, String(err.message)); }
 

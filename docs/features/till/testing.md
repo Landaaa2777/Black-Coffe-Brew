@@ -34,3 +34,4 @@ El guardado como texto es de [Arquitectura](../../ARCHITECTURE.md#guardado); sus
 
 ## Historial
 - 2026-12-29: criterios escritos a partir del código y de las pruebas existentes.
+- 2026-12-30: `till.mjs` 11/15 con Chrome sin tarjeta gráfica. Las cuatro que fallan miden con el reloj real: el cajón a 400 ms (aquí va por 0.45 de su recorrido), su cierre, el vapor de las estaciones y las monedas entre dos lecturas (las estaciones siguen cobrando mientras el navegador contesta). Falta verlas pasar en una máquina rápida.

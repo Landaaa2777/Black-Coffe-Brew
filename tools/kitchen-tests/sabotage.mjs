@@ -69,6 +69,9 @@ check('and the card says so', /Routes · level 1 of 5/.test(await text('.cafe__f
 await wait(300);
 await p.screenshot({ path: `${outDir}/sabotage-logistics.png` });
 await key('Escape');
+// With the card put away Don Anselmo has a word about the first level bought (cafe.js › advice): it is heard
+// out here, since only one scene plays at a time and Beto's comes next.
+await listen();
 
 /* ---- A supply cut: Beto warns, explains once, and takes the other road --------------- */
 await cafe((c) => { c.sabotage('supply'); c.sabotageTick(0.25); });

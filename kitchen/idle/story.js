@@ -16,6 +16,12 @@ export const STORY = [
       'Hugo Brandt, CEO of MegaBrew, on the radio: nobody is made to drink our coffee. They come back by themselves.',
       'The shareholders of MegaBrew want out before the audit. Brandt and his board have locked themselves in the tower.',
     ],
+    // What it says on the radio between the news, by how much of the market it has lost (config.js › RADIO).
+    ads: [
+      'MegaBrew: the taste the whole city comes back for. A kiosk on every corner, and a second cup at half the price.',
+      'MegaBrew: the second cup is free today, and so is the third. Tested, approved, and nothing to worry about at all.',
+      'MegaBrew: every cup is free this week. Please come back. You always came back before.',
+    ],
     intro: 'The shareholders sold, but Hugo Brandt and his board will not let an audit in: it would find the additive. Nobody works in the tower any more: ten floors of robots in suits, and Brandt at the top. Your coffee is the good one, and it is hot: throw it.',
     memos: [
       'Floor 1, reception. A memo on the desk: visitors who ask about the additive are to be shown out.',
@@ -38,6 +44,12 @@ export const STORY = [
       'A customer brings a cup from Kolossal Kaffee and asks you what it is. You cannot tell either.',
       'Kolossal Kaffee has a new CEO. He looks a lot like Hugo Brandt with a moustache.',
       'A lab tested a bag of Kolossal Kaffee: no coffee found. The shareholders are selling; the board has gone up the tower.',
+    ],
+    // What it says on the radio between the news, by how much of the market it has lost (config.js › RADIO).
+    ads: [
+      'Kolossal Kaffee: more cup for your money. Bigger, darker, and ready before you have finished asking for it.',
+      'Kolossal Kaffee, now with real coffee flavour. Our new CEO drinks it himself, on camera, every morning.',
+      'Kolossal Kaffee: bring a cup from any small café, empty, and we will fill it twice. No questions about what is in it.',
     ],
     intro: 'Kolossal Kaffee sells husks, barley and brown dye as pure arabica, and its new CEO is Hugo Brandt with a moustache. Ten floors of robots again, and he has had more coffee since the last time.',
     memos: [
@@ -62,6 +74,12 @@ export const STORY = [
       'Grupo Tueste Negro presents its founder, Don Hugo. He wears a hat. It is Brandt.',
       'Growers are marching on Grupo Tueste Negro. Its shareholders are selling; Don Hugo has gone up the tower.',
     ],
+    // What it says on the radio between the news, by how much of the market it has lost (config.js › RADIO).
+    ads: [
+      'Grupo Tueste Negro: from our farms to your cup. Every grower is one of the family.',
+      'Grupo Tueste Negro: the growers you may have seen in the street are actors. Ours are happy. Two bags for the price of one.',
+      'Grupo Tueste Negro: three bags for the price of one, while the harvest lasts. Don Hugo asks you, personally, not to listen to them.',
+    ],
     intro: 'Grupo Tueste Negro takes harvests and pays in debts, then roasts the beans black so that nobody can tell. Don Hugo is Brandt in a hat. Ten floors of robots, and he is faster than ever.',
     memos: [
       'Floor 1, reception. Photos of smiling growers. None of them was asked.',
@@ -84,6 +102,12 @@ export const STORY = [
       'The papers you took from three towers all carry one stamp: Bean Empire Ltd.',
       'Hugo Brandt, on every screen: Bean Empire is coffee. Without me you will all drink tea.',
       'The shareholders of Bean Empire are selling everything. Brandt has no company left to run to, only his tower.',
+    ],
+    // What it says on the radio between the news, by how much of the market it has lost (config.js › RADIO).
+    ads: [
+      'Bean Empire. You have always drunk our coffee, whatever the name on the cup.',
+      'Bean Empire: one company, one cup, one price. There is no other coffee, and there was never meant to be.',
+      'Bean Empire: without us you will all drink tea. Come back. This message will repeat. Come back. This message will repeat.',
     ],
     intro: 'Bean Empire owned the other three all along, and its CEO is Hugo Brandt with no disguise. He has nowhere left to run and he has not stopped drinking coffee. Ten floors. Finish it.',
     memos: [
@@ -224,6 +248,16 @@ export const SCENES = {
     ],
   },
   // The contract refused: the file begins (cafe.js), and its parts come one by one.
+  // The last company is bought, and there is another: why there always will be.
+  endless: {
+    who: BETO, title: 'Beto, with a new invoice',
+    lines: [
+      [WORRIED, 'There is a new name on the invoices this morning, a company I have never heard of, and it already has more kiosks than the last one had on the day we bought it.'],
+      [CALM, 'Rosa has read its notices and she says they are written the way he wrote, word for word. Nobody sits in that chair any more, but the program that sat in it was never switched off, and it goes on founding companies by itself.'],
+      [CALM, 'So there will always be another one, I think, for as long as somebody leaves it running. At least we know the way up their towers by now.'],
+      [NOTE, 'The next company: in the shop, with the rival.'],
+    ],
+  },
   file: {
     who: BETO, title: 'Beto, at the kitchen door', sfx: PIN,
     lines: [
@@ -399,10 +433,11 @@ export const SCENES = {
         [CALM, 'This is Hugo Brandt, of MegaBrew. I am told that the old man has sold at last, which is a pity, because I was just about to be generous with him.'],
         [CALM, 'I will be generous with you instead, so name a price for the bar and we need never speak again. You may even keep the apron.'],
       ],
-      replies: ['Tell him no', 'Say nothing'], quiet: 2,
+      replies: ['Tell him no', 'Say nothing', 'Say yes'], quiet: 2, yes: 3,
       after: [
         [[ANGRY, 'No. That is a word people say to me once, and I have noticed that they do not find a second occasion.'], [NOTE, 'He hangs up.']],
         [[CALM, 'You have nothing to say, I see. The old man taught you that, and it served him for a while, but it did not last for him either.'], [NOTE, 'He hangs up.']],
+        [[CALM, 'Yes. I hear that word less often than you would think, and I will admit that I had prepared nothing to say after it. A car will come for the keys in the morning.'], [NOTE, 'He hangs up, and for once the line sounds pleased.']],
       ],
     },
     // Kolossal Kaffee AG: somebody else, with the same voice.
@@ -413,10 +448,11 @@ export const SCENES = {
         [CALM, 'Good evening. I am the new CEO of Kolossal Kaffee, and I want to be clear from the start that you and I have never spoken before.'],
         [CALM, 'I admire small businesses like yours, so much that I have started to collect them. Shall we agree on a price while it is still a pleasant evening?'],
       ],
-      replies: ['Tell him no', 'Say nothing'], quiet: 2,
+      replies: ['Tell him no', 'Say nothing', 'Say yes'], quiet: 2, yes: 3,
       after: [
         [[ANGRY, 'A no. How familiar that sounds, or rather how familiar I am told it would sound, since of course I was not there to hear the last one.'], [NOTE, 'He hangs up.']],
         [[CALM, 'Silence. How familiar that is, or rather how familiar I am told it would be, since of course I was not there the last time.'], [NOTE, 'He hangs up.']],
+        [[CALM, 'A yes, and at the first time of asking. The owner before you kept my predecessor waiting a whole season, or so I am told. The papers will reach you tonight.'], [NOTE, 'He hangs up, and for once the line sounds pleased.']],
       ],
     },
     // Grupo Tueste Negro: no offer, only what he knows.

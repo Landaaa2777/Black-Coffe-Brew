@@ -25,14 +25,21 @@ Cinco cosas que dan motivos para volver y para seguir después del final: client
 12. Se multiplica con el especial del día.
 
 ### Logros
-13. Doce logros. Cada uno suma `FEAT.bonus` a todos los ingresos, para siempre: una cafetería nueva los conserva.
+13. Trece logros. Cada uno suma `FEAT.bonus` a todos los ingresos, para siempre: una cafetería nueva los conserva.
 14. Al conseguir uno aparece junto a las monedas unos segundos y suena la campana. La tienda tiene una fila con su tarjeta.
+
+### El lote de la caficultora
+19. Cada `LOT.every` segundos de juego (al azar entre los dos valores) Beto trae un saco del mejor lote de la caficultora: los siguientes `LOT.orders` pedidos hechos a mano pagan ×`LOT.pay`. Lo dice junto a las monedas y una línea cuenta los que quedan.
+20. Solo cuenta el tiempo jugado, con la cafetería abierta y con algún pedido ya pedido. Beto lo trae: no llega antes de que él vuelva ni después de firmar el contrato.
+21. Se multiplica con la hora punta, la parte del día y el especial. No se guarda: al recargar, el saco empezado se pierde y el reloj del siguiente empieza de nuevo.
 
 ### La siguiente empresa
 15. Con una empresa comprada, la tienda ofrece enfrentarse a la siguiente. Empieza de cero (su reloj, su compra, su torre) y vale `RIVAL.nextWorth` veces más que la anterior.
 16. Cada empresa comprada multiplica los ingresos por `RIVAL.bonus`, y lo ya ganado se conserva al pasar a la siguiente.
 17. Su torre es más dura: por cada empresa ya comprada, todos tienen más salud y pegan más ([La torre](../tower/design.md)).
 18. Los nombres salen de `RIVALS`, en orden; al acabarse la lista vuelve a empezar con un número. Cada empresa tiene su propia [historia](../../../historia.md) (`STORY`, en el mismo orden), que se repite con los nombres.
+
+22. Comprada la cuarta empresa, Beto explica por qué siempre hay otra (escena `endless`, una vez): el programa que era Brandt nunca se apagó y sigue fundando empresas solo. Queda en la tarjeta de la historia.
 
 ## Números
 En `kitchen/idle/config.js`.
@@ -41,7 +48,8 @@ En `kitchen/idle/config.js`.
 |---|---|---|
 | `DAILY.pay` / `streak` / `maxStreak` | 10 / 0.1 / 7 | Con 7 días de racha paga 17 pedidos |
 | `RUSH.every` / `lasts` / `pay` | 300–600 s / 60 s / ×2 | [ASSUMPTION] Una cada 5 a 10 min |
-| `FEAT.bonus` | 0.02 | Los doce juntos: +24 % |
+| `LOT.every` / `orders` / `pay` | 600–1200 s / 3 / ×3 | [ASSUMPTION] Sin medir en el simulador: unos 9 pedidos triples por hora jugada |
+| `FEAT.bonus` | 0.02 | Los trece juntos: +26 % |
 | `FEAT.regular` / `line` / `team` / `week` | 50 / 100 / 10 / 7 | pedidos / estaciones / personas / días |
 | `RIVAL.nextWorth` | 10 000 | [ASSUMPTION] Sin medir en el simulador |
 
@@ -62,7 +70,8 @@ Los logros: espresso perfecto (propina completa y sin errores), 50 pedidos, serv
 - El reloj del especial es el del sistema: adelantarlo da especiales de más. No se defiende contra eso.
 
 ## Pruebas
-`tools/idle-tests.mjs`: empresas sucesivas, especial y racha, logros, guardado versión 4. `tools/kitchen-tests/extras.mjs` (21 comprobaciones): la cola y su cara, el especial con G, la hora punta, la tarjeta de logros, las mejoras en la cocina, la siguiente empresa y el modo libre.
+`tools/idle-tests.mjs`: empresas sucesivas, especial y racha, logros, guardado versión 4. `tools/kitchen-tests/extras.mjs` (23 comprobaciones): la cola y su cara, el especial con G, la hora punta, la tarjeta de logros, el anuncio de la radio, las mejoras en la cocina, la siguiente empresa y el modo libre.
 
 ## Historial
 - 2026-12-23: diseñada y en código.
+- 2026-12-29: el lote de la caficultora (reglas 19 a 21, [D-042](../../GDD.md#decisiones)), la explicación del modo sin fin (regla 22, D-046) y el logro «Vendido» (trece logros).

@@ -12,3 +12,4 @@
 ## Historial
 - 2026-12-26: criterios escritos y ejecutados con Chrome sin tarjeta gráfica.
 - 2026-12-29: `guests.mjs` comprueba que irse no quita reputación en el momento y que el aviso habla de la queja; 19/19.
+- 2026-12-30: `direct.mjs` decía todavía que irse quitaba reputación en el momento; ahora comprueba la queja para el cierre (D-035); 15/15. `guests.mjs` 19/19.

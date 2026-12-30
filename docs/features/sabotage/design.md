@@ -19,6 +19,7 @@ Hasta ahora el [rival](../rival/design.md) no te quitaba nada. Desde su primera 
 11. **Qué puede venir:** cada tipo necesita algo que golpear y una forma de responder: sin estaciones no hay corte; sin un método de fuego desbloqueado no hay apagón; sin monedas no hay inspector.
 12. **El favorito de cada empresa:** `SABOTAGE.preferShare` de las veces viene el suyo: MegaBrew corta suministros, Kolossal sube reseñas, Tueste Negro compra inspectores, Bean Empire no tiene favorito.
 13. **Logística:** tres líneas de `LOGISTICS.levels` niveles, compradas con monedas en su tarjeta de la tienda; cada nivel pide una [reputación](../reputation/design.md) (`LOGISTICS.rep`); cada nivel cuesta `LOGISTICS.growth` veces el anterior. **Rutas:** las estaciones ganan `LOGISTICS.routes` más por nivel. **Almacén:** cortes y apagones duran `LOGISTICS.stock` menos por nivel. **Ojos:** `LOGISTICS.eyes` segundos más de aviso por nivel.
+14. **Robots reciclados:** cada empresa comprada es una cuadrilla de robots de su torre que carga cajas para Beto. Una cuadrilla cuenta como un nivel más de Rutas, también por encima del último nivel, y no pide reputación ni monedas. La tarjeta de logística dice cuántas hay. Con al menos una y la cafetería abierta, en el almacén se ve un robot que va y viene con una caja junto a los estantes. Con el contrato firmado no hay robots a la vista. Nunca preparan café ([D-044](../../GDD.md#decisiones)).
 14. La logística es de la cadena: una cafetería nueva la conserva.
 
 ## Números
@@ -61,3 +62,4 @@ En `kitchen/idle/config.js` (`SABOTAGE`, `LOGISTICS`).
 ## Historial
 - 2026-12-25: diseñada y en código: cinco sabotajes, pruebas y las tres líneas de logística.
 - 2026-12-26: sexto sabotaje, los problemas en los locales dejados.
+- 2026-12-29: robots reciclados (regla 14).

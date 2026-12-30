@@ -8,7 +8,7 @@
 - [x] Un pedido nunca paga menos de 30 s de ingresos. *(`tools/idle-tests.mjs` › an order never pays less than 30 seconds of income)*
 - [x] Un pedido de un método bloqueado no paga. *(`tools/idle-tests.mjs` › an order of a locked method pays nothing)*
 - [x] En la cocina, tres espressos seguidos a mano pagan 30 monedas cada uno y Enter inicia el siguiente pedido. *(`tools/kitchen-tests/cafe.mjs`, 2026-12-16: Chrome sin ventana, 1600×900, bloqueo de ratón simulado)*
-- [ ] Una molienda equivocada resta propina dentro de la cocina. *(parcial: `tools/kitchen-tests/methods.mjs` comprueba que no avanza; la resta solo está probada en `tipShare`)*
+- [x] Una molienda equivocada resta propina dentro de la cocina. *(`tools/kitchen-tests/cafe.mjs` › `a wrong grind takes a tenth of the full tip`: la propina sobre el pago baja de 0.50 a 0.45; vista pasar el 2026-12-29)*
 - [x] Al desbloquear un método aparece un ticket suyo en el riel, y pulsarlo carga su receta completa. *(`tools/kitchen-tests/cafe-methods.mjs`, 2026-12-17: Chrome sin ventana, 1600×900, bloqueo de ratón simulado)*
 - [x] V60, prensa francesa y moka, preparados a mano desde su ticket, se pagan. *(`tools/kitchen-tests/cafe-methods.mjs`, 2026-12-17: Chrome sin ventana, 1600×900, bloqueo de ratón simulado)*
 - [x] T coge un ticket de otro método y devuelve el actual al riel. *(`tools/kitchen-tests/cafe-methods.mjs`, 2026-12-17: Chrome sin ventana, 1600×900, bloqueo de ratón simulado)*

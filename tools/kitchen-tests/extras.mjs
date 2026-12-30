@@ -93,10 +93,10 @@ await both((d, c) => c.rush(0.2));
 await wait(900);
 check('the rush ends by itself', (await till('[data-cafe-rush]')) === null && (await both((d, c) => c.rushing())) === 0);
 await p.keyboard.press('KeyB');
-check('the shop counts the achievements and what they add', new RegExp(`Achievements${feat.length} of 12 reached · \\+${feat.length * 2} % income`).test(await rows()), await rows());
+check('the shop counts the achievements and what they add', new RegExp(`Achievements${feat.length} of 13 reached · \\+${feat.length * 2} % income`).test(await rows()), await rows());
 await click('[data-cafe-hall]');
 const hall = await p.evaluate(() => ({ shown: !document.querySelector('.cafe__hall').hidden, rows: document.querySelectorAll('.cafe__hall .cafe__row').length, done: document.querySelectorAll('.cafe__hall .cafe__row.is-done').length }));
-check('their card lists the twelve, those reached marked', hall.shown && hall.rows === 12 && hall.done === feat.length, JSON.stringify(hall));
+check('their card lists the thirteen, those reached marked', hall.shown && hall.rows === 13 && hall.done === feat.length, JSON.stringify(hall));
 await p.screenshot({ path: `${outDir}/achievements.jpg`, type: 'jpeg', quality: 88 });
 await click('.cafe__hall [data-cafe-back]');
 
@@ -112,6 +112,15 @@ for (const [name, at] of [['island', [0, 1.05, 1.05]], ['wall', [2.4, 1.8, 0.8]]
   await p.screenshot({ path: `${outDir}/upgrades_${name}.jpg`, type: 'jpeg', quality: 88 });
 }
 check('a click still goes through them to the till', await both((d, c) => { d.aimAtPoint(0, 1.22, 1.0); return d.atTill(); }));
+
+/* ---- The radio ------------------------------------------------------------------------- */
+// Between the news of the rival, its adverts: read by the coins, out of the set on the island.
+const ad = await both((d, c) => ({ said: c.advert(), text: c.radio(), set: d.radio().loaded() }));
+check('the radio reads an advert of the rival between the news', ad.said && /^On the radio: MegaBrew: /.test(ad.text) && await shown('[data-cafe-news]'), JSON.stringify(ad));
+await wait(900);
+check('its set stands on the brew bar, lit while it speaks', ad.set && await both((d) => d.radio().group.visible && d.radio().speaking()));
+await both((d) => d.standAt?.(1.35, 0.1, 2.3, 1.0, 0.825));
+await p.screenshot({ path: `${outDir}/radio.jpg`, type: 'jpeg', quality: 88 });
 
 /* ---- The next company ------------------------------------------------------------------ */
 const before = await both((d, c) => { c.edit((s, E) => { s.rival.paid = true; for (let f = 1; f <= 10; f++) E.clearFloor(s, f); window.__mult = E.rivalMult(s); }); return window.__mult; });

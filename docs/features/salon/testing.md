@@ -41,6 +41,7 @@ Inicia Vite en el puerto 5180. En la [visita al salón](http://127.0.0.1:5180/ki
 | `node tools/kitchen-tests/perf.mjs [foto]` | Cuánto se dibuja por cuadro desde cinco lugares, y que el exterior llega después. |
 | `node tools/kitchen-tests/methods.mjs <carpeta>` | Los métodos de la isla se completan con los pasos acortados. |
 | `node tools/kitchen-tests/looks.mjs <carpeta>` | Las doce capas de la imagen: el mismo cuadro del salón con cada una, sin errores en la página. |
+| `node tools/kitchen-tests/upstairs.mjs <carpeta>` | El segundo piso: seis mesas, doce sillas y seis sombrillas en el mirador; las sombrillas se abren y se atan con el piso; un cliente sube por la escalera, el mozo le toma el pedido y le sube la taza; con el piso cerrado nadie sube y nadie del salón cambia de piso; el jugador llega a cada mesa sin atravesarla. |
 | `node tools/kitchen-tests/look-around.mjs <carpeta> <vistas>` | Fotos desde puntos elegidos, para mirar. |
 
 ## Comparar el rendimiento
@@ -83,3 +84,7 @@ Ejecuta `node tools/kitchen-tests/scene-memory.mjs http://127.0.0.1:5180/ 10` co
 13. Al atardecer, desde la terraza: el camino de destellos del sol en el mar. De noche: el de la luna, y el brillo del aire en cada farol de la calle.
 14. Partida nueva: el yeso caído, la silla rota, los listones y las tazas rotas se van al limpiar cada mancha; el listón que cuelga, al cambiar el foco.
 15. Cargar con la red lenta: la barra muestra un porcentaje desde el primer segundo y nunca retrocede.
+
+## Historial
+- 2026-12-30: `world.mjs` salta la película de apertura hasta ver a Don Anselmo (ahora empieza en el depa y sigue en el carro, D-038); 17/17. `films.mjs` con `PART=1` 8/8, `regulars.mjs` 8/8, `residence-geometry.mjs` y `salon.mjs` OK, con Chrome sin tarjeta gráfica.
+- 2026-12-30: `upstairs.mjs` 19/19 con Chrome sin tarjeta gráfica y las esperas de la prueba alargadas (a 3 cuadros por segundo, con sus esperas normales quedan 15/19: el mozo, las sombrillas y el paseo con W no llegan a tiempo).

@@ -70,7 +70,11 @@ await wait(300);
 check('B opens the shop', await p.evaluate(() => !document.querySelector('.cafe__shop').hidden));
 await p.screenshot({ path: `${outDir}/cafe_shop.jpg`, type: 'jpeg', quality: 88 });
 // The shop is drawn again when a price comes within reach: a button may go just as it is clicked.
-const buy = async (what) => { for (let i = 0; ; i++) { try { return await p.click(`.cafe__shop [data-buy=${what}]`); } catch (e) { if (i > 3 || !/detached/.test(e.message)) throw e; await wait(100); } } };
+// On a machine too slow to move the mouse between two drawings, the button is clicked where it stands.
+const buy = async (what) => {
+  for (let i = 0; i < 4; i++) { try { return await p.click(`.cafe__shop [data-buy=${what}]`); } catch (e) { if (!/detached/.test(e.message)) throw e; await wait(100); } }
+  return p.evaluate((w) => document.querySelector(`.cafe__shop [data-buy=${w}]`).click(), what);
+};
 await buy('rig');
 await wait(300);
 await buy('station');
@@ -106,6 +110,12 @@ const back = await cafe((c) => ({ coins: c.state().coins, m: c.state().methods[0
 check('a reload keeps the coins, the rig and the station', back.m.rig && back.m.n === 1 && back.coins >= kept, JSON.stringify(back));
 check('the rig is still set up after the reload', await p.evaluate(() => document.querySelectorAll('[data-kitchen-steps] li').length) === 1);
 await p.screenshot({ path: `${outDir}/cafe_reload.jpg`, type: 'jpeg', quality: 88 });
+
+// 6. The lot of the grower: Beto brings a sack, and the next three orders pay three times.
+await cafe((c) => c.lot());
+await wait(600);
+const lot = await p.evaluate(() => { const el = document.querySelector('[data-cafe-lot]'); return { left: document.querySelector('[data-kitchen]').cafeDebug.lotLeft(), line: el && !el.hidden ? el.textContent : null }; });
+check('the lot of the grower: three orders that pay three times, and its line by the coins', lot.left === 3 && /The lot of the grower: 3 more orders pay ×3/.test(lot.line ?? ''), JSON.stringify(lot));
 
 } catch (err) { check('the test ran to the end', false, String(err.message)); }
 

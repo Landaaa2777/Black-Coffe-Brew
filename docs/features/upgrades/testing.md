@@ -31,3 +31,4 @@ Las pruebas de `tools/kitchen-tests/` necesitan Chrome y el servidor en el puert
 
 ## Historial
 - 2026-12-29: criterios escritos a partir del código y de las pruebas existentes.
+- 2026-12-30: `upgrades.mjs` 14/15 con Chrome sin tarjeta gráfica: `the price shows by the coins` busca el «−400», que dura 1.1 s en pantalla, y a 3 cuadros por segundo la lectura llega después. Falta verla pasar en una máquina rápida.

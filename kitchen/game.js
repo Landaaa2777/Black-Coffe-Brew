@@ -27,6 +27,7 @@ import { createCustomers } from './idle/customers.js';
 import { createWorld } from './idle/world.js';
 import { createUpgrades } from './idle/upgrades.js';
 import { createMachines } from './idle/machines.js';
+import { createRadio } from './idle/radio.js';
 import { createUpstairs } from './idle/upstairs.js';
 import { createQuality, CHOICES } from './quality.js';
 
@@ -319,6 +320,7 @@ export function initKitchen(root) {
   let customers=null;           // idle/customers.js: who sits in the room and waits for the orders
   let upgrades=null;            // idle/upgrades.js: the upgrades bought, in the kitchen
   let machines=null;            // idle/machines.js: the coffee machine of the bar, on the divider
+  let radio=null;               // idle/radio.js: the set on the island that reads the news of the rival
   let deckSets=null;            // idle/upstairs.js: the tables, chairs and parasols of the floor upstairs
   let till=null;                // idle/till.js: the cash register on the island; a click on it opens the shop
   const graphics = root.querySelector('[data-kitchen-graphics]');
@@ -559,6 +561,7 @@ export function initKitchen(root) {
     // The rest of the café comes in while the game is already on: what it blocks, and the ways round it.
     upgrades=createUpgrades(k);
     machines=createMachines(k);
+    radio=createRadio(k);
     deckSets=createUpstairs(k);
     placePlayer();
     progress(0.63);
@@ -2434,6 +2437,7 @@ export function initKitchen(root) {
     spent: () => sound.coin(),
     // A rush hour starts, or an achievement is reached: the bell of the till.
     rush: (on) => { if (on) sound.till(); },
+    radio: () => sound.story('screen'),
     feat: () => sound.till(),
     // Beto comes in from the storeroom with the grower's sack.
     lot: () => sound.story('door'),
@@ -2669,6 +2673,7 @@ export function initKitchen(root) {
     glowTick(performance.now());
     upgrades?.update(dt, cafe.tech(), cafe.open());
     machines?.update(dt, cafe.machine(), cafe.open());
+    radio?.update(dt, cafe.onAir(), cafe.open());
     deckSets?.update(dt, cafe.open() && cafe.upstairs());
     glassware.update(dt,pouring.state().into,pouring.ml);
     extinguisher.update(dt);
@@ -3095,7 +3100,7 @@ export function initKitchen(root) {
       solids: () => solids(), free: (x, z) => upstairs ? onLookout(x,z) && (!residence || residence.clear(x,z)) : free(x,z),
       tilt: (on) => { tilting = on; },
       sway: (x, y) => { sway.vx += x; sway.vy += y; },
-      kitchen: () => k, fire: () => fire, stations: () => stations, till: () => till, customers: () => customers, upgrades: () => upgrades, machines: () => machines, upstairs: () => deckSets, atTill: () => { aimed(); return Boolean(till?.owns(aimedMesh)); }, quality: () => quality,
+      kitchen: () => k, fire: () => fire, stations: () => stations, till: () => till, customers: () => customers, upgrades: () => upgrades, machines: () => machines, radio: () => radio, upstairs: () => deckSets, atTill: () => { aimed(); return Boolean(till?.owns(aimedMesh)); }, quality: () => quality,
       hits() {
         ray.setFromCamera(centre, k.camera); ray.camera = k.camera;
         return ray.intersectObjects(k.scene.children, true).slice(0, 6).map((h) => {
