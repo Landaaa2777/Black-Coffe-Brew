@@ -40,11 +40,11 @@ function facadeAtlas(random) {
   ctx.fillRect(1030, 452, 820, 88);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffdead';
-  ctx.font = 'bold italic 67px Georgia, serif';
-  ctx.fillText('BuenaVista', 1440, 518, 480);
+  ctx.font = 'bold italic 58px Georgia, serif';
+  ctx.fillText('Black Coffee Brew', 1440, 515, 530);
   for (const side of [-1, 1]) {
-    ctx.fillRect(1440 + side * 233, 495, side * 135, 3);
-    ctx.fillRect(1440 + side * 210, 490, side * 11, 12);
+    ctx.fillRect(1440 + side * 308, 495, side * 66, 3);
+    ctx.fillRect(1440 + side * 285, 490, side * 11, 12);
   }
   ctx.restore();
 
@@ -69,14 +69,14 @@ function facadeAtlas(random) {
       ctx.lineWidth = r === 426 ? 7 : 2;
       ctx.stroke();
     }
-    ctx.font = 'bold 168px "Segoe Script", "Brush Script MT", cursive';
+    ctx.font = 'bold 128px "Segoe Script", "Brush Script MT", cursive';
     ctx.rotate(-.095);
-    ctx.fillText('BuenaVista', 0, -38, 779);
+    ctx.fillText('Black Coffee', 0, -62, 770);
     ctx.rotate(.095);
-    ctx.font = '164px Georgia, serif';
-    ctx.fillText('café', 0, 153);
+    ctx.font = 'bold 190px Georgia, serif';
+    ctx.fillText('Brew', 0, 148);
     ctx.font = 'bold 59px Georgia, serif';
-    ctx.fillText('L I M A', 0, 275);
+    ctx.fillText('C A F É', 0, 275);
     ctx.restore();
   }
   ctx.restore();

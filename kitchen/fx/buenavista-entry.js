@@ -35,18 +35,18 @@ function entryAtlas() {
   disk(0, 0, 221, '#67b5a2');
   disk(0, 0, 217, '#ecf6b1');
   c.rotate(-.08);
-  text('BuenaVista', 0, -12, 408, script);
+  text('Black Coffee', 0, -22, 396, script.replace('88px', '66px'));
   c.rotate(.08);
-  text('café', 0, 91, 240, 'bold 112px Georgia, serif');
+  text('Brew', 0, 88, 280, 'bold 112px Georgia, serif');
   disk(0, 117, 5, ink);
-  text('L I M A', 0, 160, 166, '34px Georgia, serif');
+  text('C A F É', 0, 160, 166, '34px Georgia, serif');
   c.restore();
 
   c.save();
   c.translate(menu[0], menu[1]);
   rect(-3, -3, 466, 766, paper);
-  text('BuenaVista', 104, 47, 184, script.replace('88px', '40px'));
-  text('C A F É    •    L I M A', 104, 68, 158, 'bold 13px Georgia, serif');
+  text('Black Coffee', 113, 38, 196, script.replace('88px', '32px'));
+  text('B R E W    •    C A F É', 113, 64, 180, 'bold 15px Georgia, serif');
   function block(x, y, h, bg, title, items) {
     rect(x, y, 222, h, bg);
     const color = bg === ink ? paper : ink;
