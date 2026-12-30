@@ -227,7 +227,7 @@ Tres o cuatro clientes con nombre que vuelven y hablan mientras preparas:
 
 Cada uno tiene tres o cuatro conversaciones cortas a lo largo de la partida, atadas a la cuota de mercado, no al azar.
 
-Cómo quedó (D-047 del GDD, reglas 111 a 118 de [el salón](docs/features/salon/design.md)): la barista despedida es **Rosa**, que ya atendía la barra del salón y ahora conversa; la caficultora es **Ofelia**, que baja con su lote y se queda hasta el cierre; la enfermera es **Inés**, que solo viene en el turno de noche; y **Don Anselmo**, en su mesa. Tres conversaciones cada uno, al 10, 25 y 40 % del mercado, en orden, una vez y como mucho una por día. Se piden hablándoles con E; no saltan solas. Cada una da reputación. Don Lucho y Doña Carmen siguen con sus frases del agua y sus escenas de cada empresa.
+Cómo quedó (D-048 del GDD, reglas 118 a 125 de [el salón](docs/features/salon/design.md)): la barista despedida es **Rosa**, que ya atendía la barra del salón y ahora conversa; la caficultora es **Ofelia**, que baja con su lote y se queda hasta el cierre; la enfermera es **Inés**, que solo viene en el turno de noche; y **Don Anselmo**, en su mesa. Tres conversaciones cada uno, al 10, 25 y 40 % del mercado, en orden, una vez y como mucho una por día. Se piden hablándoles con E; no saltan solas. Cada una da reputación. Don Lucho y Doña Carmen siguen con sus frases del agua y sus escenas de cada empresa.
 
 ## Por qué hay una pelea **[en código]**
 
@@ -526,7 +526,7 @@ Las que no dicen **[en código]** no están decididas. Están ordenadas de más 
 4. **Robots reciclados.** **[en código]** Los robots de una torre ganada cargan cajas para Beto y suben un nivel de Rutas. Nunca preparan café: esa es la regla del juego entero.
 5. **La radio de la cocina.** **[en código]** (las palabras siguen leyéndose junto a las monedas, con «En la radio:» delante; cada empresa tiene sus tres anuncios). Las noticias dejan de ser un texto junto a las monedas y salen de una radio en la encimera, entre anuncios de MegaBrew cada vez más desesperados.
 6. **Duelo de catación.** **[en código]**, con el nombre de «cata a ciegas»: no es obligatoria para comprar, solo baja el precio. Antes de poder comprar una empresa, una cata a ciegas en directo: tu taza contra la de un robot. Tres pedidos seguidos sin error. Ganar baja el precio de compra.
-7. **El turno de noche.** **[en código]** (2026-12-30, D-048: una cuarta parte del día, la «madrugada», que se pide en el cierre de caja; reglas 16 a 23 de [el día](docs/features/day/design.md)). Con la mejora «turno de noche», la cocina se puede jugar a oscuras: menos clientes, más raros, más infiltrados, más reputación.
+7. **El turno de noche.** **[en código]** (2026-12-30, D-049: una cuarta parte del día, la «madrugada», que se pide en el cierre de caja; reglas 22 a 29 de [el día](docs/features/day/design.md)). Con la mejora «turno de noche», la cocina se puede jugar a oscuras: menos clientes, más raros, más infiltrados, más reputación.
 
 De dónde salen: clientes con historia que hablan mientras preparas (Coffee Talk, VA-11 Hall-A); mirar a quien tienes delante antes de dejarle pasar (Papers, Please y los juegos de terror de visitantes); un premio raro que aparece de vez en cuando (Cookie Clicker); encargados que mantienen lo que dejas atrás (AdVenture Capitalist, Idle Miner Tycoon); un aliado que se une a mitad de la subida y un tablero que cuenta la historia que se ganó (Hades).
 

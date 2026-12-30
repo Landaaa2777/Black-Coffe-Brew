@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The coast by itself</title>
+<style>body { margin: 0 } canvas { display: block }</style>
+<canvas id="c" width="1280" height="720"></canvas>
+<!-- The far view and what lives in it (kitchen/fx/coast-life.js) without the café: it opens in a couple
+     of seconds. For coast.mjs, and to look at the beach from anywhere:
+       view([ex, ey, ez, lx, ly, lz, fov], { t, hour, night, share })   from the console
+     The light here is close to the game's, not the same: the last word is the game's picture. -->
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { at, dressGround, level, SEA, seaward } from '/kitchen/fx/coast.js';
+import { createCoastLife } from '/kitchen/fx/coast-life.js';
+import { PIER } from '/kitchen/fx/shorewater.js';
+import { seaWaves } from '/kitchen/fx/sea.js';
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1280, 720, false);
+renderer.toneMapping = THREE.AgXToneMapping;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 16 / 9, 0.05, 3000);
+scene.background = new THREE.Color(0xc9d8ea);
+scene.fog = new THREE.FogExp2(0xe9dccb, 0.0011);
+const { scene: root } = await new GLTFLoader().loadAsync('/models/vista.glb');
+const { atlases } = await (await fetch('/models/vista_lightmaps.json')).json(), baked = {}, textures = new THREE.TextureLoader();
+for (const [name, a] of Object.entries(atlases)) {
+  const map = baked[name] = await textures.loadAsync(`/models/${a.file}`);
+  map.flipY = false; map.channel = 1; map.colorSpace = THREE.SRGBColorSpace; map.userData = { strength: a.intensity * Math.PI * 0.68 };
+}
+let sea = null;
+root.traverse((o) => {
+  // The café's own terrace is not here.
+  if (/^col_|^Vista_Sky|^Vista_(?!VistaCliff|VistaGrass|VistaStone).*LM_Terrace|^Vista_Rail/.test(o.name)) { o.visible = false; return; }
+  if (!o.isMesh) return;
+  const from = o.material;
+  if (/^Vista_(Sea|Foam|Glider|Island)/.test(o.name)) {
+    const flat = o.material = new THREE.MeshBasicMaterial({ name: from.name, map: from.map ?? from.emissiveMap ?? null });
+    if (!flat.map) flat.color.copy(from.emissive?.getHex() ? from.emissive : from.color);
+    if (o.name.startsWith('Vista_Foam')) { flat.transparent = true; flat.opacity = 0.85; flat.depthWrite = false; }
+    if (o.name === 'Vista_Sea') { flat.color.setScalar(1.7); sea = seaWaves(flat); }
+    return;
+  }
+  const map = baked[/__(LM_\w+)/.exec(o.name)?.[1]];
+  if (map) { from.lightMap = map; from.lightMapIntensity = map.userData.strength; }
+  dressGround(from);
+});
+scene.add(root);
+root.updateMatrixWorld(true);
+const life = createCoastLife(root);
+Object.assign(window, { THREE, scene, root, cam, renderer, life, at, level, SEA, seaward, PIER });
+window.view = (n, { t = 0, hour = null, night = 0, share = 1 } = {}) => {
+  life.detail(share); life.update(t, { hour, night }); sea.time.value += t;
+  cam.position.set(n[0], n[1], n[2]); cam.lookAt(n[3], n[4], n[5]); cam.fov = n[6] || 58; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  life.look(cam); renderer.render(scene, cam);
+  return { url: renderer.domElement.toDataURL('image/png'), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+};
+window.ready = true;
+</script>

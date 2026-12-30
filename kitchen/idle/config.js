@@ -351,6 +351,16 @@ export const NIGHT = {
   rep: 2,                // the reputation an order gives, times this
   dark: 0.55,            // how much of the light of the rooms is put out
 };
+// The dirt of the room: it comes with the hours of the day, one place after another, and is
+// cleaned by hand at any time. What is left when the till is counted is still there in the
+// morning, and the customers complain about it until it is gone.
+export const DIRT = {
+  every: 85,             // s of the day between two: eight in a whole day
+  places: 10,            // where it can be (fx/dirt.js): never more than one in each
+  first: 20,             // s into the day of the first complaint about yesterday's dirt: somebody is sitting by then
+  each: 75,              // ...and between two
+  most: 3,               // complaints in a day: never more than there are places left dirty
+};
 // The blind tasting: the rival's cup against the player's, before its company can be bought. So many
 // flawless orders one after another; won, the company costs `price` of what it did. One try a day.
 export const DUEL = { share: 0.3, cups: 3, price: 0.7, rep: 20 };

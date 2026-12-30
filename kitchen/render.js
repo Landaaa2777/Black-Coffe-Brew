@@ -41,6 +41,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createLooks } from './looks.js';
 import { createHours } from './fx/hours.js';
 import { seaWaves } from './fx/sea.js';
+import { createCoastLife } from './fx/coast-life.js';
+import { dressGround } from './fx/coast.js';
 import { breath } from './fx/breath.js';
 
 const STATIC_LAYER = 0;
@@ -1155,6 +1157,7 @@ export async function createKitchen(
   const extraManifests = [];
   const vista = [];             // what moves in the far view: the sea, its foam, the gliders
   let seaLook = null;           // the swells and glints of the sea (fx/sea.js)
+  let coast = null;             // the beach, the boats, the cliff and its road (fx/coast-life.js)
   const byBase = new Map();
   {
     gltf.scene.traverse((obj) => {
@@ -1217,8 +1220,14 @@ export async function createKitchen(
           made.set(own, m);
         }
         obj.material = made.get(own);
+        dressGround(obj.material);
       });
       gltf.scene.add(item.extra.scene);
+      if (item.extra.scene.getObjectByName('Vista_Sea')) {
+        item.extra.scene.updateMatrixWorld(true);
+        coast = createCoastLife(item.extra.scene);
+        coast.detail(preset.particleBudget);
+      }
       if (item.x.lightmapsUrl) extraManifests.push(item.x.lightmapsUrl);
       // The kitchen's front wall and its door give way to the divider and the half door.
       if (item.extra.scene.getObjectByName('col_divider')) {
@@ -1460,6 +1469,7 @@ export async function createKitchen(
     gtaoHideFx();
     for(const disc of decals)disc.visible=false;
     contactShadows.receiverMesh.visible=false;
+    if (coast) coast.group.visible = false;      // too far for a shadow of a hand's width to show
     for (const rear of glassPass.rearWalls) rear.visible = false;
     for (const liquid of liquidFx.meshes) liquid.visible = false;
     // The light of the wall behind clear water goes through it. Coffee and milk do stop it.
@@ -1744,6 +1754,7 @@ export async function createKitchen(
     sizeOcclusion(w, h);
     setOpticsQuality(w);
     looks.tier(qualityTier); looks.resize(w, h);
+    coast?.detail(preset.particleBudget);
     const nextAnisotropy = Math.min(preset.maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
     for (const mat of calibratedMaterials) applyMaterialAnisotropy(mat, nextAnisotropy);
   }
@@ -1811,6 +1822,7 @@ export async function createKitchen(
   let vistaTime = 0;
   function updateVista(step) {
     vistaTime += step;
+    coast?.update(step, hours);
     if (seaLook) {
       seaLook.time.value = vistaTime;
       if (!seaLook.wired) { seaLook.wired = true; hours.sea(seaLook); }
@@ -1888,6 +1900,7 @@ export async function createKitchen(
     updatePenumbra();
     irradiance.update();
     scene.updateMatrixWorld();
+    coast?.look(camera);
     composer.writeBuffer = composer.renderTarget1;
     composer.readBuffer = composer.renderTarget2;
     composer.readBuffer.resolveDepthBuffer = hours.pass.enabled || !gtaoPass.enabled;
@@ -2106,6 +2119,7 @@ export async function createKitchen(
     scene,
     camera,
     hours,
+    get coast() { return coast; },
     nodes,
     update,
     render,

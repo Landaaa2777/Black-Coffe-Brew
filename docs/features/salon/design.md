@@ -172,22 +172,33 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 108. La profundidad de campo solo actúa en las películas: jugando, todo se ve nítido.
 109. En los niveles gráficos bajos no hay niebla, resplandor, reflejo ni relieve; en el más bajo tampoco ruido.
 
+### La playa y el barranco
+111. La playa al pie del barranco está viva: sombrillas, toldos, toallas, gente echada, sentada y caminando, bañistas, vóley y fulbito, heladeros, quioscos, salvavidas y un paseo con palmeras. Hacia el oeste está llena; al pie de la cafetería hay menos gente y junto al desagüe del rival no hay nadie.
+112. En el agua hay olas que revientan, tablistas, un muelle con pescadores y restaurante, y **pocos** botes: cuatro de pesca, dos veleros, una lancha y un barco de carga lejano.
+113. El barranco tiene plantas y dos caminos en zigzag por donde baja gente, cada uno con su puente sobre la pista. Los carros y los buses circulan, cada carril a su velocidad.
+114. La playa se llena en la mañana y se vacía al atardecer. De noche alumbran los faroles, los carros, el muelle y los botes. En la partida libre es siempre una tarde llena.
+115. Con el mar sucio (la parte del mercado del rival) pasan menos pelícanos, como dice Don Lucho.
+116. En los niveles gráficos bajos hay un tercio de la gente; los botes y el muelle están siempre.
+117. La arena se ve pisada: montículos, huellas y grano de cerca, y una franja mojada en la orilla que refleja el cielo. Desde la terraza solo se notan los montículos.
+
 ### Las conversaciones de los habituales
-111. Cuatro personas tienen, además de su primera charla y sus frases del agua (reglas 37 y 38), tres conversaciones cortas cada una (`REGULARS`, campo `talks`): Don Anselmo, Rosa, Inés y Ofelia.
-112. Cada conversación pide una cuota de mercado: 10 %, 25 % y 40 % (`TALKS`). Salen en orden y una sola vez. Cada persona dice como mucho una por día de juego. Pasada la primera empresa ya no piden cuota.
-113. Mientras no tienen conversación nueva, dicen su frase del agua.
-114. **Rosa** está detrás de la barra del salón desde que pide trabajo, y con E se le habla como a un habitual. Con el contrato firmado y una máquina en su barra, no.
-115. **Inés**, enfermera de noches en el hospital de la loma, viene solo en el turno de noche ([el día](../day/design.md), regla 23) y se sienta en un taburete de la barra. Lucho, Carmen, Anselmo y Ofelia no están de madrugada.
-116. **Ofelia**, la caficultora, baja con su lote: cuando Beto trae el saco entra por la puerta, toma una mesa junto a la pared y se queda hasta el cierre de caja. No se guarda: al volver a abrir la partida no está hasta el lote siguiente.
-117. Ninguna conversación revela lo que la historia todavía no ha contado. Dicen lo que vieron: manos que tiemblan, un papel con el precio ya puesto, dos toques de algo transparente.
-118. Una conversación terminada da reputación (`REP.talk`, +3). La primera charla y las frases del agua no dan.
+118. Cuatro personas tienen, además de su primera charla y sus frases del agua (reglas 37 y 38), tres conversaciones cortas cada una (`REGULARS`, campo `talks`): Don Anselmo, Rosa, Inés y Ofelia.
+119. Cada conversación pide una cuota de mercado: 10 %, 25 % y 40 % (`TALKS`). Salen en orden y una sola vez. Cada persona dice como mucho una por día de juego. Pasada la primera empresa ya no piden cuota.
+120. Mientras no tienen conversación nueva, dicen su frase del agua.
+121. **Rosa** está detrás de la barra del salón desde que pide trabajo, y con E se le habla como a un habitual. Con el contrato firmado y una máquina en su barra, no.
+122. **Inés**, enfermera de noches en el hospital de la loma, viene solo en el turno de noche ([el día](../day/design.md), regla 29) y se sienta en un taburete de la barra. Lucho, Carmen, Anselmo y Ofelia no están de madrugada.
+123. **Ofelia**, la caficultora, baja con su lote: cuando Beto trae el saco entra por la puerta, toma una mesa junto a la pared y se queda hasta el cierre de caja. No se guarda: al volver a abrir la partida no está hasta el lote siguiente.
+124. Ninguna conversación revela lo que la historia todavía no ha contado. Dicen lo que vieron: manos que tiemblan, un papel con el precio ya puesto, dos toques de algo transparente.
+125. Una conversación terminada da reputación (`REP.talk`, +3). La primera charla y las frases del agua no dan.
 
 ## Fuera de alcance
 
 - Que el mar sucio quite clientes o reputación: por ahora solo se ve.
+- Bajar a la playa: se mira desde la terraza y el mirador.
 - Que los clientes ocupen la terraza de la planta baja (el mirador de arriba sí, regla 5).
 - Que despejar el salón dé reputación o monedas.
 
 ## Historial
+- 2026-12-30: la playa, el mar y el barranco con vida (reglas 111 a 116), y la arena pisada (regla 117).
 - 2026-12-29: el mirador recibe clientes con el segundo piso abierto (regla 5, D-041).
-- 2026-12-30: las conversaciones de los habituales, con Inés y Ofelia (reglas 111 a 118, D-047).
+- 2026-12-30: las conversaciones de los habituales, con Inés y Ofelia (reglas 118 a 125, D-048).

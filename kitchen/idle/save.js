@@ -6,7 +6,7 @@
    never delete a migration, or saves of that version are stranded.
    ========================================================================== */
 import { newState, newShift, dayLength, methods } from './economy.js';
-import { RIVAL, TECH, FEATS, LOGISTICS, REP, MACHINES, MACHINE, LOCAL, DUEL } from './config.js';
+import { RIVAL, TECH, FEATS, LOGISTICS, REP, MACHINES, MACHINE, LOCAL, DUEL, DIRT } from './config.js';
 
 export const SAVE_VERSION = 9;
 const KEY = 'black-coffee-brew.cafe';
@@ -53,6 +53,7 @@ export function encode(state, now = Date.now()) {
     rep: num(state.rep), machine: { model: num(state.machine.model), fittings: num(state.machine.fittings), best: num(state.machine.best) },
     shift: Object.fromEntries(Object.keys(newShift(1)).map((k) => [k, num(state.shift[k])])),
     duel: { day: num(state.duel.day), left: num(state.duel.left), won: Boolean(state.duel.won) }, beansAt: num(state.beansAt),
+    dirt: state.dirt.map((d) => ({ at: num(d.at), old: Boolean(d.old) })),
     rival: {
       age: num(state.rival.age), paid: Boolean(state.rival.paid), floor: num(state.rival.floor), bought: Boolean(state.rival.bought),
       level: num(state.rival.level), perks: [...state.rival.perks],
@@ -104,10 +105,14 @@ export function decode(text) {
   state.shift.day = Math.max(1, Math.floor(state.shift.day));
   state.shift.night = state.shift.night ? 1 : 0;
   state.shift.t = Math.min(dayLength(state), state.shift.t);
-  for (const k of ['served', 'perfect', 'lost']) state.shift[k] = Math.floor(state.shift[k]);
+  for (const k of ['served', 'perfect', 'lost', 'soiled', 'sour']) state.shift[k] = Math.floor(state.shift[k]);
   const won = Boolean(data.duel?.won);
   state.duel = { day: Math.floor(num(data.duel?.day)), left: won ? 0 : Math.min(DUEL.cups, Math.floor(num(data.duel?.left))), won };
   state.beansAt = Math.floor(num(data.beansAt));
+  // Each place once, and only those of the room. A save from before the dirt has a clean room.
+  for (const d of Array.isArray(data.dirt) ? data.dirt : []) {
+    if (Number.isInteger(d?.at) && d.at >= 0 && d.at < DIRT.places && !state.dirt.some((x) => x.at === d.at)) state.dirt.push({ at: d.at, old: Boolean(d.old) });
+  }
   state.locals = (Array.isArray(data.locals) ? data.locals : []).slice(-LOCAL.kept).filter((x) => x && typeof x === 'object').map((x) => ({ rent: num(x.rent), staff: Math.floor(num(x.staff)), lead: Boolean(x.lead) }));
   // The machine: a model of the list, never better than the best one bought, with its fittings.
   const model = Math.min(MACHINES.length - 1, Math.floor(num(data.machine?.model)));

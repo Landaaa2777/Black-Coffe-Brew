@@ -1,6 +1,6 @@
 # El salón, el malecón y su gente · Implementación
 
-**Status:** in progress · **Actualizado:** 2026-12-29 · [Diseño](design.md)
+**Status:** in progress · **Actualizado:** 2026-12-30 · [Diseño](design.md)
 
 ## Dónde está cada cosa
 
@@ -14,14 +14,25 @@
 | Clientes, mozos, barista, lo que dicen | `kitchen/idle/customers.js` |
 | Reparto, películas, fotos, televisor, despejar | `kitchen/idle/world.js` |
 | La planta del rival, su humo y la mancha en el mar | `kitchen/idle/shore.js` (hecha en código, sin Blender) |
+| La playa, el mar, los botes, el barranco y la pista | `kitchen/fx/coast-life.js`, que reúne `beach.js`, `shorewater.js` y `cliff.js` (en código, sin Blender) |
+| La forma de la costa, las piezas y su luz; la gente vista de lejos | `kitchen/fx/coast.js`, `kitchen/fx/crowd.js` |
 | La ventana que se abre y su película | `kitchen/idle/world.js` (`setWindow`, `FILMS.window`), hojas `Cafe_Window_Leaf_0/1` de `cafe.glb`. `fx/salon.js` quita el fondo opaco `Cafe_Window_Back` al cargar |
 | Los habituales: dónde se sientan y qué dicen | `kitchen/idle/world.js` (`runRegulars`), `story.js` (`REGULARS`), `cafe.js` (`talkTo`, `SEA_MID`, `SEA_CLEAN`), `people.js` (`LOOKS.lucho`, `LOOKS.carmen`, `LOOKS.ines`, `LOOKS.ofelia`) |
-| Las conversaciones por cuota de mercado (D-047) | `story.js` (`REGULARS.*.talks`), `config.js` (`TALKS`, `REP.talk`), `cafe.js` (`talkTo`, `toldOn`: una por día, sin guardar), `economy.js` (`heard`). Rosa no es de `world.js`: `customers.js` da dónde está (`baristaAt`) y `world.js` › `ahead` la ofrece para hablar. Quién se sienta de madrugada o con el lote: `world.js` (`REGULARS`, campo `when`; `comes`) |
+| Las conversaciones por cuota de mercado (D-048) | `story.js` (`REGULARS.*.talks`), `config.js` (`TALKS`, `REP.talk`), `cafe.js` (`talkTo`, `toldOn`: una por día, sin guardar), `economy.js` (`heard`). Rosa no es de `world.js`: `customers.js` da dónde está (`baristaAt`) y `world.js` › `ahead` la ofrece para hablar. Quién se sienta de madrugada o con el lote: `world.js` (`REGULARS`, campo `when`; `comes`) |
 | Palanca y teclas táctiles | `kitchen.html` (`.pad`), `kitchen/game.js` (`pad`, `push`), `styles.css` (`.is-touch`) |
 | Textos de las escenas | `kitchen/idle/story.js` (`SCENES.opening`, `SCENES.envoy`, `BETO_HELLO`, `GOSSIP`) |
 | Cuándo empieza cada escena, qué se guarda | `kitchen/idle/cafe.js` (`film`, `talkTo`, `tidy`) |
 | Sentarse, hablar, despejar con E; borde blanco; pasos solos | `kitchen/game.js` |
 | La gente de la torre | `tower/people.js` |
+
+## La costa con vida
+
+- `render.js` la monta con la vista lejana (`mountExtra`), la mueve en `updateVista` y la quita del dibujo cuando la cámara da la espalda al mar.
+- `coast.js` repite las fórmulas de la costa de `vista_build.py` (`ground`, `head`). Si cambian allá, cambian aquí: la prueba `coast.mjs` avisa si alguien queda en el aire.
+- Cada cosa repetida es una sola malla con instancias (`pool` en `crowd.js`): unas mil personas, 60 dibujos y unos 385 mil triángulos en el nivel alto. `stay` dice quién se va primero al vaciarse la playa y `rank` quién sobra en un nivel bajo.
+- La luz de la tarde se calcula en los vértices, sin luces de la escena. `hours.js` la oscurece después, así que lo que brilla de noche lleva un color más alto.
+- Los carros quietos de `vista.glb` y su primera franja de espuma se ocultan al cargar.
+- `tools/kitchen-tests/coast.html` abre solo la costa en un par de segundos, para mirarla mientras se cambia.
 
 ## Ajustes al cargar la escena
 

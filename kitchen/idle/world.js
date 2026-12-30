@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { finishSacks } from '../fx/storeroom.js';
 import { debrisSites, debris, coverPanes, finishCartons } from '../fx/cleanup.js';
+import { createDirt } from '../fx/dirt.js';
 import { createShore } from './shore.js';
 import { loadPeople, makePerson, pose, snap, LOOKS } from './people.js';
 import { follow } from './customers.js';
@@ -1391,6 +1392,9 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     boards.position.set(bx, 1.45, bz);
     add('Cafe_Mess_22_Boards', boards, boards.position.clone());
   }
+  // What the day leaves (idle/economy.js › soil), cleaned by hand like the rest.
+  const dirt = createDirt((node) => node.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; }));
+  group.add(dirt.group);
   // The skirts bridge gaps between the covered chairs. Use the original
   // box plus 12 cm for the flare and 20 cm for a body. Small fragments
   // never block a footstep.
@@ -1450,11 +1454,11 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       if (alignment <= .8) return;
       // The boards and papers are fixed to the inside of the glass.
       // The kitchen and stockroom are separated from the salon by walls.
-      if ((what.tidy || what.window) && (x < -4.2 || x > 5.2 || z > 10.09 || z < 2)) return;
+      if ((what.tidy || what.dirt || what.window) && (x < -4.2 || x > 5.2 || z > 10.09 || z < 2)) return;
       // A closer sheet or box should not steal E when the player is
       // looking straight at the crossed boards, a bulb or the floor.
       const tilt = Math.abs(Math.atan2(y - camera.position.y, d) - pitch);
-      if (tilt > .55 || (what.tidy?.includes('_Grime_') && Math.abs(ox*dz-oz*dx) > .48)) return;
+      if (tilt > .55 || ((what.dirt || what.tidy?.includes('_Grime_')) && Math.abs(ox*dz-oz*dx) > .48)) return;
       const rank = 1 - alignment + .16 * tilt + .04 * d;
       if (rank < score) { score = rank; best = what; }
     };
@@ -1466,13 +1470,14 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       if (m.points) for (const p of m.points) see(p.x,p.z,{tidy:m.name},p.y);
       else see(m.mid.x,m.mid.z,{tidy:m.name},m.mid.y);
     }
+    for (const d of dirt.near()) see(d.x, d.z, { dirt: d }, d.y);
     if (win.at && !win.open && win.leaves.length) see(win.at.x, win.at.z, { window: true });
     if (fuses.at && power === false) see(fuses.at.x, fuses.at.z, { board: fuses.step });
     return best;
   }
 
   return {
-    update(dt, { tidy = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, crews = 0, file = null, news = false, hooked = 0, orders = [], power: light = true, shut = false, hour = null, night = 0, grower = false } = {}) {
+    update(dt, { tidy = [], dirt: soiled = [], rival = '', open = true, onAd = null, sea = 1, window: opened = false, regulars = false, back: who = { beto: true, tomas: true }, robots = 0, crews = 0, file = null, news = false, hooked = 0, orders = [], power: light = true, shut = false, hour = null, night = 0, grower = false } = {}) {
       dt = Math.min(dt, 0.1);
       // The night shift: `night` is how much of the light of the rooms is put out (config.js › NIGHT.dark).
       comes.night = open && night > 0; comes.grower = open && grower;
@@ -1491,6 +1496,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       if (sheet?.visible && shore.there()) sheet.visible = false;
       for (let i = timers.length - 1; i >= 0; i -= 1) if ((timers[i].left -= dt) <= 0) timers.splice(i, 1)[0].done();
       setTidy(open ? tidy : mess.map((m) => m.name), dt);     // free play: a clean room
+      dirt.show(open ? soiled : [], dt);
       tv.rival = rival; tv.onAd = onAd; tv.news = open && (news || tv.forced);
       drawBoard(open && back.beto ? file : null);
       customers.hooked?.(open ? hooked : 0);
@@ -1503,6 +1509,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       if (opened && !win.open && !film) setWindow(true, true);       // opened on another day
       runWindow(dt);
       shore.update(dt, open ? sea : 0.5, rival);
+      if (k.coast) k.coast.dirty = open ? sea : 0.5;
       film?.run?.(dt);
     },
     filming: () => Boolean(film),
@@ -1515,6 +1522,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     shade: () => shade,           // how much of the light of the rooms the night shift has put out
     mess: () => mess.map((m) => ({ name: m.name, x: m.mid.x, y: m.mid.y, z: m.mid.z, there: m.node.visible })),
     life: () => life,
+    dirt: () => dirt.near(),
     skip: () => film?.skip?.(),
     tv: () => ({ ad: tv.ad, show: tv.show, screen: Boolean(screen) }),
     airAd: () => { tv.show = TV.after - 1; tv.since = TV.each; },

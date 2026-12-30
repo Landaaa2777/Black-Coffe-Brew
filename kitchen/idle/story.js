@@ -715,6 +715,13 @@ export const REGULARS = {
     won: [one(OFELIA, 'Ofelia, down from the valley', CALM, 'They sent no paper this harvest. We set the price ourselves, at my kitchen table, and it took us all night.')],
   },
 };
+// What a customer says of a room that opened with the dirt of the day before (cafe.js › grumble).
+export const DIRT_SAYS = [
+  'Did nobody clean last night?',
+  'My shoes are sticking to the floor.',
+  'I would drink it here, if the tables were clean.',
+  'If the room is like this, how is the kitchen?',
+];
 // What somebody at a table says after the rival has been on the television ({name}: the company).
 export const GOSSIP = [
   'They say {name} is opening another one down the road.',
