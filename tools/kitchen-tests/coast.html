@@ -10,7 +10,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { at, dressGround, level, SEA, seaward } from '/kitchen/fx/coast.js';
+import { at, dressGround, laidAt, level, SEA, seaward } from '/kitchen/fx/coast.js';
 import { createCoastLife } from '/kitchen/fx/coast-life.js';
 import { PIER } from '/kitchen/fx/shorewater.js';
 import { seaWaves } from '/kitchen/fx/sea.js';
@@ -47,7 +47,7 @@ root.traverse((o) => {
 scene.add(root);
 root.updateMatrixWorld(true);
 const life = createCoastLife(root);
-Object.assign(window, { THREE, scene, root, cam, renderer, life, at, level, SEA, seaward, PIER });
+Object.assign(window, { THREE, scene, root, cam, renderer, life, at, laidAt, level, SEA, seaward, PIER });
 window.view = (n, { t = 0, hour = null, night = 0, share = 1 } = {}) => {
   life.detail(share); life.update(t, { hour, night }); sea.time.value += t;
   cam.position.set(n[0], n[1], n[2]); cam.lookAt(n[3], n[4], n[5]); cam.fov = n[6] || 58; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);

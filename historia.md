@@ -1,4 +1,4 @@
-# Historia de Black Coffee Brew
+# Historia de Black Coffe Brew
 
 Los textos del juego viven en [kitchen/idle/story.js](kitchen/idle/story.js) (en inglés) y sus traducciones en [i18n/](i18n/). Este documento manda: si cambia la historia, cambia primero aquí. Las reglas y los números están en el [GDD](docs/GDD.md).
 
@@ -341,6 +341,8 @@ En código (2026-12-26), en [El mapa de la ciudad](docs/features/city/design.md)
 
 ### Las cafeterías que dejas siguen abiertas **[en código]**
 
+Desde el 2026-12-30 (D-051 del GDD) todas son **sucursales de Black Coffe Brew**, la compañía del jugador: la que dejas al irte a abrir la próxima, y las cafeterías cerradas por el rival que compras y reabres con tu nombre. Solo cambian los nombres en pantalla.
+
 Antes abrir una cafetería nueva lo borraba todo menos las estrellas. Ahora:
 
 1. La cafetería que dejas no cierra. Se queda con su personal y con una persona al mando, la **encargada**, que eliges entre los contratados.
@@ -421,7 +423,7 @@ Empiezan con la primera noticia de cada empresa (10 % del mercado) y son más fr
 | **Apagón** | Se apaga la máquina y las estaciones eléctricas | Preparar a fuego: moka, café de vaquero, turco, percoladora, cuccumella. Pagan el doble mientras dure |
 | **Cliente infiltrado** | Un robot con ropa de calle pide café para copiar la receta | Reconocerlo y negarle el pedido ([más abajo](#clientes-más-difíciles-en-código)) |
 | **Inspector comprado** | Una multa | Enseñar una prueba guardada la anula |
-| **Guerra de precios** | El rival abre cafeterías más rápido un rato | Abrir una sucursal o servir el especial del día lo corta |
+| **Guerra de precios** | El rival abre cafeterías más rápido un rato | Comprar una cafetería cerrada (una sucursal más) o servir el especial del día lo corta |
 
 Reglas:
 

@@ -310,6 +310,9 @@ export function createLooks({ scene, camera, composer, gtaoPass, before, tier })
     set(n) { level = Math.max(0, Math.min(LAYERS, n)); apply(); return level; },
     tier(t) { quality = t; apply(); },
     film(is) { film = Boolean(is); apply(); },
+    // Dress now what is in the scene (render.js asks before it compiles the shaders: dressed by the
+    // first frame of the game instead, each wall and floor was compiled again with the game stopped).
+    scan,
     census() { const out = {}; scene.traverse((o) => { if (o.isMesh && /^Cafe_/.test(o.name)) for (const m of Array.isArray(o.material) ? o.material : [o.material]) (out[`${m?.name}|${m?.userData?.look ?? '-'}|${m?.type}`] ??= []).push(o.name); }); return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, `${v.length}: ${v.slice(0, 3).join(',')}`])); },
     resize(w, h) { dof.uniforms.uPixel.value.set(1 / w, 1 / h); },
     // Once a frame, before the picture is drawn.

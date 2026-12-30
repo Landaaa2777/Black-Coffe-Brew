@@ -22,7 +22,7 @@ await p.evaluate(() => {
   window.PEOPLE = ['stand', 'wave', 'walk', 'sit', 'chair', 'lie', 'front', 'wade', 'wadeWave', 'tread', 'swim'];
   window.BOATS = ['fishing', 'sail', 'launch', 'ship'];
   // Where each copy is now, and how far out from the coast's edge.
-  window.places = (...names) => life.pools.filter((q) => names.includes(q.mesh.name.slice(6))).flatMap((q) => { const m = new THREE.Matrix4(), out = []; for (let k = 0; k < q.count; k += 1) { q.mesh.getMatrixAt(k, m); const e = m.elements; out.push({ name: q.mesh.name, x: e[12], y: e[13], z: e[14], d: e[14] - at(e[12], 0).z }); } return out; });
+  window.places = (...names) => life.pools.filter((q) => names.includes(q.mesh.name.slice(6))).flatMap((q) => { const m = new THREE.Matrix4(), out = []; for (let k = 0; k < q.count; k += 1) { q.mesh.getMatrixAt(k, m); const e = m.elements; out.push({ name: q.mesh.name, x: e[12], y: e[13], z: e[14], d: laidAt(e[12], e[14]) }); } return out; });      // d: of the layout (kitchen/fx/coast.js)
 });
 
 // 1. A full beach in the afternoon, and a few boats.

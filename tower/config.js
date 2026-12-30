@@ -148,6 +148,24 @@ export const AMBUSH = {
   late: 4,               // s into the floor he arrives on a later visit
 };
 
+// The current fails, above the floor kept for the visitors: every light goes out at once, the lamp
+// on the player's head nearly with them, and comes back in fits. The windows and the alarm stay.
+export const SURGE = {
+  first: [8, 16],        // s into the floor before the first one
+  every: [15, 28],       // s between two
+  dark: 1.6,             // s with nothing lit
+  back: 1.1,             // s the light takes to hold again
+  torch: 0.12,           // share of the head lamp left while it lasts
+};
+// Robots that were not on the floor: in the dark of a failure one is standing behind the player,
+// switched on, its visor red. None on a floor with a boss, nor on floor 8 the first time, and none
+// once the floor is cleared.
+export const LURK = {
+  count: (floor) => (floor < 2 ? 0 : floor < 6 ? 1 : 2),
+  near: [3.2, 6],        // m from the player it stands
+  hp: 0.6,               // share of the health of one of the floor's own
+};
+
 // Beto, from floor 8 up. He cannot be hurt and nobody goes for him: he is not an escort.
 export const BETO = {
   speed: 5.2,            // m/s
@@ -226,21 +244,21 @@ export const PROP = {
 export const MOOD = {
   exposure: 1.0,         // tone mapping, as in the kitchen (AgX)
   pixelRatio: 2,
-  ambient: [0.75, 0.4],  // the light with no source
-  reflections: [0.6, 0.35],
-  fog: [0.008, 0.022],
+  ambient: [0.5, 0.16],  // the light with no source
+  reflections: [0.42, 0.16],
+  fog: [0.014, 0.04],
   lamp: 60,              // cd of one ceiling panel still alive
-  bounce: 1.2,           // how much of the lamps' light comes back off the floor (game.js › bake)
+  bounce: 0.8,           // how much of the lamps' light comes back off the floor (game.js › bake)
   relief: 1,             // depth of the weave, the grooves and the grain (game.js › relief)
-  shadows: 0.8,          // how dark the lens leaves the darkest parts: the kitchen's is 0.56
-  deadPanels: [0.05, 0.5],    // share of the ceiling panels that are dead
-  flicker: [0.15, 0.55],      // share of the rows of panels that flicker
-  torch: 20,             // cd of the lamp on the player's head
+  shadows: 0.66,         // how dark the lens leaves the darkest parts: the kitchen's is 0.56
+  deadPanels: [0.15, 0.62],   // share of the ceiling panels that are dead
+  flicker: [0.35, 0.8],       // share of the rows of panels that flicker
+  torch: 24,             // cd of the lamp on the player's head
   lightning: [7, 18],    // s between two flashes, shortest and longest
   lightningPower: 5,
   eyesFrom: 6,           // first floor where the visors of the robots glow green: years of the company's coffee
-  showcase: 3,           // floors kept clean for the visitors: above them, what the people left behind
-  noises: [11, 24],      // s between two sounds of the empty building
+  showcase: 1,           // floors kept clean for the visitors: above them, what the people left behind
+  noises: [7, 16],       // s between two sounds of the empty building
   mess: 30,              // sheets already on the floor on floor 9
   fallen: 0.5,           // share of the chairs already down on floor 9
   slowFrame: 1 / 40,     // s: with frames slower than this on average the picture gets cheaper (game.js › setTier)

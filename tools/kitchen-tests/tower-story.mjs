@@ -74,8 +74,28 @@ check('and so does coffee', hit[1] === false && hit[0] === true, JSON.stringify(
 const notice = await tower((d) => { d.wake(); for (let k = 0; k < 22 * 30; k++) { d.heal(); d.step(1 / 30); } return d.said(); });
 check('the recorded voice of the building speaks once a floor', notice.now?.who === 'voice' || notice.waiting.includes('voice'), JSON.stringify(notice));
 
+/* ---- Floor 2: the current fails, and one that was not there ----------------------- */
+check('on the floor of the visitors the current holds', await tower((d) => Number.isFinite(d.surge().in)) === false);
+await openTower(save(1));
+const before = await tower((d) => ({ ...d.surge(), n: d.enemies().length }));
+check('above it the current will fail, and one robot is not on the floor yet', before.in >= 8 && before.in <= 16 && before.lurkers === 1 && before.n === 4 && before.torch === 24, JSON.stringify(before));
+const dark = await tower((d) => {
+  d.wake(); d.move(0, 0); d.look(0, -10);
+  d.fail(); d.step(0.5);
+  const out = d.surge();
+  d.step(0.7);
+  return { out, lights: d.inside().rows.map((r) => r.light.intensity), all: d.enemies(), left: d.surge().lurkers, hint: document.querySelector('[data-tower-hint]')?.textContent ?? '' };
+});
+const came = dark.all.filter((e) => e.lurker);
+check('every light goes out, the lamp on the head nearly with them', dark.out.at > 0 && dark.out.torch < 4 && dark.lights.every((v) => v === 0), JSON.stringify({ ...dark.out, lights: dark.lights }));
+check('in the dark one stands near, switched on, weaker than the floor\'s own', dark.all.length === 5 && came.length === 1 && !came[0].asleep && Math.hypot(came[0].x, came[0].z) < 6.6 && Math.abs(came[0].hp - 42) < 0.01 && dark.left === 0 && /not on the floor/.test(dark.hint), JSON.stringify({ came, hint: dark.hint }));
+await p.screenshot({ path: `${outDir}/tower-story-lurker.png` });
+const back = await tower((d) => { d.heal(); d.step(2); return d.surge(); });
+check('the light comes back and holds until the next time', back.at === -1 && back.torch === 24 && back.in > 14, JSON.stringify(back));
+
 /* ---- Floor 5: the general manager ------------------------------------------------- */
 const hint = await openTower(save(4));
+check('no robot comes out of the dark where a boss is', await tower((d) => d.surge().lurkers) === 0);
 const fifth = await tower((d) => d.enemies());
 const boss = fifth.find((e) => e.kind === 'manager');
 check('floor 5 has a human among the robots: the general manager', fifth.length === 8 && Boolean(boss) && boss.hp === 350 && !boss.asleep, JSON.stringify(fifth.map((e) => e.kind + e.hp)));

@@ -1,8 +1,8 @@
 # Personal y sucursales
 
-**Status:** in progress · **Actualizado:** 2026-12-22 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
+**Status:** in progress · **Actualizado:** 2026-12-30 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
 
-La cafetería crece en gente y en locales. Contratas personas, cada una sube un poco todos los ingresos, y con suficiente personal abres sucursales, que los multiplican. Es la parte "más incremental" del juego: siempre hay otra persona que contratar ([principio 3](../../GDD.md#principios)).
+La cafetería crece en gente y en locales. Contratas personas, cada una sube un poco todos los ingresos, y con suficiente personal compras cafeterías cerradas de la ciudad y las reabres como sucursales de Black Coffe Brew, que los multiplican ([D-051](../../GDD.md#decisiones)). Es la parte "más incremental" del juego: siempre hay otra persona que contratar ([principio 3](../../GDD.md#principios)).
 
 ## Reglas
 1. Contratar a una persona cuesta `STAFF.base` × `STAFF.growth`^(personas ya contratadas).
@@ -12,6 +12,7 @@ La cafetería crece en gente y en locales. Contratas personas, cada una sube un 
 5. Cada sucursal multiplica todos los ingresos por `BRANCH.mult`.
 6. Personal y sucursales se pierden al abrir una [cafetería nueva](../new-cafe/design.md), como las estaciones.
 7. La tienda muestra las dos filas desde el principio; la de sucursal dice cuántas personas faltan.
+8. **Qué es una sucursal en la historia:** una de las cafeterías que el rival hizo cerrar ([historia](../../../historia.md)), comprada y reabierta con el nombre de la compañía. La fila de la tienda es "Buy a closed café" y cuenta las "reopened as branches". En el código sigue siendo el contador `branches`.
 
 ## Números
 En `STAFF` y `BRANCH`, `kitchen/idle/config.js`.
@@ -38,3 +39,4 @@ Son débiles a propósito ([D-009](../../GDD.md#decisiones)): con valores más f
 
 ## Historial
 - 2026-12-22: diseñada y en código.
+- 2026-12-30: la sucursal es una cafetería cerrada que se compra y se reabre (regla 8, [D-051](../../GDD.md#decisiones)). Solo cambian los textos.

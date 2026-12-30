@@ -41,7 +41,8 @@ export function adaptVista(scene) {
       let dx=0, dz=0, dy=0;
       if (kind === 'Plaster' && (z>9 || [a,b,c].every(j=>pos.getY(j)>=3.249))) continue;
       if (kind === 'Hedge' && z<14.2) continue;
-      if (/^(Hedge|Flower)/.test(kind) && Math.abs(x)<11) dz=2.45;
+      // ...and down onto the bank the park is there (tools/blender/vista_build.py › BANK).
+      if (/^(Hedge|Flower)/.test(kind) && Math.abs(x)<11) { dz=2.45; dy=-.34; }
       if (kind === 'Canvas' || kind === 'Iron' || kind === 'Walnut') {
         if (z<14.1 && Math.abs(x)<8) {
           if (kind === 'Canvas' && [a,b,c].every(j => Math.abs(pos.getZ(j)-11.9)<.002 || Math.abs(pos.getZ(j)-10.2)<.002)) continue;

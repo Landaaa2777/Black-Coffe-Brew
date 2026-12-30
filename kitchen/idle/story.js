@@ -377,8 +377,8 @@ export const SCENES = {
     tech: { who: ANSELMO, title: 'Don Anselmo: the upgrades', lines: [[CALM, 'An upgrade is bought once and it lasts for as long as you keep the café. Start with the grinder, as I did, because everything else hangs from it.']] },
     machine: { who: ANSELMO, title: 'Don Anselmo: the machine', lines: [[CALM, 'My lever teaches patience, and a better machine gives time: the tip holds for longer. Spend that time on the cup and not on the clock.']] },
     freight: { who: ANSELMO, title: 'Don Anselmo: Beto', lines: [[CALM, 'Whatever you put into Beto is well spent. His routes make every station earn more, and what he builds belongs to the chain, so it goes with you to every café you open.']] },
-    branch: { who: ANSELMO, title: 'Don Anselmo: the branch', lines: [[CALM, 'A branch multiplies everything you earn, which is why I never dared to open one. It asks for more people each time, so hire before you sign.']] },
-    cafe: { who: ANSELMO, title: 'Don Anselmo: the new café', lines: [[CALM, 'When you open a new café the old one stays open and pays you a rent. Your machine goes with you, and each new place has a floor upstairs that asks for a better one.']] },
+    branch: { who: ANSELMO, title: 'Don Anselmo: the closed cafés', lines: [[CALM, 'Every closed café you buy opens again under your name and multiplies everything you earn, which is why I never dared to buy one. Each one asks for more people, so hire before you sign.']] },
+    cafe: { who: ANSELMO, title: 'Don Anselmo: the next branch', lines: [[CALM, 'When you go to open the next branch this one stays open under the same name and pays you a rent. Your machine goes with you, and each new place has a floor upstairs that asks for a better one.']] },
   },
   // A regular gives a face to what each company does, one scene for each company, when the player
   // holds a share of its market (config.js › RIVAL.face). Past the last they start again, like the calls.
@@ -766,9 +766,9 @@ export const BETO_SAYS = {
     ],
   },
   locals: {
-    who: BETO, title: 'Beto: trouble at the old cafés',
+    who: BETO, title: 'Beto: trouble at the branches',
     lines: [
-      [WORRIED, 'Somebody has been at the cafés we left behind: the locks are glued, the deliveries are sent back, and at each door there is a queue of people who order nothing.'],
+      [WORRIED, 'Somebody has been at our branches: the locks are glued, the deliveries are sent back, and at each door there is a queue of people who order nothing.'],
       [CALM, 'No rent will come in from them while it lasts, but that is the worst of it, because nobody can close those cafés and nobody can take them from us.'],
       [CALM, 'Say the word and I will go round all of them with the van tonight, and it will cost you nothing but the word.'],
     ],
@@ -777,7 +777,7 @@ export const BETO_SAYS = {
     who: BETO, title: 'Beto: the price war',
     lines: [
       [WORRIED, 'They are giving coffee away on every corner, and opening cafés as fast as they can paint them.'],
-      [CALM, 'They cannot keep that up for long if we grow as well, so open one more branch and you will see them stop.'],
+      [CALM, 'They cannot keep that up for long if we grow as well, so buy one more closed café and you will see them stop.'],
       [CALM, 'Or serve the special of the day and let the street see it, because a queue of people who chose to be there is the one thing they cannot copy.'],
     ],
   },

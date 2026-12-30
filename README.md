@@ -1,4 +1,4 @@
-# Black Coffee Brew
+# Black Coffe Brew
 
 A café tycoon you play in the first person, in the browser. You take over a café that has been shut for two years. Orders come to a screen in the kitchen and you brew them by hand: 15 real methods (espresso, pour over, French press, moka pot, cold brew, siphon, phin and more), pouring the water and the coffee yourself with the tools that stand on the counters. A clean cup in good time earns the full tip. With the coins you buy machines and stations that brew on their own, hire people, fix up the room and open the next café, while the chain on every corner starts to notice you. The game has a story, six levels and an ending; the menu does not give it away, and neither does this page.
 

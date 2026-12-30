@@ -9,7 +9,7 @@
 // beach has to be before it goes; 0 leaves last) and `rank` (0 to 1: on a light graphics level
 // only the low ones are there). People and their parasol share both, so a group comes and goes whole.
 import * as THREE from 'three';
-import { HAIR, LOW, SHADE, SKIN, Shape, TOP, sandDip, vec } from './coast.js';
+import { HAIR, LOW, SHADE, SKIN, Shape, TOP, laidAt, sandDip, vec } from './coast.js';
 
 export const SKINS = [0xc98f68, 0xa9714b, 0x8a5a3c, 0xe0b08c, 0x7d5033, 0xb98055, 0xd9a27c].map((c) => new THREE.Color(c));
 export const HAIRS = [0x15100d, 0x0c0c0c, 0x2a1a10, 0x4a2c17, 0x1c120c, 0x6b4526, 0x8d8a86].map((c) => new THREE.Color(c));
@@ -175,7 +175,7 @@ export function pool(name, shape, material, items, { shade = null, flat = false 
   }
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), P = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
   function lay(k, p, size) {
-    const dip = (x, z) => (flat ? 0 : sandDip(x, z, p.x));
+    const d = flat ? 0 : laidAt(p.x, p.z), dip = (x, z) => (flat ? 0 : sandDip(x, z, p.x, d));
     const long = shade.r ? shade.r * size : shade.h * size * SHADE.reach, wide = (shade.r ?? shade.w) * size, off = shade.r ? shade.h * size * SHADE.reach - (shade.lean ?? 0) : 0;
     Z.set(SHADE.x, dip(SHADE.x, SHADE.z), SHADE.z);
     X.set(SHADE.z, dip(SHADE.z, -SHADE.x), -SHADE.x);

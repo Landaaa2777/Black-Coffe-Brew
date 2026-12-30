@@ -34,7 +34,7 @@ import * as E from '../kitchen/idle/economy.js';
 import { restore, store, secondsAway } from '../kitchen/idle/save.js';
 import { tale, TOWER } from '../kitchen/idle/story.js';
 import { portrait, NAMES } from '../kitchen/idle/portraits.js';
-import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD, PUDDLE, MANAGER, WAKE, SEATED, HUSK, AMBUSH, BETO, SAY, RANK, CREW, PERK, PERKS } from './config.js';
+import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD, PUDDLE, MANAGER, WAKE, SEATED, HUSK, AMBUSH, SURGE, LURK, BETO, SAY, RANK, CREW, PERK, PERKS } from './config.js';
 import { createSound } from './sound.js';
 import { option, optionsCard } from '../kitchen/options.js';
 import { loadCast } from './people.js';
@@ -454,7 +454,7 @@ const level = new THREE.Group();      // what changes from floor to floor
 office.add(level);
 
 // The light of one floor: the higher, the more panels are dead and the more rows flicker.
-const storm = { noise: 0, next: 0, flash: 0, ambient: MOOD.ambient[0], beacon: 0, panel: PANEL_ON };
+const storm = { noise: 0, next: 0, flash: 0, ambient: MOOD.ambient[0], shine: MOOD.reflections[0], beacon: 0, panel: PANEL_ON };
 const holeMat = new THREE.MeshBasicMaterial({ color: 0x020202 });
 const cableMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.6 });
 function dress(n, mood, rand) {
@@ -463,7 +463,8 @@ function dress(n, mood, rand) {
   office.background.copy(fogColor);
   office.fog.color.copy(fogColor);
   office.fog.density = mix(MOOD.fog, mood);
-  office.environmentIntensity = mix(MOOD.reflections, mood);
+  storm.shine = mix(MOOD.reflections, mood);
+  office.environmentIntensity = storm.shine;
   storm.ambient = mix(MOOD.ambient, mood);
   storm.beacon = n >= GUARD.from ? 14 : 0;
   storm.next = time + 3 + rand() * 6;
@@ -566,6 +567,31 @@ function bake(lampColor) {
 }
 // Lightning through the windows, the flicker of the dying rows, the turn of the alarm.
 let blackout = 0;         // 0 to 1: how much of the ceiling Brandt has switched off (floor 8)
+// The current that fails (config.js › SURGE): `at` is how long it has been out, under 0 with it on.
+const surge = { next: Infinity, at: -1, came: false };
+let lurkers = 0;          // robots that are not on the floor yet (config.js › LURK)
+let lurked = false;       // the player has been told once
+// One of them, standing behind the player when the light comes back. With no room there it waits
+// for the next failure.
+function lurk() {
+  if (!lurkers || clearedAt || mode !== 'play') return;
+  for (let tries = 0; tries < 40; tries++) {
+    // Behind first, then anywhere around.
+    const a = player.yaw + (tries < 24 ? (Math.random() - 0.5) * 1.7 : Math.random() * Math.PI * 2), d = mix(LURK.near, Math.random());
+    const x = player.x + Math.sin(a) * d, z = player.z + Math.cos(a) * d;
+    if (Math.abs(x) > HW - 0.8 || Math.abs(z) > HD - 0.8 || inDesk(x, z, SUIT.radius + 0.1) || enemies.some((e) => !e.dead && Math.hypot(e.x - x, e.z - z) < 1.2)) continue;
+    lurkers -= 1;
+    const e = spawnSuit(Math.random, false, x, z);
+    e.hp = e.max = e.max * LURK.hp;
+    e.asleep = false; e.wakeAt = 0; e.red = true; e.lurker = true;
+    e.face = Math.atan2(player.x - x, player.z - z);
+    e.holder.rotation.y = e.face;
+    visor(e);
+    sound.sting();
+    if (!lurked) { lurked = true; hintEl.textContent = t('That one was not on the floor a moment ago.'); hintUntil = time + 4; }
+    return;
+  }
+}
 function ambience(dt) {
   if (time > storm.next) {
     storm.next = time + mix(MOOD.lightning, Math.random());
@@ -575,11 +601,30 @@ function ambience(dt) {
   // Now and then the building is heard by itself.
   if (time > storm.noise) {
     storm.noise = time + mix(MOOD.noises, Math.random());
-    if (mode === 'play' && floor < RIVAL.floors) sound[['printer', 'steps', 'lift'][Math.floor(Math.random() * 3)]]();
+    if (mode === 'play' && floor < RIVAL.floors) { const heard = floor > MOOD.showcase ? ['printer', 'steps', 'lift', 'knock', 'drag', 'breath'] : ['printer', 'steps', 'lift']; sound[heard[Math.floor(Math.random() * heard.length)]](); }
   }
   storm.flash *= Math.exp(-4 * dt);
   const flash = storm.flash > 0.02 ? storm.flash * (0.55 + 0.45 * Math.sin(time * 50)) : 0;
-  hemi.intensity = storm.ambient * (1 - 0.75 * blackout) + flash * MOOD.lightningPower;
+  // The current fails: out at once, and back in fits that grow longer until it holds.
+  if (mode === 'play' && time > surge.next && !(ambush && !ambush.done)) {
+    surge.next = time + SURGE.dark + SURGE.back + mix(SURGE.every, Math.random());
+    surge.at = 0; surge.came = false;
+    sound.cut();
+  }
+  let cut = 0;
+  if (surge.at >= 0) {
+    surge.at += dt;
+    if (!surge.came && surge.at > SURGE.dark * 0.55) { surge.came = true; lurk(); }
+    if (surge.at < SURGE.dark) cut = 1;
+    else if (surge.at < SURGE.dark + SURGE.back) cut = Math.sin(surge.at * 61) > 2 * (surge.at - SURGE.dark) / SURGE.back - 1 ? 1 : 0;
+    else surge.at = -1;
+  }
+  torch.intensity = MOOD.torch * (1 - (1 - SURGE.torch) * cut);
+  // What the lamps sent back off the floor goes with them (bake), and what shines on things.
+  const left = (1 - 0.6 * blackout) * (1 - 0.94 * cut);
+  for (const b of baked) b.mat.lightMapIntensity = left;
+  office.environmentIntensity = storm.shine * left;
+  hemi.intensity = storm.ambient * (1 - 0.75 * blackout) * (1 - 0.92 * cut) + flash * MOOD.lightningPower;
   windowMat.color.setScalar(1 + flash * 7);
   for (const r of rows) {
     let k = 1;
@@ -587,7 +632,7 @@ function ambience(dt) {
       const n = Math.sin(time * 13 + r.phase) + Math.sin(time * 37 + r.phase * 2.3);
       k = Math.sin(time * 0.7 + r.phase) > 0.8 ? 0 : n > -0.7 ? 1 : 0.08;
     }
-    k *= 1 - blackout;
+    k *= (1 - blackout) * (1 - cut);
     r.light.intensity = r.power * k;
     for (const p of r.panels) p.mat.color.copy(p.lit ? storm.panel : PANEL_OFF).multiplyScalar(p.lit ? 0.1 + 0.9 * k : 1);
   }
@@ -1143,6 +1188,10 @@ function loadFloor(n) {
   for (const p of puddles) { p.life = 0; p.m.visible = false; }
   burn = 0; burnt = false; touched = false;
   floorAt = time; ambush = null; beto = null; betoAt = 0; sacks = []; noticed = false; blackout = 0;
+  // The current fails above the floor of the visitors, and not where the CEO keeps his lights on.
+  surge.at = -1; surge.came = false;
+  surge.next = n > MOOD.showcase && n < RIVAL.floors ? time + mix(SURGE.first, Math.random()) : Infinity;
+  lurkers = n === MANAGER.floor || n === RIVAL.floors ? 0 : LURK.count(n);
   betoLamp.intensity = 0;
   said = []; saying = null; sayEl.hidden = true;
   Object.assign(stats, { knocked: 0, thrown: 0, chairHits: 0 });
@@ -1203,6 +1252,7 @@ function loadFloor(n) {
   if (n === AMBUSH.floor && !met) {
     ambush = { t0: time, done: false };
     blackout = 1;
+    lurkers = 0;
     const more = seeded(n * 4447);
     for (let k = 0; k < AMBUSH.extra; k++) spawnSuit(more, false, (more() - 0.5) * (ROOM.w - 2), -HD + 2 + more() * 7).extra = true;
   }
@@ -2230,7 +2280,7 @@ Promise.all([loadCast(guise).then((cast) => Object.assign(models, cast)), ...['c
       mode: () => mode, floor: () => floor, state: () => state,
       player: () => ({ ...player }),
       husks: () => husks.map((h) => ({ x: h.x, z: h.z, down: h.down > 0 })),
-      enemies: () => enemies.filter((e) => !e.dead).map((e) => ({ kind: e.kind, asleep: Boolean(e.asleep), seated: Boolean(e.seated), stunned: e.stun > 0, boosted: e.boost > 0, extra: Boolean(e.extra), ranged: Boolean(e.ranged), chairs: Boolean(e.chairs), carrying: Boolean(e.carry), hp: e.hp, x: e.x, z: e.z, state: e.state })),
+      enemies: () => enemies.filter((e) => !e.dead).map((e) => ({ kind: e.kind, asleep: Boolean(e.asleep), seated: Boolean(e.seated), stunned: e.stun > 0, boosted: e.boost > 0, extra: Boolean(e.extra), lurker: Boolean(e.lurker), ranged: Boolean(e.ranged), chairs: Boolean(e.chairs), carrying: Boolean(e.carry), hp: e.hp, x: e.x, z: e.z, state: e.state })),
       shots: () => shots.length,
       puddles: () => puddles.filter((p) => p.life > 0).map((p) => ({ x: p.x, z: p.z, r: p.r, life: p.life, dps: p.dps })),
       spill,
@@ -2245,6 +2295,7 @@ Promise.all([loadCast(guise).then((cast) => Object.assign(models, cast)), ...['c
       said: () => ({ now: saying ? { who: saying.who, text: saying.text } : null, waiting: said.map((x) => x.who), shown: sayEl.hidden ? null : { name: sayName.textContent, text: sayText.textContent } }),
       sacks: () => sacks.length, alone() { if (beto) level.remove(beto.holder); beto = null; betoAt = 0; betoLamp.intensity = 0; }, wake() { for (const e of enemies) if (e.asleep) wakeUp(e); },
       gear: () => ({ ...gear }), equip, rank: () => rank, offer: () => offer.map((d) => d.id), pick, touched: () => touched,
+      surge: () => ({ in: surge.next - time, at: surge.at, lurkers, torch: torch.intensity, ambient: hemi.intensity }), fail(seconds = 0) { surge.next = time + seconds; },
       start() { noLock = true; start(); }, hold(on) { held = on; },
       retry,
       step(seconds, dt = 1 / 60) { for (let s = 0; s < seconds; s += dt) step(dt); drawHud(); },

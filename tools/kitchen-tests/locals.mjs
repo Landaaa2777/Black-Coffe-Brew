@@ -82,7 +82,7 @@ await p.keyboard.press('Escape');
 /* ---- Trouble there ------------------------------------------------------------------- */
 const whole = await cafe((c) => c.rate());
 await cafe((c) => { c.sabotage('locals'); c.sabotageTick(0.25); });
-check('Beto warns of trouble at the cafés left', /Beto: trouble at the cafés you left, in \d+ s/.test(await text('[data-cafe-sabotage]')), await text('[data-cafe-sabotage]'));
+check('Beto warns of trouble at the branches', /Beto: trouble at your branches, in \d+ s/.test(await text('[data-cafe-sabotage]')), await text('[data-cafe-sabotage]'));
 await cafe((c) => c.sabotageTick(15));
 const stopped = await cafe((c) => c.rate());
 await p.keyboard.press('KeyM');

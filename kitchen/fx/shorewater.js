@@ -3,7 +3,7 @@
 //
 //   createWater() → { group, pools, update(dt, { night, dirty }) }     (kitchen/fx/coast-life.js runs it)
 import * as THREE from 'three';
-import { LAMP, LOW, OWN, PANE, SEA, Shape, TOP, at, chance, coastTime, lit, seaward, slope, vec } from './coast.js';
+import { LAMP, LOW, OWN, PANE, SEA, Shape, TOP, WIDE, at, chance, coastTime, lit, seaward, slope, vec } from './coast.js';
 import { BRIGHT, HAIRS, SKINS, figure, pool } from './crowd.js';
 
 // The holes and threads of foam.
@@ -43,7 +43,7 @@ function breakers() {
         float grow = smoothstep(.02, .34, s) * (1. - smoothstep(.70, 1., s));
         float up = v < .2 ? smoothstep(0., .2, v) : 1. - smoothstep(.2, .85, v);
         float d = mix(${FAR}., ${NEAR}., s) + 2.6 * sin(x * .045 + aWave.z * 9.) + v * mix(6., 15., broke * smoothstep(.3, .8, s));
-        vec3 transformed = vec3(x, ${SEA.toFixed(1)} + .10 + 1.45 * up * grow * ends * mix(1., .55, broke), 14. + d + .0009 * x * x);
+        vec3 transformed = vec3(x, ${SEA.toFixed(1)} + .10 + 1.45 * up * grow * ends * mix(1., .55, broke), ${(14 + WIDE).toFixed(1)} + d + .0009 * x * x);
         vWave = vec4(v, broke, grow * ends, s); vFoamAt = vec2(x, d - s * 26.);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', /* glsl */`#include <common>
@@ -184,7 +184,8 @@ const wakeShape = () => ({ build() { const g = new THREE.PlaneGeometry(2, 1, 1, 
 /* ---- The pier ---------------------------------------------------------------- */
 // The one of the postcards: a long wooden deck on piles, and at its end a restaurant of white
 // boards and green roofs over the waves.
-export const PIER = { x: -118, from: 88, to: 214, deck: -58.1 };
+// `from` and `to`: metres from the terrace's edge, as they are on the ground (not of the layout).
+export const PIER = { x: -118, from: 88, to: 214 + WIDE, deck: -58.1 };
 function pier() {
   const s = new Shape(), y = PIER.deck, o = at(PIER.x, 0).clone(), turn = seaward(PIER.x);
   s.move(o.x, 0, o.z, turn);
@@ -277,7 +278,7 @@ export function createWater() {
   const anglers = [];
   for (let k = 0; k < 13; k += 1) {
     const e = k % 3 ? -1 : 1, turn = seaward(PIER.x) + e * Math.PI / 2 + between(-0.3, 0.3);
-    onPier(PIER.from + 42 + k * 6.4 + between(-1, 1), e * 1.45, P);
+    onPier(PIER.from + 42 + WIDE + k * 6.4 + between(-1, 1), e * 1.45, P);      // over the water
     anglers.push({ m: new THREE.Matrix4().makeRotationY(turn).setPosition(P), ...dressed(), top: pick([BRIGHT[7], BRIGHT[10], BRIGHT[1], BRIGHT[3], BRIGHT[6]]), stay: 0.03 + 0.7 * rand(), rank: k / 13 });
   }
   const rod = figure('stand');
@@ -329,7 +330,8 @@ export function createWater() {
     if (wake) wakes.push({ stay, rank, wide: wake[0], long: wake[1], path(t, out) { path(t, out); out.x += Math.sin(out.ry) * wake[2]; out.z += Math.cos(out.ry) * wake[2]; out.y = SEA + 0.16; out.roll = out.pitch = 0; out.scale = 1; out.wide = wake[0]; out.long = wake[1]; } });
     return { top: C(top), low: C(low), stay, rank, path };
   };
-  const oval = (cx, cz, a, b, f = 0) => (s) => [cx + Math.cos(s + f) * a, cz + Math.sin(s + f) * b];
+  // `cz`: metres from the old water's edge, as the loops were drawn; the sea starts WIDE further out.
+  const oval = (cx, cz, a, b, f = 0) => (s) => [cx + Math.cos(s + f) * a, cz + WIDE + Math.sin(s + f) * b];
   put('sail', sailBoat(), boat, [
     sailing(oval(-120, 470, 330, 90, 1.1), 0.0085, { heel: -0.2, low: 0x1d3f73, wake: [2.6, 16, 2] }),
     sailing(oval(60, 640, 380, 120, 4.2), -0.0062, { heel: 0.17, top: 0xf0592a, low: 0xb52a20, wake: [2.6, 16, 2], scale: 1.1 }),
@@ -343,7 +345,7 @@ export function createWater() {
   for (let k = 0; k < 11; k += 1) {
     const arm = k < 6 ? k : k - 5, side = k < 6 ? 1 : -1;
     flock.push({ top: WHITE, stay: 0, rank: k / 14, pace: [k * 0.5, 5.2],
-      path(t, out) { const x = 380 - ((t * 11 + 330) % 1500), z = 252 + 26 * Math.sin(x * 0.008) + side * arm * 1.5; out.x = x + arm * 2.7; out.z = z; out.y = SEA + 5.5 + 2 * Math.sin(x * 0.02) + arm * 0.12; out.ry = -Math.PI / 2 - 0.2 * Math.cos(x * 0.008); out.scale = 1; } });
+      path(t, out) { const x = 380 - ((t * 11 + 330) % 1500), z = 252 + WIDE + 26 * Math.sin(x * 0.008) + side * arm * 1.5; out.x = x + arm * 2.7; out.z = z; out.y = SEA + 5.5 + 2 * Math.sin(x * 0.02) + arm * 0.12; out.ry = -Math.PI / 2 - 0.2 * Math.cos(x * 0.008); out.scale = 1; } });
   }
   const turning = (list, cx, y, cz, r, v, f, bank, extra) => list.push({ top: WHITE, stay: 0, pace: [f * 3, 7.5], ...extra, path(t, out) { const a = t * v / r + f; out.x = cx + Math.cos(a) * r; out.z = cz + Math.sin(a) * r * 0.7; out.y = y + Math.sin(a * 1.7 + f) * 3.5; out.ry = Math.atan2(-Math.sin(a) * Math.sign(v), Math.cos(a) * 0.7 * Math.sign(v)); out.roll = bank * Math.sign(v); out.scale = 1; } });
   for (let k = 0; k < 20; k += 1) { const x = k < 7 ? between(-70, 60) : between(-420, -60); at(x, between(112, 230), P); turning(gulls, x, SEA + between(9, 42), P.z, between(9, 30), between(6, 9) * (k % 2 ? 1 : -1), rand() * 6.28, 0.28, { rank: k / 20 }); }

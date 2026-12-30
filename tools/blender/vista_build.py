@@ -23,6 +23,16 @@ arg = lambda k, d=None: (ARGS[ARGS.index(k) + 1] if k in ARGS and ARGS.index(k) 
 X0, X1, Y0 = -4.2, 5.2, -10.0          # the room's walls and its glass front
 TX0, TX1, TY = X0 - 2.0, X1 + 2.0, -14.0   # the terrace
 SEA = -62.4
+# The sand. It was laid out 32 m wide, too narrow to be seen from the terrace over the edge of the
+# cliff: its dry part, between DRY[0] and DRY[1] of that layout, is stretched so that the water's
+# edge is WIDE metres further out. kitchen/fx/coast.js has the same numbers (WIDE, DRY).
+WIDE, DRY = 80.0, (92.0, 108.0)
+# The park in front of the terrace is a grass bank: from BANK[0] metres out it falls to LIP at the
+# edge. Level, it hid the beach from the tables (the eye is 1.65 m up and the sand 60 m down, so
+# every centimetre of ground in front hides metres of beach). Only in front of the terrace: beyond
+# BANK_X to either side the path and the benches keep their shelf. kitchen/fx/terrace.js lowers the
+# flower beds it moves onto the bank.
+BANK, LIP, BANK_X = (2.6, 7.0), -2.6, (9.0, 12.0)
 BEND = 0.0009                           # how the bay bends out to sea, per metre of x squared
 # The headland the rival's plant stands on (kitchen/idle/shore.js): the top of the cliff goes
 # HEAD_OUT metres further out to sea, flat, round x = HEAD_X.
@@ -35,24 +45,46 @@ def head(x):
     return HEAD_OUT * t * t * (3 - 2 * t)
 
 
-def height(d):
+def laid(d):
+    """Where on the layout of the beach a place d metres from the terrace's edge is."""
+    if d <= DRY[0]:
+        return d
+    if d < DRY[1] + WIDE:
+        return DRY[0] + (d - DRY[0]) * (DRY[1] - DRY[0]) / (DRY[1] - DRY[0] + WIDE)
+    return d - WIDE
+
+
+def bank(x):
+    """How much of the bank there is at x: all of it in front of the terrace, none at its sides."""
+    t = max(0.0, min(1.0, (BANK_X[1] - abs(x)) / (BANK_X[1] - BANK_X[0])))
+    return t * t * (3 - 2 * t)
+
+
+def height(d, x=1e9):
     """The ground along a line out to sea, d metres from the terrace's edge."""
     if d <= 0:
         return -0.2
+    w = bank(x)
     if d < 7:
-        return -0.2 - 0.5 * (d / 7) ** 2
+        level = -0.2 - 0.5 * (d / 7) ** 2
+        if d <= BANK[0] or w == 0:
+            return level
+        top = -0.2 - 0.5 * (BANK[0] / 7) ** 2
+        low = top + (LIP - top) * ((d - BANK[0]) / (BANK[1] - BANK[0])) ** 1.2
+        return level + (low - level) * w
+    lip = -0.7 + (LIP + 0.7) * w
     if d < 52:
         t = (d - 7) / 45
-        return -0.7 - 55.3 * (t ** 0.8 * 0.75 + 0.25 * t * t * (3 - 2 * t))
+        return lip - (56.0 + lip) * (t ** 0.8 * 0.75 + 0.25 * t * t * (3 - 2 * t))
     if d < 58:
         return -56.0 - 4.0 * (d - 52) / 6
     if d < 84:
         return -60.0
-    return -60.0 - (d - 84) * 0.075
+    return -60.0 - (laid(d) - 84) * 0.075
 
 
 def ground(x, d):
-    z = height(d)
+    z = height(d, x)
     y = TY - d - BEND * x * x - (head(x) * min(1.0, d / 1.2) if d > 0 else 0.0)
     if 8 < d < 57:
         # Gullies and ribs down the face.
@@ -84,14 +116,9 @@ def textures():
     v = np.linspace(0, 1, 128)[:, None]
     a = np.clip(np.sin(v * np.pi) ** 1.5 * (lib.tile_noise(512, 12, 1.0)[:128] * 1.6 - 0.15), 0, 1)
     T['foam'] = lib.image('tex_foam', np.concatenate([np.ones((128, 512, 3), np.float32) * 0.96, a[..., None]], axis=2))
-    # A tower's front: floors of windows, a few already lit.
-    rng = np.random.default_rng(5)
-    f = np.ones((256, 256, 3), np.float32) * 0.74
-    for r in range(8):
-        for c in range(8):
-            lit = rng.random() < 0.12
-            f[r * 32 + 8:r * 32 + 26, c * 32 + 5:c * 32 + 27] = (0.95, 0.80, 0.50) if lit else np.array([0.20, 0.26, 0.32]) + rng.random() * 0.06
-    T['tower'] = lib.image('tex_tower', f)
+    # The fronts of the city's buildings, three kinds of them.
+    for k, kind in enumerate(('glass', 'concrete', 'homes')):
+        T[f'tower{k}'] = lib.image(f'tex_tower{k}', front(kind, 5 + k))
     # The sky: haze low, blue high, the sun's glow where the sun is.
     hgt, wid = 512, 1024
     el = (np.linspace(1, 0, hgt)[:, None] - 0.5) * np.pi
@@ -110,10 +137,116 @@ def textures():
     return T
 
 
+# One picture of a building's front: BAYS windows across by FLOORS up, each CELL pixels, and what a
+# bay and a floor measure. building() puts whole ones on each face.
+BAYS, FLOORS, CELL = 8, 8, 128
+BAY_M, FLOOR_M = 3.0, 3.2
+
+
+def front(kind, seed):
+    """The front of a building: a curtain of glass, concrete with windows let into it, or flats with balconies."""
+    rng = np.random.default_rng(seed)
+    n = CELL * BAYS
+    big, fine = lib.tile_noise(n, seed, 1.5), lib.tile_noise(n, seed + 40, 0.5)
+    wall = np.array({'glass': (0.17, 0.19, 0.22), 'concrete': (0.70, 0.68, 0.64), 'homes': (0.80, 0.71, 0.60)}[kind], np.float32)
+    img = np.ones((n, n, 3), np.float32) * wall * (0.88 + 0.18 * big[..., None]) * (0.95 + 0.10 * fine[..., None])
+    down = np.linspace(0, 1, CELL, dtype=np.float32)[:, None, None]          # 0 at the top of a cell, 1 at its foot
+
+    def pane(cell, sky, y0, y1, x0, x1, lit, blind):
+        g = np.linspace(0, 1, y1 - y0, dtype=np.float32)[:, None, None]
+        if lit:
+            glass = np.array((0.98, 0.84, 0.56), np.float32) * (0.72 + 0.28 * (1 - g)) * rng.uniform(0.7, 1.0) * np.ones((1, x1 - x0, 1), np.float32)
+        else:
+            # The sky in it: pale at the top, the street's dark at the foot, clouds across the whole front.
+            glass = (np.array((0.60, 0.72, 0.84), np.float32) * (1 - g ** 0.8) + np.array((0.15, 0.21, 0.28), np.float32) * g ** 0.8) * (0.78 + 0.44 * sky[y0:y1, x0:x1, None]) * rng.uniform(0.82, 1.08)
+        cell[y0:y1, x0:x1] = glass
+        if blind > 0:
+            rows = int((y1 - y0) * blind)
+            slat = 1.0 - 0.10 * ((np.arange(rows) % 4) == 0)[:, None, None]
+            cell[y0:y0 + rows, x0:x1] = np.array((0.84, 0.82, 0.76), np.float32) * slat * (0.9 if not lit else 1.0)
+
+    for r in range(FLOORS):
+        for c in range(BAYS):
+            cell = img[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL]
+            sky = big[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL]
+            lit = rng.random() < {'glass': 0.07, 'concrete': 0.09, 'homes': 0.11}[kind]
+            blind = rng.uniform(0.15, 0.85) if rng.random() < 0.32 else 0.0
+            ground = cell.copy()
+            if kind == 'glass':
+                pane(cell, sky, 3, 90, 3, 125, lit, blind)
+                cell[93:125, 3:125] = np.array((0.19, 0.26, 0.32), np.float32) * (0.85 + 0.3 * sky[93:125, 3:125, None])      # the band that hides each floor
+                cell[90:93, 3:125] *= 0.8
+            elif kind == 'concrete':
+                cell[0:2] = ground[0:2] * 0.88                                           # the joint between two floors
+                cell[17:95, 17:111] = (0.14, 0.15, 0.17)                                 # the frame
+                pane(cell, sky, 20, 92, 20, 108, lit, blind)
+                cell[20:92, 63:66] = (0.14, 0.15, 0.17)
+                cell[95:101, 13:115] = np.clip(ground[95:101, 13:115] * 1.14, 0, 1)      # the sill, its shadow, and where the rain runs off its ends
+                cell[101:105, 13:115] = ground[101:105, 13:115] * 0.74
+                for x in (13, 111):
+                    cell[105:128, x:x + 4] = ground[105:128, x:x + 4] * (0.86 + 0.12 * down[105:128])
+                if rng.random() < 0.18:                                                 # an air conditioner under the window
+                    cell[106:123, 40:78] = (0.80, 0.80, 0.78)
+                    cell[108:121:3, 43:75] = (0.45, 0.46, 0.47)
+                    cell[123:126, 40:78] = ground[123:126, 40:78] * 0.7
+            else:
+                cell[0:2] = ground[0:2] * 0.9
+                cell[11:103, 23:105] = (0.92, 0.91, 0.88)                                # a white frame, floor to head
+                pane(cell, sky, 14, 100, 26, 102, lit, 0.0)
+                cell[14:100, 63:65] = (0.92, 0.91, 0.88)
+                if rng.random() < 0.55:                                                 # curtains drawn part of the way
+                    cloth = np.array([(0.93, 0.90, 0.82), (0.86, 0.80, 0.70), (0.78, 0.84, 0.88), (0.90, 0.78, 0.70)][int(rng.integers(0, 4))], np.float32)
+                    for x0, x1 in ((26, 26 + int(rng.integers(8, 30))), (102 - int(rng.integers(8, 30)), 102)):
+                        folds = 1.0 - 0.12 * ((np.arange(x1 - x0) % 5) == 0)[None, :, None]
+                        cell[14:100, x0:x1] = cloth * folds * (1.0 if lit else 0.86)
+                if c % 2 == 0:                                                          # a balcony: its slab, the dark under it, its rail
+                    cell[100:108, 5:123] = (0.88, 0.86, 0.82)
+                    cell[108:114, 5:123] = ground[108:114, 5:123] * 0.68
+                    cell[64:100, 7:121:6] = (0.18, 0.18, 0.20)
+                    cell[64:67, 5:123] = (0.18, 0.18, 0.20)
+                else:
+                    cell[103:107, 19:109] = np.clip(ground[103:107, 19:109] * 1.12, 0, 1)
+                    cell[107:110, 19:109] = ground[107:110, 19:109] * 0.76
+                    if rng.random() < 0.25:
+                        cell[110:124, 44:76] = (0.80, 0.80, 0.78)
+                        cell[112:122:3, 47:73] = (0.45, 0.46, 0.47)
+    return np.clip(img, 0, 1)
+
+
+def building(C, name, x, y, w, dp, h, deg, wall, roof, rng):
+    """A block of the city: whole bays and floors on each of its fronts, a parapet, and what stands on the roof."""
+    o = box(C, name, (x - w / 2, y - dp / 2, -0.3), (x + w / 2, y + dp / 2, h), wall, bevel=0, rot_z=deg)
+    me = o.data
+    uv = me.uv_layers[0].data
+    floors = max(1, round((h + 0.3) / FLOOR_M))
+    for p in me.polygons:
+        n = p.normal
+        if abs(n.z) > 0.5:
+            for li in p.loop_indices:                                  # under the parapet, or in the ground: a spot of plain wall
+                uv[li].uv = (0.5 / (BAYS * CELL), 0.5 / (FLOORS * CELL))
+            continue
+        along = Vector((-n.y, n.x, 0)).normalized()
+        co = [me.vertices[me.loops[li].vertex_index].co for li in p.loop_indices]
+        s = [v.dot(along) for v in co]
+        s0, wide = min(s), max(s) - min(s)
+        bays = max(1, round(wide / BAY_M))
+        b0, f0 = int(rng.integers(0, BAYS)), int(rng.integers(0, FLOORS))
+        for li, v, si in zip(p.loop_indices, co, s):
+            uv[li].uv = ((b0 + (si - s0) / wide * bays) / BAYS, (f0 + (v.z + 0.3) / (h + 0.3) * floors) / FLOORS)
+    out = [o, box(C, f'{name}_crown', (x - w / 2 - 0.25, y - dp / 2 - 0.25, h - 0.05), (x + w / 2 + 0.25, y + dp / 2 + 0.25, h + 0.9), roof, bevel=0, rot_z=deg, pivot=(x, y, 0))]
+    a = math.radians(deg)
+    for j in range(int(rng.integers(1, 4))):                           # the lift's head, tanks, the air plant
+        bw, bd, bh = 2.5 + rng.random() * 4, 2.5 + rng.random() * 3, 1.8 + rng.random() * 2.6
+        ox, oy = (rng.random() - 0.5) * (w - bw - 2), (rng.random() - 0.5) * (dp - bd - 2)
+        px, py = x + ox * math.cos(a) - oy * math.sin(a), y + ox * math.sin(a) + oy * math.cos(a)
+        out.append(box(C, f'{name}_roof{j}', (px - bw / 2, py - bd / 2, h + 0.9), (px + bw / 2, py + bd / 2, h + 0.9 + bh), roof, bevel=0, rot_z=deg))
+    return out
+
+
 def terrain(C, mats):
     xs = sorted(set([float(x) for x in range(-48, 49, 3)] + [s * v for s in (-1, 1) for v in (56, 66, 78, 92, 110, 135, 165, 200, 245, 300, 370, 460, 580, 720)]
                     + [124.0, 130, 137, 145, 152, 160, 168, 175, 190, 210, 230, 250, 270, 290, 310, 325, 332, 340, 348, 355, 362, 380]))
-    ds = [-420, -180, -70, -28, -10, 0, 1.2, 2.5, 4, 5.5, 7, 8, 9.5, 11.5, 14, 17, 20, 23.5, 27, 31, 35, 39, 43, 47, 50, 52, 55, 58, 59, 64, 70.5, 71.5, 77, 83, 84, 90, 98, 108, 120, 135, 160]
+    ds = [-420, -180, -70, -28, -10, 0, 1.2, BANK[0], 3.3, 4, 4.8, 5.5, 6.3, 7, 8, 9.5, 11.5, 14, 17, 20, 23.5, 27, 31, 35, 39, 43, 47, 50, 52, 55, 58, 59, 64, 70.5, 71.5, 77, 83, 84, DRY[0]] + [DRY[0] + (DRY[1] + WIDE - DRY[0]) * k / 5 for k in range(1, 6)] + [DRY[1] + WIDE + v for v in (12, 27, 52)]
     parts = {}
     for i in range(len(xs) - 1):
         for jn in range(len(ds) - 1):
@@ -296,7 +429,7 @@ def main():
     for k, x in enumerate([-1.6, 1.1, 3.8]):
         N_(box(C, f'Vista_Sign_Stay_{k}', (x - 0.02, Y0 - 1.42, 3.42), (x + 0.02, Y0 - 0.9, 3.46), dark, bevel=0))
     cu = bpy.data.curves.new('sign', 'FONT')
-    cu.body = 'BLACK COFFEE BREW'
+    cu.body = 'BLACK COFFE BREW'
     cu.size = 0.36
     cu.extrude = 0.012
     cu.align_x = 'CENTER'
@@ -381,7 +514,7 @@ def main():
         N_(box(C, f'Vista_Fence_{k}_post', (a.x - 0.04, a.y - 0.04, a.z - 0.1), (a.x + 0.04, a.y + 0.04, a.z + 1.0), dark, bevel=0.005))
         for r, zz in enumerate([0.5, 0.95]):
             N_(box(C, f'Vista_Fence_{k}_rail{r}', (mid.x - 2.02, mid.y - 0.02, mid.z + zz - 0.02), (mid.x + 2.02, mid.y + 0.02, mid.z + zz + 0.02), dark, bevel=0, rot_z=deg))
-        if abs(xa + 2) > TX1 + 1.5:
+        if abs(xa + 2) > TX1 + 1.5 and bank(xa) == 0 and bank(xb) == 0:      # no path across the bank
             p0, p1 = ground(xa, 3.0), ground(xb, 3.0)
             m2 = (p0 + p1) / 2
             N_(box(C, f'Vista_Path_{k}', (m2.x - 2.02, m2.y - 0.9, m2.z - 0.05), (m2.x + 2.02, m2.y + 0.9, m2.z + 0.03), stone, bevel=0, rot_z=math.degrees(math.atan2(p1.y - p0.y, p1.x - p0.x))))
@@ -435,7 +568,9 @@ def main():
         F_(box(C, f'Vista_Car_{k}_cab', (g.x - 1.1, g.y - 0.8, -59.15), (g.x + 0.9, g.y + 0.8, -58.55), pole, bevel=0.2, rot_z=deg, pivot=(g.x, g.y, 0)))
 
     # ---- The city on top, along the bay ---------------------------------------------
-    towers = [mat(f'VistaTower{k}', 'Vista', image=T['tower'], rough=0.7, per_m=1 / 12) for k in range(3)]
+    towers = [mat(f'VistaTower{k}', 'Vista', image=T[f'tower{k}'], rough=0.7, per_m=1 / 12) for k in range(3)]
+    roof = mat('VistaRoof', 'Vista', color=(0.47, 0.46, 0.44), rough=0.9)
+    brng = np.random.default_rng(77)        # its own dice: the city stays where it was
     for k, m in enumerate(towers):
         m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (1, 1, 1, 1)
     tints = [(1.0, 0.96, 0.9), (0.86, 0.88, 0.9), (0.95, 0.85, 0.75)]
@@ -447,10 +582,12 @@ def main():
         back = max(back, 47 + dp / 2)          # behind the street and its shops (tools/blender/street.py)
         g = ground(x, -back)
         deg = math.degrees(math.atan(-2 * BEND * x))
-        F_(box(C, f'Vista_Tower_{k}', (g.x - w / 2, g.y - dp / 2, -0.3), (g.x + w / 2, g.y + dp / 2, h), towers[k % 3], bevel=0, rot_z=deg))
+        for o in building(C, f'Vista_Tower_{k}', g.x, g.y, w, dp, h, deg, towers[k % 3], roof, brng):
+            F_(o)
     # Behind the café: the street's own buildings.
     for k, (x, y, w, dp, h) in enumerate([(-22, 41, 20, 16, 34), (2, 43, 22, 18, 52), (27, 41, 18, 16, 28), (-46, 45, 22, 18, 44), (52, 45, 24, 18, 60), (-14, 68, 30, 20, 70), (30, 70, 26, 20, 48)]):
-        F_(box(C, f'Vista_Street_{k}', (x - w / 2, y - dp / 2, -0.3), (x + w / 2, y + dp / 2, h), towers[k % 3], bevel=0))
+        for o in building(C, f'Vista_Street_{k}', x, y, w, dp, h, 0.0, towers[k % 3], roof, brng):
+            F_(o)
     # The headland at the south end of the bay, and the island out at sea.
     haze1 = mat('VistaHeadland', 'Vista', color=(0.42, 0.38, 0.33), rough=1.0)
     F_(sphere(C, 'Vista_Headland', (-1500, -1250, SEA - 30), 1.0, haze1, scale=(520, 900, 300), segs=24, uv=0.01))
@@ -461,7 +598,7 @@ def main():
     seam = mat('VistaSea', image=T['sea'], rough=0.3, per_m=1 / 90)
     quad(S, 'Vista_Sea', [(-7000, -7000, SEA), (7000, -7000, SEA), (7000, 300, SEA), (-7000, 300, SEA)], seam, uv=1 / 90)
     foam = mat('VistaFoam', image=T['foam'], alpha_image=True, rough=1.0)
-    for row, (d0, d1, zz) in enumerate([(108, 119, 0.04), (124, 133, 0.05), (142, 150, 0.06)]):
+    for row, (d0, d1, zz) in enumerate([(108 + WIDE, 119 + WIDE, 0.04), (124 + WIDE, 133 + WIDE, 0.05), (142 + WIDE, 150 + WIDE, 0.06)]):
         bm = bmesh.new()
         uvl = bm.loops.layers.uv.new('UVMap')
         xs = list(range(-720, 721, 20))
@@ -566,7 +703,11 @@ def finish(C, S, N, near, far, road):
         views = {'a': ((1.0, -11.0, 1.65), (-8, -60, -8)), 'b': ((1.1, -34, 9.0), (1.1, -10, 1.5)), 'c': ((5.5, -13.0, 1.65), (-200, -160, -40)), 'd': ((-5, -13.2, 1.65), (300, -200, -30)),
                  # the street: from the west as the car comes, the shops across it, the square, the roof from above, the headland
                  'e': ((-60, 13.0, 1.5), (0, 11, 2.0)), 'f': ((-8.4, 8.6, 1.6), (-6, 19.5, 2.4)), 'g': ((-24, 9.0, 1.6), (-34, -2, 0.6)),
-                 'h': ((0.5, -6, 5.1), (2.5, 3, 3.3)), 'i': ((5.4, -6.2, 1.6), (250, -180, 30)), 'j': ((-3.2, 0.6, 1.6), (-12, 1.5, 1.2)), 'k': ((-30, 60, 40), (-6, 4, 0))}
+                 'h': ((0.5, -6, 5.1), (2.5, 3, 3.3)), 'i': ((5.4, -6.2, 1.6), (250, -180, 30)),
+                 # the beach from the tables: the front ones, the back ones, and standing at the rail
+                 'l': ((1.0, -14.6, 1.6), (0, -200, -62)), 'm': ((1.0, -12.3, 1.6), (0, -200, -62)), 'n': ((1.0, -16.1, 1.6), (-120, -180, -62)),
+                 # the city's buildings: from the terrace to either side, and close to one
+                 'o': ((-2.0, -13.0, 1.65), (70, 45, 24)), 'p': ((0.0, -16.0, 1.6), (-120, 40, 30)), 'q': ((60, 10, 14), (80, 45, 16)), 'j': ((-3.2, 0.6, 1.6), (-12, 1.5, 1.2)), 'k': ((-30, 60, 40), (-6, 4, 0))}
         for tag in (arg('--views', 'a,b')).split(','):
             eye, look = views[tag]
             cam.location = eye

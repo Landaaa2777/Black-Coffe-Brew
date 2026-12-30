@@ -10,7 +10,7 @@ Dos contadores en el estado (`staff`, `branches`) y un multiplicador común. `ec
 |---|---|
 | `kitchen/idle/config.js` | `STAFF`, `BRANCH` |
 | `kitchen/idle/economy.js` | `staffCost`, `hire`, `branchCost`, `branchStaff`, `canBranch`, `openBranch`, `staffMult`, `branchMult`, `mult` |
-| `kitchen/idle/cafe.js` | `chainRows`: las filas "Hire a person" y "Open a branch" de la tienda |
+| `kitchen/idle/cafe.js` | `chainRows`: las filas "Hire a person" y "Buy a closed café" de la tienda |
 | `tools/idle-sim.mjs` | El jugador simulado contrata y abre sucursales cuando se pagan antes que una estación |
 
 ## Datos y configuración

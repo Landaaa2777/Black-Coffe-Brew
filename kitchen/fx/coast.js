@@ -4,6 +4,8 @@
 // here put a bather on the sand and a car on its lane. If the coast changes there, it changes here.
 // A place is `x` along the coast and `d` metres out to sea from the terrace's old edge (z = 14):
 //   d 7 the edge · 57 the foot of the cliff · 59 to 83 the road · 84 the sand · 116 the water's edge
+// Those are the numbers of the layout, which beach.js and shorewater.js use. On the ground the sand
+// is wider (WIDE): at() puts each place of the layout where it really is.
 //
 //   level(d) · at(x, d, out) · slope(x) · sandDip(ux, uz, x)
 //   cliffFace(root) → { z(x, y), sample(rand) }     the rock itself, read from its triangles
@@ -18,17 +20,27 @@ export const SUN = new THREE.Vector3(-0.3, 0.37, 0.88).normalize();
 export const SHADE = { x: -SUN.x / Math.hypot(SUN.x, SUN.z), z: -SUN.z / Math.hypot(SUN.x, SUN.z), reach: Math.hypot(SUN.x, SUN.z) / SUN.y };
 
 const BEND = 0.0009, EDGE = 14, FALL = 0.075;
+// The sand was laid out 32 m wide, too narrow to be seen from the terrace over the edge of the
+// cliff. Its dry part, between DRY[0] and DRY[1] of the layout, is stretched, and what is further
+// out to sea is moved WIDE metres. The same numbers as tools/blender/vista_build.py (WIDE, DRY, laid).
+export const WIDE = 80;
+const DRY = [92, 108], STRETCH = (DRY[1] - DRY[0] + WIDE) / (DRY[1] - DRY[0]);
+// From a place of the layout to metres from the terrace's edge, and back.
+export const toWorld = (d) => (d <= DRY[0] ? d : d < DRY[1] ? DRY[0] + (d - DRY[0]) * STRETCH : d + WIDE);
+export const toLayout = (w) => (w <= DRY[0] ? w : w < DRY[1] + WIDE ? DRY[0] + (w - DRY[0]) / STRETCH : w - WIDE);
 const HEAD = { x: 250, flat: 78, ramp: 45, out: 130 };     // the headland of the rival's plant
 function head(x) {
   const t = Math.max(0, Math.min(1, (HEAD.flat + HEAD.ramp - Math.abs(x - HEAD.x)) / HEAD.ramp));
   return HEAD.out * t * t * (3 - 2 * t);
 }
 export const level = (d) => (d < 84 ? -60 : -60 - (d - 84) * FALL);
-export const at = (x, d, out = new THREE.Vector3()) => out.set(x, level(d), EDGE + d + BEND * x * x + head(x));
+export const at = (x, d, out = new THREE.Vector3()) => out.set(x, level(d), EDGE + toWorld(d) + BEND * x * x + head(x));
+// The place of the layout something at (x, z) is on.
+export const laidAt = (x, z) => toLayout(z - EDGE - BEND * x * x - head(x));
 // How the coast turns: dz/dx of a line that follows it.
 export const slope = (x) => (at(x + 0.5, 90).z - at(x - 0.5, 90).z);
-// How much the sand goes down towards (ux, uz).
-export const sandDip = (ux, uz, x) => -FALL * (uz - slope(x) * ux);
+// How much the sand goes down towards (ux, uz), at the place `d` of the layout: the stretched part is almost flat.
+export const sandDip = (ux, uz, x, d = DRY[1]) => -(d > DRY[0] && d < DRY[1] ? FALL / STRETCH : FALL) * (uz - slope(x) * ux);
 // Out to sea, square to the coast: the turn about Y of something that looks that way (+Z of its own).
 export const seaward = (x) => Math.atan2(-slope(x), 1);
 
@@ -270,7 +282,7 @@ const GROUND = {
     if (across < .34) relief += .8 * (ctSteps(P.xz) - ctSteps(P.xz + vec2(-.32, .95) * .09)) * (1. - smoothstep(.10, .34, across));
     diffuseColor.rgb *= 1. + clamp(relief, -.5, .42) * (.25 + .75 * dry);
     diffuseColor.rgb *= .93 + .14 * ctHash(floor(vec3(P.x * 34., 0., P.z * 34.))) * (1. - smoothstep(.02, .07, across));
-    float weed = (1. - smoothstep(0., .10, abs(up + 61.55))) * smoothstep(.45, .8, mid);
+    float weed = (1. - smoothstep(0., ${(0.1 / STRETCH).toFixed(3)}, abs(up + 61.55))) * smoothstep(.45, .8, mid);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .075, .05), weed * .7);
     // Wet, it is darker and smooth, and the last metre holds some of the sky.
     vec3 wet = diffuseColor.rgb * vec3(.50, .48, .49);

@@ -93,6 +93,13 @@ export function createSound() {
     printer() { for (let k = 0; k < 9; k++) noise({ at: k * 0.17, len: 0.13, gain: 0.035, from: k % 2 ? 2400 : 1700, to: 1300, q: 5, type: 'bandpass' }); },
     steps() { for (let k = 0; k < 5; k++) { tone({ at: k * 0.62, len: 0.12, gain: 0.11, from: 74, to: 38 }); noise({ at: k * 0.62 + 0.02, len: 0.05, gain: 0.02, from: 900, to: 400, q: 3, type: 'bandpass' }); } },
     lift() { tone({ len: 2.6, gain: 0.045, from: 58, to: 92, type: 'sawtooth' }); tone({ at: 2.7, len: 0.8, gain: 0.03, from: 990 }); },
+    // ...somebody at a door that has no room behind it, a chair dragged, a breath in the ducts.
+    knock() { for (let k = 0; k < 3; k++) { tone({ at: k * 0.34, len: 0.09, gain: 0.2, from: 128, to: 62 }); noise({ at: k * 0.34, len: 0.05, gain: 0.05, from: 700, to: 200 }); } },
+    drag() { noise({ len: 1.5, gain: 0.05, from: 240, to: 520, q: 7, type: 'bandpass' }); tone({ len: 1.5, gain: 0.03, from: 96, to: 82, type: 'sawtooth' }); },
+    breath() { noise({ len: 1.3, gain: 0.045, from: 500, to: 1500, q: 1.2, type: 'bandpass' }); noise({ at: 1.5, len: 1.7, gain: 0.04, from: 1400, to: 380, q: 1.2, type: 'bandpass' }); },
+    // The current fails; and what stands there when it comes back.
+    cut() { tone({ len: 0.09, gain: 0.3, from: 150, to: 45 }); tone({ len: 1.5, gain: 0.07, from: 118, to: 30, type: 'sawtooth' }); noise({ at: 0.02, len: 0.1, gain: 0.1, from: 5200, to: 900, q: 2, type: 'bandpass' }); },
+    sting() { tone({ len: 1.3, gain: 0.16, from: 196, to: 185, type: 'sawtooth' }); tone({ len: 1.3, gain: 0.14, from: 277, to: 262, type: 'sawtooth' }); tone({ len: 1.5, gain: 0.2, from: 49, to: 43 }); noise({ len: 0.5, gain: 0.1, from: 600, to: 5200, q: 2, type: 'bandpass' }); },
     // The jet is one sound held for as long as it sprays.
     jet(on) {
       if (!ctx || Boolean(jet) === on) return;

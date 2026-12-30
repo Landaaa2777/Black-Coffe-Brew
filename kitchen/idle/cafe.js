@@ -367,7 +367,7 @@ export function createCafe(root, hooks) {
     const goal = Math.max(PRESTIGE.minStars, state.stars + 1);
     const text = can ? t('Start again from espresso with {stars}: {percent} for good', { stars: starCount(now), percent: percent(now) })
       : t('Opens at {stars}: {coins} coins more to earn', { stars: starCount(goal), coins: E.format(E.coinsToStars(state, goal)) });
-    return `<li class="cafe__row is-cafe"><div><b>${t('A new café')}</b><span>${text}</span></div>
+    return `<li class="cafe__row is-cafe"><div><b>${t('The next branch')}</b><span>${text}</span></div>
       <button type="button" data-cafe-new${can ? '' : ' disabled'}>${t('Open')}</button></li>`;
   }
 
@@ -445,8 +445,8 @@ export function createCafe(root, hooks) {
     const need = E.branchStaff(state), short = state.staff < need;
     return `<li class="cafe__row"><div><b>${t('Hire a person')}</b><span>${t('{n} hired · +{p} % income each', { n: state.staff, p: Math.round(E.staffBonus(state) * 100) })}</span></div>
       <button type="button" data-cafe-hire${can(E.staffCost(state))}>${t('Hire')} · ${E.format(E.staffCost(state))}</button></li>
-    <li class="cafe__row"><div><b>${t('Open a branch')}</b><span>${t('{n} open · income ×{x} each', { n: state.branches, x: BRANCH.mult })}${short ? ` · ${t('needs {n} people', { n: need })}` : ''}</span></div>
-      <button type="button" data-cafe-branch${short ? ' disabled' : can(E.branchCost(state))}>${t('Open')} · ${E.format(E.branchCost(state))}</button></li>`;
+    <li class="cafe__row"><div><b>${t('Buy a closed café')}</b><span>${t('{n} reopened as branches · income ×{x} each', { n: state.branches, x: BRANCH.mult })}${short ? ` · ${t('needs {n} people', { n: need })}` : ''}</span></div>
+      <button type="button" data-cafe-branch${short ? ' disabled' : can(E.branchCost(state))}>${t('Buy')} · ${E.format(E.branchCost(state))}</button></li>`;
   }
 
   /* ---- The upgrade tree --------------------------------------------------- */
@@ -799,15 +799,15 @@ export function createCafe(root, hooks) {
       blackout: () => t('Beto: they cut the power in {s} s. Have something for the flame at hand', { s }),
       inspector: () => t('Beto: a bought inspector is here in {s} s', { s }),
       prices: () => t('Beto: {name} starts a price war in {s} s', { name: rival, s }),
-      locals: () => t('Beto: trouble at the cafés you left, in {s} s', { s }),
+      locals: () => t('Beto: trouble at your branches, in {s} s', { s }),
     }[x.kind]();
     return {
       reviews: () => t('Fake reviews: no tips · {n} of {all} flawless orders to bury them · {s} s', { n: x.done, all: SABOTAGE.reviews.orders, s }),
       supply: () => `${t('Supply cut: the {name} stations are stopped · {s} s', { name, s })} · ${t('K: Beto takes the other road for {coins}', { coins: E.format(E.sabotagePrice(state)) })}`,
       blackout: () => t('Blackout: only the flame brews, and its orders pay ×{x} · {s} s', { x: SABOTAGE.blackout.pay, s }),
       inspector: () => `${t('The inspector is writing a fine of {coins} · {s} s', { coins: E.format(E.fine(state)), s })} · ${state.proofs ? t('K: show him a proof') : t('no proof to show him')}`,
-      prices: () => t('Price war: {name} opens cafés ×{x} faster · {s} s · open a branch or serve the special', { name: rival, x: SABOTAGE.prices.speed, s }),
-      locals: () => `${t('Trouble at the cafés you left: no rent comes in · {s} s', { s })} · ${t('K: send Beto round')}`,
+      prices: () => t('Price war: {name} opens cafés ×{x} faster · {s} s · buy a closed café or serve the special', { name: rival, x: SABOTAGE.prices.speed, s }),
+      locals: () => `${t('Trouble at your branches: no rent comes in · {s} s', { s })} · ${t('K: send Beto round')}`,
     }[x.kind]();
   }
   // Beto comes in with a sack from the grower's best lot: the next orders are brewed from it.
@@ -1079,23 +1079,23 @@ export function createCafe(root, hooks) {
     sabotageEl.classList.toggle('is-on', Boolean(state.sabotage) && state.sabotage.warn <= 0);
     if (!chain.hidden) put(chain, `
       <h2 class="cafe__title">${t('The city')}</h2>
-      <p class="cafe__note">${t('Market {n} %', { n: share() })} · ${t('{n} of {all} districts are yours', { n: Math.floor(E.cityHeld(state)), all: CITY.districts.length })}. ${state.rival.bought ? t('{name} is yours', { name: E.rivalName(state) }) : t('The white lights are {name}; the warm ones are your cafés.', { name: E.rivalName(state) })}${active('locals') ? ` ${t('There is trouble there now: no rent comes in.')}` : underway() ? ` ${t('The red ring: a sabotage is on at this café.')}` : ''}</p>
+      <p class="cafe__note">${t('Market {n} %', { n: share() })} · ${t('{n} of {all} districts are yours', { n: Math.floor(E.cityHeld(state)), all: CITY.districts.length })}. ${state.rival.bought ? t('{name} is yours', { name: E.rivalName(state) }) : t('The white lights are {name}; the warm ones are your branches.', { name: E.rivalName(state) })}${active('locals') ? ` ${t('There is trouble there now: no rent comes in.')}` : underway() ? ` ${t('The red ring: a sabotage is on at this café.')}` : ''}</p>
       ${mapSvg()}
-      <p class="cafe__note">${t('The cafés you left stay open. Each pays a rent, a share of what its stations earned, and keeps its people.')}</p>
+      <p class="cafe__note">${t('Every café you leave stays open as a branch of Black Coffe Brew. Each pays a rent, a share of what its stations earned, and keeps its people.')}</p>
       <ul class="cafe__rows">${localRows()}</ul>
       <div class="cafe__foot">
         <button class="kitchen__text-btn" type="button" data-cafe-back>${t('Back to the shop')}</button>
       </div>`);
     if (!bar.hidden) put(bar, `
       <h2 class="cafe__title">${t('Coffee machine')}</h2>
-      <p class="cafe__note">${t('Five models, bought in order once your reputation allows. A new café starts again with the lever; a model bought before costs half.')}</p>
+      <p class="cafe__note">${t('Five models, bought in order once your reputation allows. The machine and its fittings go with you to every branch you open.')}</p>
       <ul class="cafe__rows">${machineRows()}</ul>
       <div class="cafe__foot">
         <button class="kitchen__text-btn" type="button" data-cafe-back>${t('Back to the shop')}</button>
       </div>`);
     if (!freight.hidden) put(freight, `
       <h2 class="cafe__title">${t('Logistics')}</h2>
-      <p class="cafe__note">${t('Beto runs it. It belongs to the chain: a new café keeps it.')} ${t(state.proofs === 1 ? '{n} proof kept' : '{n} proofs kept', { n: state.proofs })}.</p>
+      <p class="cafe__note">${t('Beto runs it. It belongs to the chain: a new branch keeps it.')} ${t(state.proofs === 1 ? '{n} proof kept' : '{n} proofs kept', { n: state.proofs })}.</p>
       <ul class="cafe__rows">${freightRows()}</ul>
       <div class="cafe__foot">
         <button class="kitchen__text-btn" type="button" data-cafe-back>${t('Back to the shop')}</button>
@@ -1125,7 +1125,7 @@ export function createCafe(root, hooks) {
       </div>`);
     if (!lab.hidden) put(lab, `
       <h2 class="cafe__title">${t('Upgrades')}</h2>
-      <p class="cafe__note">${t('Each one is bought once, after the one above it. A new café starts the tree again.')}</p>
+      <p class="cafe__note">${t('Each one is bought once, after the one above it. A new branch starts the tree again.')}</p>
       <ul class="cafe__tree">${TECH.filter((d) => !d.needs).map(techNode).join('')}</ul>
       <div class="cafe__foot">
         <button class="kitchen__text-btn" type="button" data-cafe-back>${t('Back to the shop')}</button>
@@ -1277,7 +1277,7 @@ export function createCafe(root, hooks) {
     if (e.target.closest('[data-cafe-new]')) {
       if (!E.canNewCafe(state)) return;
       const stars = E.starsFor(state);
-      if (!confirm(t('Open a new café with {stars} ({percent} for good)? Coins, methods, rigs and stations start over. This café stays open: it pays you a rent and keeps its people. The coffee machine goes with you.', { stars: starCount(stars), percent: percent(stars) }))) return;
+      if (!confirm(t('Open the next branch with {stars} ({percent} for good)? You go there to start it: coins, methods, rigs and stations start over. This café stays open as a branch of Black Coffe Brew: it pays you a rent and keeps its people. The coffee machine goes with you.', { stars: starCount(stars), percent: percent(stars) }))) return;
       hooks.click?.();
       startOver(E.newCafe(state));
       say(`${t('The floor upstairs')}: ${upstairsText()}`);

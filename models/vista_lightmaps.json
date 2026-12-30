@@ -7,31 +7,31 @@
   "LM_Terrace": {
    "file": "vista_lightmaps/LM_Terrace.webp",
    "resolution": 2048,
-   "intensity": 2.2829,
+   "intensity": 2.2696,
    "stats": {
-    "p90": 2.2172,
-    "p997": 2.2829,
-    "max": 2.3082
+    "p90": 2.2045,
+    "p997": 2.2696,
+    "max": 2.305
    }
   },
   "LM_Street": {
    "file": "vista_lightmaps/LM_Street.webp",
    "resolution": 2048,
-   "intensity": 3.1377,
+   "intensity": 3.1614,
    "stats": {
-    "p90": 1.6824,
-    "p997": 3.1377,
-    "max": 5.0377
+    "p90": 1.6756,
+    "p997": 3.1614,
+    "max": 4.7995
    }
   },
   "LM_Vista": {
    "file": "vista_lightmaps/LM_Vista.webp",
    "resolution": 2048,
-   "intensity": 2.2577,
+   "intensity": 2.1982,
    "stats": {
-    "p90": 1.6005,
-    "p997": 2.2577,
-    "max": 3.9053
+    "p90": 1.5534,
+    "p997": 2.1982,
+    "max": 2.3917
    }
   }
  },
@@ -113,6 +113,7 @@
   "VistaCar3__LM_Vista": "LM_Vista",
   "VistaCar4__LM_Vista": "LM_Vista",
   "VistaTower0__LM_Vista": "LM_Vista",
+  "VistaRoof__LM_Vista": "LM_Vista",
   "VistaTower1__LM_Vista": "LM_Vista",
   "VistaTower2__LM_Vista": "LM_Vista",
   "VistaHeadland__LM_Vista": "LM_Vista",

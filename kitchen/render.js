@@ -1917,6 +1917,9 @@ export async function createKitchen(
   async function compileAll(around = (start) => start(), onProgress = null) {
     const passes = [[staticPass.scene, STATIC_LAYER], [dynamicPass.scene, DYNAMIC_LAYER], [glassPass.view, GLASS_LAYER]];
     const mask = camera.layers.mask, target = renderer.getRenderTarget();
+    // The room's surfaces take their layers (looks.js) before their shaders are made: left to the
+    // first frame of the game, every one of them was made a second time, with the picture stopped.
+    looks.scan();
     renderer.setRenderTarget(composer.readBuffer);
     around(() => { for (const [view, layer] of passes) {
       camera.layers.set(layer);
@@ -2104,8 +2107,20 @@ export async function createKitchen(
           const aniso = Math.min(preset.maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
           root.traverse((o) => { for (const m of o.isMesh ? [o.material].flat() : []) if (m) applyMaterialAnisotropy(m, aniso); });
           if (x.lightmapsUrl) await applyLightmaps(x.lightmapsUrl).catch((err) => console.warn('[kitchen/render] No lightmaps for', x.lightmapsUrl, err));
+          // Still hidden: its shaders are compiled for the pictures the passes really draw (compileAll;
+          // compileAsync on the whole scene made them for the screen instead, and the first frame made
+          // them again, all at once, with the game stopped), and its pictures go to the graphics card
+          // one at a time.
+          try { await compileAll(); } catch { /* compiled as it comes into view */ }
+          const pictures = new Set();
+          root.traverse((o) => {
+            for (const m of [o.material].flat()) for (const key of m ? ['map', 'lightMap', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap', 'aoMap'] : []) {
+              const tex = m[key];
+              if (tex?.isTexture && !tex.isRenderTargetTexture && !tex.isCubeTexture && tex.image && (tex.image.width || tex.image.data)) pictures.add(tex);
+            }
+          });
+          for (const tex of pictures) { try { renderer.initTexture(tex); } catch { /* sent with the first draw */ } await breath(); }
           root.visible = true;
-          try { await renderer.compileAsync?.(scene, camera); } catch { /* compiled as it comes into view */ }
           renderer.shadowMap.needsUpdate = true;
         } catch (err) { console.warn('[kitchen/render] Not loaded:', x.glbUrl, err); }
       }

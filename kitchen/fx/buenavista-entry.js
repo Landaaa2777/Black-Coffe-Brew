@@ -35,7 +35,7 @@ function entryAtlas() {
   disk(0, 0, 221, '#67b5a2');
   disk(0, 0, 217, '#ecf6b1');
   c.rotate(-.08);
-  text('Black Coffee', 0, -22, 396, script.replace('88px', '66px'));
+  text('Black Coffe', 0, -22, 396, script.replace('88px', '66px'));
   c.rotate(.08);
   text('Brew', 0, 88, 280, 'bold 112px Georgia, serif');
   disk(0, 117, 5, ink);
@@ -45,7 +45,7 @@ function entryAtlas() {
   c.save();
   c.translate(menu[0], menu[1]);
   rect(-3, -3, 466, 766, paper);
-  text('Black Coffee', 113, 38, 196, script.replace('88px', '32px'));
+  text('Black Coffe', 113, 38, 196, script.replace('88px', '32px'));
   text('B R E W    •    C A F É', 113, 64, 180, 'bold 15px Georgia, serif');
   function block(x, y, h, bg, title, items) {
     rect(x, y, 222, h, bg);

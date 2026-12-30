@@ -1,16 +1,16 @@
 # Nueva cafetería
 
-**Status:** in progress · **Actualizado:** 2026-12-29 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
+**Status:** in progress · **Actualizado:** 2026-12-30 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
 
-Cuando el crecimiento se estanca, abres una cafetería nueva: empiezas otra vez con espresso, pero tus estrellas suben todos los ingresos para siempre y llegas más rápido y más lejos que la vez anterior.
+Cuando el crecimiento se estanca, abres la próxima sucursal de tu compañía, Black Coffe Brew, y vas tú a ponerla en marcha ([D-051](../../GDD.md#decisiones)): empiezas otra vez con espresso, pero tus estrellas suben todos los ingresos para siempre y llegas más rápido y más lejos que la vez anterior.
 
 ## Reglas
 1. Las estrellas salen de las monedas ganadas en toda la vida del guardado: ⌊√(total / `starScale`)⌋ ([D-004](../../GDD.md#decisiones)).
 2. Cada estrella suma `bonusPerStar` a todos los ingresos: estaciones y pedidos. Las primeras `full` cuentan enteras; pasadas esas, el total que cuenta es `full` × (estrellas / `full`)^`fade` ([D-029](../../GDD.md#decisiones)).
 3. Se puede abrir con `minStars` estrellas o más, y solo si da más estrellas que las actuales.
 4. En la cafetería nueva empiezas sin monedas, métodos, máquinas pro ni estaciones. Se conservan las estrellas, el total de toda la vida, la reputación, la logística de Beto y la **cafetera** con sus accesorios ([D-036](../../GDD.md#decisiones)).
-5. La tienda muestra la fila "A new café" desde la primera estrella: cuántas estrellas da, o cuántas monedas faltan (principio 3). Antes de abrir se pide confirmación.
-6. **La cafetería que dejas sigue abierta** ([D-025](../../GDD.md#decisiones)). Paga una **renta** por segundo: `LOCAL.rent` de lo que ganaban sus estaciones al dejarla, sin contar las rentas que ella cobraba ni un sabotaje en curso. La renta entra desde el primer segundo, también mientras estás fuera.
+5. La tienda muestra la fila "The next branch" desde la primera estrella: cuántas estrellas da, o cuántas monedas faltan (principio 3). Antes de abrir se pide confirmación.
+6. **La cafetería que dejas sigue abierta, como sucursal de la compañía** ([D-025](../../GDD.md#decisiones), [D-051](../../GDD.md#decisiones)): así la nombran la tienda, el mapa de la ciudad, Beto y Don Anselmo. Paga una **renta** por segundo: `LOCAL.rent` de lo que ganaban sus estaciones al dejarla, sin contar las rentas que ella cobraba ni un sabotaje en curso. La renta entra desde el primer segundo, también mientras estás fuera.
 7. **Su gente se queda** en ese local. En el nuevo contratas desde cero y al precio inicial. Todos cuentan para la salud en [la torre](../tower/design.md).
 8. **Encargada:** si había alguien contratado, una de esas personas queda al mando. Un local sin nadie paga `LOCAL.noLead` de su renta, hasta que mandas a una persona de tu equipo actual desde la tarjeta "The city".
 9. Las **rutas** de Beto suben la renta igual que las estaciones.
@@ -53,3 +53,4 @@ El jugador simulado espera a doblar sus estrellas; el juego no lo exige.
 ## Historial
 - 2026-12-17: diseñada y en código (M3).
 - 2026-12-26: la cafetería que dejas sigue abierta: renta, personal, encargada (reglas 6 a 11).
+- 2026-12-30: los textos hablan de sucursales de Black Coffe Brew ([D-051](../../GDD.md#decisiones)): la fila es "The next branch" y las cafeterías dejadas son "your branches". Ni las reglas ni los números cambian.

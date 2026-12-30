@@ -14,7 +14,7 @@
 - [ ] La renta se nota sin romper el ritmo. *(no probado: solo simulador)*
 
 ## Comprobaciones a mano
-1. Con la primera estrella (50 millones de monedas ganadas en total), la tienda muestra arriba "A new café" y cuántas monedas faltan para 5.
+1. Con la primera estrella (50 millones de monedas ganadas en total), la tienda muestra arriba "The next branch" y cuántas monedas faltan para 5.
 
 ## Historial
 - 2026-12-17: criterios escritos.

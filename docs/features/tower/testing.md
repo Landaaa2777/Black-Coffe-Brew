@@ -27,6 +27,7 @@ Todos en `tools/kitchen-tests/tower.mjs` (Chrome sin ventana, 2026-12-22, 46 com
 - [x] *(tower-story.mjs)* Piso 8, primera vez: sin luz, quince robots despiertos a la vez; no se puede perder; llega Beto, dice su frase y queda guardado.
 - [x] *(tower-story.mjs)* Beto lanza sacos que dañan, cura junto al carro, sigue al jugador y se detiene antes; avisa de una embestida.
 - [x] *(tower-story.mjs)* Piso 8 otra vez: sin emboscada, Beto sube solo. Pisos 9 y 10: está desde el principio; Brandt habla en persona; las frases se traducen.
+- [x] *(tower-story.mjs)* Piso 2: en el piso 1 no hay cortes; en el 2 el primero llega entre 8 y 16 s y falta un robot. Al cortar (`towerDebug.fail()`) todas las filas quedan a 0 y la lámpara por debajo de 4 cd; aparece un robot a menos de 6.6 m, despierto, con 42 de salud, y sale la pista. La luz vuelve y la lámpara queda en 24 cd. En el piso 5 no falta ninguno.
 - [ ] El sonido se oye bien y no molesta. *(no probado: las pruebas no tienen audio)*
 
 ## Comprobaciones a mano
@@ -41,4 +42,5 @@ Todos en `tools/kitchen-tests/tower.mjs` (Chrome sin ventana, 2026-12-22, 46 com
 - 2026-12-22: criterios de guardias, sillas, muebles y luces; fotogramas medidos.
 - 2026-12-25: `tools/kitchen-tests/tower-story.mjs` (27 comprobaciones) para robots, megafonía, gerente general, emboscada y Beto. `tower.mjs` actualizada al gerente general; aparta a Beto (`alone()`) donde mide salud exacta. Ejecutadas aquí con Chrome sin tarjeta gráfica (SwiftShader): 27/27 y 60/60.
 - 2026-12-29: `tower-story.mjs` 27/27 con los robots sentados y los que no se encienden. Sin comprobaciones propias todavía para sentados, caídos, trajes y disfraces: falta mirarlos en el juego.
+- 2026-12-30: `tower-story.mjs` 33/33 con los cortes de corriente y los robots que no estaban (reglas 31 y 32); `tower.mjs` 61/61 y `tower-truth.mjs` 7/7 con el ambiente nuevo. Capturas de los pisos 2, 4, 7 y 9 miradas a mano; falta que lo juegue una persona: si los pisos altos se ven lo suficiente y si el susto llega.
 - 2026-12-30: mirados en fotos del navegador (Chrome sin tarjeta gráfica, calidad baja): en el piso 2, un robot que no se enciende sentado con las manos en el teclado y, al chocar con él, caído en la alfombra (`towerDebug.husks()[0].down` cierto); un robot sentado que al despertar queda de pie (`seated` falso); el mandil verde de los de barra y el overol azul con gorra de los de mantenimiento (piso 6); Brandt con bigote en la segunda torre y con sombrero en la tercera (piso 10, `?level=1` y `?level=2`). El gesto de levantarse de la silla, cuadro a cuadro, no se vio: solo el antes y el después. Siguen sin comprobación automática.

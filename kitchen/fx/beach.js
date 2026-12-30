@@ -4,7 +4,7 @@
 //
 //   createBeach() → { group, pools }     (kitchen/fx/coast-life.js runs them)
 import * as THREE from 'three';
-import { LOW, OWN, PANE, SEA, SHADE, Shape, SUN, TOP, at, chance, level, lit, seaward, slope, vec } from './coast.js';
+import { LOW, OWN, PANE, SEA, SHADE, Shape, SUN, TOP, WIDE, at, chance, laidAt, level, lit, seaward, slope, vec } from './coast.js';
 import { BRIGHT, HAIRS, SKINS, figure, pool } from './crowd.js';
 import { STEPS } from './cliff.js';
 import { onPier } from './shorewater.js';
@@ -41,7 +41,7 @@ export function createBeach() {
   }
   function person(pose, x, z, turn, { stay, rank, shade = 1, dressed = false, y = 0, child = false, scale = 0 }) {
     const size = scale || (child ? between(0.58, 0.78) : between(0.93, 1.06));
-    const d = z - (at(x, 0, p).z), ground = level(d);
+    const d = laidAt(x, z), ground = level(d);
     lists[pose].push({ m: M4(x, ground + y, z, turn, size), stay, rank, ...clothes(shade, dressed) });
   }
 
@@ -53,8 +53,8 @@ export function createBeach() {
   for (const x of TOWERS) keep(x, 103, 4);
   for (const x of KIOSKS) keep(x, 91, 5.5);
   for (const x of STEPS) keep(x + 9, 91, 3.5);
-  for (let d = 90; d < 112; d += 4) { onPier(d, 0, p); taken.push([p.x, p.z, 2.4]); }      // nobody under the pier
-  for (let tries = 0, made = 0; tries < 9000 && made < 330; tries += 1) {
+  for (let d = 90; d < 112 + WIDE; d += 4) { onPier(d, 0, p); taken.push([p.x, p.z, 2.4]); }      // nobody under the pier
+  for (let tries = 0, made = 0; tries < 16000 && made < 385; tries += 1) {      // a wider sand takes more of them
     const x = between(WEST, EAST);
     if (rand() > busy(x)) continue;
     const d = 90.5 + 20 * Math.sqrt(rand());               // the nearer the water, the fuller
@@ -65,7 +65,7 @@ export function createBeach() {
     made += 1;
     const stay = Math.min(0.985, 0.08 + 0.9 * rand()), rank = rand(), look = seaward(gx), who = { stay, rank }, kind = rand();
     const spot = (ahead, aside) => [gx + Math.sin(look) * ahead + Math.cos(look) * aside, gz + Math.cos(look) * ahead - Math.sin(look) * aside];
-    const towel = (ax, az, turn) => { const dd = az - at(ax, 0, p).z; lists.towel.push({ m: M4(ax, level(dd) + 0.03, az, turn), color: pick(BRIGHT).clone().lerp(new THREE.Color(1, 1, 1), 0.25), ...who }); };
+    const towel = (ax, az, turn) => { const dd = laidAt(ax, az); lists.towel.push({ m: M4(ax, level(dd) + 0.03, az, turn), color: pick(BRIGHT).clone().lerp(new THREE.Color(1, 1, 1), 0.25), ...who }); };
     if (kind < 0.72) {
       // The parasol leans towards the sun; its shade falls behind it, long at this hour.
       const a = pick(BRIGHT), plain = rand() < 0.3, b = plain ? a : rand() < 0.65 ? BRIGHT[6] : pick(BRIGHT);
@@ -155,7 +155,7 @@ export function createBeach() {
 
   /* ---- Two games ----------------------------------------------------------- */
   const players = [], balls = [];
-  const frame = ([x, d]) => { const o = at(x, d).clone(), look = seaward(x); return (u, v) => { const X = o.x + Math.cos(look) * u + Math.sin(look) * v, Z = o.z - Math.sin(look) * u + Math.cos(look) * v; return [X, level(Z - at(X, 0, p).z), Z]; }; };
+  const frame = ([x, d]) => { const o = at(x, d).clone(), look = seaward(x); return (u, v) => { const X = o.x + Math.cos(look) * u + Math.sin(look) * v, Z = o.z - Math.sin(look) * u + Math.cos(look) * v; return [X, level(laidAt(X, Z)), Z]; }; };
   const inVolley = frame(COURTS.volley), inGoals = frame(COURTS.goals);
   const volleyAt = [[-5.6, -2.4], [-2.2, 0.2], [-5.2, 2.6], [5.6, -2.3], [2.3, 0.1], [5.1, 2.5]];
   const jump = (t, k) => Math.max(0, Math.sin(t * 2.1 + k * 2.4) - 0.72) * 1.7;
@@ -283,7 +283,7 @@ export function createBeach() {
   rock.paint(0x8a8178).ball(vec(0, 0, 0), 1, { sides: 6, rings: 4, rough: 0.55, seed: 5, low: 0.55 });
   const rocks = [];
   for (const x of GROYNES) for (let k = 0; k < 78; k += 1) {
-    const d = 101 + 58 * (k / 78) + between(-1.5, 1.5), wide = 3.6 + 1.6 * (k / 78), q = at(x, d).clone(), turn = seaward(x), off = between(-1, 1) * wide;
+    const d = 108 + 51 * (k / 78) + between(-1.5, 1.5), wide = 3.6 + 1.6 * (k / 78), q = at(x, d).clone(), turn = seaward(x), off = between(-1, 1) * wide;
     const y = Math.max(level(d) + 0.2, SEA - 0.2) + (1 - Math.abs(off) / wide) * 1.5, grey = between(0.6, 1.1);
     rocks.push({ m: M4(q.x + Math.cos(turn) * off, y, q.z - Math.sin(turn) * off, rand() * 6.28, between(0.8, 1.7)), color: new THREE.Color(grey, grey * 0.97, grey * 0.93), rank: 0 });
   }

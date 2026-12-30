@@ -10,7 +10,7 @@ const window = {};
 for (const lang of ['es', 'pt']) vm.runInNewContext(read(`i18n/${lang}.js`), { window });
 
 // The same word in every language, or a text that the code replaces at once.
-const SAME = new Set(['Black Coffee Brew', 'Espresso', 'AeroPress', 'Cold brew', 'Hario Switch', 'Cuccumella', 'Chemex', 'Tamper', 'mg', 'Graphics: auto', 'Shift', 'Esc', 'Enter']);
+const SAME = new Set(['Black Coffe Brew', 'Espresso', 'AeroPress', 'Cold brew', 'Hario Switch', 'Cuccumella', 'Chemex', 'Tamper', 'mg', 'Graphics: auto', 'Shift', 'Esc', 'Enter']);
 const wordless = (s) => !/\p{L}{2}/u.test(s.replace(/\d+ (ml|mg|min|bar|°C)/g, ''));
 const found = new Map();            // English text → where it was found
 const add = (text, from) => { if (!SAME.has(text) && !wordless(text) && !found.has(text)) found.set(text, from); };

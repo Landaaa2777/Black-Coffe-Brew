@@ -1,6 +1,6 @@
 # La torre
 
-**Status:** in progress · **Actualizado:** 2026-12-25 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
+**Status:** in progress · **Actualizado:** 2026-12-30 · [GDD](../../GDD.md) · [Implementación](implementation.md) · [Pruebas](testing.md)
 
 Los accionistas de MegaBrew Corp. te la vendieron, pero su directiva no la entrega: una auditoría encontraría lo que esconde. Subes los diez pisos de su torre en primera persona. En el edificio ya no trabaja nadie: lo defienden robots de traje, un gerente general humano en el piso 5 y, arriba, el director general. En cada piso descubres algo más: los corporativos eran corruptos y sabían que el aditivo de su café causa cáncer. Cada empresa siguiente esconde otra cosa, y arriba está siempre el mismo hombre ([historia](../../../historia.md)). Peleas con café del bueno: lanzas tazas y rocías chorros desde el tanque que llevas a la espalda. Arriba espera el director general, Hugo Brandt: muy gordo, con los ojos rojos de tanto café y más rápido que tú.
 
@@ -16,7 +16,7 @@ Los accionistas de MegaBrew Corp. te la vendieron, pero su directiva no la entre
 9. **Chicos de las sillas (desde el piso 3):** algunos de los que pegan de cerca van a por la silla más cercana, la levantan sobre la cabeza y la lanzan a donde estabas. Se esquiva de lado, como las tazas tóxicas.
 10. **Seguridad (desde el piso 5):** unidades de seguridad, robots el doble de anchos que uno de oficina, con visor rojo. Aguantan mucho, pegan fuerte y el chorro casi no los frena. Desde unos metros se echan atrás (el aviso) y embisten en línea recta; un escritorio para la embestida. Ocupan el lugar de otros tantos corporativos, y son los dos guardias que llama el director general. Al caer siempre dejan un espresso.
 11. **Lo que se cae:** sillas, plantas, dispensadores, monitores y pilas de papeles. Quien camina contra algo lo manda volando, y quien roza un escritorio barre lo que tiene encima; los guardias y el director general, con mucha más fuerza. Los papeles se quedan en el suelo y se levantan otra vez al pisarlos. No hacen daño ni estorban el paso: son el rastro de la pelea.
-12. **El ambiente:** cada piso es más oscuro que el anterior. Mueren más paneles del techo, más filas parpadean, faltan placas y cuelgan cables, hay más papeles y sillas caídas antes de que llegues, y la niebla se cierra. Llevas una lámpara en la cabeza. Fuera llueve y cae algún rayo. Desde el piso 5 gira la luz roja de la alarma junto al ascensor; desde el piso 6 a los corporativos les brillan las gafas de verde. El piso del director general está iluminado en rojo. **Los pisos 1 a 3** (`MOOD.showcase`) son para las visitas: limpios y con todos los paneles encendidos. **Desde el 4** hay dos tiras verdes de emergencia junto a las paredes y, sobre los escritorios, lo que dejó la gente: tazas con moho, cartas de despido, fotos familiares y chaquetas. De vez en cuando se oye una impresora, pasos arriba o el ascensor (`MOOD.noises`).
+12. **El ambiente:** cada piso es más oscuro que el anterior. Mueren más paneles del techo, más filas parpadean, faltan placas y cuelgan cables, hay más papeles y sillas caídas antes de que llegues, y la niebla se cierra. Llevas una lámpara en la cabeza. Fuera llueve y cae algún rayo. Desde el piso 5 gira la luz roja de la alarma junto al ascensor; desde el piso 6 a los corporativos les brillan las gafas de verde. El piso del director general está iluminado en rojo. **Solo el piso 1** (`MOOD.showcase`) es para las visitas: limpio y con todos los paneles encendidos. **Desde el 2** hay dos tiras verdes de emergencia junto a las paredes y, sobre los escritorios, lo que dejó la gente: tazas con moho, cartas de despido, fotos familiares y chaquetas. De vez en cuando se oye una impresora, pasos arriba o el ascensor (`MOOD.noises`); pasado el piso de las visitas, también golpes en una puerta, una silla que se arrastra o una respiración en los ductos. La torre da miedo a propósito ([D-050](../../GDD.md#decisiones)).
 13. El café que cae al suelo deja una mancha que dura todo el piso; las del café tóxico brillan.
 18. **Ventajas:** al entrar en el ascensor eliges una entre tres (teclas 1, 2, 3 o clic): más salud, más tanque, tazas o chorro más fuertes, lanzar más seguido, espressos que curan más, botas contra el café tóxico. La misma puede salir otra vez y se suman. Duran toda la torre de esa empresa. Hasta que eliges no se guarda nada: salir entonces repite el piso.
 19. **Lo que trae la cafetería:** cada persona de la cadena, las de esta cafetería y las de las [que dejaste](../new-cafe/design.md), da `CREW.hpPerPerson` de salud (hasta `CREW.hpMax`) y cada sucursal `CREW.tankPerBranch` de tanque (hasta `CREW.tankMax`).
@@ -31,6 +31,8 @@ Los accionistas de MegaBrew Corp. te la vendieron, pero su directiva no la entre
 28. **Brandt contra Beto:** en el piso 8 de las torres siguientes, antes de que Beto suba, Brandt ordena por megafonía cerrarle el paso (`TOWER.block`, una orden distinta por torre). Beto llega igual, con una frase distinta cada vez. Es solo voz.
 29. **Trajes y disfraces:** los robots que lanzan tazas visten de barra (delantal verde) y los de las sillas, de mantenimiento (overol azul y gorra). Brandt lleva bigote en la segunda torre y sombrero en la tercera, también en 3D.
 30. La lista de personal del piso 5 añade una nota sobre el gerente general (`TOWER.manager`).
+31. **Se va la corriente:** pasado el piso de las visitas y hasta el piso 9, entre `SURGE.first` segundos de empezar el piso y luego cada `SURGE.every`, todo se apaga de golpe durante `SURGE.dark` segundos: los paneles, la luz que rebota y casi toda la lámpara de la cabeza (queda `SURGE.torch`). Vuelve a trompicones durante `SURGE.back` segundos. Las ventanas, las tiras verdes y la alarma siguen encendidas. No pasa durante la emboscada del piso 8, que ya es a oscuras.
+32. **Los que no estaban:** cada piso guarda `LURK.count` robots que no están al llegar. En mitad de un corte aparece uno detrás de ti, a `LURK.near` metros, ya encendido y con el visor rojo, con un golpe de sonido; la primera vez lo dice una pista. Tiene `LURK.hp` de la salud de un robot del piso y cuenta para despejarlo. No hay ninguno en los pisos con jefe (5 y 10) ni en la emboscada del piso 8. Con el piso ya despejado no sale ninguno más: el ascensor nunca se vuelve a cerrar.
 17. **Charcos tóxicos:** la taza tóxica que falla deja en el suelo un charco verde vivo que se mueve. Quedarse dentro quema dos veces por segundo; salir lo corta. Se seca solo. Con cada piso el charco es más ancho, dura más y quema más. También los dejan las tazas del director general.
 14. Al caer el director general la empresa es tuya (bono de [Rival](../rival/design.md)) y un botón devuelve a la cocina.
 15. Mientras estás en la torre, las estaciones siguen ganando al ritmo de "no estás".
@@ -75,8 +77,14 @@ En `tower/config.js`; el número de pisos es `RIVAL.floors`.
 | `CHAIR.share` | 0.34 | proporción de los que pegan de cerca | Al menos uno por piso desde el 3 |
 | `CHAIR.damage` / `time` | 12 + piso / 0.85 | daño / s | |
 | `PROP.kick` | 2.5–4.5 / 5–8 / 8–12 | m/s | Corporativo / guardia / director general |
-| `MOOD.deadPanels` | 0.1 → 0.7 | proporción | Paneles muertos, del piso 1 al 9 |
-| `MOOD.ambient` | 0.9 → 0.3 | intensidad | La luz sin fuente |
+| `MOOD.deadPanels` | 0.15 → 0.62 | proporción | Paneles muertos, del piso 1 al 9 |
+| `MOOD.flicker` | 0.35 → 0.8 | proporción | Filas que parpadean |
+| `MOOD.ambient` / `fog` | 0.5 → 0.16 / 0.014 → 0.04 | intensidad / densidad | La luz sin fuente y la niebla |
+| `MOOD.bounce` / `torch` | 0.8 / 24 | proporción / cd | Lo que rebota de las lámparas; la lámpara de la cabeza |
+| `SURGE.first` / `every` | 8–16 / 15–28 | s | El primer corte del piso y los siguientes |
+| `SURGE.dark` / `back` / `torch` | 1.6 / 1.1 / 0.12 | s / s / proporción | A oscuras, volviendo, y lo que queda de la lámpara |
+| `LURK.count` | 0 · 1 · 2 | robots | Piso 1 · pisos 2 a 4 · pisos 6, 7 y 9 (y el 8 en visitas posteriores) |
+| `LURK.near` / `hp` | 3.2–6 / 0.6 | m / proporción | Dónde aparece y cuánto aguanta |
 | `MOOD.slowFrame` | 1/40 | s | Por debajo, la imagen se abarata sola |
 
 ## Casos límite
@@ -121,3 +129,4 @@ En `tower/config.js`; el número de pisos es `RIVAL.floors`.
 - 2026-12-24: la entrada, la nota de cada piso y el final cambian con la empresa (`kitchen/idle/story.js`, [D-020](../../GDD.md#decisiones)).
 - 2026-12-25: paso 2 de [historia](../../../historia.md) ([D-022](../../GDD.md#decisiones)): robots en lugar de corporativos y guardias, que esperan apagados (regla 22); megafonía (23); gerente general en lugar del jefe de seguridad (20); emboscada del piso 8 (24) y Beto (25).
 - 2026-12-29: robots sentados (26), los que no se encienden (27), las órdenes de Brandt contra Beto (28), trajes y disfraces (29), nota del gerente general (30).
+- 2026-12-30: la torre da miedo ([D-050](../../GDD.md#decisiones), deja sin efecto D-013): pisos más oscuros y con más niebla, solo el piso 1 de exhibición, cortes de corriente (31) y robots que aparecen en la oscuridad (32). Por fuera, vista desde la cafetería, la torre tiene fachada de vidrio piso a piso, oficinas cuya luz falla y balizas rojas en la azotea (`kitchen/idle/shore.js`).

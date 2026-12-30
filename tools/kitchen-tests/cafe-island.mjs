@@ -78,7 +78,7 @@ try {
   await cafe((c) => { c.state().lifetime = 5e7 * 144; });
   await p.evaluate(() => document.querySelector('[data-cafe-open]').click());
   await wait(300);
-  check('the shop offers a new café with 12 stars', /A new café.*12 stars: \+120 % income/.test(await text('.cafe__row.is-cafe')), await text('.cafe__row.is-cafe'));
+  check('the shop offers the next branch with 12 stars', /The next branch.*12 stars: \+120 % income/.test(await text('.cafe__row.is-cafe')), await text('.cafe__row.is-cafe'));
   await shot('new_cafe_offer');
   await kitchen((d) => { d.focus(); });
   await p.evaluate(() => document.querySelector('[data-cafe-new]').click());

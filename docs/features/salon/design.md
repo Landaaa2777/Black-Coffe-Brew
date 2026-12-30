@@ -173,7 +173,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 109. En los niveles gráficos bajos no hay niebla, resplandor, reflejo ni relieve; en el más bajo tampoco ruido.
 
 ### La playa y el barranco
-111. La playa al pie del barranco está viva: sombrillas, toldos, toallas, gente echada, sentada y caminando, bañistas, vóley y fulbito, heladeros, quioscos, salvavidas y un paseo con palmeras. Hacia el oeste está llena; al pie de la cafetería hay menos gente y junto al desagüe del rival no hay nadie.
+111. La playa al pie del barranco está viva: sombrillas, toldos, toallas, gente echada, sentada y caminando, bañistas, vóley y fulbito, heladeros, quioscos, salvavidas y un paseo con palmeras. Hacia el oeste está llena; al pie de la cafetería hay menos gente y junto al desagüe del rival no hay nadie. La arena mide unos 112 m desde el malecón hasta la orilla (`WIDE`), y el parque frente a la terraza baja como talud de césped hasta el borde del barranco (`BANK`): plano, tapaba la playa desde las mesas. Desde las mesas de adelante se ve toda la arena; desde las del fondo, la franja junto al agua; desde dentro del local se ve solo el mar, porque la terraza misma tapa la playa.
 112. En el agua hay olas que revientan, tablistas, un muelle con pescadores y restaurante, y **pocos** botes: cuatro de pesca, dos veleros, una lancha y un barco de carga lejano.
 113. El barranco tiene plantas y dos caminos en zigzag por donde baja gente, cada uno con su puente sobre la pista. Los carros y los buses circulan, cada carril a su velocidad.
 114. La playa se llena en la mañana y se vacía al atardecer. De noche alumbran los faroles, los carros, el muelle y los botes. En la partida libre es siempre una tarde llena.
@@ -202,3 +202,4 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 - 2026-12-30: la playa, el mar y el barranco con vida (reglas 111 a 116), y la arena pisada (regla 117).
 - 2026-12-29: el mirador recibe clientes con el segundo piso abierto (regla 5, D-041).
 - 2026-12-30: las conversaciones de los habituales, con Inés y Ofelia (reglas 118 a 125, D-048).
+- 2026-12-30: la arena pasa de 32 m a 112 m de ancho y el parque frente a la terraza se vuelve talud, para que la playa se vea desde las mesas (regla 111); el muelle y el desagüe del rival se alargan lo mismo. La vista lejana ya no congela la escena al entrar (ver [implementación](implementation.md)).
