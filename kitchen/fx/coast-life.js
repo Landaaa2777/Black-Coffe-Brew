@@ -20,9 +20,9 @@ export const crowdAt = (hour) => (hour === null || hour === undefined ? 1 : Math
 export function createCoastLife(root) {
   const group = new THREE.Group();
   group.name = 'Coast_Life';
-  // The first strip of foam of the model is a ruled line on the sand: shorewater.js draws the wash.
-  const ruled = root.getObjectByName('Vista_Foam_0');
-  if (ruled) ruled.visible = false;
+  // The strips of foam of the model are ruled lines, and by the headland they drew an arrow on the water:
+  // shorewater.js draws the wash and the waves.
+  for (const i of [0, 1, 2]) { const ruled = root.getObjectByName(`Vista_Foam_${i}`); if (ruled) ruled.visible = false; }
   const parts = [createBeach(), createWater(), createCliff(root)];
   const pools = parts.flatMap((p) => p.pools ?? []);
   for (const p of parts) group.add(p.group);

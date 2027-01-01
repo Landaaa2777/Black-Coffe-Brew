@@ -10,6 +10,10 @@
 .tower__card { align-self: center; justify-self: center; display: grid; justify-items: center; gap: var(--space-lg); max-width: 46rem; text-align: center; }
 .tower__title { font-size: clamp(2.2rem, 4vw, 4.25rem); line-height: 1; color: var(--crema); overflow-wrap: break-word; min-width: 0; }
 .tower__story { max-width: 52ch; margin: 0; font-size: var(--text-lead); line-height: 1.45; color: var(--crema-dim); }
+/* That button is drawn for cream cards; here it lies on the dark. */
+.tower__card .kitchen__text-btn { color: var(--crema-dim); text-decoration-color: currentColor; }
+.tower__card .kitchen__text-btn:hover { color: var(--crema); }
+.tower .options { background: var(--cream); }
 .tower__status { margin: 0; font-size: var(--text-sm); color: var(--crema-dim); }
 .tower__status:empty, .tower__card [hidden] { display: none; }
 .tower .btn--primary { background: var(--crema); color: var(--espresso); }

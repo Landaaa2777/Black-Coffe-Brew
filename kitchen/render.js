@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { adaptVista, buildTerrace } from './fx/terrace.js';
 import { adaptSalon } from './fx/salon.js';
 import { adaptStoreroom } from './fx/storeroom.js';
+import { settleNormals } from './fx/geometry.js';
 import { KitchenLookPass, installContactPenumbra } from './fx/look.js';
 import { createMetalEnvironment, installApplianceFinishes } from './fx/appliance-finish.js';
 import { createPanelReflection } from './fx/panel-reflection.js';
@@ -989,8 +990,9 @@ function paintSky(sun, w = 1024, h = 512) {
       } else {
         const up = Math.sqrt(dy), a = step(0, 0.34, up), bb = step(0.3, 1, up);
         r = mix(mix(haze[0], mid[0], a), high[0], bb); gg = mix(mix(haze[1], mid[1], a), high[1], bb); b = mix(mix(haze[2], mid[2], a), high[2], bb);
-        const d = Math.max(0, dx * sun.x + dy * sun.y + dz * sun.z), glow = d ** 20 * 0.8, disc = step(0.9992, 0.9998, d);
-        r += 255 * (glow + disc); gg += 190 * glow + 250 * disc; b += 110 * glow + 225 * disc;
+        // Towards the colour of the glow, never added: adding ran into white and left a pale patch with an edge.
+        const d = Math.max(0, dx * sun.x + dy * sun.y + dz * sun.z), glow = d ** 14 * 0.72, disc = step(0.9992, 0.9998, d);
+        r = mix(mix(r, 255, glow), 255, disc); gg = mix(mix(gg, 246, glow), 252, disc); b = mix(mix(b, 228, glow), 238, disc);
       }
       px[i] = Math.min(255, r); px[i + 1] = Math.min(255, gg); px[i + 2] = Math.min(255, b); px[i + 3] = 255;
     }
@@ -1175,6 +1177,7 @@ export async function createKitchen(
     if (!scene.background) scene.background = paintSky(new THREE.Vector3(-0.3, 0.37, 0.88).normalize());
   }
   function mountExtra(item) {
+    settleNormals(item.extra.scene);
     if (item.extra.scene.getObjectByName('col_divider')) {
       adaptSalon(item.extra.scene);
       adaptStoreroom(item.extra.scene,byBase.get('KitchenWood')?.map);
@@ -1434,6 +1437,12 @@ export async function createKitchen(
     samples: preset.gtaoSamples,
     screenSpaceRadius: false,
   });
+  // A shade of a hand's width says nothing past a few metres, and out there the depth is too coarse for it:
+  // the far towers turned black and the hills got a grain. It fades out and the distance is not worked out.
+  gtaoPass.gtaoMaterial.fragmentShader = gtaoPass.gtaoMaterial.fragmentShader
+    .replace('vec3 viewNormal = getViewNormal(vUv);', `if (viewPos.z < -40.) { gl_FragColor = vec4(1.); return; }
+			vec3 viewNormal = getViewNormal(vUv);`)
+    .replace('ao = pow(ao, scale);', 'ao = mix(pow(ao, scale), 1., smoothstep(14., 40., -viewPos.z));');
   gtaoPass.updatePdMaterial({
     lumaPhi: 10.0,
     depthPhi: 2.0,
@@ -1464,10 +1473,11 @@ export async function createKitchen(
   // the water stream and the drops would darken the wall behind them as solid quads.
   const gtaoHideFx = gtaoPass.overrideVisibility.bind(gtaoPass);
   const drinks = [];              // what the kits and the glasses hold (fx/brew-lab.js, tank)
-  const decals=Object.values(nodes).filter(o=>o.isMesh && o.name.includes('ContactShadow'));
+  // Shades and stains painted on a flat sheet: they are no surface, and their edge drew a line on the floor.
+  const painted = (m) => m.transparent && !m.depthWrite && (m.isMeshBasicMaterial || m.isShaderMaterial || m.name === 'ContactShadowMat');
   gtaoPass.overrideVisibility = () => {
     gtaoHideFx();
-    for(const disc of decals)disc.visible=false;
+    scene.traverse((o) => { if (o.isMesh && o.visible && !Array.isArray(o.material) && painted(o.material)) o.visible = false; });
     contactShadows.receiverMesh.visible=false;
     if (coast) coast.group.visible = false;      // too far for a shadow of a hand's width to show
     for (const rear of glassPass.rearWalls) rear.visible = false;
@@ -1541,6 +1551,8 @@ export async function createKitchen(
     }
   });
 
+  // The sill of the window shares its top with the counter at the corner: a hair above it, one of them wins.
+  if (nodes.Kitchen_WindowSill) nodes.Kitchen_WindowSill.position.y += 0.0015;
   installApplianceFinishes({ nodes, environment: metalEnvironment });
   const reflection=createPanelReflection(renderer,nodes,camera,scene.environment,fxGroup);
 
@@ -1941,7 +1953,13 @@ export async function createKitchen(
   // is still hidden and the pieces that things will break into. Otherwise each material is
   // compiled, and each texture sent to the graphics card, the first time it comes into view,
   // and the picture stops for up to 150 ms.
-  async function warm(extra = [], onProgress = null) {
+  let warming = null;             // while it lasts, what is hidden is shown and hidden again
+  function warm(...args) {
+    const done = warmAll(...args).finally(() => { if (warming === done) warming = null; });
+    warming = done;
+    return done;
+  }
+  async function warmAll(extra = [], onProgress = null) {
     const hidden = [], culled = [], stage = new THREE.Group();
     for (const mesh of extra) { mesh.layers.set(DYNAMIC_LAYER); stage.add(mesh); }
     fxGroup.add(stage);
@@ -2107,6 +2125,8 @@ export async function createKitchen(
           const aniso = Math.min(preset.maxAnisotropy, renderer.capabilities.getMaxAnisotropy());
           root.traverse((o) => { for (const m of o.isMesh ? [o.material].flat() : []) if (m) applyMaterialAnisotropy(m, aniso); });
           if (x.lightmapsUrl) await applyLightmaps(x.lightmapsUrl).catch((err) => console.warn('[kitchen/render] No lightmaps for', x.lightmapsUrl, err));
+          // A film may ask for it before the game is warm: shown now, warm() would hide it again for good.
+          await warming?.catch(() => {});
           // Still hidden: its shaders are compiled for the pictures the passes really draw (compileAll;
           // compileAsync on the whole scene made them for the screen instead, and the first frame made
           // them again, all at once, with the game stopped), and its pictures go to the graphics card
@@ -2120,6 +2140,7 @@ export async function createKitchen(
             }
           });
           for (const tex of pictures) { try { renderer.initTexture(tex); } catch { /* sent with the first draw */ } await breath(); }
+          await warming?.catch(() => {});
           root.visible = true;
           renderer.shadowMap.needsUpdate = true;
         } catch (err) { console.warn('[kitchen/render] Not loaded:', x.glbUrl, err); }

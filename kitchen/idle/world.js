@@ -137,9 +137,10 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       self.sit = Math.max(0, self.sit - dt * 2.5);
       self.yaw += Math.atan2(Math.sin(view - self.yaw), Math.cos(view - self.yaw)) * Math.min(1, dt * 14);
     }
-    const back = SPINE[seat ? 1 : 0];
-    self.x = (seat ? seat.x : camera.position.x) - Math.sin(self.yaw) * back;
-    self.z = (seat ? seat.z : camera.position.z) - Math.cos(self.yaw) * back;
+    // It goes with the eye, on the way to a seat too: placed on the seat at once, it was seen from behind, headless.
+    const back = seat ? SPINE[1] - 0.04 : SPINE[0];
+    self.x = camera.position.x - Math.sin(self.yaw) * back;
+    self.z = camera.position.z - Math.cos(self.yaw) * back;
     self.lift = seat ? seat.floor : camera.position.y - eye;
     pose(self, dt, { moving: moving && !seat, seat: seat ? seat.top - seat.floor : 0.49 });
     self.holder.position.set(self.x, self.lift, self.z);
@@ -1276,12 +1277,14 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   // under it. It hangs in folds to the floor, sags between the shapes below, and is grey with dust.
   {
     const cloth = new THREE.CanvasTexture((() => {
-      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const c = document.createElement('canvas'); c.width = c.height = 1024;
       const g = c.getContext('2d');
+      g.scale(4, 4);
       g.fillStyle = '#d3cab6'; g.fillRect(0, 0, 256, 256);
       let seed = 29; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       // The weave, then stains of damp and dust.
-      for (let i = 0; i < 256; i += 2) { g.fillStyle = `rgba(90,80,62,${0.05 + rnd() * 0.05})`; g.fillRect(i, 0, 1, 256); g.fillRect(0, i, 256, 1); }
+      // Each thread fades at its sides over four pixels: ruled lines one pixel wide drew waves across the cloth.
+      for (let i = 0; i < 256; i += 2) for (const [side, part] of [[0, 0.5], [0.25, 1], [0.5, 1], [0.75, 0.5]]) { g.fillStyle = `rgba(90,80,62,${(0.028 + rnd() * 0.012) * part})`; g.fillRect(i + side * 2, 0, 0.5, 256); g.fillRect(0, i + side * 2, 256, 0.5); }
       // Soft, overlapping marks. Wrap each mark at the texture borders
       // to keep the side of a long sheet free of square seams.
       const dust = g.createRadialGradient(0,0,0,0,0,1);
@@ -1298,6 +1301,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       }
       return c;
     })());
+    cloth.anisotropy = 8;
     cloth.colorSpace = THREE.SRGBColorSpace; cloth.wrapS = cloth.wrapT = THREE.RepeatWrapping;
     const linen = new THREE.MeshStandardMaterial({ map: cloth, vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
     const drape = (box, seed0, name) => {

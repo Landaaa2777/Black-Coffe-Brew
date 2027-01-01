@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { pocketDoors } from './pocket-doors.js';
-import { omit } from './geometry.js';
+import { nudge, omit } from './geometry.js';
 
 // Fit the sliding panel inside the original salon partition.
 export function adaptStoreroom(root, grain) {
@@ -30,6 +30,12 @@ export function adaptStoreroom(root, grain) {
         pos.setX(i,x+.18);
     }
   }
+  // The ends of the partition share a plane with the kitchen's walls.
+  for (const s of [-1,1]) nudge(wall,0,s*2.5,s*.003,(x,y,z)=>z>1.849 && z<2.001);
+  finishShell(batch('ClayPlaster__LM_Store'));
+  const back = batch('StoreBoardInside__LM_Store');
+  if (back) for (const [axis,at,by] of [[0,6,.002],[0,6.6,-.002],[1,1,.002],[1,1.8,-.002]]) nudge(back,axis,at,by);
+
   const group = new T.Group();
   group.name = 'Cafe_Storeroom';
   root.add(group);
@@ -42,6 +48,10 @@ export function adaptStoreroom(root, grain) {
     bevelSize:.003, bevelSegments:1}),new T.MeshBasicMaterial({color:0x472c22}));
   casing.position.set(0,.004,z-.097);
   group.add(casing);
+  // Half of this wall is lit with the salon and half with the storeroom. A batten covers the joint.
+  const batten = new T.Mesh(new T.BoxGeometry(.05,2.6,.016), casing.material);
+  batten.position.set(5.2,1.3,1.843);
+  group.add(batten);
   // A pocket door leaves the landing free on both sides, even next to
   // the crates. Starts open so the fuse box is reachable on the first day.
   group.controller = pocketDoors(group,[{a,b,z,dir:1}],{
@@ -49,6 +59,30 @@ export function adaptStoreroom(root, grain) {
   });
   group.traverse(o=>{ if (o.material) o.material.userData.warmed=true; });
   passage.userData.rect = [a+.20,-2.7,b-.20,-1.3];
+}
+
+// The outside of the storeroom. The rim of its ceiling lies in the plane of the east wall and left its own
+// shade baked on it. The south end of that wall was baked in the dark, and the light spilled along the corner.
+function finishShell(mesh) {
+  if (!mesh) return;
+  const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv1, ix = g.index.array, keep = [];
+  for (let i = 0; i < ix.length; i += 3) {
+    const t = [ix[i],ix[i+1],ix[i+2]];
+    const flat = (axis,at) => t.every(j => Math.abs(p.getComponent(j,axis)-at)<.002);
+    // Only on the east: on the other sides the rim is all there is between the wall and the roof.
+    if (flat(0,7.75) && t.every(j => p.getY(j)>2.59)) continue;
+    keep.push(...t);
+    if (!uv) continue;
+    const up = j => p.getY(j)/3.25;
+    if (flat(2,2) && t.every(j => p.getX(j)>7.59)) for (const j of t) uv.setXY(j,.5345,.4144+.1275*up(j));
+    // On the north the rim and the end of the wall were baked in the dark too: they take the light of that wall.
+    if (flat(2,-3.55) && (t.every(j => p.getY(j)>2.59) || t.every(j => p.getX(j)>7.59))) for (const j of t) uv.setXY(j,.46,.88);
+    if (flat(0,7.75)) for (const j of t) {
+      if (p.getZ(j)>1.99) uv.setY(j,.5385);
+      if (p.getY(j)>3.2) uv.setX(j,.0345);           // the light just under the shade of the rim
+    }
+  }
+  g.setIndex(keep);
 }
 
 // One small print for all thirty-five sacks. The original warm and pale

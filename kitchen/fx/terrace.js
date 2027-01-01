@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { nudge } from './geometry.js';
 import { terraceRail } from './terrace-rail.js';
 import { terraceRoof } from './terrace-roof.js';
 import { terraceSurfaces } from './terrace-surfaces.js';
@@ -29,9 +30,24 @@ export function adaptVista(scene) {
       o.position.set(u-x, TURF+.02, v-z);
       return;
     }
+    // The lining of the kitchen window lies in the plane of the plaster round it.
+    if (/^Vista_StreetSill__LM_Terrace/.test(o.name) && !o.userData.nudged) {
+      o.userData.nudged = true;
+      const here = (x,y,z) => x>-3.2 && x<-2.5 && z>-1.75 && z<.55;
+      for (const [axis,at,by] of [[2,-1.6,.004],[2,.4,-.004],[1,.9,.004],[1,2.5,-.004]]) nudge(o,axis,at,by,here);
+    }
     const kind = /^Vista_Vista(Plaster|Canvas|Iron|Walnut|Hedge|FlowerRed|FlowerYellow)__LM_Terrace/.exec(o.name)?.[1];
     if (!kind) return;
     const g = o.geometry, pos = g.attributes.position, ix = g.index.array;
+    // The fence of the bank goes down 1.55 m between x = 8 and 12: its rails were left level, in mid-air.
+    if (kind === 'Iron' && !o.userData.sloped) {
+      o.userData.sloped = true;
+      for (let i=0; i<pos.count; i++) {
+        const x=Math.abs(pos.getX(i)), y=pos.getY(i), z=pos.getZ(i);
+        if (x>7.9 && x<12.1 && z>20.3 && z<20.5 && (Math.abs(y+.88)<.03 || Math.abs(y+.43)<.03)) pos.setY(i,y+(x-10)*.3875);
+      }
+      pos.needsUpdate = true;
+    }
     const kept = [], moved = new Map();
     for (let i=0; i<ix.length; i+=3) {
       const a=ix[i], b=ix[i+1], c=ix[i+2];

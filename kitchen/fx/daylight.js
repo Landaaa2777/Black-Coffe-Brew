@@ -239,7 +239,10 @@ export const sunlight=common+`
 
   // Diffuse return from the three largest nearby reflectors. Distances in
   // metres and the facing term keep the walnut tint out of upward normals.
+  // Only between the walls of the kitchen: the sky, the street and the next rooms got the tint of its tiles,
+  // cut off along one straight line.
   vec3 irradiance(vec3 p,vec3 n){
+    if(abs(p.x)>2.75||p.z<-2.1||p.z>2.1||p.y>3.2)return vec3(0.);
     float bench=1.-smoothstep(.0,.86,abs(p.y-.92));
     bench*=smoothstep(1.14,1.53,-p.z)*max(0.,.34-.66*n.y);
     float tile=(1.-smoothstep(0.,.87,p.z+1.98))*max(0.,.36-.64*n.z);
@@ -273,7 +276,8 @@ export const sunlight=common+`
     // The luminous pane itself isn't a diffuse receiver.
     float pane=1.-smoothstep(-2.73,-2.72,p.x);
     // Only the kitchen window recess. The terrace and sea also extend past x=-2.73.
-    pane*=smoothstep(-3.4,-3.05,p.x)*(1.-smoothstep(1.9,2.2,abs(p.z)));
+    // Nor does it reach the wall next door, at x=-3.1, or the floor above.
+    pane*=smoothstep(-3.,-2.95,p.x)*(1.-smoothstep(2.5,2.6,p.y))*(1.-smoothstep(1.9,2.2,abs(p.z)));
     vec2 coord=windowUV(p)-.5;
     light=mix(light,vec3(1.06,1.14,1.28)*max(.2,.97+.95*coord.y-.49*dot(coord,coord)),pane);
     return color*light*exp(-.21*scattering)+scattering*vec3(1.24,1.026,.716);

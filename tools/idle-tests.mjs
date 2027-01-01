@@ -514,9 +514,12 @@ test('the scenes: well formed, played once, kept in a new café and in the save'
   const old = (lifetime) => JSON.stringify({ v: 4, coins: 0, earned: 0, lifetime, stars: 0, methods: {} });
   assert.deepEqual(decode(old(500)).state.scenes, { opening: 0 });
   assert.deepEqual(decode(old(0)).state.scenes, {});
-  const bad = decode(JSON.stringify({ v: SAVE_VERSION, scenes: { opening: 0, 'call:1': 2, 'a b': 1, 'call:2': 9, 'call:3': 1.5, 'call:4': '1', ['x'.repeat(30)]: 0 }, methods: {} })).state;
+  const bad = decode(JSON.stringify({ v: SAVE_VERSION, scenes: { opening: 0, 'call:1': 2, 'a b': 1, 'call:2': 9, 'call:3': 1.5, 'call:4': '1', ['x'.repeat(41)]: 0 }, methods: {} })).state;
   assert.deepEqual(bad.scenes, { opening: 0, 'call:1': 2 }, 'only plain names and small whole numbers');
   assert.deepEqual(decode(JSON.stringify({ v: SAVE_VERSION, scenes: ['opening'], methods: {} })).state.scenes, {});
+  // What was tidied up has the longest names; cut off at 24 letters, it was back after a reload.
+  const tidy = { 'tidy:Cafe_Mess_2_SheetTable': 0 };
+  assert.deepEqual(decode(JSON.stringify({ v: SAVE_VERSION, scenes: tidy, methods: {} })).state.scenes, tidy);
 });
 
 test('Beto\'s logistics: five levels a line, each dearer, kept in a new café and in the save', () => {

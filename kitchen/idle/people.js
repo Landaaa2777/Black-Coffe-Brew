@@ -187,7 +187,8 @@ export function makePerson(model, look = {}) {
   const j = {};
   body.traverse((o) => {
     if (o.name.startsWith('hair_')) o.visible = o.name === hair;
-    if (o.name.startsWith('opt_')) o.visible = chosen.includes(o.name);
+    // A piece of two materials is a group, and its parts are called opt_suit_1, _2: those stay as they are.
+    if (/^opt_[a-z]+$/.test(o.name)) o.visible = chosen.includes(o.name);
     if (JOINTS.includes(o.name)) j[o.name] = o;
     if (!o.isMesh) return;
     const recolour = (m) => {
@@ -206,7 +207,7 @@ export function makePerson(model, look = {}) {
   holder.add(body);
   const blob = new THREE.Mesh(BLOB_GEO, blobMaterial());
   blob.rotation.x = -Math.PI / 2;
-  blob.position.y = 0.012;
+  blob.position.y = 0.016;          // over the rug of the lounge, which is 12 mm thick
   blob.layers.set(DYNAMIC_LAYER);
   blob.raycast = () => {};
   blob.renderOrder = 1;
@@ -236,12 +237,12 @@ export function pose(p, dt, { moving = false, mood = 'calm', seat = 0.49, carry 
     p.soft = SOFT.on;
     p.blob.material = SOFT.on ? softMaterial() : blobMaterial();
     p.blob.scale.set(SOFT.on ? 1.9 : 1, SOFT.on ? 3.4 : 1, 1);
-    if (!SOFT.on) { p.blob.position.set(0, 0.012, 0); p.blob.rotation.z = 0; }
+    if (!SOFT.on) { p.blob.position.set(0, 0.016, 0); p.blob.rotation.z = 0; }
   }
   // It lies away from the light of the windows wherever the body turns, longer for who stands.
   if (p.soft) {
     const yaw = p.holder.rotation.y, reach = 0.5 - 0.3 * s, wx = -0.59 * reach, wz = -0.81 * reach;
-    p.blob.position.set(wx * Math.cos(yaw) - wz * Math.sin(yaw), 0.012, wx * Math.sin(yaw) + wz * Math.cos(yaw));
+    p.blob.position.set(wx * Math.cos(yaw) - wz * Math.sin(yaw), 0.016, wx * Math.sin(yaw) + wz * Math.cos(yaw));
     p.blob.rotation.z = SHADE_TURN - yaw;
     p.blob.scale.y = 3.4 - 1.2 * s;
   }

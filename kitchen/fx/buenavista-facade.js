@@ -258,13 +258,13 @@ export function addFacade(group, scene) {
   jamb(2.64,2.79,.67,1.75,ochre);
   jamb(1.47,3.61,1.66,2.4,0x241b18,-5.38);
   for (const z of [2.55,4.61]){
-    jamb(1.52,z,1.22,.087,blue);
+    jamb(1.52,z,1.22,.087,blue,-6.115,.106);     // proud of the ochre, or both flicker in one plane
     jamb(1.52,z,1.13,.096,0x68402a,-5.79,.56);
   }
   for (let j=0;j<6;j++) jamb(1.46,1.97+.093*j,2.86,.046,blue,-6.18,.046);
   jamb(.935,3.57,.066,2.24,frame,-6.01,.54);
   jamb(.968,3.57,.02,2.24,0xae7549,-6.01,.54);
-  jamb(2.064,3.57,.092,2.18,blue);
+  jamb(2.064,3.57,.092,2.18,blue,-6.115,.104);
   for(let j=0;j<2;j++){
     const y=1.24+j*.37;
     jamb(y,3.57,.045,2.04,frame,-5.55,.26);

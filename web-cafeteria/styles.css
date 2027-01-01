@@ -571,8 +571,9 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 .stat__unit { margin-left: 0.12em; font-size: 0.42em; }
 .facts__sources { max-width: 70ch; margin-top: var(--space-xl); font-size: var(--text-xs); line-height: 1.5; color: var(--sec-ink-2); }
 @media (min-width: 64rem) {
-  .facts { --veil-t: 13rem; --veil-b: 11rem; }
-  .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2xl); }
+  .facts { --veil-t: 19rem; --veil-b: 11rem; }
+  .stats { grid-template-columns: minmax(max-content, 1fr) repeat(3, minmax(0, 1fr)); gap: var(--space-2xl); }
+  .scene--pour .scene__title--s { max-width: 8ch; }
 }
 
 /* ---------- 11. Footer -------------------------------------------------- */

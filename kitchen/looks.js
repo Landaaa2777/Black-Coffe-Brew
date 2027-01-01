@@ -293,8 +293,10 @@ export function createLooks({ scene, camera, composer, gtaoPass, before, tier })
       m.clearcoatRoughness = on(7) ? 0.64 : rough;
       m.specularIntensity = on(7) ? 0.43 : spec;
     }
-    gtaoPass.updateGtaoMaterial({ radius: on(4) ? 0.5 : base.radius, distanceExponent: on(4) ? 1 : base.exponent, thickness: on(4) ? 0.6 : 0.12 });
-    gtaoPass.blendIntensity = on(4) ? 1.25 : base.blend;
+    // Never a blend over 1: it goes past black and leaves soot on the wall behind every cup. The baked light
+    // already holds the wide shade of what stands still.
+    gtaoPass.updateGtaoMaterial({ radius: on(4) ? 0.3 : base.radius, distanceExponent: on(4) ? 1.3 : base.exponent, thickness: on(4) ? 0.22 : 0.12 });
+    gtaoPass.blendIntensity = on(4) ? 0.8 : base.blend;
     SOFT.on = on(5);
     U.uLookSss.value = on(6) ? 1 : 0;
     U.uLookRim.value = on(8) ? 1 : 0;

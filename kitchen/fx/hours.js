@@ -57,14 +57,18 @@ const SKY = /* glsl */`
     haze = mix(haze, vec3(.150, .200, .330), night); mid = mix(mid, vec3(.060, .085, .170), night); high = mix(high, vec3(.020, .030, .075), night);
     sea = mix(sea, vec3(.035, .055, .100), night); shore = mix(shore, vec3(.090, .120, .200), night);
     vec3 c;
-    if (d.y < 0.) c = mix(shore, sea, min(1., -d.y * 4.));
+    // The plane of the sea ends a little below the horizon: the haze goes on down to it, or a strip shows.
+    if (d.y < 0.) c = mix(mix(haze, shore, smoothstep(.012, .03, -d.y)), sea, min(1., -d.y * 4.));
     else {
       float up = sqrt(d.y);
       c = mix(mix(haze, mid, smoothstep(0., .34, up)), high, smoothstep(.3, 1., up));
-      float seen = smoothstep(-.09, .02, sun.y), s = max(0., dot(d, sun));
+    }
+    float low = 1. - smoothstep(.012, .03, -d.y);      // the glow goes down to the sea as well
+    if (low > 0.) {
+      float seen = low * smoothstep(-.09, .02, sun.y), s = max(0., dot(d, sun));
       vec3 fire = mix(vec3(1., .75, .43), vec3(1., .42, .16), dusk);
       c += seen * (fire * pow(s, mix(20., 9., dusk)) * mix(.8, 1.1, dusk) + vec3(1., .98, .88) * smoothstep(.9992, .9998, s));
-      float m = max(0., dot(d, moon)), out_ = smoothstep(-.02, .06, moon.y) * night;
+      float m = max(0., dot(d, moon)), out_ = low * smoothstep(-.02, .06, moon.y) * night;
       c += out_ * (vec3(.36, .42, .58) * pow(m, 60.) * .5 + vec3(.96, .95, .86) * smoothstep(.99955, .99975, m));
       // Stars: one cell in many has one, and it does not shimmer when the camera turns.
       vec3 cell = floor(d * 190.);
@@ -78,6 +82,7 @@ const GRADE = /* glsl */`
   uniform sampler2D tDiffuse, tDepth;
   uniform mat4 invProj, camWorld;
   uniform vec3 outMul, inMul, lampCol;
+  uniform float evening; uniform vec3 farCol;
   uniform vec4 rooms[ROOM_COUNT]; uniform vec2 roomsY[ROOM_COUNT]; uniform float roomLight[ROOM_COUNT];
   uniform vec4 terrace; uniform vec2 terraceY; uniform float terraceOn;
   uniform vec4 lamps[${LAMPS}]; uniform int lampCount; uniform float lampOn, shell; uniform vec3 glowCol;
@@ -88,6 +93,30 @@ const GRADE = /* glsl */`
   void main() {
     vec4 c = texture2D(tDiffuse, vUv);
     float z = texture2D(tDepth, vUv).x;
+    // On an outline the sky's pixel is part sky and part what stands before it, with the light of the
+    // afternoon: at night that drew a pale dashed line round the hills and the palms. The share of each
+    // is found from the pixels on either side of it, and only what stands there is given the hour.
+    float cover = 1.; vec3 behind = c.rgb;
+    if (z >= 1.) {
+      vec2 px = 1. / vec2(textureSize(tDepth, 0)), to = vec2(0.);
+      for (int i = 0; i < 8; i++) {
+        float turn = float(i) * .7853982;
+        vec2 d = floor(vec2(cos(turn), sin(turn)) * 1.4 + .5);
+        if (texture2D(tDepth, vUv + d * px).x < 1.) to += d;
+      }
+      if (dot(to, to) > .1) {
+        vec2 d = floor(normalize(to) * 1.4 + .5) * px;
+        float there = texture2D(tDepth, vUv + d).x;
+        if (there < 1. && texture2D(tDepth, vUv - d).x >= 1.) {
+          vec3 thing = texture2D(tDiffuse, vUv + d).rgb;
+          behind = texture2D(tDiffuse, vUv - d).rgb;
+          vec3 gap = thing - behind;
+          // Two colours almost alike do not tell: half and half.
+          cover = mix(.5, clamp(dot(c.rgb - behind, gap) / max(dot(gap, gap), 1e-6), 0., 1.), smoothstep(1e-4, 2e-3, dot(gap, gap)));
+          c.rgb = thing; z = there;
+        }
+      }
+    }
     vec4 v = invProj * vec4(vUv * 2. - 1., z * 2. - 1., 1.);
     vec3 eye = camWorld[3].xyz, p = (camWorld * vec4(v.xyz / v.w, 1.)).xyz;
     vec3 ray = p - eye;
@@ -99,7 +128,11 @@ const GRADE = /* glsl */`
       for (int i = 0; i < ROOM_COUNT; i++) {
         // Only the original GLB has single-sided walls. The new rooms have
         // separate inside faces which stay warm even when seen from outside.
-        float k = inBox(p, rooms[i], roomsY[i], .04, i < ${ROOMS.length} ? shell : 0.);
+        // From outside, the box is drawn in by the thickness of the walls, on the sides the eye is beyond:
+        // on all four, the wall at the back of the salon was left out in the night, navy blue.
+        vec4 b = rooms[i];
+        if (i < ${ROOMS.length}) b += shell * vec4(step(eye.x, b.x), step(eye.z, b.y), -step(b.z, eye.x), -step(b.w, eye.z));
+        float k = inBox(p, b, roomsY[i], .04, 0.);
         if (k > inside) { inside = k; light = roomLight[i]; }
         if (inside >= 1.) break;
       }
@@ -114,9 +147,13 @@ const GRADE = /* glsl */`
           pool += lampOn * k * k;
         }
         vec3 outdoors = c.rgb * mix(outMul, lampCol, min(1., pool));
+        // What is a long way off carries the grey haze of the afternoon in its colour. From sunset on the
+        // hills came out paler than the sky behind them, like cut paper: against the light they are dark.
+        outdoors = mix(outdoors, dot(c.rgb, vec3(.333)) * farCol, evening * smoothstep(500., 2200., reach) * smoothstep(-.012, .006, ray.y));
         col = mix(outdoors, indoors, inside);
       }
     }
+    col = mix(behind, col, cover);
     // The night air round each lamp: the light a lamp gives to the air, added up along the look
     // as far as the first thing in the way (so a wall hides it), and more below the lamp than
     // above it, where its shade is.
@@ -146,7 +183,7 @@ class HoursPass extends Pass {
     this.uniforms = {
       tDiffuse: { value: null }, tDepth: { value: null },
       invProj: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() },
-      outMul: { value: new THREE.Vector3(1, 1, 1) }, inMul: { value: new THREE.Vector3(1, 1, 1) }, lampCol: { value: new THREE.Vector3(1, 1, 1) },
+      evening: { value: 0 }, farCol: { value: new THREE.Vector3() }, outMul: { value: new THREE.Vector3(1, 1, 1) }, inMul: { value: new THREE.Vector3(1, 1, 1) }, lampCol: { value: new THREE.Vector3(1, 1, 1) },
       rooms: { value: rooms.map((r) => new THREE.Vector4(r[0], r[1], r[2], r[3])) },
       roomsY: { value: rooms.map((r) => new THREE.Vector2(r[4], r[5])) },
       roomLight: { value: Array(rooms.length).fill(1) },
@@ -278,6 +315,7 @@ export function createHours({ renderer, scene, camera, target }) {
     const dawn = 1 - smooth(0, 0.09, h), dusk = smooth(0.60, 0.72, h) * (1 - smooth(0.80, 0.90, h)), night = smooth(0.76, 0.93, h);
     const out = mix3(mix3(mix3(WHITE, EARLY, dawn), GOLD, dusk), DARK, night);
     u.outMul.value.set(...out);
+    u.evening.value = 1 - (1 - dusk) * (1 - night); u.farCol.value.set(...mix3([0.42, 0.22, 0.20], [0.035, 0.05, 0.10], Math.min(1, night * 1.7)));
     u.inMul.value.set(...mix3(WHITE, WARM, night));
     u.lampCol.value.set(...mix3(out, [1.15, 0.95, 0.68], smooth(0.2, 0.8, night)));
     lampOn = smooth(0.25, 0.6, night);

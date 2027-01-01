@@ -256,6 +256,8 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 .keys dd { margin: 0; font-size: var(--text-sm); line-height: 1.25; color: var(--crema-dim); }
 .keys kbd { padding: 0.12rem 0.42rem; border: 1px solid color-mix(in oklab, var(--brass-light) 38%, transparent); border-radius: 0.3rem; background: color-mix(in oklab, var(--black-coffee) 60%, transparent); color: var(--crema); font: 600 var(--text-xs)/1.35 var(--font-body); white-space: nowrap; }
 @media (max-width: 72rem) { .kitchen__menu { grid-template-columns: minmax(0, 1fr); } .kitchen__menu .keys dl { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0 1.6rem; } }
+/* The usual 1600 by 900: without this the menu was a few pixels too tall and grew a scrollbar. */
+@media (max-height: 60rem) { .kitchen__menu .keys dl > div { min-height: 1.4rem; padding: 0.06rem 0; } }
 @media (max-height: 50rem) { .kitchen__picker { padding-bottom: var(--space-sm); } .kitchen__menu .keys h2 { margin-bottom: 0.25rem; } .kitchen__menu .keys dl > div { min-height: 1.4rem; padding: 0.06rem 0; } }
 /* A short screen (720 high): the eighteen rows of keys still fit under the methods. */
 @media (max-height: 46rem) { .kitchen__menu .keys dl > div { min-height: 1.2rem; padding: 0.02rem 0; } .kitchen__menu .keys kbd { padding: 0.02rem 0.4rem; line-height: 1.25; } .kitchen__menu .keys dd { line-height: 1.15; } }
@@ -279,7 +281,7 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 .kitchen__facts dt { font-size: var(--text-xs); color: var(--ink-2); }
 .kitchen__facts dd { margin: 0; font-weight: 600; font-size: var(--text-sm); }
 .kitchen__about { margin: var(--space-md) 0 0; font-size: var(--text-sm); line-height: 1.5; color: var(--ink-2); }
-.kitchen__steps { display: grid; gap: var(--space-xs); margin: 0; padding-left: 1.25rem; font-size: var(--text-sm); line-height: 1.4; color: var(--ink-2); }
+.kitchen__steps { display: grid; gap: var(--space-xs); margin: 0; padding-left: 1.25rem; font-size: var(--text-sm); line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
 .kitchen__steps li.is-now { color: var(--espresso); font-weight: 600; }
 .kitchen__steps li.is-done { text-decoration: line-through; text-decoration-color: var(--brass); }
 .kitchen__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-sm); margin-top: var(--space-md); }
@@ -301,17 +303,19 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 .cafe__rate { font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--crema-dim); }
 .cafe__stars { font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--brass-light); }
 .cafe__rail { display: flex; gap: var(--space-2xs); margin: 0; padding: 0; list-style: none; }
-.cafe__ticket { display: grid; gap: 2px; border: 0; font-family: inherit; text-align: left; cursor: pointer; min-width: 5.5rem; padding: var(--space-2xs) var(--space-xs); border-radius: 4px 4px 0 0; border-top: 3px solid var(--line); background: color-mix(in oklab, var(--cream) 92%, transparent); color: var(--espresso); font-size: var(--text-xs); line-height: 1.2; opacity: 0.72; }
-.cafe__ticket.is-now { border-top-color: var(--brass); opacity: 1; }
+.cafe__ticket { display: grid; gap: 2px; border: 0; font-family: inherit; text-align: left; cursor: pointer; min-width: 5.5rem; padding: var(--space-2xs) var(--space-xs); border-radius: 4px 4px 0 0; border-top: 3px solid var(--line); background: var(--cream-3); color: var(--espresso); font-size: var(--text-xs); line-height: 1.2; }
+.cafe__ticket.is-now { border-top-color: var(--brass); background: var(--cream); }
 .cafe__ticket span { font-variant-numeric: tabular-nums; color: var(--brass-deep); }
 .cafe__ticket span::before { content: "+"; }
 .cafe__open { min-height: 44px; padding: 0 var(--space-md); border: 0; border-radius: var(--radius-pill); background: var(--brass-deep); color: var(--cream); font: 600 var(--text-sm)/1 var(--font-body); cursor: pointer; }
 .cafe__open:hover { background: var(--brass); }
-.cafe__ticket:hover { opacity: 1; }
+.cafe__ticket:hover { background: var(--cream); }
 .cafe__ticket:focus-visible, .cafe__open:focus-visible, .cafe__row button:focus-visible { outline: 2px solid var(--brass-light); outline-offset: 2px; }
 .cafe__away { padding: var(--space-xs) var(--space-md); border-radius: var(--space-xs); background: var(--brass-deep); color: var(--cream); font-size: var(--text-sm); text-align: right; }
 .cafe__away[hidden], .cafe__shop[hidden] { display: none; }
 .cafe__shop { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(30rem, calc(100% - 2 * var(--space-md))); max-height: calc(100% - 2 * var(--space-md)); overflow: auto; padding: var(--space-md) var(--space-lg); border-radius: var(--radius-card); background: color-mix(in oklab, var(--cream) 96%, transparent); color: var(--espresso); pointer-events: auto; --color-focus: var(--brass-deep); }
+/* The track of the scrollbar painted over the round corners of the long cards. */
+.cafe__shop, .kitchen__card, .kitchen__picker .kitchen__choose { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--brass) 60%, transparent) transparent; }
 .cafe__title { font-size: var(--text-xl); line-height: 1; }
 .cafe__rows { display: grid; margin: var(--space-md) 0 0; padding: 0; list-style: none; }
 .cafe__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-sm) 0; border-top: 1px solid var(--line); }
@@ -360,7 +364,7 @@ html:not(.js) .scene__canvas, .scene:not(.is-playing) .scene__canvas { display: 
 /* The tower: one of three between two floors (tower/game.js › goUp). */
 .tower__perks { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); width: min(44rem, calc(100% - 2 * var(--space-md))); pointer-events: auto; }
 .tower__perks[hidden] { display: none; }
-.tower__perks-title { grid-column: 1 / -1; margin: 0; color: var(--cream); font: 600 var(--text-lg)/1.2 var(--font-display); text-align: center; text-shadow: 0 1px 8px rgb(0 0 0 / 0.8); }
+.tower__perks-title { grid-column: 1 / -1; justify-self: center; margin: 0; padding: var(--space-xs) var(--space-md); border-radius: var(--space-xs); background: color-mix(in oklab, var(--black-coffee) 78%, transparent); color: var(--cream); font: 600 var(--text-lg)/1.2 var(--font-display); text-align: center; text-shadow: 0 1px 8px rgb(0 0 0 / 0.8); }
 .tower__perk { display: grid; gap: var(--space-2xs); align-content: start; min-height: 6rem; padding: var(--space-md); border: 1px solid var(--brass-light); border-radius: var(--radius-card); background: color-mix(in oklab, var(--espresso) 92%, transparent); color: var(--cream); font: inherit; text-align: left; cursor: pointer; }
 .tower__perk b { color: var(--brass-light); font-size: var(--text-md); }
 .tower__perk span { font-size: var(--text-sm); }
@@ -683,6 +687,7 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 .talk.is-dark .talk__art .talk__lid { fill: #17100e; }
 .talk.is-dark .talk__art .talk__guise { opacity: 0.9; }
 .talk.is-note .talk__portrait { opacity: 0.35; }
+.talk__portrait:empty { visibility: hidden; }
 .talk__photo { object-fit: cover; }
 .talk.is-dark .talk__photo { filter: brightness(0.22) saturate(0.5) contrast(1.3); }
 /* A film (kitchen/idle/world.js): the camera is not the player's; only the picture, two bars and what is said. */

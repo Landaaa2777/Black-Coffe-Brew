@@ -2496,7 +2496,7 @@ export function initKitchen(root) {
       li.classList.toggle('is-now', i === step);
       if (i === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
     });
-    restart.className = running && doomed() ? 'btn btn--primary' : 'kitchen__text-btn';
+    restart.className = running && doomed() ? 'pause__item btn--primary' : 'pause__item';      // it lives in the pause menu (pause.css)
   }
   function showRecipe(r) {
     title.textContent = t(r.name);

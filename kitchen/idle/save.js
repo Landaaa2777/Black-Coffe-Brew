@@ -32,7 +32,7 @@ const MIGRATIONS = {
   // 9: the day of the café, the blind tasting and the cheap beans. An older café opens on its first morning.
   8: (d) => ({ ...d, v: 9, shift: {}, duel: {}, beansAt: 0 }),
 };
-const SCENE_ID = /^[\w:]{1,24}$/;   // "opening", "call:3"
+const SCENE_ID = /^[\w:]{1,40}$/;   // "opening", "call:3", "tidy:Cafe_Mess_2_SheetTable"
 const SCENES_KEPT = 200;
 
 const num = (x) => (Number.isFinite(x) && x >= 0 ? x : 0);

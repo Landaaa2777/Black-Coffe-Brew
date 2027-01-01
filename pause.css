@@ -19,6 +19,8 @@
 .pause__item:is(:hover, :focus-visible) { color: var(--espresso); transform: translateX(1.75rem); }
 .pause__item:is(:hover, :focus-visible)::before { transform: translate(-1.75rem, -50%) scaleX(1); }
 .pause__item:active { color: var(--black-coffee); }
+/* The recipe cannot be finished: starting it again stands out. */
+.pause .pause__item.btn--primary { background: none; color: var(--brass-deep); }
 .pause :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .pause__foot { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-md); min-height: 44px; }
 .pause__small, .pause .lang { min-height: 44px; padding: 0 var(--space-sm); border: 1.5px solid var(--line); border-radius: var(--radius-pill); background: none; color: var(--espresso); font: 600 var(--text-sm)/1 var(--font-body); text-decoration: none; cursor: pointer; }
@@ -32,10 +34,12 @@
 
 /* The options open over it, as the panels of the menu do. */
 .kitchen .options { position: absolute; z-index: 7; inset: auto clamp(1.25rem, 5vw, 5rem) auto auto; top: 50%; translate: 0 -50%; transform: none; width: min(40rem, 54vw); padding: clamp(1.25rem, 3.5vh, 2.25rem); border: 0; border-radius: var(--radius-card); background: var(--cream-2); color: var(--espresso); }
+/* Opened with its key in the middle of the game there is no menu beside it: it goes to the middle. */
+.kitchen:has([data-kitchen-menu][hidden]) .options { right: auto; left: 50%; translate: -50% -50%; }
 .kitchen .options__title { margin: 0 0 clamp(0.75rem, 2.5vh, 1.5rem); font-family: var(--font-display); font-weight: 900; font-variation-settings: "SOFT" 100, "WONK" 1; font-size: clamp(1.75rem, 4.5vh, 2.6rem); line-height: 1; letter-spacing: var(--tracking-display); color: var(--espresso); }
 .kitchen .options__row { display: grid; grid-template-columns: 11rem 1fr 4rem; align-items: center; gap: var(--space-md); min-height: 52px; font-weight: 600; color: var(--espresso); }
-.kitchen .options__row input { width: 100%; height: 44px; accent-color: var(--espresso); cursor: pointer; }
-.kitchen .options__row output { text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; }
+.kitchen .options__row input { grid-column: auto; width: 100%; height: 44px; accent-color: var(--espresso); cursor: pointer; }
+.kitchen .options__row output { grid-area: auto; text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; }
 .kitchen .options__close { min-height: 48px; margin-top: var(--space-md); padding: 0 var(--space-lg); border: 1.5px solid var(--espresso); border-radius: var(--radius-pill); background: var(--espresso); color: var(--cream); font: 600 var(--text-md)/1 var(--font-body); text-decoration: none; cursor: pointer; }
 
 @media (max-width: 56rem) {
