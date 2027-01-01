@@ -36,6 +36,8 @@ const scene = async (words, name, shot) => {
   check(name, words.test(text), text.replace(/\s+/g, ' ').slice(0, 70));
   await through();
 };
+// Talks to somebody. They do not answer while another scene is on (a sabotage that Beto warns of): that one is heard out first.
+const talkTo = async (who) => { for (let i = 0; i < 20 && !(await dbg((k, c, w) => !k.world().filming() && c.talkTo(w), who)); i += 1) { await through(); await wait(500); } };
 const can = () => dbg((k, c) => { let ok; c.edit((s, E) => { ok = E.canTakeover(s); }); return ok; });
 
 // Ten cafés, half the market, the contract refused: nothing of the file yet.
@@ -61,9 +63,9 @@ check('Mr. Vidal comes back with his papers', /I’m not here/.test(vidal), vida
 await through();
 for (let i = 0; i < 150 && await dbg((k) => k.world().filming()); i += 1) { await dbg((k) => k.world().skip()); await wait(2000); }
 // Beto and Doña Carmen give theirs when they are talked to.
-await dbg((k, c) => c.talkTo('beto'));
+await talkTo('beto');
 await scene(/I count sacks/, 'Beto gives his counts');
-await dbg((k, c) => c.talkTo('carmen'));
+await talkTo('carmen');
 await scene(/keeping a file on those people/, 'Doña Carmen gives her list');
 const s1 = await stored();
 check('the three are kept', ['vidal:papers', 'beto:count', 'carmen:list'].every((id) => id in s1), Object.keys(s1).join());

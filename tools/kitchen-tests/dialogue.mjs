@@ -63,19 +63,20 @@ await open();
 /* ---- The opening ---------------------------------------------------------------------- */
 // First the film: the café from the sea side. Enter cuts each flight of the camera short.
 const film = await p.waitForFunction(() => document.querySelector('.film') && !document.querySelector('.film').hidden, { timeout: 30000 }).then(() => true, () => false);
-// It opens on the drive down the avenue (films.mjs); a key takes it on to the café.
-await wait(1500);
-await key('Enter');
-await p.waitForFunction(() => document.querySelector('[data-film-caption]').textContent.startsWith('A café on the cliff'), { timeout: 60000 }).catch(() => {});
-check('a new game opens with the film of the café', film && (await p.evaluate(() => document.querySelector('[data-film-caption]').textContent)).startsWith('A café on the cliff'));
+// It opens with the owner at home and the drive down the avenue (films.mjs): a key cuts each of
+// them short, and the café on its cliff comes after.
+const onCliff = () => p.evaluate(() => document.querySelector('[data-film-caption]').textContent.startsWith('A café on the cliff'));
+for (let i = 0; i < 60 && !(await onCliff()); i++) { await wait(1500); if (!(await onCliff())) await key('Enter'); }
+check('a new game opens with the film of the café', film && await onCliff());
 await wait(1500);
 await p.screenshot({ path: `${outDir}/film.jpg`, type: 'jpeg', quality: 88 });
 for (let i = 0; i < 60 && !(await shown('.talk')); i++) { await p.keyboard.press('Enter'); await wait(500); }
 const first = await peek();
 check('at its door is Don Anselmo', first?.name === 'Don Anselmo' && first.line === 0 && first.face === 'calm', JSON.stringify(first));
-await wait(400);
-const typing = await peek();
-check('his line is written letter by letter', typing.text.length > 3 && typing.text.length < 60 && SAID[0].startsWith(typing.text), typing.text);
+// The letters go with his voice, which takes longer to start on a slow machine.
+let typing = await peek();
+for (let i = 0; i < 200 && typing.text.length <= 3; i++) { await wait(50); typing = await peek(); }
+check('his line is written letter by letter', typing.text.length > 3 && typing.text.length < SAID[0].length && SAID[0].startsWith(typing.text), typing.text);
 await p.screenshot({ path: `${outDir}/opening.jpg`, type: 'jpeg', quality: 88 });
 await key('Enter');
 const whole = await peek();
