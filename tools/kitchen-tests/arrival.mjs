@@ -31,7 +31,7 @@ await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'domcontentloade
 await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.world()?.filming(), { timeout: 200000 });
 
 // The night at home is films.mjs: here a key takes them straight to the car.
-for (let i = 0; i < 60 && (await eye()).y < -100; i += 1) { await dbg((k) => k.world().skip()); await wait(1000); }
+for (let i = 0; i < 200 && !/down this street/.test(await caption()); i += 1) { if ((await eye()).y < -100) await dbg((k) => k.world().skip()); await wait(500); }
 // The drive.
 const seen = [], xs = [];
 for (let i = 0; i < 40 && !(await talking()); i += 1) {
