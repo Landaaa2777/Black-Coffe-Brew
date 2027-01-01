@@ -55,6 +55,7 @@ TELLS = {'narrator': {'delivery.conversational': 1.0}}   # he tells it: near, bu
 CODES = {'es': 'es', 'pt': 'pt_br', 'en': 'en_gb'}      # how the text is read: numbers, abbreviations
 VOICE = {'es': 'es', 'pt': 'pt', 'en': 'es'}     # whose voice: English is said with the Spanish one, or it comes out of the United States
 ACCENT = {'en': (2.0, 3.0, 1.5, 2.5)} # how tightly each try follows the voice: low, it can lose its accent in English; high, it can stop half way
+LOOSE = {'guest-woman', 'guest-man'}   # in English these two stop half way with the Spanish voice held that tightly: the Portuguese one, held less
 NATIVE = 0.5                          # from here on, a take in English sounds like a native speaker
 EDGE = 14                             # letters at each end of a line that have to be there
 RIGHT = 0.9                           # how much of a line the recogniser has to hear in a take
@@ -89,7 +90,7 @@ def make_up(a, text, seed):
 def say(a, text, lang, who, face, seed, hold=1.0):
     how = {} if who in EVEN else TELLS.get(who) or {**TALK, **FACES[face]}
     body = {'text': text, 'language': CODES[lang], 'seed': seed, 'stream': False, 'format': 'wav', 'speaker_mode': 'reference', 'speaker_cfg_scale': hold,
-            'speaker_reference_codes': np.load(PEOPLE / VOICE[lang] / f'{who}.codes.npy').tolist()}
+            'speaker_reference_codes': np.load(PEOPLE / ('pt' if lang == 'en' and who in LOOSE else VOICE[lang]) / f'{who}.codes.npy').tolist()}
     if how:
         body['controls'] = how
     return ask(f'{a.host}/v2/generate', body)
@@ -146,8 +147,9 @@ class Origin:
 
 def match(said, heard, lang):
     """How much of the line was heard, by letters: 1 is all of it and nothing else. A take that starts late or stops early is never right."""
-    from num2words import num2words        # the recogniser writes 30 where the line says thirty
-    heard = re.sub(r'\d+', lambda m: f' {num2words(int(m[0]), lang={"pt": "pt_BR"}.get(lang, lang))} ', re.sub(r'(?<=\d)[.,](?=\d{3})', '', heard))
+    from num2words import num2words        # the recogniser writes 30 where the line says thirty, and the other way round
+    spell = lambda s: re.sub(r'\d+', lambda m: f' {num2words(int(m[0]), lang={"pt": "pt_BR"}.get(lang, lang))} ', re.sub(r'(?<=\d)[.,](?=\d{3})', '', s))
+    said, heard = spell(said), spell(heard)
     a, b = ''.join(words(said)), ''.join(words(heard))
     alike = lambda x, y: difflib.SequenceMatcher(None, x, y, autojunk=False).ratio()
     whole = min(alike(a[:EDGE], b[:EDGE]), alike(a[-EDGE:], b[-EDGE:])) >= 0.6
@@ -209,7 +211,7 @@ def record(a, ear, origin):
         for n in range(a.tries):
             # A face can take the accent away: after three tries the line is said without it.
             face = 'calm' if origin and lang == 'en' and n > 2 else l['face']
-            holds = ACCENT.get(lang, (1.0,))
+            holds = (1.0,) if l['who'] in LOOSE else ACCENT.get(lang, (1.0,))
             wav, rate = say(a, text, lang, l['who'], face, a.seed + n, holds[n % len(holds)])
             wav = trim(wav, rate)
             pace = len(text) / (len(wav) / rate)

@@ -42,8 +42,8 @@ try {
     };
     const home = (n) => { const o = ph.entry(n).node; return { parent: o.parent, pos: o.position.clone(), quat: o.quaternion.clone() }; };
     const back = (n, h) => { const o = ph.entry(n).node; h.parent.attach(o); o.position.copy(h.pos); o.quaternion.copy(h.quat); ph.follow(n); };
-    // Up to eight seconds: a stool on its side can roll on its foot ring for six.
-    function watch(list, secs = 8) {
+    // Up to fourteen seconds: a stool on its side rolls on its foot ring, right round the island if nothing stops it.
+    function watch(list, secs = 14) {
       const rec = list.map((n) => ({ n, e: ph.entry(n), low: 9, rest: 0 }));
       for (let i = 0; i < secs * 60; i++) {
         ph.step(1 / 60);
