@@ -1,17 +1,29 @@
 /* ==========================================================================
    BLACK COFFEE BREW · THE SOUND OF THE TOWER
-   No files: every sound is made here from noise and a few oscillators (Web Audio).
+   No files but the voices (kitchen/speech.js): every other sound is made here from
+   noise and a few oscillators (Web Audio).
    Nothing plays until wake() is called from a click or a key of the player: a
    browser does not let a page start sound by itself.
    ========================================================================== */
 import { option, onOption } from '../kitchen/options.js';
 import { createMusic } from '../kitchen/music.js';
+import { createSpeech } from '../kitchen/speech.js';
+
+const UNDER = 0.45;      // the music under a voice
 
 export function createSound() {
   let ctx = null, out = null, hiss = null, muted = false, jet = null;
   let music = null, band = null, mood = null;
   const loud = () => (muted ? 0 : 0.5 * option('volume'));
-  onOption(() => { if (ctx) { out.gain.value = loud(); band.gain.value = option('music'); } });
+  let spoken = false;    // somebody is speaking: the music steps back
+  const bandLevel = () => option('music') * (spoken ? UNDER : 1);
+  onOption(() => { if (ctx) { out.gain.value = loud(); band.gain.value = bandLevel(); } });
+  const speech = createSpeech({
+    context: () => ctx,
+    out: () => out,
+    duck(on) { spoken = on; if (ctx) band.gain.setTargetAtTime(bandLevel(), ctx.currentTime, on ? 0.1 : 0.4); },
+    lang: () => window.I18N?.lang ?? 'en',
+  });
 
   function wake() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -21,7 +33,7 @@ export function createSound() {
     out = ctx.createGain();
     out.gain.value = loud();
     band = ctx.createGain();
-    band.gain.value = option('music');
+    band.gain.value = bandLevel();
     band.connect(out);
     music = createMusic(ctx, band);
     music.play(mood);
@@ -68,7 +80,7 @@ export function createSound() {
   }
 
   return {
-    wake,
+    wake, speech,
     // Returns whether the sound is now off.
     toggle() { muted = !muted; if (out) out.gain.value = loud(); return muted; },
     music(next) { if (next === mood) return; mood = next; music?.play(mood); },

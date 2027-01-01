@@ -4,6 +4,10 @@
    name, and one line at a time written letter by letter. HTML over the 3D
    view, so it costs nothing to draw.
 
+   A line with a recording (kitchen/speech.js) is said aloud: its letters keep up
+   with the voice, and when it ends the next line follows, as in a conversation.
+   The last one waits for the player, and so does a line that nobody says.
+
    play(scene) returns a promise of what was answered: 0 for a scene with
    nothing to answer, else the reply picked (1 for the first).
      click, Enter, Space   finish the line, then go to the next
@@ -13,12 +17,15 @@
    not hear them. Who starts a scene frees the mouse first (cafe.js › tell).
    ========================================================================== */
 import { portrait, NAMES } from './portraits.js';
+import { pace } from '../speech.js';
+import { subtitles } from '../options.js';
 
 const LETTER = 26;          // ms for each letter
 const PAUSE = 240;          // ms more after a full stop, a colon or a question mark
+const BREATH = 450;         // ms between one line said aloud and the next
 const NOTE = 'note';        // story.js: a line that nobody says
 
-export function createDialogue(host, { t, click, photo, voice }) {
+export function createDialogue(host, { t, click, photo, voice, speech }) {
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const box = document.createElement('section');
   box.className = 'talk';
@@ -54,6 +61,8 @@ export function createDialogue(host, { t, click, photo, voice }) {
   let asking = false;         // the replies are on the screen
   let reply = 0;              // what was answered
   let done = null;            // resolves the promise of play()
+  let take = null;            // the recording of the line on the screen, while it is said (speech.js › say)
+  let marks = [];             // when each of its letters is said
 
   const text = () => t(lines[at][1]);
   const written = () => shown >= text().length;
@@ -73,6 +82,38 @@ export function createDialogue(host, { t, click, photo, voice }) {
     if (shown % 3 === 1 && /\p{L}/u.test(last)) voice?.(lines[at][0] === NOTE ? null : scene.who);
     timer = setTimeout(type, LETTER + ('.:?'.includes(last) ? PAUSE : 0));
   }
+  // The letters of a line said aloud keep up with the voice.
+  function follow() {
+    clearTimeout(timer);
+    const part = take ? take.part() : 1;
+    while (shown < marks.length && marks[shown] <= part) shown += 1;
+    write();
+    if (!written()) timer = setTimeout(follow, LETTER);
+  }
+  // Say the line on the screen, if there is a recording of it. With the subtitles off only the voice is left.
+  function aloud() {
+    const mine = take = speech?.()?.say(lines[at][1], scene.dark ? 'phone' : scene.screen ? 'screen' : '') ?? null;
+    box.classList.toggle('is-heard', Boolean(mine) && !subtitles());
+    if (!mine) return false;
+    marks = pace(text());
+    mine.started.then((ok) => {
+      if (take !== mine) return;
+      if (ok) { if (!written()) follow(); return; }
+      take = null;
+      box.classList.remove('is-heard');
+      type();
+    });
+    mine.ended.then((whole) => {
+      if (take !== mine || !whole) return;
+      take = null;
+      shown = text().length;
+      clearTimeout(timer);
+      write();
+      if (at + 1 < lines.length || (scene.replies && !reply)) timer = setTimeout(next, BREATH);
+    });
+    return true;
+  }
+  function hush() { take = null; speech?.()?.stop(); }
   // Put line `at` on the screen: who says it and with what face, then its letters.
   function show() {
     const [face] = lines[at];
@@ -87,10 +128,12 @@ export function createDialogue(host, { t, click, photo, voice }) {
     nameEl.textContent = said ? (scene.dark && scene.guise ? t('A voice you know') : NAMES[scene.who]) : '';
     fullEl.textContent = (said ? `${nameEl.textContent}: ` : '') + text();
     shown = calm ? text().length : 0;
-    type();
+    hush();
+    if (said && aloud()) write(); else { box.classList.remove('is-heard'); type(); }
   }
   function ask() {
     asking = true;
+    box.classList.remove('is-heard');
     repliesEl.innerHTML = scene.replies.map((r, i) => `<li><button type="button" class="talk__reply" data-talk-reply="${i + 1}"><kbd>${i + 1}</kbd> ${t(r)}</button></li>`).join('');
     repliesEl.hidden = false;
     write();
@@ -103,18 +146,22 @@ export function createDialogue(host, { t, click, photo, voice }) {
     repliesEl.hidden = true;
     click?.();
     lines = scene.after?.[n - 1] ?? [];
+    hush();
+    clearTimeout(timer);
     at = -1;
     next();
   }
   function next() {
     if (asking) return;
-    if (at >= 0 && !written()) { shown = text().length; clearTimeout(timer); write(); return; }
+    clearTimeout(timer);
+    if (at >= 0 && !written()) { shown = text().length; write(); return; }
     if (at + 1 < lines.length) { at += 1; show(); return; }
     if (scene.replies && !reply) { ask(); return; }
     close();
   }
   function close() {
     clearTimeout(timer);
+    hush();
     box.hidden = true;
     const out = reply, end = done;
     scene = null; done = null;
@@ -151,6 +198,7 @@ export function createDialogue(host, { t, click, photo, voice }) {
       if (scene) return Promise.resolve(0);
       scene = what;
       lines = what.lines; at = -1; reply = 0; asking = false;
+      speech?.()?.near([...what.lines, ...(what.after ?? []).flat()].filter(([face]) => face !== NOTE).map(([, said]) => said));
       box.classList.toggle('is-dark', Boolean(what.dark));
       const still = photo?.(what.who, 'calm', what.guise);
       artEl.innerHTML = still ? `<img class="talk__art talk__photo" data-who="${what.who}" alt="" src="${still}">` : portrait(what.who, what.guise);

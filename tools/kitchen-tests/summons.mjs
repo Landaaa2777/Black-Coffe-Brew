@@ -77,7 +77,7 @@ if (part === 2) {
   check('signed: it is kept', (await stored()).summons === 1);
   const rich = await dbg((k, c) => c.rate());
   check('the income doubles', Math.abs(rich / plain - 2) < 0.01, `${plain} -> ${rich}`);
-  const titles = ['The money doubled', 'One machine for the bar', 'Lucho does not come'];
+  const titles = ['the money doubled', 'one for the bar in the first crate', 'Lucho doesn’t come'];
   for (let n = 0; n < 3; n += 1) {
     await dbg((k, c) => c.pactOrders(3));
     await p.waitForFunction(() => document.querySelector('[data-kitchen]').cafeDebug.talk.peek(), { timeout: 60000 }).catch(() => {});

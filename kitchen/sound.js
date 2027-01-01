@@ -10,10 +10,12 @@
 // The extinguisher, bubbles and rinse are CC0 field recordings, edited
 // in codex/v47/prepare.py. The torch, whoosh and sizzle use filtered noise.
 // The sounds of the story are cut from CC0 packs by Kenney in tools/story-sfx.py, and those of
-// walking about and of the panels in tools/play-sfx.py. The voices are a few short tones.
+// walking about and of the panels in tools/play-sfx.py. What is said aloud is in speech.js; a line with
+// no recording in the language of the page has a few short tones under its letters instead.
 
 import { option, onOption } from './options.js';
 import { createMusic } from './music.js';
+import { createSpeech } from './speech.js';
 
 const SFX_V = 4;
 // From the page's address, like the model and the textures in render.js: in the built site
@@ -49,6 +51,7 @@ const FILES = [
 ];
 const FIRE = ['flames', 'crackle', 'crackle_deep']; // what a fire sounds of, see fire()
 const PLUNGER_LEN = 2.83;
+const UNDER = 0.35;      // the music under a voice
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // Sources are expressed in the camera's own frame: Web Audio's default
@@ -109,10 +112,12 @@ export function createSound() {
   let paused = false;      // the tab is hidden
   let music = null, band = null, mood = null;     // music.js, its own volume, and what it should be playing
   const loud = () => (muted ? 0 : 0.55 * option('volume'));
+  let spoken = false;      // somebody is speaking: the music steps back
+  const bandLevel = () => option('music') * (spoken ? UNDER : 1);
   onOption(() => {
     if (!ctx) return;
     master.gain.setTargetAtTime(loud(), ctx.currentTime, 0.05);
-    band.gain.setTargetAtTime(option('music'), ctx.currentTime, 0.05);
+    band.gain.setTargetAtTime(bandLevel(), ctx.currentTime, 0.05);
   });
   const loops = new Map(); // name -> { stop(fadeSecs) }
   const voices = {};
@@ -241,7 +246,15 @@ export function createSound() {
     }
   }
 
+  const speech = createSpeech({
+    context: () => (paused ? null : ensure()),
+    out: () => master,
+    duck(on) { spoken = on; if (ctx) band.gain.setTargetAtTime(bandLevel(), ctx.currentTime, on ? 0.12 : 0.5); },
+    lang: () => window.I18N?.lang ?? 'en',
+  });
+
   const api = {
+    speech,
     get muted() { return muted; },
     set muted(v) {
       muted = !!v;

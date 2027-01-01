@@ -50,7 +50,7 @@ try {
 
   // The options.
   await p.keyboard.press('KeyO'); await wait(400);
-  check('O opens the options: volume, music, speed of the view', await p.evaluate(() => document.querySelectorAll('.options:not([hidden]) input[type=range]').length) === 3);
+  check('O opens the options: volume, music, voices, speed of the view', await p.evaluate(() => document.querySelectorAll('.options:not([hidden]) input[type=range]').length) === 4);
   await p.evaluate(() => { const el = document.querySelector('[data-option=music]'); el.value = 20; el.dispatchEvent(new Event('input', { bubbles: true })); });
   check('what is set is kept', (await p.evaluate(() => JSON.parse(localStorage.getItem('black-coffee-brew.options')).music)) === 20);
   await shot('day-options');

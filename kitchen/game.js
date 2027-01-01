@@ -2432,6 +2432,7 @@ export function initKitchen(root) {
     lock: () => { if (running) lockPointer(); },
     click: () => sound.click(),
     voice: (who) => sound.voice(who),
+    speech: () => sound.speech,
     panel: (open) => sound.panel(open),
     sfx: (name) => sound.story(name),
     // An order paid: the till rings, and the better the brew the more coins jump from it.

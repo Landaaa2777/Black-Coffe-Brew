@@ -26,6 +26,7 @@
 //   upgrades     the upgrade tree: bought in order, what it gives, saved, on a narrow screen
 //   tower        people, a branch and the takeover in the shop; the rival's tower: furniture, chairs, security, its CEO
 //   dialogue     the 2D scenes: the opening and the rival's calls
+//   voices       a scene said aloud: the letters with the voice, the next line by itself, the subtitles hidden
 //   guests       difficult customers and the rival's infiltrators
 //   locals       the cafés left behind stay open, and the map of the city
 //   reputation   the reputation of the café and the five machines
@@ -62,7 +63,7 @@ const untimed = { methods: 11, breakage: 15, free: 9, pouring: 13, vessels: 14, 
   cafe: 17, 'cafe-methods': 22, 'cafe-island': 20, languages: 17, tower: 61, till: 15, upgrades: 15, extras: 23,
   dialogue: 33, guests: 19, locals: 15, reputation: 14, sabotage: 20, 'tower-story': 33, world: 18,
   // null: the test counts its own checks, and all of them have to pass.
-  day: null, file: null, films: null, summons: null, regulars: null, fixes: null, direct: null, shore: null, back: null, 'tower-truth': null, menu: null, arrival: null, upstairs: null, coast: null, dirt: null, night: null };
+  day: null, file: null, films: null, summons: null, regulars: null, fixes: null, direct: null, shore: null, back: null, 'tower-truth': null, menu: null, arrival: null, upstairs: null, coast: null, dirt: null, night: null, voices: null };
 const checks = new Set(['physics', ...Object.keys(untimed)]);   // report { end: { ok, passed } } instead of recipe steps
 let failed = 0;
 

@@ -1,0 +1,20 @@
+{
+  "about": "Who each of them sounds like, in words: the voices are made up from these descriptions (tools/voice/record.py), nobody's voice is copied. Spanish is from Peru and Portuguese from Brazil. There is no voice for English: each of them says it with their Spanish voice, as people do with a second language. A voice made up for English came out of the United States whatever its description said.",
+  "accent": {
+    "es": "native Peruvian Spanish speaker from Lima, Latin American accent",
+    "pt": "native Brazilian Portuguese speaker from São Paulo"
+  },
+  "people": {
+    "anselmo": { "voice": "A man of seventy-two, warm and slightly raspy low voice, slow, tender, talking to a friend across a table" },
+    "tomas": { "voice": "A young man of twenty-two, bright and friendly, a little out of breath, casual" },
+    "beto": { "voice": "A man of fifty, low dry voice, flat and matter-of-fact, a bit sleepy, mumbles slightly, casual" },
+    "rosa": { "voice": "A woman of thirty-five, clear mid-low voice, direct, confident, down to earth, casual conversation" },
+    "lucho": { "voice": "A fisherman of sixty-three, deep rough weathered voice, teasing, unhurried, casual conversation" },
+    "carmen": { "voice": "A retired schoolteacher, a woman of seventy, clear and precise voice, gentle but firm, calm" },
+    "ines": { "voice": "A woman of twenty-eight at the end of a night shift, soft tired voice, kind, quiet, close to the microphone" },
+    "ofelia": { "voice": "A coffee farmer, a woman of fifty-five, calm warm voice, slow, serene, countryside" },
+    "envoy": { "voice": "A man of forty-five in a suit, polite smooth tenor voice, careful, slightly nervous" },
+    "brandt": { "voice": "A man of fifty-five, very calm cold deep voice, perfectly even, courteous, precise, no emotion, a powerful executive", "accent": { "es": "neutral Latin American Spanish, perfect diction", "pt": "neutral Brazilian Portuguese, perfect diction" } },
+    "building": { "voice": "A woman of thirty-five, recorded public announcement voice, pleasant, clear, impersonal", "accent": { "es": "neutral Latin American Spanish", "pt": "neutral Brazilian Portuguese" } }
+  }
+}

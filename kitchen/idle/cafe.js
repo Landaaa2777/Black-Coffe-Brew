@@ -286,7 +286,7 @@ export function createCafe(root, hooks) {
   books.hidden = true;
   books.setAttribute('role', 'dialog');
   hud.append(box, shop, vault, lab, hall, tales, freight, bar, chain, books);
-  const talk = createDialogue(hud, { t, voice: (who) => hooks.voice?.(who), click: () => hooks.click?.(), photo: (who, face, guise) => hooks.photo?.(who, face, guise) ?? '' });
+  const talk = createDialogue(hud, { t, speech: () => hooks.speech?.(), voice: (who) => hooks.voice?.(who), click: () => hooks.click?.(), photo: (who, face, guise) => hooks.photo?.(who, face, guise) ?? '' });
   const phoneEl = box.querySelector('[data-cafe-phone]');
   const sabotageEl = box.querySelector('[data-cafe-sabotage]'), proofEl = box.querySelector('[data-cafe-proof]');
   const lookEl = box.querySelector('[data-cafe-look]'), lookHint = box.querySelector('[data-cafe-look-hint]');
