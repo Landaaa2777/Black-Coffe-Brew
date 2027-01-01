@@ -79,10 +79,12 @@ for (let i = 0; i < 3; i += 1) { await dbg((k) => k.use()); await wait(900); ste
 await wait(1600);
 const lit = await dbg((k, c) => ({ board: k.world().board(), lit: c.lit(), shut: c.shut() }));
 check('three goes at it bring the light back', steps.join() === '1,2,3' && lit.board.power === true && lit.lit && lit.board.glow > 0.9, JSON.stringify({ steps, lit }));
-check('with light, the café is still shut until the boards come off', lit.shut && /boards/.test(await card()), (await card()).slice(0, 120));
+check('with light, the café is still shut until the room is clear', lit.shut && /Clear the room/.test(await card()), (await card()).slice(0, 120));
 await shot('store-lit');
 
-// The boards off: open, and the first order only when somebody has asked.
+// All of it cleared, the boards among it: open, and the first order only when somebody has asked. (Piece by piece, by hand: opening.mjs.)
+await dbg((k, c) => { for (const m of k.world().mess()) if (!/Boards/.test(m.name)) c.tidy(m.name); });
+check('with the boards still up it is shut', await dbg((k, c) => c.shut()));
 await dbg((k, c) => c.tidy('Cafe_Mess_22_Boards'));
 await wait(600);
 const open = await dbg((k, c) => { const v = c.view(); return { shut: c.shut(), quiet: c.quiet(), orders: v.orders.length, hour: v.hour }; });

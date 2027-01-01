@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {BACK} from './deeper.js';
 import {lift,LIFT} from './hours.js';
 
 // What the heat does to things. Every surface of the kitchen is divided into small cells: the
@@ -357,7 +358,7 @@ export function createBurn(k){
     for(const [key,{entry,meshes}] of sets){
       let g=null;
       if(!key){
-        const min=new THREE.Vector3(-2.79,-.075,-2.085);
+        const min=new THREE.Vector3(-2.79,-.075,-2.085-BACK);
         const [nx,ny,nz]=[[2.61,min.x],[2.76,min.y],[2.1,min.z]].map(([to,from])=>Math.ceil((to-from)/ROOM_CELL));
         g=makeGrid({name:'',node:null,meshes,min,cell:ROOM_CELL,nx,ny,nz,tex:volume(nx,ny,nz),lo:[0,0,0]});
       }else if(slots<COLS*ROWS){

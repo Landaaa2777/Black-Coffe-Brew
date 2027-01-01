@@ -88,7 +88,7 @@ for (const name of ['Mug', 'WaterCarafe']) {
   const spot = await p.evaluate((name) => {
     const d = document.querySelector('[data-kitchen]').kitchenDebug, k = d.kitchen(), ph = d.phys();
     const V = k.camera.position.constructor, cam = k.camera.position, high = [], spots = [];
-    for (let x = -1.2; x < 1.7; x += .08) for (const z of [-1.42, -1.5, -1.58]) spots.push([x, z, Math.hypot(x - cam.x, z - cam.z)]);
+    for (let x = -1.2; x < 1.7; x += .08) for (const z of [-2.32, -2.4, -2.48]) spots.push([x, z, Math.hypot(x - cam.x, z - cam.z)]);
     for (const [x, z, far] of spots.sort((a, b) => a[2] - b[2])) {
       if (far < .45) continue;
       d.aimAtPoint(x, .92, z);

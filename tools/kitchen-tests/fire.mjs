@@ -76,7 +76,7 @@ async function kitchen() {
       const c = F.burn.grid(name).at.clone(); F.burn.locate(); c.copy(F.burn.grid(name).at);
       for (const r of [.7, .55, .9, 1.05, .4]) for (let a = 0; a < 6.28; a += .39) {
         const from = new V(c.x + r * Math.cos(a), EYE, c.z + r * Math.sin(a)), way = c.clone().sub(from);
-        if (Math.abs(from.x) > 2.3 || Math.abs(from.z) > 1.8 || !d.free(from.x, from.z)) continue;
+        if (Math.abs(from.x) > 2.3 || from.z < -2.7 || from.z > 1.8 || !d.free(from.x, from.z)) continue;
         const hit = F.sight(from, way.clone().normalize(), 2);
         if (hit?.entry?.name === name) { eye(from.x, from.y, from.z, c.x, c.y, c.z); return true; }
       }
@@ -141,7 +141,7 @@ async function siphon() {
       }
       water(6);
       const wood = ROOM.burning, fires = F.burn.grids.filter((g) => g.burning).map((g) => [g.name, g.burning]);
-      eye(-1.5, 1.6, -.9, -2.05, .92, -.75); run(.4); d.tilt(true); run(8); d.tilt(false); run(.4);
+      eye(-1.5, 1.6, -1.8, -2.05, .92, -1.65); run(.4); d.tilt(true); run(8); d.tilt(false); run(.4);
       return { seen, fires, black: window.black, stone: ROOM.burning - wood };
     });
     await D(() => { if (window.black) { view(window.black); run(6); } }); await shot('4-metal');
@@ -165,14 +165,14 @@ async function siphon() {
   }
   if (on(2)) {
     const r = await D(() => {
-      if (d.state().holding) { eye(.2, 1.6, -.4, 1.4, 1.2, -.4); d.throwIt(.1); run(1.5); }
+      if (d.state().holding) { eye(.2, 1.6, -1.3, 1.4, 1.2, -1.3); d.throwIt(.1); run(1.5); }
       k.fx.lab.lamp().flame.visible = true; const ml = k.fx.lab.lamp().tank.ml; run(.3);
       const c = at('Kit_Siphon_Pot'); eye(c.x + 1, 1.6, c.z + .2, c.x, c.y + .1, c.z); d.grab('Kit_Siphon_Pot'); run(1);
       const carried = [d.state().holding, F.lit];
-      eye(-.9, 1.6, -.6, .4, .3, -.5); run(.3); const moving = F.stats().lamp.lean; d.throwIt(.35);
+      eye(-.9, 1.6, -1.5, .4, .3, -1.4); run(.3); const moving = F.stats().lamp.lean; d.throwIt(.35);
       const broke = until(() => d.phys().entry('Kit_Siphon_Lamp').broken, 3), spill = [];
       let flash = 0, air = [0, 0]; for (let i = 0; i < 60; i++) { step(); flash = Math.max(flash, F.stats().flash); const q = drops(); if (q[0] > air[0]) air = q; if (i % 10 === 3) { const s = F.stats(); spill.push([...drops(), s.pools, s.poolLit]); } }
-      const s = F.stats(); eye(-.9, 1.6, -.9, .6, 0, -.55); step();
+      const s = F.stats(); eye(-.9, 1.6, -1.8, .6, 0, -1.45); step();
       return { ml, carried, moving, broke, flash, air, spill, pools: s.poolLit, alcohol: s.alcohol, kw: s.kw, list: F.list().slice(0, 4).map((f) => [f.x, f.y, f.z, f.tall, f.power, f.clean].map((v) => +v.toFixed(2))) };
     });
     await shot('2-thrown-lit');
@@ -189,9 +189,9 @@ async function wood() {
   if (on(6)) {
     const r = await D(() => {
       // The top of the island, with the wind along it.
-      F.wind.fix(.6, 0, 0); const y = .915, from = new V(.1, y, .35), g = ROOM;
+      F.wind.fix(.6, 0, 0); const y = .915, from = new V(.1, y, -.55), g = ROOM;
       const lit = F.light(from, .05), n = g.state.filter((q) => q === 1).length, spread = () => { let a = 0, c = 0; for (let s = 0; s < g.n; s++) if (g.state[s] && Math.abs(g.pos[s * 3 + 1] - y) < .04) { a = Math.max(a, g.pos[s * 3] - from.x); c = Math.max(c, from.x - g.pos[s * 3]); } return [a, c].map((q) => +q.toFixed(2)); };
-      eye(.1, 1.7, -.9, .3, 1, .35); run(12); const early = [g.burning, spread()]; run(16);
+      eye(.1, 1.7, -1.8, .3, 1, -.55); run(12); const early = [g.burning, spread()]; run(16);
       return { lit, n, early, late: [g.burning, spread()], kw: F.stats().kw, char: +g.char.reduce((a, q) => Math.max(a, q), 0).toFixed(2),
         // How far the foot of each flame is from the nearest burning wood.
         off: +Math.max(...F.list().map((f) => { let m = 9; for (const s of g.hot) if (g.state[s] === 1) m = Math.min(m, Math.hypot(g.pos[s * 3] - f.x, g.pos[s * 3 + 1] - f.y, g.pos[s * 3 + 2] - f.z)); return m; })).toFixed(3) };
@@ -206,8 +206,8 @@ async function wood() {
     });
     // The same with the kettle in the player's hand, on the parquet.
     r.kettle = await D(() => {
-      const c = new V(.1, .01, -.45), n = F.light(c, .05); run(2); const at0 = F.stats().burning, had = d.pouring().ml('Kettle');
-      eye(.1, 1.6, -.95, 1.4, 1.5, -.4); d.grab('Kettle'); run(1); eye(.1, 1.6, -.95, c.x, c.y, c.z); run(.4); d.tilt(true);
+      const c = new V(.1, .01, -1.35), n = F.light(c, .05); run(2); const at0 = F.stats().burning, had = d.pouring().ml('Kettle');
+      eye(.1, 1.6, -1.85, 1.4, 1.5, -1.3); d.grab('Kettle'); run(1); eye(.1, 1.6, -1.85, c.x, c.y, c.z); run(.4); d.tilt(true);
       const t = until(() => !F.stats().burning, 14); d.tilt(false); run(.5); const ml = had - d.pouring().ml('Kettle');
       return { n, burning: at0, seconds: t, ml: Math.round(ml) };
     });
@@ -233,8 +233,8 @@ async function spill() {
     const r = await D(() => {
       // Lying on its side, six centimetres from the corner of the island.
       k.fx.lab.lamp().flame.visible = true; run(.3); const n = k.nodes.Kit_Siphon_Lamp, had = k.fx.lab.lamp().tank.ml;
-      k.scene.attach(n); n.position.set(-.84, .965, .36); n.rotation.set(1.45, 0, 0); n.updateMatrixWorld(true); d.phys().release('Kit_Siphon_Lamp');
-      eye(-1.5, 1.5, -.5, -.9, .6, .35); let air = 0, lit = 0;
+      k.scene.attach(n); n.position.set(-.84, .965, -.54); n.rotation.set(1.45, 0, 0); n.updateMatrixWorld(true); d.phys().release('Kit_Siphon_Lamp');
+      eye(-1.5, 1.5, -1.4, -.9, .6, -.55); let air = 0, lit = 0;
       const seen = (secs) => { for (let i = 0; i < secs * 60; i++) { step(); const [a, b] = drops(); air += a; lit += b; } const s = F.stats(), P = k.fx.shatter.puddles(); return { island: +P[1].ml.toFixed(1), floor: +P.at(-1).ml.toFixed(1), pools: s.pools, lit: s.poolLit, tank: +k.fx.lab.lamp().tank.ml.toFixed(1) }; };
       return { had, start: seen(.7), end: seen(6), air, lit };
     });
@@ -249,7 +249,7 @@ async function spill() {
     const r = await D(() => {
       leave(); return start('siphon').then(() => {
         const l = k.fx.lab.lamp(); l.flame.visible = false; run(2); const full = [l.tank.ml, F.lit]; const c = at('Kit_Siphon_Lamp'); eye(c.x + .9, 1.6, c.z + .2, c.x, c.y, c.z); d.grab('Kit_Siphon_Lamp'); run(.8);
-        eye(1.0, 1.6, -.7, -.1, 0, -.75); run(.2); d.throwIt(.3); const broke = until(() => d.phys().entry('Kit_Siphon_Lamp').broken, 3); let lit = 0; for (let i = 0; i < 90; i++) { step(); lit += drops()[1]; }
+        eye(1.0, 1.6, -1.6, -.1, 0, -1.65); run(.2); d.throwIt(.3); const broke = until(() => d.phys().entry('Kit_Siphon_Lamp').broken, 3); let lit = 0; for (let i = 0; i < 90; i++) { step(); lit += drops()[1]; }
         const cold = F.stats(); torch(); // A place of the puddle that the player can stand next to and see.
         const sees = (q) => { const e = new V(q.x + .35, 1.65, q.z + .1), w = new V(q.x, q.y, q.z).sub(e), L = w.length(), hit = d.phys().ray(e, w.normalize(), 2, 'Torch'); return d.free(e.x, e.z) && hit && Math.abs(hit.distance - L) < .02; };
         const cells = k.fx.shatter.alcohol.cells().filter((q) => q.y < .1 && q.share > .8 && sees(q)), near = (q) => cells.reduce((n, o) => n + (Math.hypot(o.x - q.x, o.z - q.z) < .1), 0), q = cells.reduce((a, b) => (near(b) > near(a) ? b : a));   // the big puddle, not a drop on its own
@@ -271,7 +271,7 @@ async function cupboards() {
       // The share of the picture that is black, and what WebGL complains of.
       window.look = () => { const gl = k.renderer.getContext(); step(); draw.call(k); while (gl.getError()); step(); draw.call(k); const error = gl.getError(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, a = new Uint8Array(W * H * 4);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, a); let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i] + a[i + 1] + a[i + 2] === 0) n++; return { size: [W, H], black: +(n / (W * H)).toFixed(3), error }; };
-      torch(); eye(-.2, 1.5, -.3, -.9, 1.05, -1.54); run(.4); d.tilt(true); run(.5);
+      torch(); eye(-.2, 1.5, -1.2, -.9, 1.05, -2.44); run(.4); d.tilt(true); run(.5);
     });
     const r = [await D(() => look())];
     for (const [a, b] of [[1280, 720], [1920, 1040], [+w, +h]]) { await size(a, b); r.push(await D(() => look())); }
@@ -281,7 +281,7 @@ async function cupboards() {
   if (on(12)) {
     const r = await D(() => {
       const seen = {}, all = () => F.burn.stats().burning; torch(); F.wind.fix(0, 0, 0);
-      for (const [name, s] of Object.entries({ drawer: [-1, 1.6, -.55, -1, .6, -1.42], cupboard: [-1.6, 1.6, -.55, -1.6, .5, -1.42], island: [0, 1.6, -.45, .02, .92, .4], side: [-.2, 1.6, -.45, -.2, .6, .3], floor: [.9, 1.6, -.7, .9, 0, -.35], shelf: [.4, 1.6, -1, .4, 1.52, -1.87] })) {
+      for (const [name, s] of Object.entries({ drawer: [-1, 1.6, -1.45, -1, .6, -2.32], cupboard: [-1.6, 1.6, -1.45, -1.6, .5, -2.32], island: [0, 1.6, -1.35, .02, .92, -.5], side: [-.2, 1.6, -1.35, -.2, .6, -.6], floor: [.9, 1.6, -1.6, .9, 0, -1.25], shelf: [.4, 1.6, -1.9, .4, 1.52, -2.77] })) {
         eye(...s); run(.8); const had = all(); d.tilt(true); const lit = until(() => all() > had, 6); run(1.5); d.tilt(false); run(3); const early = all(); run(12); seen[name] = { had, lit, early, late: all() };
         if (name !== 'shelf') { for (let i = 0; i < 4 && (!i || all()); i++) { water(6); run(.5); } }   // until nothing is left of it
       }
@@ -300,10 +300,10 @@ async function marks() {
     const r = await D(() => {
       const seen = {}, black = (g) => { let n = 0; for (let s = 0; s < g.n; s++) if (g.soot[s] > .6) n++; return n; };
       const mark = (g, name) => { run(.6); const had = black(g); d.tilt(true); const secs = until(() => black(g) > had, 4), hit = F.jet().entry; d.tilt(false); run(.4); return { secs, hit: name ? hit === name : !hit }; };
-      for (const [name, s] of Object.entries({ wall: [.9, 1.6, -.9, .9, 1.95, -2.05], worktop: [-.45, 1.6, -1, -.5, .92, -1.36], window: [-1.4, 1.6, -.2, -2.5, 1.5, -.35], tiles: [-.45, 1.6, -.9, -.45, 1.25, -2] })) { eye(...s); seen[name] = mark(ROOM); }
+      for (const [name, s] of Object.entries({ wall: [.9, 1.6, -1.8, .9, 1.95, -2.95], worktop: [-.45, 1.6, -1.9, -.5, .92, -2.26], window: [-1.4, 1.6, -1.1, -2.5, 1.5, -1.25], tiles: [-.45, 1.6, -1.8, -.45, 1.25, -2.9] })) { eye(...s); seen[name] = mark(ROOM); }
       // A flame that goes along the wall, or touches it for a moment, leaves nothing.
       const sum = () => ROOM.soot.reduce((a, q) => a + q, 0), clean = sum();
-      eye(.1, 1.6, -.9, .1, 1.75, -2.05); run(.5); d.tilt(true); for (let i = 0; i < 120; i++) { d.aimAtPoint(.1 + i / 240, 1.75, -2.05); step(); } d.tilt(false); run(.6);
+      eye(.1, 1.6, -1.8, .1, 1.75, -2.95); run(.5); d.tilt(true); for (let i = 0; i < 120; i++) { d.aimAtPoint(.1 + i / 240, 1.75, -2.95); step(); } d.tilt(false); run(.6);
       for (let i = 0; i < 3; i++) { d.tilt(true); run(.7); d.tilt(false); run(1); } window.passing = sum() - clean;
       // The lamp stands between the foot and the globe of the siphon, one block for the physics.
       for (const n of ['Kit_Siphon_Lamp', 'Kettle', 'Espresso', 'Cup', 'Kitchen_CeramicVase', 'Kitchen_LatteGlass_1', 'Kitchen_AeroPress', 'Kitchen_Apple_1', 'Kitchen_PottedPlant', 'Kitchen_MicrofiberCloth']) seen[n] = view(n) ? mark(F.burn.grid(n), n) : null;
@@ -337,17 +337,17 @@ async function suppression() {
     if (on(15)) {
       const seen = await D(() => {
         const x = k.fx.extinguisher;
-        eye(-1.11, 1.62, -.7, -1.8, 1.2, -1.51);
+        eye(-1.11, 1.62, -1.6, -1.8, 1.2, -2.41);
         const aimed = d.aimAt('Extinguisher');
         d.use(); run(1.5);
         const held = d.state().holding;
-        eye(.1, 1.65, -.85, .7, .92, .35);
-        F.light(new V(.1, .915, .35), .045); run(2);
+        eye(.1, 1.65, -1.75, .7, .92, -.55);
+        F.light(new V(.1, .915, -.55), .045); run(2);
         const start = x.ml;
         document.querySelector('[data-kitchen-canvas]').dispatchEvent(new MouseEvent('mousedown', {button:2}));
         run(.6);
         const miss = F.stats().burning;
-        d.aimAtPoint(.1, .92, .35); run(.3);
+        d.aimAtPoint(.1, .92, -.55); run(.3);
         return {aimed, held, start, miss, spraying:x.firing, up:x.node.matrixWorld.elements[5]};
       });
       await shot('15-foam');
@@ -358,7 +358,7 @@ async function suppression() {
         const stopped = !x.firing && left === x.ml, burning = F.stats().burning;
         d.tilt(true); run(15);
         const empty = !x.firing && !x.ml;
-        d.tilt(false); d.aimAtPoint(.1, 0, -.37); run(.8); d.setDown(); run(1);
+        d.tilt(false); d.aimAtPoint(.1, 0, -1.27); run(.8); d.setDown(); run(1);
         const free = !d.state().holding;
         const again = d.aimAt('Extinguisher');
         d.use(); run(1);
@@ -374,9 +374,9 @@ async function suppression() {
       const r = await D(() => {
         const board = 'Kitchen_CuttingBoard', water = 'WaterCarafe';
         const n = k.nodes[board]; d.phys().follow(board, true);
-        k.scene.attach(n); n.position.set(.1, .04, -.42); n.rotation.set(0, 0, 0);
+        k.scene.attach(n); n.position.set(.1, .04, -1.32); n.rotation.set(0, 0, 0);
         d.phys().release(board); run(2);
-        eye(.1, 1.6, -1, 1.4, 1.5, -.4); d.grab(water); run(1);
+        eye(.1, 1.6, -1.9, 1.4, 1.5, -1.3); d.grab(water); run(1);
         const c = F.burn.grid(board).at.clone();
         F.light(c, .035); run(1.5); d.aimAtPoint(c.x, c.y, c.z); run(.5);
         const before = F.state(board).burning, had = d.pouring().ml(water);

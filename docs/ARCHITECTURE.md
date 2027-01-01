@@ -22,6 +22,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `kitchen/idle/customers.js` | Los clientes del salón (entran, se sientan, piden, toman y se van), los mozos, el barista y lo que comentan. Caminos por una rejilla del suelo libre |
 | `kitchen/idle/people.js` | El cuerpo de toda la gente (`models/person.glb`): vestirlo y moverlo |
 | `kitchen/idle/world.js` | El reparto con nombre (Beto, Don Anselmo, el enviado), las películas (la llegada por la calle, el cierre del día), las fotos de las charlas, el televisor, lo que se despeja del salón, el tablero de luz, la caja de herramientas y la media puerta de la cocina |
+| `kitchen/fx/deeper.js` | La cocina más honda que su modelo: al cargar corre los muebles `BACK` metros hacia atrás y alarga piso, techo y paredes. Todo lo que tiene su sitio escrito en la cocina le suma `BACK` |
 | `kitchen/fx/hours.js` | La hora del día sobre la luz horneada: el cielo (un cubo pintado por un shader, con sol, luna y estrellas), un pase de pantalla completa que oscurece lo que está fuera del edificio según la profundidad de cada píxel, y los faroles con el brillo del aire a su alrededor. Apagado, y sin costo, mientras es la tarde |
 | `kitchen/fx/sea.js` | El mar de la vista lejana: oleaje por píxel sobre la lámina plana, cielo reflejado y destellos del sol y de la luna. `hours.js` le da el sol, la luna y el cielo de cada hora |
 | `tools/blender/*.py` | Construyen `models/cafe.glb`, `models/vista.glb` y `models/person.glb` y hornean su luz. `street.py` hace la calle de atrás (locales, plaza, carros, faroles) dentro de `vista_build.py`, que hornea tres atlas: `LM_Terrace`, `LM_Street` y `LM_Vista`. Se corren con Blender 5.3 (`blender --background --python tools/blender/vista_build.py`; `cafe_build.py -- --lm 2048`); Blender necesita Pillow en su carpeta de módulos. `--preview archivo.png --views a,b` saca vistas sin hornear |
@@ -46,6 +47,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `tools/idle-tests.mjs` | Tests de `economy.js` y `save.js` en Node |
 | `tools/kitchen-tests/cafe.mjs` | Prueba del ciclo en Chrome sin ventana (servidor en el puerto 5180) |
 | `tools/kitchen-tests/cafe-methods.mjs` | Lo mismo para los cuatro métodos, las estaciones en 3D y el tiempo fuera |
+| `tools/kitchen-tests/opening.mjs` | El primer día a mano: tablero, limpieza completa, primer pedido con E y la vuelta a la isla |
 | `tools/kitchen-tests/cafe-island.mjs` | Los 11 métodos de la isla con máquina pro, las repisas y la nueva cafetería |
 | `tools/kitchen-tests/till.mjs` | La caja, los números junto a las monedas, el vapor y el guardado como texto |
 | `tools/kitchen-tests/upgrades.mjs` | El árbol de mejoras en la tienda |

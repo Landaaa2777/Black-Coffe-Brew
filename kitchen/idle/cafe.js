@@ -31,7 +31,7 @@
    to clean what is left first (hooks.closing()), and a room opened dirty brings complaints (hooks.grumble(text)).
    ========================================================================== */
 import { METHODS, PRESTIGE, BRANCH, RIVAL, RIVALS, TECH, RUSH, LOT, RADIO, FEAT, FEATS, PHONE, LOGISTICS, SABOTAGE, MACHINES, MACHINE, LOCAL, GUESTS, CITY, SUMMONS, PACT, FILE, DUEL, BEANS, DAY, DIRT, UPSTAIRS, NIGHT, TALKS } from './config.js';
-import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS, BETO_HELLO, GOSSIP, DIRT_SAYS, REGULARS, NOTE } from './story.js';
+import { tale, SCENES, callFor, BETO_SAYS, GUEST_SAYS, BETO_HELLO, GOSSIP, DIRT_SAYS, REGULARS, NOTE, guestOf } from './story.js';
 import { createDialogue } from './dialogue.js';
 import * as E from './economy.js';
 import { restore, store as writeSave, erase as eraseSave, secondsAway, exportText, importText } from './save.js';
@@ -96,8 +96,9 @@ export function createCafe(root, hooks) {
 
   // The day of the café (config.js › DAY). The tests of the kitchen stop it with the scenes, and start it by hand.
   let dayRuns = !SCENES_OFF;
-  // The café is shut until its light is mended and the boards are off its front (idle/world.js):
-  // no customers, no orders, no day. A game from before that, or one with the scenes off, is open.
+  // The café is shut until its light is mended and what the closed years left is cleared away, the
+  // boards of its front included (idle/world.js): nobody sits down to a coffee among the rubbish.
+  // Until then there are no customers, no orders and no day. A game from before that, or one with the scenes off, is open.
   const LIGHT = 'fix:power', BOARDS = 'tidy:Cafe_Mess_22_Boards', OPENED = 'open:doors';
   if (preview) { E.seeScene(state, 'opening'); E.seeScene(state, LIGHT); }
   if (state.lifetime > 0 || E.sawScene(state, 'tomas:back')) { E.seeScene(state, LIGHT); E.seeScene(state, OPENED); }
@@ -113,14 +114,22 @@ export function createCafe(root, hooks) {
   const quiet = () => firstIn > 0 || cleaning;
   // By night the customers come one at a time: the same wait, after each order served (NIGHT.gap).
   let lulled = false;
+  // How many things are left to clear before the café opens. The room says what there is (idle/world.js ›
+  // mess); before its model is in, only the boards are known.
+  function toClear() {
+    const all = hooks.mess?.();
+    if (!all?.length) return E.sawScene(state, BOARDS) ? 0 : 1;
+    const done = tidied();
+    return all.filter((name) => !done.includes(name)).length;
+  }
   // True if this was the moment it opened.
   function opens() {
-    if (E.sawScene(state, OPENED) || !E.sawScene(state, LIGHT) || !E.sawScene(state, BOARDS)) return false;
+    if (E.sawScene(state, OPENED) || !E.sawScene(state, LIGHT) || toClear()) return false;
     E.seeScene(state, OPENED);
     store(state);
     firstIn = FIRST_ORDER;
     lulled = false;
-    say(t('Light in the windows and no boards on the glass: the café is open.'));
+    say(t('Light in the windows and the room clean: the café is open.'));
     hooks.opened?.();
     return true;
   }
@@ -128,7 +137,7 @@ export function createCafe(root, hooks) {
   function mend() {
     if (!E.seeScene(state, LIGHT)) return false;
     store(state);
-    if (!opens()) say(t('The light is back. The boards are still on the front window.'));
+    if (!opens()) say(t('The light is back. Left to clear before opening: {n}.', { n: toClear() }));
     return true;
   }
   const dayOn = () => dayRuns && !off && !shut();
@@ -376,7 +385,7 @@ export function createCafe(root, hooks) {
   // each market share of RIVAL.news. The latest stays in the shop; a new one is read on the
   // radio of the kitchen (idle/radio.js). Nothing is saved: what was passed while away is only in the shop.
   const newsCount = () => (state.rival.paid ? RIVAL.news.length : RIVAL.news.filter((x) => E.marketShare(state) >= x).length);
-  const latestNews = () => { const n = newsCount(); return n ? t(tale(state.rival.level).news[n - 1]) : ''; };
+  const latestNews = () => { const n = newsCount(); return n ? tale(state.rival.level).news[n - 1] : ''; };
   let newsSeen = newsCount(), newsLevel = state.rival.level, newsTimer = 0;
   function news() {
     const n = newsCount();
@@ -385,18 +394,25 @@ export function createCafe(root, hooks) {
     newsSeen = n;
     onAir(latestNews());
   }
+  // Something heard in the room (speech.js): only if nobody is speaking and no scene or film is on.
+  // Returns how long it lasts, 0 if it is not said.
+  function overhear(text, through, by) {
+    const speech = hooks.speech?.();
+    if (!speech || talk.open() || filming || speech.speaking()) return 0;
+    return speech.say(text, through, by)?.secs ?? 0;
+  }
   // The radio says something: the words by the coins for a while, and the set on the island lit.
   function onAir(text) {
-    newsEl.textContent = `${t('On the radio')}: ${text}`;
+    newsEl.textContent = `${t('On the radio')}: ${t(text)}`;
     newsEl.hidden = false;
     clearTimeout(newsTimer);
-    newsTimer = setTimeout(() => { newsEl.hidden = true; }, RADIO.shown * 1000);
     hooks.radio?.();
+    newsTimer = setTimeout(() => { newsEl.hidden = true; }, Math.max(RADIO.shown, overhear(text, 'radio') + 2) * 1000);
   }
   // Between the news, an advert of the rival: which one goes by the market it has lost.
   const adGap = () => RADIO.every[0] + Math.random() * (RADIO.every[1] - RADIO.every[0]);
   let adIn = adGap();
-  const adNow = () => t(tale(state.rival.level).ads[RADIO.tiers.filter((x) => E.marketShare(state) >= x).length]);
+  const adNow = () => tale(state.rival.level).ads[RADIO.tiers.filter((x) => E.marketShare(state) >= x).length];
   function advert() {
     adIn = adGap();
     // A company that is bought, or one that owns the café, has nothing left to sell here.
@@ -423,7 +439,7 @@ export function createCafe(root, hooks) {
       `${mark(parts.quit)} ${t('Customers who left their coffee for yours: {n} of {goal}', { n: Math.min(state.quit, FILE.quit), goal: FILE.quit })}`].join(' · ')}</span></div></li>` : '';
     const text = can ? ('cafes' in needs ? t('Its shareholders want out, and a cooperative of the baristas it dismissed buys with you. Its board will not like it.') : t('You hold {n} % of the market: its shareholders will sell. Its board will not like it.', { n: share() }))
       : t('{cafes} cafés, {people} people. You hold {n} % of the market; it sells at {goal} %: {coins} coins more to earn', { cafes: E.format(Math.floor(E.rivalCafes(state))), people: E.format(E.rivalStaff(state)), n: share(), goal: RIVAL.share * 100, coins: E.format(E.coinsToTakeover(state)) });
-    const said = latestNews();
+    const said = t(latestNews());
     return `<li class="cafe__row is-cafe"><div><b>${t('Buy {name}', { name: E.rivalName(state) })}</b><span>${text}</span>${need}${said ? `<span>${said}</span>` : ''}</div>
       <button type="button" data-cafe-takeover${can && state.coins >= price ? '' : ' disabled'}>${t('Buy')} · ${E.format(price)}</button></li>${duelRow()}${file}`;
   }
@@ -641,8 +657,8 @@ export function createCafe(root, hooks) {
   }
   // The café opened with the dirt of the day before: somebody says so, and it is a complaint.
   function grumble() {
-    const text = t(DIRT_SAYS[(state.shift.day + state.shift.sour) % DIRT_SAYS.length]);
-    hooks.grumble?.(text);
+    const n = (state.shift.day + state.shift.sour) % DIRT_SAYS.length, text = t(DIRT_SAYS[n]);
+    if (hooks.grumble?.(text, guestOf(n))) overhear(DIRT_SAYS[n], 'table');
     say(`${t('A customer complains: “{text}”', { text })} ${t('It goes down as a complaint for when the till is counted.')}`);
   }
   let wipedAt = 0;
@@ -755,7 +771,9 @@ export function createCafe(root, hooks) {
   function tidy(name) {
     if (!E.seeScene(state, `tidy:${name}`)) return false;
     store(state);
-    if (!opens()) say(`tidy:${name}` === BOARDS && !lit() ? t('The boards are off. With no light, nobody will come in yet.') : t('Cleared away. The room breathes a little.'));
+    if (!opens()) say(E.sawScene(state, OPENED) || SCENES_OFF ? t('Cleared away. The room breathes a little.')
+      : toClear() ? t('Cleared away. Left before opening: {n}.', { n: toClear() }) : t('The room is clean. With no light, nobody will come in yet.'));
+    hooks.opened?.();          // the card counts what is left
     return true;
   }
   // A game from before the café's people came back one by one: they are there, as they were.
@@ -770,7 +788,13 @@ export function createCafe(root, hooks) {
     return true;
   }
   // After the rival's word on the television, somebody at a table has something to say about it.
-  const gossip = () => hooks.gossip?.(t(GOSSIP[Math.floor(Math.random() * GOSSIP.length)], { name: E.rivalName(state) }));
+  function gossip() {
+    const n = Math.floor(Math.random() * GOSSIP.length), name = E.rivalName(state);
+    // Its recording is listed with the name in it (tools/voice/lines.mjs).
+    const shown = hooks.gossip?.(t(GOSSIP[n], { name }), guestOf(n));
+    if (shown) overhear(GOSSIP[n].replace('{name}', name), 'table');
+    return shown;
+  }
   // The phone of the bar: Hugo Brandt calls once the news of PHONE.news has come. It rings
   // for a while; a call not taken counts as one answered with nothing (-1).
   let ringing = 0, ringIn = 0;
@@ -1333,10 +1357,12 @@ export function createCafe(root, hooks) {
     else if (e.code === 'KeyN' && shop.hidden && looking) { e.preventDefault(); turnAway(); }
     else if (e.code === 'Escape' && !shop.hidden) openShop(false);
     else if (e.code === 'Enter' && waiting && shop.hidden) { e.preventDefault(); hooks.next?.(); }
+    // The same E as with the mouse in the view, which it goes back to. Not for the listener of the view as well.
+    else if (e.code === 'KeyE' && waiting && shop.hidden && !document.pointerLockElement) { e.preventDefault(); e.stopImmediatePropagation(); hooks.next?.(); hooks.lock?.(); }
   });
 
   /* ---- The clock: stations brew whether or not a frame is drawn ----------- */
-  let last = performance.now(), sinceSave = 0, paused = false, pausedAt = 0;
+  let last = performance.now(), sinceSave = 0, paused = false, pausedAt = 0, looked = false;
   setInterval(() => {
     const now = performance.now();
     const dt = (now - last) / 1000;
@@ -1353,6 +1379,8 @@ export function createCafe(root, hooks) {
       if (lot <= 0 && !quiet() && E.sawScene(state, 'beto:back') && !E.pact(state) && (lotIn -= dt) <= 0) bringLot();
       if (!quiet() && !talk.open() && !filming && (adIn -= dt) <= 0) advert();
     }
+    // A game opened among the rubbish, when only the boards had to go, and with nobody served yet: it is cleared first.
+    if (!looked && hooks.mess?.()?.length) { looked = true; if (!SCENES_OFF && E.sawScene(state, OPENED) && !state.lifetime && !state.served && toClear()) { delete state.scenes[OPENED]; firstIn = 0; hooks.opened?.(); } }
     if (firstIn > 0 && dt <= AWAY_AFTER && !talk.open() && !filming && (firstIn -= dt) <= 0) { firstIn = 0; lulled = false; hooks.opened?.(); }
     // The scenes start only while the café is being played, and one at a time.
     if (dt <= AWAY_AFTER && !hud.hidden && !off && !talk.open() && !filming && !SCENES_OFF) {
@@ -1463,7 +1491,7 @@ export function createCafe(root, hooks) {
       if (dayOn() && E.nightOn(state)) { firstIn = NIGHT.gap; lulled = true; }
       store(state);
       draw();
-      const keys = 'Enter: next order · T: another ticket · B: shop';
+      const keys = 'E: next order · T: another ticket · B: shop';
       return () => `${t('{name} served: +{coins} coins', { name: t(name), coins: E.format(pay + tip) })}${tip >= 1 ? t(', tip +{tip}', { tip: E.format(tip) }) : ''}. ${t(keys)}`;
     },
     // The method to brew next: the first ticket, or the same again when practising.
@@ -1494,7 +1522,7 @@ export function createCafe(root, hooks) {
       news: E.sawScene(state, 'scandal') && state.rival.level === 0 && !state.rival.paid,
       hooked: pactStage() >= 3 ? 0.8 : E.refused(state) && state.rival.level === 0 && !state.rival.bought ? 0.35 : 0,
       back: { tomas: E.sawScene(state, 'tomas:back'), beto: E.sawScene(state, 'beto:back') && pactStage() < 2 } }),
-    talkTo, tidy, wipe, openWindow, mend, shut, lit, quiet,
+    talkTo, tidy, wipe, openWindow, mend, shut, lit, quiet, toClear,
     // By night, the wait after an order (not the room being cleaned at closing time).
     lull: () => lulled && firstIn > 0,
     // Closing time with the room to clean first, and the till counted as it is.

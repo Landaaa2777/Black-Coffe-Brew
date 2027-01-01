@@ -32,7 +32,7 @@ check('the game starts by itself', await p.evaluate(() => document.querySelector
 const shells = () => p.evaluate(() => { const n = new Set(); document.querySelector('[data-kitchen]').kitchenDebug.kitchen().scene.traverse((o) => { if (o.userData.shell && o.visible) n.add(o.userData.shell); }); return n.size; });
 const held = await p.evaluate(() => ({ waiting: document.querySelector('.kitchen__card').classList.contains('is-waiting'), steps: getComputedStyle(document.querySelector('[data-kitchen-steps]')).display,
   title: document.querySelector('[data-kitchen-recipe]').textContent, clock: document.querySelector('[data-cafe-clock]').hidden, button: document.querySelector('[data-kitchen-again]').textContent }));
-check('the order waits to be taken: no recipe, no clock', held.waiting && held.steps === 'none' && held.title === 'New order' && held.clock && held.button === 'Take the order', JSON.stringify(held));
+check('the order waits to be taken: no recipe, no clock', held.waiting && held.steps === 'none' && held.title === 'New order' && held.clock && held.button === 'Take the order · E', JSON.stringify(held));
 check('and no tool is painted yet', await shells() === 0);
 await p.keyboard.press('Enter');
 await wait(1500);

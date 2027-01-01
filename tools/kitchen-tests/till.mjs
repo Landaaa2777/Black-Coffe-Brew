@@ -16,7 +16,7 @@ p.on('dialog', (d) => d.accept());
 await p.setViewport({ width: +w, height: +h });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const KEY = 'black-coffee-brew.cafe';
-const TILL = [0, 1.22, 1.0];         // the price window of the till (kitchen/idle/till.js › PLACE)
+const TILL = [0, 1.22, 0.1];         // the price window of the till (kitchen/idle/till.js › PLACE)
 const both = (fn, ...args) => p.evaluate(`(${fn})(document.querySelector('[data-kitchen]').kitchenDebug, document.querySelector('[data-kitchen]').cafeDebug, ...${JSON.stringify(args)})`);
 const shown = (sel) => p.evaluate((s) => { const el = document.querySelector(s); return Boolean(el) && !el.hidden; }, sel);
 const click = (sel) => p.evaluate((s) => { const el = document.querySelector(s); if (!el || el.disabled) return false; el.click(); return true; }, sel);
@@ -42,7 +42,7 @@ await p.evaluate((key) => localStorage.removeItem(key), KEY);
 await open();
 
 /* ---- The till opens the shop ------------------------------------------------ */
-await both((d) => d.aimAtPoint(0, 1.2, -1.6));
+await both((d) => d.aimAtPoint(0, 1.2, -2.5));
 check('looking at the counter is not looking at the till', !(await both((d) => d.atTill())));
 await both((d, c, at) => d.aimAtPoint(...at), TILL);
 await wait(300);

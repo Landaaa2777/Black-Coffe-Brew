@@ -70,7 +70,7 @@ try {
   await wait(600);
   const shown = await kitchen((d) => d.stations().shown());
   check('all fifteen stations stand in the kitchen', shown.length === 15, `${await kitchen((d) => d.stations().meshes())} meshes`);
-  await kitchen((d) => { d.kitchen().camera.position.set(0, 1.65, -0.5); d.aimAtPoint(-0.5, 1.5, 2); });
+  await kitchen((d) => { d.kitchen().camera.position.set(0, 1.65, -1.2); d.aimAtPoint(-0.5, 1.5, 2); });
   await wait(2500);
   await shot('shelves');
 

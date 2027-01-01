@@ -5,6 +5,7 @@
    Scenery: it earns nothing (economy.js does) and cannot be picked up.
    The model is models/till.glb, made with sculta-3d from models/src/till.sculta.
    ========================================================================== */
+import { BACK } from '../fx/deeper.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -12,7 +13,7 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 const DYNAMIC_LAYER = 1;      // render.js: the layer of what moves
 // On the island, in the gap at the back of it, behind the brewing kits and facing the counter.
 // The front half of the island is the brewing station's: nothing may stand in front of it.
-const PLACE = { x: 0, y: 0.92, z: 1.03, yaw: Math.PI };
+const PLACE = { x: 0, y: 0.92, z: 1.03 - BACK, yaw: Math.PI };
 const DRAWER = { out: 0.08, open: 9, shut: 3, held: 1.1 };   // m, 1/s, 1/s, s it stays out
 const COINS = 14;             // the most coins in the air at once
 const GRAVITY = 6;            // m/s²

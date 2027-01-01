@@ -503,6 +503,46 @@ export const GUEST_SAYS = {
   },
 };
 
+/* What is told over the films (world.js). The narrator says it, as he says the NOTE lines of the
+   scenes; on the drive of the first morning it is whoever plays, thinking aloud: a woman or a man
+   (options.js › WHO), each with a recording of their own. Only texts go in quotes inside FILM. */
+export const FILM = {
+  drive: [
+    'Two years since they gave my apron to a machine.',
+    'I worked in half of these. Closed, every one of them.',
+    'And on every corner, that same cup. I never liked it.',
+    'One address left on my list. An old café, by the sea. Let it be this one.',
+  ],
+  cliff: 'A café on the cliff, above the sea. It has seen better years.',
+  door: 'Somebody is at the door.',
+  outside: 'Somebody has stopped outside.',
+  closing: 'Closing time.',
+  night: 'The night shift.',
+  // The tower: the first time, and the last.
+  car: 'A car from MegaBrew was waiting outside. Nobody was driving it.',
+  lobby: 'The lobby of the tower. Nobody at the desk. Nobody anywhere.',
+  table: 'Floor 10. A long table. Every chair pushed in exactly.',
+  lobbyAgain: 'The same lobby. The gates open before you reach them.',
+  tableAgain: 'The same room. The screen is off.',
+  behind: 'A door opens behind you.',
+  // The café that goes on without the player.
+  after: [
+    'The café opens at six. They were queuing already.',
+    'Nobody waits. Nobody talks. Every cup is the same.',
+    'At the bar there is somebody who looks like you.',
+    'It is not you.',
+  ],
+  lab: [
+    'Floor 7 of their tower was a laboratory. Its notes were about this place.',
+    '"Compound 7. No effect on taste. Subjects ask for the next cup sooner each time."',
+    '"Without it: no sleep, tremor, a headache that only the product relieves. Internal name: loyalty."',
+    '"Output: by the tonne. Residue: to the outfall. No action needed."',
+  ],
+};
+// A recording of a line that more than one voice says is kept under the line and whose it is (speech.js).
+// What the customers say has one voice a line, by turns: who says it at the tables is one or the other.
+export const guestOf = (n) => (n % 2 ? 'man' : 'woman');
+
 // Beto in the storeroom, when the player goes and talks to him: the first time, then one of `again`.
 export const BETO_HELLO = {
   first: {

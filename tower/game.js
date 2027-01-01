@@ -1194,7 +1194,10 @@ function loadFloor(n) {
   lurkers = n === MANAGER.floor || n === RIVAL.floors ? 0 : LURK.count(n);
   betoLamp.intensity = 0;
   said = []; saying = null; sayEl.hidden = true;
+  papers = n === MANAGER.floor ? [story.memos[n - 1], TOWER.manager] : [story.memos[n - 1]];
+  readUntil = 0;
   sound.speech.stop();
+  sound.speech.near(papers);
   Object.assign(stats, { knocked: 0, thrown: 0, chairHits: 0 });
   for (const s of sheets) s.on = false;
   for (const m of stains) m.visible = false;
@@ -1407,7 +1410,7 @@ function reveal(e) {
   e.stains = e.stains.filter((x) => x.m !== e.eyes);
   if (e.eyes) { e.eyes.color.set(0xff2010); e.eyes.emissive?.set(0xff2010); }
   for (const x of e.stains) x.m.color.copy(x.base);
-  said = []; saying = null;
+  said = []; saying = null; papers = []; readUntil = 0;
   for (const line of TOWER.truth.up) say('brandt', line);
   hintEl.textContent = t('He gets up. There is nothing behind the face.');
   shake = 1;
@@ -1697,11 +1700,13 @@ const VOICES = {
 };
 let said = [];            // lines waiting: { who, text, seconds }
 let saying = null, sayUntil = 0;
+// What the papers of the floor say, still to be read aloud by the narrator: after whoever speaks first.
+let papers = [], readUntil = 0;
 // How each of them is heard (speech.js): over the speakers, or out of the machine once its face is open.
 const MACHINE = new Set([...TOWER.truth.up, ...TOWER.truth.down]);
 const heardAs = ({ who, text }) => (who === 'speakers' || who === 'voice' ? 'speakers' : MACHINE.has(text) ? 'machine' : '');
 function say(who, text, seconds = SAY.line, shout = false) {
-  if (shout) { said.unshift({ who, text, seconds }); saying = null; } else said.push({ who, text, seconds });
+  if (shout) { said.unshift({ who, text, seconds }); saying = null; readUntil = 0; } else said.push({ who, text, seconds });
 }
 function writeSay() {
   const [name, face] = VOICES[saying.who]();
@@ -1713,10 +1718,15 @@ function writeSay() {
   sayText.textContent = t(saying.text);
 }
 function speak() {
-  if (saying && time < sayUntil) return;
+  if (time < (saying ? sayUntil : readUntil)) return;
   saying = said.shift() ?? null;
   sayEl.hidden = !saying;
-  if (!saying) return;
+  if (!saying) {
+    // It is on the screen all along (memoEl): with no recording there is nothing to wait for.
+    const take = mode === 'play' && papers.length ? sound.speech.say(papers.shift()) : null;
+    readUntil = take ? time + take.secs + SAY.breath : 0;
+    return;
+  }
   writeSay();
   if (saying.who === 'speakers' || saying.who === 'voice') sound.speakers();
   // Said aloud, the line stays for as long as its voice and a breath more.
@@ -2095,6 +2105,7 @@ function win() {
   keep();
   document.exitPointerLock?.();
   showPanel();
+  sound.speech.say(story.won);
 }
 
 /* ---- Screen ---------------------------------------------------------------------- */
@@ -2288,6 +2299,11 @@ Promise.all([loadCast(guise).then((cast) => Object.assign(models, cast)), ...['c
   floor = Math.min(RIVAL.floors, state.rival.floor + 1);
   mode = state.rival.bought ? 'won' : state.rival.paid ? 'intro' : 'locked';
   showPanel();
+  // The first time at its doors, the narrator says what this tower is.
+  if (mode === 'intro' && floor === 1) {
+    sound.wake();
+    Promise.all([sound.running(), sound.speech.ready]).then(() => { if (mode === 'intro') sound.speech.say(story.intro); });
+  }
   if (DEV) {
     // Tests and tuning: document.querySelector('[data-tower]').towerDebug
     root.towerDebug = {

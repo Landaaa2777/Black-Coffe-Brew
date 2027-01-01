@@ -188,9 +188,9 @@ try {
   // A spill on the floor: nothing is lost, and it lies there as a round puddle.
   const lies = await D(() => {
     k.fx.shatter.reset();
-    const V = k.camera.position.constructor, from = new V(.1, .9, -.55), push = new V(.05, -.1, .03);
+    const V = k.camera.position.constructor, from = new V(.1, .9, -1.45), push = new V(.05, -.1, .03);
     for (let i = 0; i < 60; i++) { k.fx.shatter.stream('test', 'coffee', from, push, 1e-6, 1 / 60, false, { coffee: 1 }); step(); }
-    d.aimAtPoint(.1, 0, -.5); run(8);
+    d.aimAtPoint(.1, 0, -1.4); run(8);
     const f = k.fx.shatter.puddles().at(-1);
     return { ml: f.ml, coffee: f.coffee, cm2: f.cm2, across: f.across, full: f.cm2 / (f.across[0] * f.across[1]), drops: f.drops };
   });
@@ -203,7 +203,7 @@ try {
     const empty = (r) => r.tank ? r.tank.set(0) : k.fx.liquid.setFill(r.jet.to, 0);
     // Pours into a vessel until `enough` says so, and lets go. Seconds are from the first of the jet.
     const fill = (name, enough) => {
-      const r = P.vessels().find((q) => q.name === name), a = r.mouth(new V()), back = a.z < -1 ? .7 : -.7;
+      const r = P.vessels().find((q) => q.name === name), a = r.mouth(new V()), back = a.z < -1.9 ? .7 : -.7;
       empty(r); P.restock('Kettle'); k.camera.position.set(a.x, 1.65, a.z + back); d.aimAtPoint(a.x, a.y - .05, a.z); run(.15);
       let t = 0; d.tilt(true);
       for (let i = 0; i < 60 * 40; i++) { step(); if (t || P.state().flowing) t += 1 / 60; if (enough(r, t)) break; }

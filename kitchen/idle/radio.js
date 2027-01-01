@@ -7,6 +7,7 @@
    A picture only: it cannot be picked up and a click goes through it.
    Model: models/src/radio.sculta → models/radio.glb, nodes "radio" and "lamp".
    ========================================================================== */
+import { BACK } from '../fx/deeper.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,7 +15,7 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 const DYNAMIC_LAYER = 1;      // render.js: the layer of what moves
 // On the top of the brew bar to the right, in the gap between its two kits: the back of the island is full
 // (the till, and what idle/upgrades.js puts there).
-const SPOT = [2.3, 0.92, 0.825];
+const SPOT = [2.3, 0.92, 0.825 - BACK];
 const YAW = -Math.PI / 2;     // its speaker toward the island
 const DIM = 0.25, LIT = 2.4;  // how bright the dial is, silent and speaking
 

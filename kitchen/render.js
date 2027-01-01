@@ -14,6 +14,7 @@
  *   - Graceful studio lighting fallback if lightmaps or HDR probe fail to load
  *   - No OrbitControls and no internal requestAnimationFrame loop
  */
+import { BACK, deepen } from './fx/deeper.js';
 import * as THREE from 'three';
 import { adaptVista, buildTerrace } from './fx/terrace.js';
 import { adaptSalon } from './fx/salon.js';
@@ -269,7 +270,7 @@ async function loadIrradianceGrid(url) {
 function createIrradianceGrid(data, root) {
   const off = { active: false, roots: 0, sample: (p, out) => { out?.zero?.(); return out; }, update() {} };
   if (!data || IRRADIANCE_MAPS_CHUNK === THREE.ShaderChunk.lights_fragment_maps) return off;
-  const [nx, ny, nz] = data.counts, [ox, oy, oz] = data.origin, inv = 1 / data.step;
+  const [nx, ny, nz] = data.counts, [ox, oy] = data.origin, oz = data.origin[2] - BACK, inv = 1 / data.step;
   const { valid, coeffs } = data;
   // hdrMatch (from the bake) keeps the grid as bright on average as kitchen_probe.hdr.
   const gain = Number(data.hdrMatch) > 0 ? Number(data.hdrMatch) : 1;
@@ -875,7 +876,7 @@ function createDynamicContactShadows({ scene, nodes, DYNAMIC_LAYER, THREE }) {
   });
   const receiverMesh = new THREE.Mesh(receiverGeo, receiverMat);
   receiverMesh.name = 'FX_CounterDynamicShadowReceiver';
-  receiverMesh.position.set(0, COUNTER_Y, -1.69);
+  receiverMesh.position.set(0, COUNTER_Y, -1.69 - BACK);
   receiverMesh.receiveShadow = true;
   receiverMesh.renderOrder = 1;
   receiverMesh.layers.set(DYNAMIC_LAYER);
@@ -884,8 +885,8 @@ function createDynamicContactShadows({ scene, nodes, DYNAMIC_LAYER, THREE }) {
   // Luz direccional cenital suavemente inclinada (igual que Studio_KeyFrontLeft) solo para DYNAMIC_LAYER
   const shadowLight = new THREE.DirectionalLight(0xfff5e4, 0.001);
   shadowLight.name = 'FX_DynamicContactShadowLight';
-  shadowLight.position.set(1.04, 2.35, -1.05);
-  shadowLight.target.position.set(0.35, 0.92, -1.62);
+  shadowLight.position.set(1.04, 2.35, -1.05 - BACK);
+  shadowLight.target.position.set(0.35, 0.92, -1.62 - BACK);
   shadowLight.layers.set(DYNAMIC_LAYER);
   shadowLight.castShadow = true;
 
@@ -1073,15 +1074,15 @@ export async function createKitchen(
   scene.fog = new THREE.FogExp2('#e9dccb', 0.0011);
 
   const camera = new THREE.PerspectiveCamera(58, initWidth / initHeight, 0.05, 15000);   // far enough for the sea and its sky
-  camera.position.set(0, 1.65, -0.18);
+  camera.position.set(0, 1.65, -0.18 - BACK);
   camera.layers.enable(STATIC_LAYER);
   camera.layers.enable(DYNAMIC_LAYER);
   scene.add(camera);
 
   // 3. Studio Real-Time Lighting Rig (Layer 1 only so static lightmaps are never double-lit)
   const studioKeyLight = new THREE.DirectionalLight('#FFF7ED', 2.25);
-  studioKeyLight.position.set(1.73, 2.47, -0.42);
-  studioKeyLight.target.position.set(0.18, 1.04, -1.62);
+  studioKeyLight.position.set(1.73, 2.47, -0.42 - BACK);
+  studioKeyLight.target.position.set(0.18, 1.04, -1.62 - BACK);
   studioKeyLight.castShadow = true;
   studioKeyLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
   studioKeyLight.shadow.camera.near = 0.2;
@@ -1102,7 +1103,7 @@ export async function createKitchen(
   scene.add(studioFillLight);
 
   const studioRimLight = new THREE.PointLight('#FFEFDC', 0.6, 3.4, 1.35);
-  studioRimLight.position.set(-.83, 2.1, -1.97);
+  studioRimLight.position.set(-.83, 2.1, -1.97 - BACK);
   studioRimLight.layers.set(DYNAMIC_LAYER);
   scene.add(studioRimLight);
 
@@ -1114,8 +1115,8 @@ export async function createKitchen(
   scene.add(fallbackStaticFill);
 
   const fallbackStaticKey = new THREE.DirectionalLight('#FFF6E8', 7.4);
-  fallbackStaticKey.position.set(-1.6, 2.1, -0.3);
-  fallbackStaticKey.target.position.set(0.15, 1.0, -1.65);
+  fallbackStaticKey.position.set(-1.6, 2.1, -0.3 - BACK);
+  fallbackStaticKey.target.position.set(0.15, 1.0, -1.65 - BACK);
   fallbackStaticKey.layers.set(STATIC_LAYER);
   fallbackStaticKey.visible = false;
   scene.add(fallbackStaticKey);
@@ -1164,6 +1165,7 @@ export async function createKitchen(
     (e) => { const b = bytes.get(url); if (b) { b[0] = e.loaded; if (e.lengthComputable && e.total) b[1] = e.total; else b[1] = Math.max(b[1], e.loaded * 1.15); tell(); } }, fail));
   const extraLoads = extras.filter((x) => !(x.later && defer)).map((x) => fetchGlb(x.glbUrl).then((extra) => ({ x, extra }), (err) => { console.warn('[kitchen/render] Not loaded:', x.glbUrl, err); return null; }));
   const gltf = await fetchGlb(glbUrl);
+  deepen(gltf.scene);
   scene.add(gltf.scene);
 
   // 5b. The rest of the café. Its files carry no textures: a material named like one of the

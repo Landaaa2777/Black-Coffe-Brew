@@ -84,7 +84,7 @@ try {
   await kitchen((d) => { d.kitchen().camera.position.set(0.3, 1.65, 0.9); d.aimAtPoint(0.2, 1.2, 2); });
   await wait(1500);
   await shot('stations');
-  await kitchen((d) => { d.kitchen().camera.position.set(0, 1.65, -0.5); d.aimAtPoint(-0.5, 1.5, 2); });
+  await kitchen((d) => { d.kitchen().camera.position.set(0, 1.65, -1.2); d.aimAtPoint(-0.5, 1.5, 2); });
   await wait(800);
   await shot('stations_far');
 

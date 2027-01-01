@@ -19,7 +19,8 @@ import { debrisSites, debris, coverPanes, finishCartons } from '../fx/cleanup.js
 import { createDirt } from '../fx/dirt.js';
 import { createShore } from './shore.js';
 import { loadPeople, makePerson, pose, snap, LOOKS, OWNERS } from './people.js';
-import { who } from '../options.js';
+import { who, subtitles } from '../options.js';
+import { FILM } from './story.js';
 import { follow, toSeat, settle as ontoSeat } from './customers.js';
 import { streetHeight, terraceHeight } from '../fx/terrace-ground.js';
 import { buildApartment } from '../fx/apartment.js';
@@ -39,7 +40,7 @@ const owner = () => OWNERS[who()] ?? OWNERS.woman;   // who plays, when a film o
 const ease = (u) => u * u * (3 - 2 * u);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export function createWorld(k, { t, customers, root, restore, sfx }) {
+export function createWorld(k, { t, customers, root, restore, sfx, speech }) {
   const scene = k.scene, camera = k.camera;
   const group = new THREE.Group();
   group.name = 'Cafe_Cast';
@@ -452,13 +453,40 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     });
   }
   const fade = async (to, secs = 0.5) => { fadeEl.style.transitionDuration = `${secs}s`; fadeEl.style.opacity = String(to); await wait(secs); };
-  const onKey = (e) => { if (film?.skip && (e.type === 'pointerdown' || ['Enter', 'Space', 'Escape'].includes(e.code))) film.skip(); };
+  const onKey = (e) => { if (film?.skip && (e.type === 'pointerdown' || ['Enter', 'Space', 'Escape'].includes(e.code))) { hush(); film.skip(); } };
+  /* What is told over the picture (story.js › FILM), written and, when it has a recording, said
+     aloud (speech.js). With the subtitles off it is only heard. `by`: whose voice, if it has several.
+       utter(text)   change it now,
+       tell(text)    the same once the one before has been said: no shot cuts a sentence,
+       heard()       only wait for that. A key cuts it short, as it does a shot. */
+  let take = null;
+  const hush = () => { if (!take) return; take = null; speech?.()?.stop(); };
+  function utter(text, by) {
+    captionEl.textContent = text ? t(text) : '';
+    const mine = take = text ? speech?.()?.say(text, '', by) ?? null : null;
+    captionEl.classList.toggle('is-heard', Boolean(mine) && !subtitles());
+    mine?.started.then((ok) => { if (!ok && take === mine) captionEl.classList.remove('is-heard'); });
+  }
+  async function heard() {
+    const mine = take;
+    if (!mine || !film) return;
+    let cut;
+    const skipped = new Promise((done) => { cut = done; });
+    film.skip = () => cut();
+    // The clock of the film too: a voice that cannot sound (a page nobody has clicked on) holds nothing up.
+    await Promise.race([mine.ended, skipped, wait(mine.secs + 3)]);
+    if (film) film.skip = null;
+    if (take === mine) take = null;
+  }
+  async function tell(text, by) { await heard(); utter(text, by); }
+  // The files of what is about to be told.
+  const near = (texts, by) => speech?.()?.near(texts, by);
   function begin(caption = '') {
     film = { back: camera.position.clone(), run: null, skip: null };
     veil.hidden = false;
     k.looks?.film(true);          // what is not looked at goes soft (looks.js)
     root.classList.add('is-film');
-    captionEl.textContent = caption;
+    utter(caption);
     skipEl.textContent = matchMedia('(pointer: coarse)').matches ? t('Tap: skip') : t('Enter: skip');
     document.exitPointerLock?.();
     window.addEventListener('keydown', onKey);
@@ -466,6 +494,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   }
   // `place`: where the player is left standing ({ x, z, look: [x, y, z] }); without it, where they were.
   function end(place = null) {
+    hush();
     camera.position.copy(film.back);
     film = null;
     sfx?.bed(null);
@@ -487,7 +516,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     const head = () => headOf(e);
     await fly(v3(door.x - 2.2, 1.7, door.z - 4.4), head, 1.6);
     await new Promise((done) => { film.run = () => camera.lookAt(head()); walkTo(e, [door.x, door.z - 1.6], done); });
-    captionEl.textContent = '';
+    await tell('');
     e.speaks = true;
     await fly(v3(e.x - 0.5, 1.55, e.z - 1.5), head, 1.4);
     await talk();
@@ -502,7 +531,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   // owner on the pavement behind, as far as the old car, whose lights come on.
   let lightsOut = false;
   async function goHome(turn, long) {
-    begin(t('Closing time.'));
+    begin(FILM.closing);
     customers.hush(true);
     const front = v3(door.x, 1.9, door.z - 3);
     // From the lawn in front of the door, short of the palms (one stood in the middle of the picture).
@@ -529,7 +558,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       }
       camera.position.set(car.x + 9.5, ground + 1.5, car.z + 2.6);
       camera.lookAt(car.x, ground + 1, car.z - 1.2);
-      captionEl.textContent = '';
+      await tell('');
       fade(0, 0.6);
       film.run = () => camera.lookAt(car.x + (me.x - car.x) * 0.4, ground + 1.1, car.z - 0.9);
       me.path = [[car.x + 0.3, car.z + 0.1]];
@@ -555,7 +584,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   // Whoever sat in the room by day has gone home, and Inés is at the bar.
   let shade = 0, shadeTo = 0;       // how much of the light of the rooms is put out, and where it is going
   async function nightfall(turn) {
-    begin(t('The night shift.'));
+    begin(FILM.night);
     customers.hush(true);
     await fade(1, 0.6);
     sfx?.shot('door');
@@ -669,7 +698,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   // The first film comes in by the street behind the café (tools/blender/street.py): its shops,
   // open and shut, the rival's kiosks with their queues, the square; the café is at the end of it.
   // The street bends with the bay: z = off + BEND x².
-  const BEND = 0.0009, STREET = { from: -168, to: -34, lane: -11.4, far: -18.05, kiosks: [-118, -43], shops: [-109, -80, -23] };
+  const BEND = 0.0009, STREET = { from: -168, to: -34, speed: 8.5, rest: 0.8, lane: -11.4, far: -18.05, kiosks: [-118, -43], shops: [-109, -80, -23] };
   async function drive() {
     const extras = [];
     const stand = (look, x, off, yaw) => { const id = `street:${extras.length}`; extras.push(id); cast(id, look, x, off + BEND * x * x, yaw); };
@@ -680,13 +709,11 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     const hood = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 1.9), new THREE.MeshBasicMaterial({ color: 0xd4bc70 }));
     hood.userData.cafe = true; hood.layers.set(DYNAMIC_LAYER); hood.raycast = () => {};
     group.add(hood);
-    const says = [
-      t('Two years since they gave my apron to a machine.'),
-      t('I worked in half of these. Closed, every one of them.'),
-      t('And on every corner, that same cup. I never liked it.'),
-      t('One address left on my list. An old café, by the sea. Let it be this one.'),
-    ];
-    const long = STREET.to - STREET.from;
+    // What goes through the head of whoever drives, in their own voice. Each thought has its stretch
+    // of the street, as long as it takes to say; with no voices, a quarter of it.
+    const long = STREET.to - STREET.from, me = who(), says = FILM.drive;
+    const secs = says.map((x) => Math.max(long / STREET.speed / says.length, (speech?.()?.secs(x, me) ?? 0) + STREET.rest));
+    const whole = secs.reduce((a, b) => a + b, 0), from = secs.map((_, i) => STREET.from + long * secs.slice(0, i).reduce((a, b) => a + b, 0) / whole);
     const place = (x) => {
       const z = STREET.lane + BEND * x * x, sway = Math.sin(x * 0.05);
       camera.position.set(x, 1.12, z);
@@ -700,18 +727,18 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     await wait(0.4);
     fade(0, 1.5);
     await new Promise((done) => {
-      let x = STREET.from;
+      let x = STREET.from, said = -1;
       film.skip = () => { x = STREET.to; };
       film.run = (dt) => {
-        x = Math.min(STREET.to, x + dt * 8.5);
+        x = Math.min(STREET.to, x + dt * long / whole);
         place(x);
-        captionEl.textContent = says[Math.min(says.length - 1, Math.floor((x - STREET.from) / long * says.length))];
+        if (said + 1 < says.length && x >= from[said + 1]) { said += 1; utter(says[said], me); }
         if (x >= STREET.to) { film.skip = null; film.run = null; done(); }
       };
     });
     sfx?.bed(null);
     await fade(1, 0.8);
-    captionEl.textContent = '';
+    await tell('');
     group.remove(hood);
     hood.geometry.dispose(); hood.material.dispose();
     for (const id of extras) drop(id);
@@ -799,12 +826,13 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     T.man.holder.visible = first; T.glass.visible = first; T.dark.visible = !first;
     camera.position.copy(T.at(0, 1.62, -1.5));
     film.run = () => camera.lookAt(T.at(-0.6, 2.1, -24));
-    captionEl.textContent = first ? t('A car from MegaBrew was waiting outside. Nobody was driving it.') : '';
+    near(first ? [FILM.car, FILM.lobby, FILM.table] : [FILM.lobbyAgain, FILM.tableAgain, FILM.behind, ...FILM.after]);
+    await tell(first ? FILM.car : '');
     await fade(0, 0.8);
     await wait(first ? 2.6 : 0.6);
-    captionEl.textContent = first ? t('The lobby of the tower. Nobody at the desk. Nobody anywhere.') : t('The same lobby. The gates open before you reach them.');
+    await tell(first ? FILM.lobby : FILM.lobbyAgain);
     await fly(T.at(0, 1.62, -12.5), () => T.at(-0.6, 2.1, -24), first ? 6 : 3.5);
-    captionEl.textContent = '';
+    await tell('');
     await fly(T.at(-0.4, 1.7, -19.6), () => T.at(-0.6, 2.2, -24), first ? 3.2 : 1.6);
     await wait(first ? 2.2 : 0.4);
     sfx?.shot('ding');
@@ -812,10 +840,10 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     camera.position.copy(T.at(T.X, 1.5, -0.9));
     const screen = () => T.at(T.X, 1.75, -12.6);
     film.run = () => camera.lookAt(screen());
-    captionEl.textContent = first ? t('Floor 10. A long table. Every chair pushed in exactly.') : t('The same room. The screen is off.');
+    await tell(first ? FILM.table : FILM.tableAgain);
     await fade(0, 0.6);
     await fly(T.at(T.X, 1.32, first ? -2.2 : -7.5), screen, first ? 4.5 : 3);
-    captionEl.textContent = '';
+    await tell('');
     return T;
   }
 
@@ -838,10 +866,10 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       await talk();
       const T = await toTower(false);
       await wait(2);
-      captionEl.textContent = t('A door opens behind you.');
+      await tell(FILM.behind);
       await wait(1.6);
       // The blow: nothing is seen. Everything goes black, and stays black.
-      captionEl.textContent = '';
+      await tell('');
       fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
       sfx?.bed(null);
       sfx?.shot('blow');
@@ -859,17 +887,17 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       QUEUE.forEach((look, n) => cast(`queue${n}`, { ...look, seed: 101 + n * 7 }, door.x + 0.75 + (n % 2) * 0.12, door.z - 0.9 - n * 0.72, Math.PI));
       camera.position.set(door.x - 2.4, 2.1, door.z - 1.2);
       film.run = () => camera.lookAt(bar.x, 1.3, bar.z);
-      captionEl.textContent = t('The café opens at six. They were queuing already.');
+      await tell(FILM.after[0]);
       await fade(0, 2.5);
       await fly(v3(door.x - 1.2, 1.7, door.z - 4.2), () => v3(bar.x, 1.3, bar.z), 6);
-      captionEl.textContent = t('Nobody waits. Nobody talks. Every cup is the same.');
+      await tell(FILM.after[1]);
       await fly(v3(bar.x - 0.7 + Math.sin(face) * 2.6, 1.6, bar.z + Math.cos(face) * 2.6), head, 6);
-      captionEl.textContent = t('At the bar there is somebody who looks like you.');
+      await tell(FILM.after[2]);
       await fly(v3(bar.x - 0.7 + Math.sin(face) * 1.25, 1.6, bar.z + Math.cos(face) * 1.25), head, 5);
-      captionEl.textContent = t('It is not you.');
+      await tell(FILM.after[3]);
       await wait(4.5);
       await fade(1, 2.5);
-      captionEl.textContent = '';
+      await tell('');
       drop('double');
       QUEUE.forEach((look, n) => drop(`queue${n}`));
       end();
@@ -880,9 +908,10 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     async opening(talk) {
       begin('');
       customers.hush(true);         // nobody comes to a café that is for sale
+      near(FILM.drive, who()); near([FILM.cliff]);
       await wake();
       await drive();
-      captionEl.textContent = t('A café on the cliff, above the sea. It has seen better years.');
+      await tell(FILM.cliff);
       forSale(true);
       const a = cast('anselmo', LOOKS.anselmo, door.x - 0.1, door.z + 0.9, 0);
       a.speaks = true;
@@ -899,7 +928,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       const face = headOf(a), stand = { x: door.x + 0.35, z: door.z + 3.3 };
       await fly(v3(board.x + 1.2, 1.9, board.z + 5.2), (u) => v3(0, 0, 0).lerpVectors(cafe, board, ease(Math.min(1, u * 1.4))), 5);
       await wait(1.4);
-      captionEl.textContent = '';
+      await tell('');
       await fly(v3(stand.x, 1.58, stand.z), (u) => v3(0, 0, 0).lerpVectors(board, face, ease(u)), 3.2);
       await talk();
       // The toolbox is the player's now. He goes the way the player came.
@@ -918,9 +947,9 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     closingShort: (turn) => goHome(turn, false),
     nightfall,
     // Somebody who worked here comes back: in at the door, a word, and they are part of the café.
-    tomas: (talk) => arrive(talk, 'tomas', LOOKS.tomas, t('Somebody has stopped outside.')),
-    beto: (talk) => arrive(talk, 'beto', LOOKS.beto, t('Somebody is at the door.')),
-    rosa: (talk) => arrive(talk, 'rosa', LOOKS.rosa, t('Somebody is at the door.')),
+    tomas: (talk) => arrive(talk, 'tomas', LOOKS.tomas, FILM.outside),
+    beto: (talk) => arrive(talk, 'beto', LOOKS.beto, FILM.door),
+    rosa: (talk) => arrive(talk, 'rosa', LOOKS.rosa, FILM.door),
     // The evening news: the camera goes to the television of the room, which has nothing else on.
     async scandal(talk) {
       begin('');
@@ -942,17 +971,19 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       await fade(1, 0.8);
       camera.position.set(win.at.x + side * 40, 20, win.at.z + 16);
       camera.lookAt(shore.tower);
+      near(FILM.lab);
       await fade(0, 1.2);
-      captionEl.textContent = t('Floor 7 of their tower was a laboratory. Its notes were about this place.');
+      await tell(FILM.lab[0]);
       await fly(v3(win.at.x + side * 60, 26, win.at.z + 24), () => shore.tower, 5);
-      captionEl.textContent = t('"Compound 7. No effect on taste. Subjects ask for the next cup sooner each time."');
+      await tell(FILM.lab[1]);
       await fly(v3(shore.tower.x - 150, 40, shore.tower.z + 120), () => shore.tower, 7);
-      captionEl.textContent = t('"Without it: no sleep, tremor, a headache that only the product relieves. Internal name: loyalty."');
+      await tell(FILM.lab[2]);
       await fly(v3(shore.outfall.x - 70, 18, shore.outfall.z + 40), () => shore.tower, 7);
-      captionEl.textContent = t('"Output: by the tonne. Residue: to the outfall. No action needed."');
+      await tell(FILM.lab[3]);
       await fly(v3(shore.outfall.x - 40, -38, shore.outfall.z + 30), () => shore.outfall, 7);
+      await heard();
       await fade(1);
-      captionEl.textContent = '';
+      utter('');
       camera.position.copy(out);
       await fade(0);
       await talk();
@@ -974,7 +1005,6 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
         v3(win.at.x + side*13,8.6,win.at.z+2.7), high]);
       await fly(high, (u) => v3(0, 0, 0).lerpVectors(out, shore.tower, ease(u)), 6.5, path);
       await wait(4.5);
-      captionEl.textContent = '';
       await talk();
       await fade(1);
       end();
@@ -990,13 +1020,13 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       const seat = pick && customers.take(pick.name) ? customers.seat(pick.name) : null;
       const head = () => headOf(e);
       await fly(v3(door.x - 2.6, 1.75, door.z - 4.6), () => v3(door.x, 1.5, door.z), 1.6);
-      captionEl.textContent = t('Somebody is at the door.');
+      utter(FILM.door);
       await new Promise((done) => {
         film.run = () => camera.lookAt(head());
         if (seat) { e.seat = seat; walkTo(e, [seat.x, seat.z], done); } else walkTo(e, [door.x, door.z - 2], done);
       });
       await wait(1.2);
-      captionEl.textContent = '';
+      await tell('');
       e.speaks = true;
       const front = seat ? v3(seat.x + seat.fx * 1.25 + seat.fz * 0.35, 1.22, seat.z + seat.fz * 1.25 - seat.fx * 0.35) : v3(e.x, 1.5, e.z + 1.4);
       await fly(front, head, 1.8);
@@ -1187,7 +1217,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
   // fuses and the main switch. The café has no light until the player mends it, in three goes:
   // the door, the fuses, the switch. Its pilot lamp blinks red until then.
   const fuses = { door: scene.getObjectByName('Store_FuseBox_Door'), fuses: [0, 1, 2, 3].map((n) => scene.getObjectByName(`Store_Fuse_${n}`)).filter(Boolean),
-    main: scene.getObjectByName('Store_Fuse_Main'), lamp: scene.getObjectByName('Store_FuseBox_Lamp'), at: at('anc_fusebox', null), step: 0, open: 0, set: 0, on: 0, blink: 0 };
+    main: scene.getObjectByName('Store_Fuse_Main'), lamp: scene.getObjectByName('Store_FuseBox_Lamp'), at: at('anc_fusebox', null), step: 0, lid: false, open: 0, set: 0, on: 0, blink: 0 };
   // Its loose parts are drawn flat: in the dark they are only less bright.
   const boardParts = [];
   for (const o of [fuses.door, ...fuses.fuses, fuses.main]) o?.traverse((m) => {
@@ -1206,14 +1236,14 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     if (now || power === null) glow = on ? 1 : 0;
     power = on;
     if (on) fuses.step = 3; else if (fuses.step >= 3) fuses.step = 0;
-    if (now) { fuses.open = fuses.step >= 1 ? 1 : 0; fuses.set = fuses.on = on ? 1 : 0; }
+    if (now) { fuses.lid = fuses.step >= 1 && !on; fuses.open = fuses.lid ? 1 : 0; fuses.set = fuses.on = on ? 1 : 0; }
     for (const b of bulbs) b.node.material = on ? b.lit : deadGlass;
     dim();
   }
   function runBoard(dt) {
     const to = power ? 1 : 0;
     if (glow !== to) { glow = to > glow ? Math.min(1, glow + dt / 1.1) : Math.max(0, glow - dt * 4); dim(); }
-    fuses.open += ((fuses.step >= 1 ? 1 : 0) - fuses.open) * Math.min(1, dt * 7);
+    fuses.open += ((fuses.lid ? 1 : 0) - fuses.open) * Math.min(1, dt * 7);
     fuses.set += ((fuses.step >= 2 ? 1 : 0) - fuses.set) * Math.min(1, dt * 5);
     fuses.on += ((fuses.step >= 3 ? 1 : 0) - fuses.on) * Math.min(1, dt * 9);
     if (fuses.door) fuses.door.rotation.y = -1.9 * fuses.open;
@@ -1225,11 +1255,13 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     const shade = 0.3 + 0.7 * glow;
     for (const p of boardParts) p.mat.color.copy(p.full).multiplyScalar(shade);
   }
-  // One go at the fuses. True when it was the last: the light is on.
+  // One go at the fuses. True when it was the last: the light is on. With light, its door only shuts and opens.
   function mend() {
-    if (power || !fuses.at || fuses.step >= 3) return false;
+    if (!fuses.at) return false;
+    if (power) { fuses.lid = !fuses.lid; sfx?.shot('door'); return false; }
+    if (fuses.step >= 3) return false;
     fuses.step += 1;
-    if (fuses.step === 1) sfx?.shot('door');
+    if (fuses.step === 1) { fuses.lid = true; sfx?.shot('door'); }
     return fuses.step >= 3;
   }
 
@@ -1534,7 +1566,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     }
     for (const d of dirt.near()) see(d.x, d.z, { dirt: d }, d.y);
     if (win.at && !win.open && win.leaves.length) see(win.at.x, win.at.z, { window: true });
-    if (fuses.at && power === false) see(fuses.at.x, fuses.at.z, { board: fuses.step });
+    if (fuses.at && power !== null) see(fuses.at.x, fuses.at.z, { board: !power ? fuses.step : fuses.lid ? 3 : 4 });
     return best;
   }
 
@@ -1578,7 +1610,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     filming: () => Boolean(film),
     play, photo, ahead, mend, blocks, runSwing, clutter: () => clutter,
     // For the tests.
-    board: () => ({ there: Boolean(fuses.at), step: fuses.step, power, glow, x: fuses.at?.x, z: fuses.at?.z }),
+    board: () => ({ there: Boolean(fuses.at), step: fuses.step, lid: fuses.lid, open: fuses.open, power, glow, x: fuses.at?.x, z: fuses.at?.z }),
     swing: () => ({ a: half.a, z: half.z, x: (half.x0 + half.x1) / 2, there: half.leaves.length }),
     // For the tests.
     cast: () => [...people.values()].map((p) => ({ id: p.id, x: p.x, z: p.z, state: p.state })),
@@ -1587,7 +1619,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     mess: () => mess.map((m) => ({ name: m.name, x: m.mid.x, y: m.mid.y, z: m.mid.z, there: m.node.visible })),
     life: () => life,
     dirt: () => dirt.near(),
-    skip: () => film?.skip?.(),
+    skip: () => { if (film?.skip) { hush(); film.skip(); } },
     tv: () => ({ ad: tv.ad, show: tv.show, screen: Boolean(screen) }),
     airAd: () => { tv.show = TV.after - 1; tv.since = TV.each; },
     loaded: () => Boolean(model),

@@ -221,7 +221,9 @@ export function makePerson(model, look = {}) {
     for (const m of own.values()) m.dispose();
     own.clear();
   };
-  return { holder, body, j, look, size, rest, colors, blob, dispose, soft: false, t: rand() * 10, step: rand() * 6, sit: 0, sip: 0, stoop: look.stoop ?? 0, bag: chosen.includes('opt_bag'), x: 0, z: 0 };
+  // Whose voice they have when they say something at a table (customers.js › say).
+  const voice = /long|bun/.test(hair) && !chosen.some((o) => /beard|moustache/.test(o)) ? 'woman' : 'man';
+  return { holder, body, j, look, voice, size, rest, colors, blob, dispose, soft: false, t: rand() * 10, step: rand() * 6, sit: 0, sip: 0, stoop: look.stoop ?? 0, bag: chosen.includes('opt_bag'), x: 0, z: 0 };
 }
 
 const ease = (t) => t * t * (3 - 2 * t);

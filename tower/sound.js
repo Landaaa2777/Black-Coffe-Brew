@@ -2,8 +2,8 @@
    BLACK COFFEE BREW · THE SOUND OF THE TOWER
    No files but the voices (kitchen/speech.js): every other sound is made here from
    noise and a few oscillators (Web Audio).
-   Nothing plays until wake() is called from a click or a key of the player: a
-   browser does not let a page start sound by itself.
+   Nothing plays until wake() is called, and then only once the browser lets it: most
+   want a click or a key of the player first, here or in the kitchen they came from.
    ========================================================================== */
 import { option, onOption } from '../kitchen/options.js';
 import { createMusic } from '../kitchen/music.js';
@@ -81,6 +81,8 @@ export function createSound() {
 
   return {
     wake, speech,
+    // When something may be heard: at once if the browser lets this page sound, else at the first click.
+    running: () => (ctx ? ctx.resume() : new Promise(() => {})),
     // Returns whether the sound is now off.
     toggle() { muted = !muted; if (out) out.gain.value = loud(); return muted; },
     music(next) { if (next === mood) return; mood = next; music?.play(mood); },

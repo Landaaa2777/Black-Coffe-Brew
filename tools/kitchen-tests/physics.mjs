@@ -201,10 +201,10 @@ try {
     fx.start('Portafilter');for(let i=0;i<85;i++)tick();fx.stop();
     for(let i=0;i<20;i++)tick();
     const ground=fx.stats();
-    pf.position.set(.25,1.11,.8);pf.rotation.set(0,0,2.0);
+    pf.position.set(.25,1.11,-.1);pf.rotation.set(0,0,2.0);
     for(let i=0;i<95;i++)tick();
     const spilled=fx.stats();
-    jar.position.set(.1,1.18,1.15);jar.rotation.set(0,0,0);
+    jar.position.set(.1,1.18,0.25);jar.rotation.set(0,0,0);
     phys.release('BeanJar',new V(.08,-5,.1));
     for(let i=0;i<220;i++)tick();
     const broken=fx.stats(),rest=phys.entry('BeanJar').broken;
@@ -255,8 +255,8 @@ try {
       return [water.body.mass(),water.body.localCom().y];
     }
     const empty=fill(0),half=fill(.5),full=fill(1);
-    const low=new V(-.12,.48,.91);
-    phys.limitGrip('WaterCarafe',new V(-.12,1.48,.91),low,water.upright);
+    const low=new V(-.12,.48,.01);
+    phys.limitGrip('WaterCarafe',new V(-.12,1.48,.01),low,water.upright);
     const a=phys.entry('Kitchen_ShelfCup_0'),b=phys.entry('Kitchen_ShelfCup_1');
     const hold=e=>{phys.follow(e.name,true);k.camera.attach(e.node);};
     function place(e,x,z){
@@ -269,7 +269,7 @@ try {
       tick(3);
       return seated;
     }
-    const stack=place(a,-.12,.91)&&place(b,-.12,.91);
+    const stack=place(a,-.12,.01)&&place(b,-.12,.01);
     const top=b.node.getWorldPosition(new V());
     const supported=b.resting && b.supports.includes(a) && top.y>.94 && top.y<.975;
     const mug=phys.entry('Mug');
@@ -278,14 +278,14 @@ try {
     tick(60);
     const quiet=mug.parts.every(p=>!p.collider.isEnabled()) && !a.broken && !b.broken;
     const drift=b.node.getWorldPosition(new V()).distanceTo(top);
-    const blocked=phys.placement('Mug',new V(-.061,1.42,.91),down,.85)?.blocked===true;
-    const cavity=place(mug,-.07,.63) && place(phys.entry('Kitchen_ShotGlass_1'),-.07,.63);
+    const blocked=phys.placement('Mug',new V(-.061,1.42,.01),down,.85)?.blocked===true;
+    const cavity=place(mug,-.07,-.27) && place(phys.entry('Kitchen_ShotGlass_1'),-.07,-.27);
     const inset=k.nodes.Kitchen_ShotGlass_1.getWorldPosition(new V()).y;
     hold(a);tick(100);
     const fell=b.node.getWorldPosition(new V()).y<.925 && !b.broken;
     const edge=phys.entry('Kitchen_MilkPitcher');
     hold(edge);k.scene.attach(edge.node);
-    edge.node.position.set(.91,.92032,.57);
+    edge.node.position.set(.91,.92032,-.33);
     edge.node.quaternion.copy(edge.upright);
     phys.place(edge.name);tick(45);
     const tipped=edge.node.position.y<.85;
@@ -438,15 +438,15 @@ try {
   const kitA=await D(async()=>{
     const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen();
     const bodies=k.fx.lab.bodies(),all=bodies.length>=40 && bodies.every(s=>d.phys().has(s.name));
-    k.camera.position.set(1.25,1.65,.75);d.grab('Kit_Cold_Pot');
+    k.camera.position.set(1.25,1.65,-.15);d.grab('Kit_Cold_Pot');
     await new Promise(r=>setTimeout(r,500));
     const held=d.state().holding;
-    d.aimAtPoint(2.5,1.25,.2);d.throwIt(1);
+    d.aimAtPoint(2.5,1.25,-.7);d.throwIt(1);
     await new Promise(r=>setTimeout(r,1800));
-    k.camera.position.set(-1.35,1.65,-1);d.grab('Kit_Siphon_Upper');
+    k.camera.position.set(-1.35,1.65,-1.9);d.grab('Kit_Siphon_Upper');
     await new Promise(r=>setTimeout(r,500));
     const held2=d.state().holding;
-    d.aimAtPoint(-1.3,0,-.3);d.throwIt(1);
+    d.aimAtPoint(-1.3,0,-1.2);d.throwIt(1);
     await new Promise(r=>setTimeout(r,1500));
     return {all,held,held2,upperBroke:d.phys().entry('Kit_Siphon_Upper').broken};
   });
@@ -456,9 +456,9 @@ try {
   const kitBack=[await piece('Kit_Cold_Pot'),await piece('Kit_Siphon_Upper')];
   const kitC=await D(async()=>{
     const d=document.querySelector('[data-kitchen]').kitchenDebug,k=d.kitchen(),wait=ms=>new Promise(r=>setTimeout(r,ms));
-    k.camera.position.set(-1.35,1.65,-1);d.grab('Kit_Siphon_Spoon');await wait(500);
+    k.camera.position.set(-1.35,1.65,-1.9);d.grab('Kit_Siphon_Spoon');await wait(500);
     // It lies flat, 20 cm long: aim clear of the phin's parts.
-    k.camera.position.set(-.9,1.65,-.15);d.aimAtPoint(-.3,.92,.5);d.setDown();await wait(1500);
+    k.camera.position.set(-.9,1.65,-1.05);d.aimAtPoint(-.3,.92,-.4);d.setDown();await wait(1500);
     const away=k.nodes.Kit_Siphon_Spoon.parent===k.scene;
     for(let i=0;i<12 && !d.state().pour;i++){
       for(let j=0;j<200 && d.state().busy;j++)await wait(50);

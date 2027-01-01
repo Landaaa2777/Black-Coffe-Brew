@@ -18,7 +18,7 @@ Las reglas de pago están en `economy.js` (`orderPay`, `tipShare`, `serve`, `par
 - **Persistencia:** ninguna propia; el riel y el pedido en curso no se guardan.
 
 ## Diferencias con el diseño
-- **Regla 2:** Enter o el botón "Next order" empiezan el primer ticket. Los tickets se pulsan con el ratón libre (Esc); T funciona siempre, salvo durante una acción. Entrar por el selector de métodos pone ese método como pedido.
+- **Regla 2:** E, Enter o el botón "Next order" empiezan el primer ticket. Los tickets se pulsan con el ratón libre (Esc); T funciona siempre, salvo durante una acción. Entrar por el selector de métodos pone ese método como pedido.
 - **Cambiar de método** coloca al jugador delante de las herramientas de ese método.
 - **Regla 5:** el ticket se repone al instante, sin los 2 s de espera.
 - **Práctica:** preparar un método bloqueado desde el selector no paga (no estaba en el diseño; se mantiene mientras exista el selector).

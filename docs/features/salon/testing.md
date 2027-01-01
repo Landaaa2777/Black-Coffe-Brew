@@ -8,7 +8,7 @@ Inicia Vite en el puerto 5180. En la [visita al salón](http://127.0.0.1:5180/ki
 
 - Entra al [almacén](http://127.0.0.1:5180/kitchen.html?visita=almacen), avanza recto, gira a la derecha y acércate al tablero de luz. Vuelve al salón. Beto se ve sentado en la visita. Para hablar con él, juega en la historia después de su regreso y pulsa E mirando hacia su escritorio.
 - Compara el [mural sobre los sofás](http://127.0.0.1:5180/kitchen.html?visita=mural) con el [lateral de la terraza](http://127.0.0.1:5180/kitchen.html?visita=terraza). Comprueba también la vista desde la entrada y desde la barra.
-- En la [prueba de limpieza](http://127.0.0.1:5180/kitchen.html?visita=limpieza) la luz ya está reparada. Mira cada objeto y pulsa E. Las tablas cruzadas del frente abren el café. Las contraventanas están junto a las mesas cuadradas.
+- En la [prueba de limpieza](http://127.0.0.1:5180/kitchen.html?visita=limpieza) la luz ya está reparada. Mira cada objeto y pulsa E. El café abre al despejar lo último. Las contraventanas están junto a las mesas cuadradas.
 - Recorre el paso entre mesas hasta la ventana y regresa por el lado de la barra. Prueba el almacén y las tres correderas de arriba desde ambos lados. En la cocina basta con caminar hacia las medias puertas.
 
 ## Automáticas
@@ -38,6 +38,7 @@ Inicia Vite en el puerto 5180. En la [visita al salón](http://127.0.0.1:5180/ki
 | `node tools/kitchen-tests/fixes.mjs <carpeta>` (`ONLY=1` o `ONLY=2` para una parte) | Polvo, focos y tablas se despejan y se guardan; el tablero junto a Beto; clientes que tiemblan; el informe en el televisor. |
 | `node tools/kitchen-tests/direct.mjs <carpeta>` | El juego empieza solo con el primer pedido; la pantalla de comandas; la tablet del mozo; `?menu` abre la práctica. |
 | `node tools/kitchen-tests/back.mjs <carpeta>` | El primer día no hay nadie; Tomás y Beto vuelven con su película y se quedan; una partida anterior los conserva. |
+| `node tools/kitchen-tests/opening.mjs <carpeta>` | El primer día a mano: el tablero se abre, da luz, se cierra y se vuelve a abrir; las trece cosas que quedan se alcanzan y se despejan con E, sin nadie dentro hasta la última; el primer pedido se toma con E; la isla se rodea andando. |
 | `node tools/kitchen-tests/arrival.mjs <carpeta>` | La primera hora de una partida nueva, sin tocar el guardado de pruebas: el recorrido por la calle del juego con sus cuatro frases, Don Anselmo y la caja de herramientas, el jugador afuera frente a la puerta, la cafetería cerrada sin luz ni pedidos, las tablas sobre el vidrio, el tablero de luz en tres veces, la apertura y el primer pedido sin receta hasta tomarlo. |
 | `node tools/kitchen-tests/touch.mjs [foto]` | Teléfono emulado: la palanca camina, un segundo dedo mira, E toma lo que se apunta, salen X y R, la tarjeta se pliega. Con `PORTRAIT=1`, en vertical. |
 | `node tools/kitchen-tests/perf.mjs [foto]` | Cuánto se dibuja por cuadro desde cinco lugares, y que el exterior llega después. |

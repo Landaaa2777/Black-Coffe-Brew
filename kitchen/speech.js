@@ -1,9 +1,10 @@
 /* ==========================================================================
    BLACK COFFEE BREW · THE VOICES
-   What is said aloud: one recording for each spoken line of story.js, in each
-   language (kitchen/assets/voice/<lang>/<id>.mp3). index.json lists them by their
-   English text, the same key the dictionaries of i18n/ use, with how long each
-   one lasts. tools/voice makes the recordings and the index.
+   What is said aloud: one recording for each line of story.js, in each language
+   (kitchen/assets/voice/<lang>/<id>.mp3): the people, the narrator, the radio.
+   index.json lists them by their English text, the same key the dictionaries of
+   i18n/ use, with how long each one lasts; a line that more than one voice says is
+   listed once for each, as "text|whose". tools/voice makes the recordings and the index.
 
    A line with no recording in the language of the page is not said: say() gives
    null and whoever asked goes on as before (dialogue.js: a tone under the letters).
@@ -49,6 +50,24 @@ const THROUGH = {
     }
     return [hi, g];
   },
+  // The set on the island of the kitchen: small, all middle, and across the room.
+  radio(ctx) {
+    const hi = ctx.createBiquadFilter(), lo = ctx.createBiquadFilter(), body = ctx.createBiquadFilter(), bend = ctx.createWaveShaper(), g = ctx.createGain();
+    hi.type = 'highpass'; hi.frequency.value = 300;
+    lo.type = 'lowpass'; lo.frequency.value = 4300;
+    body.type = 'peaking'; body.frequency.value = 1500; body.gain.value = 4; body.Q.value = 0.8;
+    bend.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 1.6));
+    g.gain.value = 0.5;
+    hi.connect(lo).connect(body).connect(bend).connect(g);
+    return [hi, g];
+  },
+  // Somebody at a table, not at your side.
+  table(ctx) {
+    const lo = ctx.createBiquadFilter(), g = ctx.createGain();
+    lo.type = 'lowpass'; lo.frequency.value = 6000; g.gain.value = 0.6;
+    lo.connect(g);
+    return [lo, g];
+  },
   // The machine with its face open: the same voice, out of a metal box.
   machine(ctx) {
     const into = ctx.createGain(), d = ctx.createDelay(0.1), back = ctx.createGain(), g = ctx.createGain();
@@ -68,8 +87,8 @@ export function createSpeech({ context, out, duck, lang }) {
     .catch(() => null).then((found) => { index = found; });
   onOption(() => { if (bus) bus.gain.value = LEVEL * option('voice'); });
 
-  const find = (text) => {
-    const line = index?.lines[text], secs = line?.[lang()];
+  const find = (text, by) => {
+    const line = index?.lines[by ? `${text}|${by}` : text], secs = line?.[lang()];
     return secs ? { path: `${lang()}/${line.id}.mp3?v=${index.v}`, secs } : null;
   };
   function file(path) {
@@ -90,17 +109,19 @@ export function createSpeech({ context, out, duck, lang }) {
 
   return {
     ready,
-    has: (text) => Boolean(find(text)),
+    // How long a line takes to say; 0 when nobody will.
+    secs: (text, by) => (option('voice') && find(text, by)?.secs) || 0,
     // Bring the files of these lines, so that each is there when its turn comes.
-    near(texts) { if (option('voice') && context()) for (const text of texts) { const f = find(text); if (f) file(f.path); } },
-    /* Say a line: null when there is no recording of it, or the voices are off. Else
+    near(texts, by) { if (option('voice') && context()) for (const text of texts) { const f = find(text, by); if (f) file(f.path); } },
+    /* Say a line, `through` one of the ways above and, if more than one voice says it, `by` whom:
+       null when there is no recording of it, or the voices are off. Else
          secs      how long it lasts,
          started   a promise: true once it sounds, false if it never will,
          ended     a promise: true when it was said to the end, false when it was cut,
          part()    how much of it has been said, 0 to 1. */
-    say(text, through) {
+    say(text, through, by) {
       stop();
-      const found = option('voice') ? find(text) : null, ctx = found && context();
+      const found = option('voice') ? find(text, by) : null, ctx = found && context();
       if (!ctx) return null;
       let src = null, gain = null, t0 = 0, finish;
       const ended = new Promise((resolve) => { finish = resolve; });

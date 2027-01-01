@@ -6,7 +6,8 @@
 
    A line with a recording (kitchen/speech.js) is said aloud: its letters keep up
    with the voice, and when it ends the next line follows, as in a conversation.
-   The last one waits for the player, and so does a line that nobody says.
+   The last one waits for the player, and so does a line with no recording. What nobody
+   in the scene says (NOTE) is told by the narrator, and never through the phone or the screen.
 
    play(scene) returns a promise of what was answered: 0 for a scene with
    nothing to answer, else the reply picked (1 for the first).
@@ -23,7 +24,7 @@ import { subtitles } from '../options.js';
 const LETTER = 26;          // ms for each letter
 const PAUSE = 240;          // ms more after a full stop, a colon or a question mark
 const BREATH = 450;         // ms between one line said aloud and the next
-const NOTE = 'note';        // story.js: a line that nobody says
+const NOTE = 'note';        // story.js: a line of the narrator, with no face and no name
 
 export function createDialogue(host, { t, click, photo, voice, speech }) {
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -92,7 +93,8 @@ export function createDialogue(host, { t, click, photo, voice, speech }) {
   }
   // Say the line on the screen, if there is a recording of it. With the subtitles off only the voice is left.
   function aloud() {
-    const mine = take = speech?.()?.say(lines[at][1], scene.dark ? 'phone' : scene.screen ? 'screen' : '') ?? null;
+    const through = lines[at][0] === NOTE ? '' : scene.dark ? 'phone' : scene.screen ? 'screen' : '';
+    const mine = take = speech?.()?.say(lines[at][1], through) ?? null;
     box.classList.toggle('is-heard', Boolean(mine) && !subtitles());
     if (!mine) return false;
     marks = pace(text());
@@ -129,7 +131,7 @@ export function createDialogue(host, { t, click, photo, voice, speech }) {
     fullEl.textContent = (said ? `${nameEl.textContent}: ` : '') + text();
     shown = calm ? text().length : 0;
     hush();
-    if (said && aloud()) write(); else { box.classList.remove('is-heard'); type(); }
+    if (aloud()) write(); else { box.classList.remove('is-heard'); type(); }
   }
   function ask() {
     asking = true;
@@ -198,7 +200,7 @@ export function createDialogue(host, { t, click, photo, voice, speech }) {
       if (scene) return Promise.resolve(0);
       scene = what;
       lines = what.lines; at = -1; reply = 0; asking = false;
-      speech?.()?.near([...what.lines, ...(what.after ?? []).flat()].filter(([face]) => face !== NOTE).map(([, said]) => said));
+      speech?.()?.near([...what.lines, ...(what.after ?? []).flat()].map(([, said]) => said));
       box.classList.toggle('is-dark', Boolean(what.dark));
       const still = photo?.(what.who, 'calm', what.guise);
       artEl.innerHTML = still ? `<img class="talk__art talk__photo" data-who="${what.who}" alt="" src="${still}">` : portrait(what.who, what.guise);

@@ -94,6 +94,7 @@ literals(between(read('kitchen/idle/story.js'), 'export const SCENES', '\n};')).
 literals(between(read('kitchen/idle/story.js'), 'export const BETO_SAYS', '\n};')).forEach((s) => add(s, 'story.js'));
 literals(between(read('kitchen/idle/story.js'), 'export const GUEST_SAYS', '\n};')).forEach((s) => add(s, 'story.js'));
 literals(between(read('kitchen/idle/story.js'), 'export const BETO_HELLO', '\n};')).forEach((s) => add(s, 'story.js'));
+literals(between(read('kitchen/idle/story.js'), 'export const FILM', '\n};')).forEach((s) => add(s, 'story.js'));
 literals(between(read('kitchen/idle/story.js'), 'export const GOSSIP', '\n];')).forEach((s) => add(s, 'story.js'));
 literals(between(read('kitchen/idle/story.js'), 'export const DIRT_SAYS', '\n];')).forEach((s) => add(s, 'story.js'));
 literals(between(read('kitchen/idle/story.js'), 'export const REGULARS', '\n};')).forEach((s) => add(s, 'story.js'));
@@ -104,7 +105,8 @@ for (const text of calls(read('kitchen/options.js'), 't')) if (text) add(text, '
 literals(between(cafe, 'const PART_SAYS', ';')).filter((x) => / /.test(x)).forEach((x) => add(x, 'cafe.js'));
 literals(between(cafe, 'const SCENES_SAID', ';')).forEach((s) => add(s, 'cafe.js'));
 for (const [, text] of cafe.matchAll(/data-cafe-t="([^"]+)"/g)) add(text, 'cafe.js');
-literals(between(game, 'againText = paid', ';')).forEach((s) => add(s, 'game.js'));
+literals(between(game, 'sayAgain(paid ', ';')).forEach((s) => add(s, 'game.js'));
+for (const [, text] of game.matchAll(/sayAgain\('([^']+)'\)/g)) add(text, 'game.js');
 literals(between(cafe, 'const keys =', ';')).forEach((s) => add(s, 'cafe.js'));
 literals(between(read('kitchen/quality.js'), 'const CHOICES', ';')).forEach((s) => add(s, 'quality.js'));
 for (const [, text] of read('kitchen/idle/config.js').matchAll(/^  \['\w+', '([^']+)', \d+(?:, \d+)?\]/gm)) add(text, 'config.js');

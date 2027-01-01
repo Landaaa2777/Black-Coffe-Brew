@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { BACK } from './deeper.js';
 import { buildExtinguisher } from './extinguisher.js';
 import { createFoam, RANGE } from './foam.js';
 
@@ -10,7 +11,7 @@ export function createSuppression(k, fire) {
   const foam = createFoam(k, (at, seconds) => fire.foam(at, RATE * seconds));
   const rack = k.scene.getObjectByName('Kitchen_FX_Group');
   // Keep the coiled hose clear of the electric brewer's paper filter.
-  node.position.set(-1.80, 1.201, -1.50);
+  node.position.set(-1.80, 1.201, -1.50 - BACK);
   node.rotation.y = .25;
   rack.add(node);
   k.nodes.Extinguisher = node;

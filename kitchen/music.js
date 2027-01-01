@@ -8,7 +8,6 @@
      tower   a drone, a pulse and a few cold notes. The ten floors.
      boss    a bass that does not stop. The general manager and the CEO.
    play(mood) crosses from one to the next; play(null) fades to silence.
-   murmur(level) is the room with people in it: voices with no words, 0 to 1.
    ========================================================================== */
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);      // MIDI note to frequency
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -80,7 +79,7 @@ export function createMusic(ctx, out) {
       if (k === 0 || k === 4) note(chord.bass, t, beat * 1.3, 0.2, { type: 'triangle' });
       if (k === 3 || k === 7) note(chord.bass + 7, t, beat * 0.6, 0.13, { type: 'triangle' });
       if (k === 0 || k === 3 || k === 6) for (const x of chord.notes) keys(x, t + Math.random() * 0.012, beat * 1.4, 0.045);
-      shake(t, 0.05, k % 2 ? 0.022 : 0.011);
+      shake(t, 0.03, k % 2 ? 0.008 : 0.004);
       // The melody comes and goes: eight bars with it, eight without.
       if (Math.floor(n / 64) % 2 && Math.random() < 0.34) keys(pick(d.scale), t, beat * 1.8, 0.055);
     },
@@ -92,7 +91,7 @@ export function createMusic(ctx, out) {
       if (k === 0 || k === 5) note(chord.bass, t, beat * 1.1, 0.16);
       if (k === 3) note(chord.bass + 7, t, beat * 0.5, 0.1);
       keys(chord.notes[[0, 1, 2, 3, 2, 1, 2, 1][k]] + 12, t, beat * 1.1, 0.04);
-      if (k === 2 || k === 6) shake(t, 0.09, 0.014, 5000);
+      if (k === 2 || k === 6) shake(t, 0.05, 0.005, 5000);
       if (k === 7 && Math.floor(n / 8) % 4 === 3) keys(pick(d.scale), t, beat * 2, 0.05);
     },
     night(n, t, beat, d) {
@@ -100,7 +99,6 @@ export function createMusic(ctx, out) {
       if (k === 0) { note(chord.bass, t, beat * 3.4, 0.2, { type: 'triangle' }); chord.notes.forEach((x, i) => keys(x, t + i * 0.05, beat * 3.6, 0.05)); }
       if (k === 5) keys(pick(chord.notes), t, beat * 2, 0.035);
       if (Math.random() < 0.16) keys(pick(d.scale), t, beat * 3, 0.045);
-      if (k === 2 || k === 6) shake(t, 0.12, 0.009, 4000);
     },
     tower(n, t, beat, d) {
       const chord = d.chords[Math.floor(n / 16) % d.chords.length], k = n % 16;
@@ -122,49 +120,8 @@ export function createMusic(ctx, out) {
     if (at < ctx.currentTime) at = ctx.currentTime + 0.05;       // the tab was asleep: go on from here
     while (at < ctx.currentTime + AHEAD) { write[mood](step, at, beat, d); step += 1; at += beat / 2; }
   }
-  // The murmur of a room with people in it: no words, only several voices rising and falling.
-  // Six bands of noise, each opened and shut at the pace of talk; a cup on a saucer now and then.
-  let room = null;
-  function talk() {
-    if (!room || ctx.state !== 'running' || room.level <= 0) return;
-    const t = ctx.currentTime;
-    for (const v of room.voices) {
-      v.a.gain.setTargetAtTime(Math.random() < 0.62 ? 0.25 + Math.random() * 0.75 : 0.03, t, 0.045);      // a syllable, or a breath
-      v.f.frequency.setTargetAtTime(v.base * (0.8 + Math.random() * 0.5), t, 0.06);
-    }
-    if (Math.random() < 0.03) {
-      for (const [f, gain] of [[2350 + Math.random() * 500, 0.05], [3900 + Math.random() * 700, 0.025]]) {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.frequency.value = f;
-        g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-        o.connect(g).connect(room.g); o.start(t); o.stop(t + 0.32);
-      }
-    }
-  }
-  function murmur(level) {
-    if (!room) {
-      if (!level) return;
-      const g = ctx.createGain(), voices = [];
-      g.gain.value = 0;
-      g.connect(out);
-      for (let v = 0; v < 6; v += 1) {
-        const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), a = ctx.createGain();
-        s.buffer = hiss; s.loop = true; s.playbackRate.value = 0.5 + Math.random() * 0.2;
-        f.type = 'bandpass'; f.frequency.value = 260 + v * 170 + Math.random() * 90; f.Q.value = 2.2;
-        a.gain.value = 0;
-        s.connect(f).connect(a).connect(g);
-        s.start(0, Math.random() * 0.9);
-        voices.push({ a, f, base: f.frequency.value });
-      }
-      room = { g, voices, level: 0, timer: setInterval(talk, 140) };
-    }
-    if (room.level === level) return;
-    room.level = level;
-    room.g.gain.setTargetAtTime(level * 0.5, ctx.currentTime, 0.8);
-  }
   return {
     mood: () => mood,
-    murmur,
     play(next) {
       if (next === mood || (next && !MOODS[next])) return;
       const t = ctx.currentTime, old = bus;

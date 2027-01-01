@@ -106,12 +106,12 @@ await both((d, c) => { c.give(1e9); for (const id of ['grinder', 'boilers', 'roa
 await p.keyboard.press('Escape');
 await wait(1200);
 check('each upgrade bought appears in the kitchen', (await both((d) => d.upgrades().shown().length)) === 9);
-for (const [name, at] of [['island', [0, 1.05, 1.05]], ['wall', [2.4, 1.8, 0.8]], ['floor', [-1.6, 0.4, 1.7]]]) {
+for (const [name, at] of [['island', [0, 1.05, 0.15]], ['wall', [2.4, 1.8, -0.1]], ['floor', [-1.6, 0.4, 1.7]]]) {
   await both((d, c, to) => d.aimAtPoint(...to), at);
   await wait(500);
   await p.screenshot({ path: `${outDir}/upgrades_${name}.jpg`, type: 'jpeg', quality: 88 });
 }
-check('a click still goes through them to the till', await both((d, c) => { d.aimAtPoint(0, 1.22, 1.0); return d.atTill(); }));
+check('a click still goes through them to the till', await both((d, c) => { d.aimAtPoint(0, 1.22, 0.1); return d.atTill(); }));
 
 /* ---- The radio ------------------------------------------------------------------------- */
 // Between the news of the rival, its adverts: read by the coins, out of the set on the island.

@@ -15,6 +15,13 @@
     "ofelia": { "voice": "A coffee farmer, a woman of fifty-five, calm warm voice, slow, serene, countryside" },
     "envoy": { "voice": "A man of forty-five in a suit, polite smooth tenor voice, careful, slightly nervous" },
     "brandt": { "voice": "A man of fifty-five, very calm cold deep voice, perfectly even, courteous, precise, no emotion, a powerful executive", "accent": { "es": "neutral Latin American Spanish, perfect diction", "pt": "neutral Brazilian Portuguese, perfect diction" } },
-    "building": { "voice": "A woman of thirty-five, recorded public announcement voice, pleasant, clear, impersonal", "accent": { "es": "neutral Latin American Spanish", "pt": "neutral Brazilian Portuguese" } }
+    "building": { "voice": "A woman of thirty-five, recorded public announcement voice, pleasant, clear, impersonal", "accent": { "es": "neutral Latin American Spanish", "pt": "neutral Brazilian Portuguese" } },
+    "narrator": { "voice": "A man of forty-five telling a story late at night, warm deep velvety voice, intimate, close to the microphone, unhurried, with quiet suspense" },
+    "owner-woman": { "voice": "A young woman of thirty, soft warm feminine voice, light and clear, talking to herself, tired but hopeful, casual conversation" },
+    "owner-man": { "voice": "A man of thirty-two, warm natural mid voice, thinking aloud while he drives, tired but hopeful, intimate, casual" },
+    "news": { "voice": "A woman of forty reading the news, clear feminine voice, bright and firm, serious, brisk, clean studio recording" },
+    "advert": { "voice": "A man of thirty-five, radio commercial announcer, bright smiling persuasive voice, a little too cheerful" },
+    "guest-woman": { "voice": "A young woman of thirty-five, lively light feminine voice, chatty and amused, casual conversation, clean studio recording" },
+    "guest-man": { "voice": "A man of forty chatting with a friend at a café table, easy natural voice, casual conversation" }
   }
 }

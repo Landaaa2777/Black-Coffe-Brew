@@ -29,14 +29,14 @@ function tone(secs, rate = 16000) {
   for (let i = 0; i < n; i++) out.writeInt16LE(Math.round(9000 * Math.sin(i * 0.09)), 44 + i * 2);
   return out;
 }
-const FIRST = 'The first line, said aloud.', SECOND = 'And the second one.', NOBODY = 'Nobody says this.', LAST = 'The last one.', PLAIN = 'There is no recording of this.';
-const index = { v: 'test', lines: { [FIRST]: { id: 'a', en: 1.5, es: 1.5 }, [SECOND]: { id: 'b', en: 1 }, [LAST]: { id: 'c', en: 0.8 } } };
+const FIRST = 'The first line, said aloud.', SECOND = 'And the second one.', NOBODY = 'Nobody says this.', LAST = 'The last one.', PLAIN = 'There is no recording of this.', TOLD = 'He puts the keys on the table.', THOUGHT = 'Said by two voices.';
+const index = { v: 'test', lines: { [FIRST]: { id: 'a', en: 1.5, es: 1.5 }, [SECOND]: { id: 'b', en: 1 }, [LAST]: { id: 'c', en: 0.8 }, [TOLD]: { id: 'd', en: 1 }, [`${THOUGHT}|woman`]: { id: 'e', en: 1 }, [`${THOUGHT}|man`]: { id: 'f', en: 2 } } };
 const asked = [];
 await p.setRequestInterception(true);
 p.on('request', (r) => {
   const { pathname } = new URL(r.url());
   if (pathname.endsWith('/voice/index.json')) r.respond({ contentType: 'application/json', body: JSON.stringify(index) });
-  else if (/\/voice\/\w\w\/\w\.mp3$/.test(pathname)) { asked.push(pathname.slice(-8)); r.respond({ contentType: 'audio/mpeg', body: tone({ a: 1.5, b: 1, c: 0.8 }[pathname.at(-5)]) }); }
+  else if (/\/voice\/\w\w\/\w\.mp3$/.test(pathname)) { asked.push(pathname.slice(-8)); r.respond({ contentType: 'audio/mpeg', body: tone({ a: 1.5, b: 1, c: 0.8, d: 1, e: 1, f: 2 }[pathname.at(-5)]) }); }
   else r.continue();
 });
 
@@ -64,7 +64,7 @@ try {
   check('its letters keep up with the voice', half.line === 0 && half.text.length < FIRST.length && FIRST.startsWith(half.text), half.text);
   check('the music steps back', await p.evaluate(() => window.test.ducks.at(-1) === true));
   check('the next line follows by itself', await soon(() => window.test.talk.peek().line === 1));
-  check('a line that nobody says comes after it, and waits', await soon(() => window.test.talk.peek().line === 2));
+  check('a note with no recording comes after it, and waits', await soon(() => window.test.talk.peek().line === 2));
   await wait(1800);
   check('...until the player goes on', (await peek()).line === 2 && (await peek()).text === NOBODY);
   await p.keyboard.press('Enter');
@@ -74,6 +74,19 @@ try {
   check('with nobody speaking the music is back', await p.evaluate(() => window.test.ducks.at(-1) === false && !window.test.speech.speaking()));
   await p.keyboard.press('Enter');
   check('the scene ends', await soon(() => window.test.answer === 0));
+
+  // The narrator: no name, no face, and the scene goes on by itself after him.
+  await play({ who: 'brandt', dark: true, title: 'A talk', lines: [['note', TOLD], ['calm', LAST]] });
+  check('the narrator is heard', await soon(() => window.test.speech.speaking() && window.test.talk.peek().text.length > 2));
+  check('with no name on the screen', await p.evaluate(() => document.querySelector('[data-talk-name]').textContent === '' && document.querySelector('.talk').classList.contains('is-note')));
+  check('and what follows comes by itself', await soon(() => window.test.talk.peek()?.line === 1));
+  await p.keyboard.press('Escape');
+
+  // A line of two voices is asked for with whose it is, and each has its length.
+  asked.length = 0;
+  const both = await p.evaluate(async (x) => { const w = window.test.speech; const out = [w.secs(x), w.secs(x, 'woman'), w.secs(x, 'man')]; await w.say(x, '', 'man').started; w.stop(); return out; }, THOUGHT);
+  check('a line of two voices is said by the one asked for', both.join() === '0,1,2' && asked.join() === 'en/f.mp3', `${both} ${asked}`);
+  check('the radio and the tables have a way of their own', await p.evaluate(async (x) => { const r = []; for (const way of ['radio', 'table']) { r.push(await window.test.speech.say(x, way).started); window.test.speech.stop(); } return r.every(Boolean); }, FIRST));
 
   // Going on cuts the voice.
   await play({ who: 'rosa', title: 'A talk', lines: [['calm', FIRST], ['calm', PLAIN]] });

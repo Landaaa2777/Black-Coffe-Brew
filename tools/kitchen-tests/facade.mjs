@@ -85,7 +85,8 @@ try {
     d.standAt(1.1, 9.3, 1.1, 1.65, 11);
   });
   assert.ok(await p.evaluate(() => cafe.lit() && cafe.shut()));
-  if (!await p.evaluate(() => !!document.pointerLockElement)) await p.mouse.click(640, 360);
+  // Not with a click: a browser with no mouse at all (a server) takes a click for a tap of a finger.
+  await p.evaluate(() => { if (!document.pointerLockElement) document.querySelector('[data-kitchen-canvas]').requestPointerLock(); });
   await p.waitForFunction(() => !!document.pointerLockElement);
   // Walk both ways while there are still no customers.
   for (const key of ['w', 's']) {
@@ -101,7 +102,12 @@ try {
   assert.ok(await p.evaluate(() => d.free(-.45, 8.4) && d.kitchen().scene.getObjectByName('Cafe_Mess_22_Boards').visible));
   await shot('boards');
   await p.keyboard.press('e');
-  await p.waitForFunction(() => !cafe.shut() && !d.kitchen().scene.getObjectByName('Cafe_Mess_22_Boards').visible, { timeout: 12000 });
+  await p.waitForFunction(() => !d.kitchen().scene.getObjectByName('Cafe_Mess_22_Boards').visible, { timeout: 12000 });
+  assert.ok(await p.evaluate(() => cafe.shut()), 'It opens when the whole room is clear, not with the boards alone');
+  await p.evaluate(() => { for (const m of d.world().mess()) if (!/Newspapers/.test(m.name)) cafe.tidy(m.name); });
+  assert.ok(await p.evaluate(() => cafe.shut()));
+  await p.evaluate(() => cafe.tidy(d.world().mess().find(m => /Newspapers/.test(m.name)).name));
+  await p.waitForFunction(() => !cafe.shut(), { timeout: 12000 });
   await shot('open');
 
   // Sightlines through real geometry, at seated and standing height. A player

@@ -57,11 +57,11 @@ async function kitchen() {
     window.label = () => document.querySelector('[data-kitchen-target], .kitchen__target').textContent;
     // Stands in front of a vessel and looks into it.
     window.face = (name, dist = .7, up = .03) => {
-      const a = at(name), x = a.x > 1.9 ? -1 : a.x < -1.9 ? 1 : 0, z = x ? 0 : a.z < -1 ? 1 : a.z > .3 ? -1 : 1;
+      const a = at(name), x = a.x > 1.9 ? -1 : a.x < -1.9 ? 1 : 0, z = x ? 0 : a.z < -1.9 ? 1 : a.z > -.6 ? -1 : 1;
       k.camera.position.set(a.x + x * dist, 1.65, a.z + z * dist); d.aimAtPoint(a.x, a.y + up, a.z); run(.15);
       return label();
     };
-    window.floor = (x = .9) => { k.camera.position.set(0, 1.65, -.55); d.aimAtPoint(x, 0, -.55); run(.2); };
+    window.floor = (x = .9) => { k.camera.position.set(0, 1.65, -1.45); d.aimAtPoint(x, 0, -1.45); run(.2); };
     window.drop = () => { if (!d.state().holding) return; floor(1.4); d.setDown(); run(.5); if (d.state().holding) d.throwIt(0); run(.8); };
     // What a vessel holds, set from outside: to start each case from the same amount.
     window.hold = (name, amount) => { const q = d.pouring().source(name === 'V60_Dripper' ? 'V60_Server' : name); if (q && Math.abs(q.ml() - amount) > .05) q.take(q.ml() - amount); if (!q) d.pouring().vessels().find((r) => r.name === name)?.tank?.set(amount); };
@@ -148,7 +148,7 @@ async function rest() {
   const glass = await D(() => {
     const G = 'Kitchen_LatteGlass_1', c = k.camera.position; hold('Kitchen_OatMilkCarton', 500); pour('Kitchen_OatMilkCarton', G, 1.5); hold('Kitchen_OatMilkCarton', 0); drop(); d.grab(G); run(.6);
     const had = ml(G), dry = wet();
-    for (let i = 0; i < 240; i++) { c.set(-.6 + i * .005, 1.65, -.55); d.aimAtPoint(Math.sin(i / 9), .4 + Math.cos(i / 7), -2); step(); }
+    for (let i = 0; i < 240; i++) { c.set(-.6 + i * .005, 1.65, -1.45); d.aimAtPoint(Math.sin(i / 9), .4 + Math.cos(i / 7), -2.9); step(); }
     const walked = { left: ml(G), wet: wet() - dry }, cup = pour(G, 'Mug', 1), left = ml(G);
     floor(); d.tilt(true); run(4); d.tilt(false); run(1.5);
     return { had, walked, cup, left, end: ml(G), wet: wet() - dry };

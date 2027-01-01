@@ -8,6 +8,7 @@
    A picture only: they cannot be picked up and a click goes through them.
    Model: models/src/upgrades.sculta → models/upgrades.glb, one node for each id.
    ========================================================================== */
+import { BACK } from '../fx/deeper.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -17,12 +18,12 @@ const TOP = 0.92;             // m: the top of the island
 const HALF = Math.PI / 2;
 // id: [x, y, z, yaw]. Yaw π faces the main counter; ∓π/2 is flat against the right or the left wall.
 const SPOTS = {
-  grinder: [-0.72, TOP, 1.05, Math.PI],
-  boilers: [-0.38, TOP, 1.06, Math.PI],
-  roaster: [0.66, TOP, 1.09, Math.PI],
-  loyalty: [0.36, TOP, 1.11, Math.PI],
-  menu: [2.495, 1.72, 1.12, -HALF],
-  night: [2.495, 2.08, 0.46, -HALF],
+  grinder: [-0.72, TOP, 1.05 - BACK, Math.PI],
+  boilers: [-0.38, TOP, 1.06 - BACK, Math.PI],
+  roaster: [0.66, TOP, 1.09 - BACK, Math.PI],
+  loyalty: [0.36, TOP, 1.11 - BACK, Math.PI],
+  menu: [2.495, 1.72, 1.12 - BACK, -HALF],
+  night: [2.495, 2.08, 0.46 - BACK, -HALF],
   school: [-2.495, 1.78, 1.0, HALF],
   supplier: [-1.1, 0, 1.78, Math.PI],
   safe: [-2.2, 0, 1.66, HALF],

@@ -1,3 +1,4 @@
+import {BACK} from './deeper.js';
 import * as THREE from 'three';
 
 // Coordinates of the clear opening, in metres. Projecting back along the
@@ -124,7 +125,7 @@ export class Daylight {
     };
     this.frustum=new THREE.Frustum();
     this.viewProjection=new THREE.Matrix4();
-    this.bounds=new THREE.Box3(new THREE.Vector3(-2.66,0,-2.46),new THREE.Vector3(2.69,2.44,.35));
+    this.bounds=new THREE.Box3(new THREE.Vector3(-2.66,0,-2.46-BACK),new THREE.Vector3(2.69,2.44,.35));
     this.motes.geometry.boundingSphere=this.bounds.getBoundingSphere(new THREE.Sphere());
   }
   inView(camera){
@@ -196,7 +197,7 @@ export const shafts=common+`
     vec4 start=vec4(windowUV(eye),eye.xz);
     vec4 delta=vec4(windowUV(surface),surface.xz)-start;
     vec4 inv=1./mix(vec4(1.e-6),delta,greaterThan(abs(delta),vec4(1.e-6)));
-    vec4 a=(vec4(0.,0.,-2.66,-2.46)-start)*inv;
+    vec4 a=(vec4(0.,0.,-2.66,${(-2.46-BACK).toFixed(2)})-start)*inv;
     vec4 b=(vec4(1.,1.,2.69,.35)-start)*inv;
     vec4 lo=min(a,b), hi=max(a,b);
     float enter=max(0.,max(max(lo.x,lo.y),max(lo.z,lo.w)));
@@ -242,7 +243,8 @@ export const sunlight=common+`
   // Only between the walls of the kitchen: the sky, the street and the next rooms got the tint of its tiles,
   // cut off along one straight line.
   vec3 irradiance(vec3 p,vec3 n){
-    if(abs(p.x)>2.75||p.z<-2.1||p.z>2.1||p.y>3.2)return vec3(0.);
+    if(abs(p.x)>2.75||p.z<${(-2.1-BACK).toFixed(2)}||p.z>2.1||p.y>3.2)return vec3(0.);
+    p.z+=${BACK.toFixed(2)};              // the counter and the tiles, from where they were (deeper.js)
     float bench=1.-smoothstep(.0,.86,abs(p.y-.92));
     bench*=smoothstep(1.14,1.53,-p.z)*max(0.,.34-.66*n.y);
     float tile=(1.-smoothstep(0.,.87,p.z+1.98))*max(0.,.36-.64*n.z);

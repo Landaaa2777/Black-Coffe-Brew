@@ -1,3 +1,4 @@
+import {BACK} from './deeper.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {V,group,box,cyl,ring,shade,finish,label,smooth,curve} from './wares.js';
@@ -23,7 +24,7 @@ function backdrop(node,tones){
 
 export function createCooler(k,fx,M,sound){
   const {nodes}=k;
-  const fridge=nodes.Chiller=group(fx,2.18,0,-.18,'Chiller');
+  const fridge=nodes.Chiller=group(fx,2.18,0,-.18-BACK,'Chiller');
   fridge.rotation.y=-Math.PI/2;
   const {black,metal}=M;
   const front=finish(0xdad6ce,.74,.304,{clearcoat:.23});
@@ -78,7 +79,7 @@ export function createCooler(k,fx,M,sound){
   // Turn 25: the glass goes to the counter beside the refrigerator, where the cold
   // brew and Kyoto kits stand. Every trip swings out in front of the fridge
   // (approach), clear of its side and of the open door, instead of cutting through.
-  const home=fridge.localToWorld(V(-.192,.954,.317)),spot=V(2.11,.92,.40);
+  const home=fridge.localToWorld(V(-.192,.954,.317)),spot=V(2.11,.92,.40-BACK);
   const destination=fridge.localToWorld(V(.19,1.001,.06));
   const approach=fridge.localToWorld(V(.19,1.06,.9));
   const h1=V(),h2=V(),level=new T.Quaternion();

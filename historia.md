@@ -16,8 +16,8 @@ Lo que ya se puede jugar de la versión 3. Ojo: cuenta parte de la historia.
 - La partida abre en tu depa, sin una palabra: la mañana en la ventana, tú en la cama; te levantas, sales del cuarto, cruzas la sala y te vas por la puerta. Es un depa sencillo: dormitorio, baño y sala. El dormitorio es el que antes estaba en la planta alta de la cafetería.
 - Después vas manejando por la calle de la costa, la misma que después se puede caminar: tiendas abiertas, una plaza con su pileta, y entre ellas las cafeterías cerradas, con la persiana baja y tablas en el vidrio. En las esquinas, quioscos de MegaBrew «24 H · SIN PERSONAL» con una cola que no se mueve. Al final de la calle aparecen el mar, el acantilado y la cafetería.
 - Don Anselmo te espera en la puerta. Cuenta por qué vende, te pone en las manos su caja de herramientas y se va caminando. Tú te quedas afuera, frente a la puerta, y entras cuando quieras. Tu carro viejo queda estacionado en la calle.
-- La cafetería no tiene luz. El tablero está en el cuarto de logística, al fondo: se abre, se cambian los fusibles quemados y se sube la llave general. Hasta entonces no entra nadie y no hay pedidos ni recetas.
-- Con luz y sin tablas en la ventana del frente, la cafetería abre. El primer pedido llega a la pantalla cuando el primer cliente ya pidió; la receta sale recién al tomar ese pedido.
+- La cafetería no tiene luz. El tablero está en el cuarto de logística, al fondo: se abre, se cambian los fusibles quemados y se sube la llave general. Después la puerta del tablero se cierra. Hasta entonces no entra nadie y no hay pedidos ni recetas.
+- Con luz y el salón despejado del todo (las tablas, las cajas, las sábanas, el polvo y los focos quemados), la cafetería abre. Nadie entra antes, tampoco Don Lucho. El primer pedido llega a la pantalla cuando el primer cliente ya pidió; la receta sale recién al tomar ese pedido.
 - Empiezas solo. La gente de Don Anselmo vuelve de a uno mientras levantas la cafetería: Tomás frena su bici de reparto y se queda de mozo, un hombre de gorra entra y se va al almacén sin decir su nombre, Rosa pide la barra, y Don Anselmo regresa como cliente.
 
 **El salón y el mar**
@@ -40,7 +40,7 @@ Lo que ya se puede jugar de la versión 3. Ojo: cuenta parte de la historia.
 - El jefe final ahora tiene dos partes, y en la segunda se descubre qué es Hugo Brandt.
 
 **Además**
-- Cocina con presión: cada pedido se toma en la pantalla de comandas, sus utensilios se pintan de blanco y el cliente tiene un reloj; si se va, la reputación baja. Y la historia la cuentan los propios personajes en vez de un narrador.
+- Cocina con presión: cada pedido se toma en la pantalla de comandas, sus utensilios se pintan de blanco y el cliente tiene un reloj; si se va, la reputación baja. Y la historia la cuentan los propios personajes; el narrador solo dice lo que ellos no pueden: lo que pasa entre frase y frase, las películas y los papeles de la torre.
 - La página de inicio ahora es el menú del juego, en una sola pantalla. No adelanta nada de esta historia: los niveles bloqueados no enseñan su nombre. La web de café quedó guardada en `web-cafeteria/`. El juego empieza de frente y los pedidos llegan a una pantalla de comandas en la cocina, registrados por el mozo en su tablet.
 - El recorrido inicial ahora son pensamientos del jugador; cada personaje tiene su voz y hay pisadas y más sonidos al interactuar.
 - El reportaje ya es una película frente al televisor; el final malo muestra el salón limpio y con cola; Lucho, Carmen y Anselmo entran por la puerta; los clientes comentan que tu café no «pega» como el otro.
@@ -300,7 +300,7 @@ En la puerta de la cafetería, al final de la película de llegada. Retrato de D
 >
 > **Anselmo:** Yo aguanté, ¿ah? Hasta que mis proveedores dejaron de contestarme. Primero uno, después otro, y nadie me decía por qué. Y así, ¿qué vas a servir?
 >
-> *(Saca un sobre del saco y le da vueltas entre las manos: lleva un solo sello, MegaBrew Corp., y nunca fue abierto.)*
+> *(Saca un sobre del bolsillo y le da vueltas entre las manos: lleva un solo sello, MegaBrew Corp., y nunca fue abierto.)*
 >
 > **Anselmo:** Nunca lo abrí. ¿Para qué? Ya sé lo que quieren: comprar la cafetería y cerrarla. No, no. Mil veces prefiero vendérsela a alguien que perdió el mandil por una de esas máquinas.
 >

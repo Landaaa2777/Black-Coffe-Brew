@@ -151,11 +151,11 @@ try {
 
   /* ---- 2. What a player can do to upset it --------------------------------- */
   const odd = {
-    // Both corridors beside the island, to the far end and back.
+    // All the way round the island: both sides, the back, and the aisle beside the dining room.
     'round the island': async () => {
       await begin('espresso');
       const ends = [];
-      for (const side of [1, -1]) for (const [x, z] of [[side * 1.42, -.4], [side * 1.42, 1.5], [side * 1.42, -.4], [0, -.4]]) {
+      for (const [x, z] of [[1.42, -1.3], [1.42, 1.5], [-1.42, 1.5], [-1.42, -1.3], [0, -1.3], [-1.42, -1.3], [-1.42, 1.5], [1.42, 1.5], [1.42, -1.3]]) {
         d.aimAtPoint(x, 1.65, z); key('keydown', 'KeyW');
         for (let i = 0; i < 200 && Math.hypot(eye.x - x, eye.z - z) > .08; i++) { d.aimAtPoint(x, 1.65, z); step(); }
         key('keyup', 'KeyW');
@@ -186,7 +186,7 @@ try {
       // Some ways up it rolls until it stands again: try until it stays on its side.
       const lay = () => {
         for (const turn of [0, 1, 2, 3, 4, 5]) {
-          k.scene.attach(n); n.position.set(1.5, .985, -1.6); n.rotation.set(Math.PI / 2, 0, turn); d.phys().release('V60_Dripper'); run(2);
+          k.scene.attach(n); n.position.set(1.5, .985, -2.5); n.rotation.set(Math.PI / 2, 0, turn); d.phys().release('V60_Dripper'); run(2);
           if (at('V60_Dripper').y > .85 && upright('V60_Dripper') < .7) break;
         }
         return upright('V60_Dripper');
@@ -202,8 +202,8 @@ try {
     },
     'V60 cone taken off its server before the pour': async () => {
       await begin('pourover'); await upTo('pour');
-      const free = putAt(1.4, -1.6); d.grab('V60_Dripper'); run(1);
-      const put = free && d.state().holding === 'V60_Dripper' && putAt(1.65, -1.5); const over = await upTo('end');
+      const free = putAt(1.4, -2.5); d.grab('V60_Dripper'); run(1);
+      const put = free && d.state().holding === 'V60_Dripper' && putAt(1.65, -2.4); const over = await upTo('end');
       const gap = at('V60_Dripper').setY(0).distanceTo(at('V60_Server').setY(0)), fill = k.fx.liquid.getFill('Server_Coffee');
       return { ok: put && over && gap < .02 && fill > .3, say: `${(gap * 1000).toFixed(0)} mm apart, server ${Math.round(fill * 100)} % full` };
     },
@@ -233,7 +233,7 @@ try {
     },
     'brewer carried to the island': async () => {
       await begin('electric'); await upTo(1);
-      const n = k.nodes.Kit_Electric_Pot; k.scene.attach(n); n.position.set(.46, .95, .6); n.rotation.set(0, 0, 0); d.phys().release('Kit_Electric_Pot'); run(2);
+      const n = k.nodes.Kit_Electric_Pot; k.scene.attach(n); n.position.set(.46, .95, -.3); n.rotation.set(0, 0, 0); d.phys().release('Kit_Electric_Pot'); run(2);
       press('KeyQ'); run(2); const said = label(), over = await upTo('end');
       return { ok: /grounds/.test(said) && over, say: `Q shows "${said}", step ${d.state().step}` };
     },
@@ -286,8 +286,8 @@ try {
     return { ok: there && busy && d.state().step === 0 && !d.state().busy && !said, say: `the new recipe is at step ${d.state().step}${said ? `, and says "${said}"` : ''}` };
   };
   const stool = async (off) => {
-    await begin('espresso'); eye.set(0, 1.65, -.5); d.grab('Kitchen_BarStool_1'); run(1);
-    d.aimAtPoint(off, 0, -.5); d.setDown(); run(1.5);
+    await begin('espresso'); eye.set(0, 1.65, -1.4); d.grab('Kitchen_BarStool_1'); run(1);
+    d.aimAtPoint(off, 0, -1.4); d.setDown(); run(1.5);
     const a = eye.clone(), away = at('Kitchen_BarStool_1').setY(1.65).distanceTo(a), moves = ['KeyW', 'KeyS', 'KeyA', 'KeyD'].map((code) => {
       eye.copy(a); key('keydown', code); run(.6); key('keyup', code); return eye.distanceTo(a);
     });
@@ -299,7 +299,7 @@ try {
     const f = typeof what === 'function' ? what : typeof what === 'number' ? stool : leaving;
     try { check(name, await p.evaluate(f, typeof what === 'function' ? undefined : what)); } catch (e) { check(name, { ok: false, say: String(e?.message || e).split('\n')[0] }); }
   }
-  await p.evaluate(async () => { await begin('pourover'); await upTo('bloom'); eye.set(1.42, 1.65, 1.2); d.aimAtPoint(0, 1, -1.5); run(.1); draw.call(k); });
+  await p.evaluate(async () => { await begin('pourover'); await upTo('bloom'); eye.set(1.42, 1.65, 0.3); d.aimAtPoint(0, 1, -2.4); run(.1); draw.call(k); });
   await p.screenshot({ path: `${out}/walking.jpg`, quality: 80 });
 } catch (e) {
   errors.push(String(e?.message || e));

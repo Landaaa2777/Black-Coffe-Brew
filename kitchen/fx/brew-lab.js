@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {BACK} from './deeper.js';
 import {V,clamp,smooth,group,cyl,ring,finish,drink,mesh,curve} from './wares.js';
 import {buildKit} from './kit.js';
 import {column} from './level.js';
@@ -100,7 +101,7 @@ const times={boil:3.7,simmer:.9,dose:2.18,stir:2.4,settle:4.2,seal:1.37,open:1.9
   chill:7,mill:3.1,foam:3.2,skim:1.8,paper:1.1,steep:3.4,drain:4.3,basket:1.15,perk:5.6,shower:6,rise:4.4,vacuum:4,flip:2.1,gravity:4.2,press:1.3,valve:.94,slow:8};
 
 // Turn 25: every kit stays in the kitchen. Where each one stands, in world metres:
-// [x, z, heading]. The heading turns the kit's front (local +z) towards the room.
+// [x, z, heading], before the kitchen was made deeper (deeper.js). The heading turns the kit's front (local +z) towards the room.
 // The L-shaped counter under the window holds the stove methods and the siphon, the
 // island the pour-over family, the counter beside the refrigerator the cold methods,
 // and the drip machine sits in the back corner. Tops are all at 0.92 m.
@@ -144,7 +145,8 @@ export function createLab(k,fx,M,cold,sound){
 
   // Build all of them once. A piece is anything you can pick up on its own; loose
   // pieces (filters, lids, baskets, spoons) wait beside their brewer until a step seats them.
-  for(const [kid,[x,z,heading]] of Object.entries(SLOTS)){
+  for(const [kid,[x,spot,heading]] of Object.entries(SLOTS)){
+    const z=spot-BACK;
     const station=group(fx,x,.92,z,'Kit_'+title(kid));
     station.rotation.y=heading;
     const root=group(station),parts=buildKit(root,kid,M);

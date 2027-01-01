@@ -111,7 +111,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 67. Las comandas están en una pantalla en la pared de la cocina, junto a la máquina: una tarjeta por pedido con su número, la mesa y el método. La tarjeta está gris mientras toman el pedido en la mesa y se enciende, con un timbre, cuando el mozo lo registra en su tablet (sin mozo contratado, la mesa lo registra sola). La primera tarjeta es el pedido en mano.
 
 ### Pedidos con reloj
-68. Un pedido espera en la pantalla hasta que se toma: con Enter, con el botón de la tarjeta o mirando la pantalla de comandas y haciendo clic. Hasta entonces la tarjeta dice «Nuevo pedido», sin receta, y no corre ningún reloj.
+68. Un pedido espera en la pantalla hasta que se toma: con E, mires lo que mires (menos la caja, que abre la tienda), con Enter, con el botón de la tarjeta o mirando la pantalla de comandas y haciendo clic. No hace falta soltar el ratón. Sobre el cliente que pide flota una taza, y la línea de abajo dice su mesa y su café. Hasta entonces la tarjeta dice «Nuevo pedido», sin receta, y no corre ningún reloj.
 69. Al tomarlo, la receta sale en la tarjeta. En la cocina se pinta de blanco, y late, solo lo que se usa en el paso en curso. Es una segunda piel sobre cada pieza: no cambia sus materiales.
 70. El pedido en mano tiene reloj: una barra bajo las comandas y en su tarjeta de la pantalla, verde, ámbar y roja. Los tres primeros pedidos de una partida no tienen reloj; hasta reputación 3 el cliente espera 6 veces el tiempo de una preparación limpia, y desde ahí lo de antes (4, menos con cada cafetería).
 71. El cliente que se va sin su pedido quita 2 puntos de reputación (nunca por debajo de cero): es lo único que la baja, y puede bajar de nivel.
@@ -132,8 +132,8 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 
 ### Sin luz, cerrada, abierta
 84. Una partida nueva empieza con la cafetería sin luz: el salón solo tiene lo que entra por los vidrios y el cuarto de logística está casi a oscuras. Las partidas que ya habían servido algo siguen con luz y abiertas.
-85. La luz se arregla en el tablero del cuarto de logística, con E, en tres veces: abrir la puerta del tablero, cambiar los fusibles quemados y subir la llave general. El piloto rojo parpadea hasta entonces. Al volver, la luz titila un segundo.
-86. La cafetería abre cuando hay luz y se quitaron las tablas de la ventana del frente (regla 60). Hasta entonces no entra ningún cliente, no corre el día y la tarjeta dice qué falta.
+85. La luz se arregla en el tablero del cuarto de logística, con E, en tres veces: abrir la puerta del tablero, cambiar los fusibles quemados y subir la llave general. El piloto rojo parpadea hasta entonces. Al volver, la luz titila un segundo. Con luz, E cierra y abre la puerta del tablero, sin tocar nada más; al cargar la partida está cerrada.
+86. La cafetería abre cuando hay luz y no queda nada por despejar (regla 60). Hasta entonces no entra ningún cliente, no corre el día y la tarjeta dice qué falta y cuánto; Q mira lo que queda más cerca. Una partida que abrió con la regla anterior y no ha servido a nadie vuelve a estar cerrada hasta despejar.
 87. Abierta, pasan unos 12 segundos hasta el primer pedido: el primer cliente llega, se sienta y pide. El pedido aparece en la pantalla y la receta sale recién al tomarlo (regla 68).
 
 ### La hora
@@ -147,7 +147,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 93. Esc abre un menú con el mismo aspecto que el de inicio: seguir, reiniciar el pedido, pantalla completa, sonido, opciones (gráficos automáticos incluidos), práctica o modo libre, y salir al menú. Mientras está abierto no corre nada.
 
 ### El sonido de cada lugar
-94. En la cocina suena música de ascensor. En el salón y la terraza, la música del salón y el murmullo de la gente, más fuerte cuanta más gente hay; desde la cocina el murmullo se oye bajo. De noche, la música de noche. Cerrada, no suena nada.
+94. En la cocina suena música de ascensor. En el salón y la terraza, la música del salón y el murmullo de la gente, que sale de las mesas, es más fuerte cuanta más gente hay y empieza con dos clientes sentados; desde la cocina se oye bajo. Está hecho con las voces grabadas del juego (`tools/voice/murmur.py`), sin que se entienda ninguna frase. De noche, la música de noche. Cerrada, no suena nada.
 
 ### Caminar, correr y saltar
 95. Con Shift se corre (1,8 veces el paso) y con Espacio se da un salto corto, que no pasa por encima de nada: paredes y mostradores siguen donde están. Usar es solo E. En pantalla táctil hay un botón de salto, y se corre llevando el dedo bien fuera del aro de la palanca.
@@ -166,7 +166,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 102. Las sábanas son telas: caen en pliegues hasta el piso, se abultan sobre lo que tapan y están grises de polvo y manchas.
 103. Caminar suena: una pisada por cada 0,7 m andados de verdad (ninguna contra una pared).
 104. Suenan también sentarse y levantarse, quitar una sábana, abrir y cerrar la tienda, tomar la comanda y el cliente que se va.
-105. Quien habla se oye: cada línea tiene su grabación en los tres idiomas (`kitchen/speech.js`, `kitchen/assets/voice/`). Las letras van con la voz; al terminar, la línea siguiente sigue sola, y la última espera al jugador. La música baja mientras alguien habla. Brandt suena por teléfono, por pantalla o por megafonía, según dónde esté. El volumen de las voces y los subtítulos se ajustan en las opciones. Una línea sin grabación tiene un tono corto cada tres letras, y un pensamiento es un tic suave.
+105. Quien habla se oye: cada línea tiene su grabación en los tres idiomas (`kitchen/speech.js`, `kitchen/assets/voice/`). Las letras van con la voz; al terminar, la línea siguiente sigue sola, y la última espera al jugador. La música baja mientras alguien habla. Brandt suena por teléfono, por pantalla o por megafonía, según dónde esté. El volumen de las voces y los subtítulos se ajustan en las opciones. Lo que no dice nadie de la escena lo cuenta el **narrador**: las acotaciones, los letreros de las películas (`FILM`) y, en la torre, la entrada, los papeles de cada piso (después de quien hable primero) y el final. Mientras cuenta, el plano espera: ninguna película corta una frase, y Enter la salta. En el viaje en carro se oye pensar a quien juega, con voz de mujer o de hombre según la opción. La radio de la cocina lee sus noticias y sus anuncios, y los clientes de las mesas dicen en voz alta sus comentarios, pero solo si nadie más está hablando. Una línea sin grabación tiene un tono corto cada tres letras, y un pensamiento es un tic suave.
 106. El recorrido inicial lo piensa el jugador en primera persona; nadie lo narra.
 107. La imagen del salón tiene doce capas en orden (`kitchen/looks.js`): ruido procedural, relieve, rugosidad, oclusión más ancha, sombras suaves de la gente, luz bajo la piel, reflejo plano del piso, luz de contorno, niebla bajo las lámparas, profundidad de campo, resplandor y curva tonal.
 108. La profundidad de campo solo actúa en las películas: jugando, todo se ve nítido.
@@ -194,6 +194,9 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 127. **Tu cuerpo:** al mirar hacia abajo se ven el torso, los brazos, las piernas y los pies del dueño, con su sombra. No tiene cabeza: ahí está el ojo. No tiene cuello tampoco: taparía la vista. De pie, el cuerpo mira hacia donde miras, y el ojo va 0.2 m por delante de la columna (`SPINE`) para que al bajar la vista se vean el pecho, las manos y los pies y no el cuello de la camisa. Durante una película no está.
 128. **Sentado:** el cuerpo queda como mira la silla, y la vista gira como mucho `NECK_SEATED` (1.75 rad, unos 100°) a cada lado. Antes daba la vuelta entera.
 
+### La cocina y su isla
+129. La isla se rodea entera: quedan 1,2 m de paso entre los taburetes o la isla y el mostrador del comedor. Para eso la cocina es 90 cm más honda que su modelo, hacia atrás: todo lo de la cocina va 90 cm más lejos del comedor, menos la ventana, la puerta y la pared del frente.
+
 ## Fuera de alcance
 
 - Que el mar sucio quite clientes o reputación: por ahora solo se ve.
@@ -207,3 +210,4 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 - 2026-12-30: las conversaciones de los habituales, con Inés y Ofelia (reglas 118 a 125, D-048).
 - 2026-12-30: la arena pasa de 32 m a 112 m de ancho y el parque frente a la terraza se vuelve talud, para que la playa se vea desde las mesas (regla 111); el muelle y el desagüe del rival se alargan lo mismo. La vista lejana ya no congela la escena al entrar (ver [implementación](implementation.md)).
 - 2026-12-30: el dueño se elige, mujer u hombre, y tiene cuerpo en primera persona; sentado, el cuello ya no da la vuelta entera (reglas 126 a 128, D-053).
+- 2027-01-01: la cafetería abre con todo despejado, el tablero se cierra, el pedido se toma con E, la cocina gana fondo y el murmullo son voces (reglas 68, 85, 86, 94 y 129; D-056 a D-058).

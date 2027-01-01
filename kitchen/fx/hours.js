@@ -13,6 +13,7 @@
 //
 // `target` is the composer's target that the scene is drawn into: it gets a depth texture.
 // `hour` goes from 0 (the day begins) to 1 (it has ended); null is the plain afternoon.
+import { BACK } from './deeper.js';
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { air } from './sea.js';
@@ -22,7 +23,7 @@ const LAMPS = 24;
 // the faces of the room are in and the faces of the street are out.
 const ROOMS = [
   [-4.27, 1.93, 5.27, 10.15, -0.3, 3.17],     // the room
-  [-3.02, -2.42, 2.69, 2.0, -0.3, 3.3],       // the kitchen
+  [-3.02, -2.42 - BACK, 2.69, 2.0, -0.3, 3.3],       // the kitchen
   [2.55, -3.47, 7.67, 1.93, -0.3, 3.2],       // the logistics room
 ];
 const TERRACE = [-10.8, 2.0, 11.6, 16.7, -0.6, 3.05];

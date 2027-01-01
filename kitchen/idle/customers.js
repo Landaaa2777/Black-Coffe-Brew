@@ -35,7 +35,8 @@ const SIP = [5, 11];          // s between sips
 // deck see it and, a step back on the paving, as those of the patio do. DECK: the grid the deck
 // and the stairs are walked on, with a row of cells on the first step.
 const STEP = lookoutFoot, FOOT = [STEP[0], STEP[1] + 0.28], DECK = [-6.2, 5.4, 1.9, 9.5];
-const SIGNS = { calm: ['···', '#5a7d4f'], tap: ['!', '#c9a23f'], cross: ['!!', '#a8321e'], glad: ['♥', '#a8321e'] };
+// `ask` is a cup: whoever has it is the first in line, and nobody has taken their order yet (game.js › canTake).
+const SIGNS = { ask: ['', '#8a4b1f'], calm: ['···', '#5a7d4f'], tap: ['!', '#c9a23f'], cross: ['!!', '#a8321e'], glad: ['♥', '#a8321e'] };
 
 function sign([text, color]) {
   const c = document.createElement('canvas');
@@ -48,6 +49,12 @@ function sign([text, color]) {
   g.font = '700 46px sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, 48, 46);
+  if (!text) {
+    g.beginPath(); g.moveTo(27, 36); g.lineTo(61, 36); g.quadraticCurveTo(60, 62, 44, 62); g.quadraticCurveTo(28, 62, 27, 36); g.fill();
+    g.strokeStyle = color; g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); g.arc(62, 45, 8, -1.3, 1.5); g.stroke();
+    g.lineWidth = 4; for (const x of [36, 45, 54]) { g.beginPath(); g.moveTo(x, 29); g.quadraticCurveTo(x + 4, 24, x, 18); g.stroke(); }
+  }
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
@@ -257,6 +264,7 @@ export function createCustomers(k) {
   let model = null;
   let routes = null, clutter = [];
   let deck = null;              // the ways over the lookout's deck and stairs, once there are people
+  let calling = false;          // an order waits to be taken: the first in line says so
   let upper = false;            // the floor upstairs is open (cafe.js › upstairs)
   const seats = [];
   const spot = (name, fallback) => {
@@ -636,7 +644,9 @@ export function createCustomers(k) {
           moving = true;
           p.gone = follow(p, dt);
         }
-        if (p.look !== 'glad') show(p, mood);
+        const asks = calling && p === first && p.state !== 'has';
+        if (p.look !== 'glad') show(p, asks ? 'ask' : mood);
+        p.bubble.scale.setScalar(asks ? 0.36 + 0.03 * Math.sin(performance.now() / 260) : 0.22);
         p.bubble.visible = p.sit > 0.9 && ((p === first && p.state !== 'has') || p.look === 'glad' && p.gladFor > 0);
         if (p.gladFor > 0) { p.gladFor -= dt; if (p.gladFor <= 0) p.look = 'calm'; }
         stepAside(p, all, moving, dt, (p.up ? deck : routes)?.free);
@@ -724,14 +734,18 @@ export function createCustomers(k) {
     seat(name) { return seats.find((o) => o.name === name) ?? null; },
     // One of those sitting with a cup says `text` for a few seconds, or, with `anyone`, one of
     // those still waiting for theirs. False when nobody can.
-    say(text, secs = 6, anyone = false) {
+    // `by`: whose voice says it, a woman's or a man's: one of them, if there is any.
+    say(text, secs = 6, anyone = false, by = '') {
       const able = [...others.filter((p) => p.state === 'has'), ...(anyone ? queue : [])].filter((p) => p.sit > 0.9);
       if (talk || !able.length) return false;
-      const p = able[Math.floor(Math.random() * able.length)];
+      const like = by ? able.filter((p) => p.voice === by) : able, from = like.length ? like : able;
+      const p = from[Math.floor(Math.random() * from.length)];
       talk = { p, sprite: words(text), left: secs };
       group.add(talk.sprite);
       return true;
     },
+    // The first in line waits for the order to be taken: the sign over them says who it is.
+    call(on) { calling = on; },
     saying: () => (talk ? { x: talk.p.x, z: talk.p.z } : null),
     crew: () => ({ waiters: crew.length, barista: Boolean(barista) }),
     // Where the barista of the room stands, for whoever wants a word with her: nowhere while a machine has the bar.
@@ -745,7 +759,9 @@ export function createCustomers(k) {
     list: () => queue.map((p) => ({ x: p.x, y: p.holder.position.y, z: p.z, look: p.look, state: p.state, seat: p.seat?.name })),
     others: () => others.map((p) => ({ x: p.x, y: p.holder.position.y, z: p.z, state: p.state, seat: p.seat?.name, cup: Boolean(p.cup), cupY: p.cup?.position.y ?? 0 })),
     leaving: () => others.filter((p) => p.state === 'up' || p.state === 'out').length,
-    // How many customers are in the room just now: what it sounds like (kitchen/music.js › murmur).
+    // How many are sitting in the room with company, for what it sounds like (kitchen/sound.js › murmur): one alone does not talk.
+    sat: () => { const n = hushed ? 0 : [...queue, ...others].filter((p) => p.sit > 0.9 && !p.up).length; return n > 1 ? n : 0; },
+    // How many customers are in the room just now.
     count: () => (hushed ? 0 : queue.length + others.length),
     // The seats of the room (idle/world.js sits its own people on them); those of the deck apart.
     seats: () => seats.filter((s) => !s.up).map((s) => ({ name: s.name, x: s.x, z: s.z, fx: s.fx, fz: s.fz, bar: Boolean(s.bar), taken: Boolean(s.by) })),

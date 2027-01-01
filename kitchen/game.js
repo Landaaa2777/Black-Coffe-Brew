@@ -5,6 +5,7 @@
    models/kitchen.glb (blender/gemini_kitchen.py) and kitchen/render.js.
    This file is the game: controls, what can be used, the recipe and its steps.
    ========================================================================== */
+import { BACK } from './fx/deeper.js';
 import * as THREE from 'three';
 import { createKitchen } from './render.js';
 import { residenceFloor } from './fx/residence.js';
@@ -557,7 +558,7 @@ export function initKitchen(root) {
       // A film may leave the player somewhere else (the first one: outside the door).
       if(place){const p=k.camera.position;upstairs=false;p.set(place.x,EYE+(k.nodes.Terrace_Turf?terraceHeight(place.x,place.z):0),place.z);
         if(place.look){look.yaw=Math.atan2(-(place.look[0]-p.x),-(place.look[2]-p.z));look.pitch=Math.atan2(place.look[1]-p.y,Math.hypot(place.look[0]-p.x,place.look[2]-p.z));}}
-      applyLook();},sfx:{shot:(n)=>(n==='order'?sound.ring([[1568,0,0.16],[2093,0.12,0.3]],0.05):sound.story(n)),bed:(n)=>sound.bed(n)}});
+      applyLook();},sfx:{shot:(n)=>(n==='order'?sound.ring([[1568,0,0.16],[2093,0.12,0.3]],0.05):sound.story(n)),bed:(n)=>sound.bed(n)},speech:()=>sound.speech});
     // The rest of the café comes in while the game is already on: what it blocks, and the ways round it.
     upgrades=createUpgrades(k);
     machines=createMachines(k);
@@ -646,7 +647,7 @@ export function initKitchen(root) {
     [-5.34,9.84,0,.35,false],
     [1.05,9.45,.32,-.16,false],
     [1.88,4.84,-1.59,-.49,false],
-    [.95,-.52,1.56,-.06,false],
+    [.95,-.52-BACK,1.56,-.06,false],
     [.8,7.62,2.87,-.08,false]
   ];
   function visit(index) {
@@ -804,8 +805,8 @@ export function initKitchen(root) {
     return customers.seatNear(p.x, p.z, dx, dz);
   }
   // Somebody to talk to, or something left in the room to clear away (idle/world.js).
-  // The three goes at the light board of the logistics room (idle/world.js › mend).
-  const boardSays = (step) => [t('E: open the light board'), t('E: change the blown fuses'), t('E: throw the main switch')][step];
+  // The three goes at the light board of the logistics room (idle/world.js › mend), and its door once there is light.
+  const boardSays = (step) => [t('E: open the light board'), t('E: change the blown fuses'), t('E: throw the main switch'), t('E: close the light board'), t('E: open the light board')][step];
   function thingAhead() {
     if (upstairs || sitting || carrying || holding || !world || !cafe.open()) return null;
     const p = k.camera.position, [dx, dz] = gaze();
@@ -1116,7 +1117,8 @@ export function initKitchen(root) {
   }
 
   /* ---- Using things ----------------------------------------------------- */
-  function use() {
+  // `key`: with the E key, which takes the order that waits whatever is in front; the button of the mouse uses what it looks at.
+  function use(key = false) {
     if (busy && snatch()) return;
     if (standUp()) return;
     if (!busy && !holding && !carrying && doorsHere()?.toggle(k.camera.position,look.yaw,look.pitch)) { sound.story('door'); return; }
@@ -1131,12 +1133,14 @@ export function initKitchen(root) {
       if (near?.board !== undefined) { sound.click(); if (world.mend()) { sound.story('screen'); cafe.mend(); if (running && card.classList.contains('is-waiting')) hold(); } return; }
       const seat = seatAhead();
       if (seat && sitDown(seat)) return;
+      if (!tillAhead() && canTake() && nextOrder()) { sound.page(); return; }
     }
+    if (key && !tillAhead() && canTake() && nextOrder()) { sound.page(); return; }
     if (busy || !recipe || fire?.firing || extinguisher?.firing) return;
     sound.unlock();
     if (pouring.engaged && tilting) return;               // both hands on the pour
     // The till, when nothing stands between it and the eye: the shop.
-    if (!carrying && !aimed() && till?.owns(aimedMesh) && cafe.shop()) return;
+    if (!carrying && tillAhead() && cafe.shop()) return;
     const job = freeUse(aimed());
     if (job) { if (job.wait) flash(t(job.wait), 3600); else { if (carrying) letLoose(); job.run(); } return; }
     const gone = lost();
@@ -2295,7 +2299,9 @@ export function initKitchen(root) {
 
   /* ---- Steps and the recipe card ---------------------------------------- */
   let ended = null, againText = 'Brew again';          // the line of a finished brew, and the button under it
-  function labelAgain(paid) { againText = paid ? 'Next order' : 'Brew again'; again.textContent = t(againText); }
+  // The button under the line, with the key that does the same: the mouse is not free while playing.
+  function sayAgain(text) { againText = text; again.textContent = ['Take the order', 'Next order'].includes(text) ? `${t(text)} · E` : t(text); }
+  function labelAgain(paid) { sayAgain(paid ? 'Next order' : 'Brew again'); }
   function next() {
     if (recipe.free) { refresh(); return; }
     // Something broke while the step was going on: it is not done.
@@ -2430,6 +2436,8 @@ export function initKitchen(root) {
     rigReady: Object.keys(RIGS),
     // The light is mended and the boards are off: the first order can be taken.
     opened: () => { if (running && card.classList.contains('is-waiting')) hold(); },
+    // What is in the room to clear before it opens.
+    mess: () => (world?.loaded() ? world.mess().map((m) => m.name) : null),
     next: (id) => nextOrder(id),
     lock: () => { if (running) lockPointer(); },
     click: () => sound.click(),
@@ -2445,9 +2453,9 @@ export function initKitchen(root) {
     // The films and the faces of the talks (idle/world.js).
     film: (name, talk) => (world ? world.play(name, talk) : talk()),
     photo: (who, face, guise) => world?.photo(who, face, guise) ?? '',
-    gossip: (text) => customers?.say(text) ?? false,
+    gossip: (text, by) => customers?.say(text, 6, false, by) ?? false,
     // A customer complains aloud: whoever is sitting there says it.
-    grumble: (text) => { sound.deny(); return customers?.say(text, 6, true) ?? false; },
+    grumble: (text, by) => { sound.deny(); return customers?.say(text, 6, true, by) ?? false; },
     // The room is to be cleaned before the till is counted: the customers go, and nothing is brewed.
     closing: () => { customers?.goHome(); hold(); },
     spent: () => sound.coin(),
@@ -2489,7 +2497,16 @@ export function initKitchen(root) {
     showRecipe(recipe);
   }
   // Q: the next tool, unless it is broken.
-  function findNext() { const gone = lost(); if (gone) tellLost(gone); else focusOn(wanted()); }
+  function findNext() {
+    if (running && cafe.open() && cafe.shut() && !upstairs) { faceMess(); return; }
+    const gone = lost(); if (gone) tellLost(gone); else focusOn(wanted());
+  }
+  // Before the café opens: the eye goes to the light board, or to the nearest thing still to clear away.
+  function faceMess() {
+    const p = k.camera.position, far = (o) => Math.hypot(o.x - p.x, o.z - p.z), board = world?.board();
+    const to = !cafe.lit() && board?.there ? { x: board.x, y: 1.4, z: board.z } : world?.mess().filter((m) => m.there).sort((a, b) => far(a) - far(b))[0];
+    if (to) { stroll = null; face(to); }
+  }
   function refresh() {
     const phase=recipe?.steps[step]?.id;
     dialOpen=recipe?.free||(recipe?.kit?phase==='dial':['heat','beans','cup-grinder','pf-grinder','grind','grind-cup','grind-coarse'].includes(phase));
@@ -2576,7 +2593,7 @@ export function initKitchen(root) {
     refresh();
   }
   // An order is on the screen and nobody has taken it: no recipe on the card and no clock yet.
-  // Enter, the button of the card or a click on the order screen takes it (nextOrder).
+  // E takes it, wherever the player looks; Enter, the button of the card and the order screen as well (nextOrder).
   function hold(why = '') {
     if (!running || recipe.free || !cafe.open()) return;
     unpaint();
@@ -2588,7 +2605,7 @@ export function initKitchen(root) {
       title.textContent = t('Closing time');
       ended = () => t('Clean what the day left: look at it and press E. Enter counts the till as it is.');
       flash(ended(), 0);
-      againText = 'Count the till'; again.textContent = t('Count the till');
+      sayAgain('Count the till');
       again.hidden = false;
       refresh();
       return;
@@ -2596,19 +2613,28 @@ export function initKitchen(root) {
     // Not open yet: no light, or the boards still on the front. No order to take.
     if (cafe.shut() || cafe.quiet()) {
       title.textContent = cafe.shut() ? t('The café is shut') : cafe.lull() ? t('The night shift') : t('The café is open');
-      ended = () => (!cafe.shut() ? (cafe.lull() ? t('Nobody at the counter. By night they come one at a time.') : t('No orders yet. The first customer is on the way.')) : cafe.lit() ? t('The light is on. Take the boards off the front window and the café opens.') : t('No light. The light board is in the logistics room, behind the room: mend it.'));
+      ended = () => (!cafe.shut() ? (cafe.lull() ? t('Nobody at the counter. By night they come one at a time.') : t('The first customer is on the way. For now you are on your own: you take the order and you brew it.')) : cafe.lit() ? t('The light is on. Clear the room and the café opens. Left: {n}. Q looks at the next thing.', { n: cafe.toClear() }) : t('No light. The light board is in the logistics room, behind the room: mend it.'));
       flash(ended(), 0);
       again.hidden = true;
       refresh();
       return;
     }
     title.textContent = t('New order');
-    ended = () => `${why ? `${why} ` : ''}${t('A new order is on the screen. Press Enter, or click the order screen, to take it.')}`;
+    ended = () => `${why ? `${why} ` : ''}${asked()}`;
     flash(ended(), 0);
-    againText = 'Take the order'; again.textContent = t('Take the order');
+    sayAgain('Take the order');
     again.hidden = false;
     refresh();
   }
+  // Who asks first, and for what.
+  function asked() {
+    const order = cafe.world().orders[0], table = customers?.orders?.()[0]?.table;
+    const what = !order ? '' : table ? t('Table {n} asks for: {coffee}.', { n: table, coffee: t(order.name) }) : t('The bar asks for: {coffee}.', { coffee: t(order.name) });
+    return `${what} ${t('Press E to take the order and brew it.')}`.trim();
+  }
+  // An order waits to be taken, and the hands are free to take it.
+  const tillAhead = () => !aimed() && Boolean(till?.owns(aimedMesh));
+  const canTake = () => running && !busy && !again.hidden && cafe.open() && !cafe.cleaning() && !holding && !carrying && !sitting;
   // The order screen on the wall is in front of the eye, near enough to touch.
   function atOrderScreen() {
     const node = k.scene.getObjectByName('Cafe_OrderScreen');
@@ -2691,12 +2717,13 @@ export function initKitchen(root) {
     // Lift music in the kitchen; in the room, the café's own, and the voices of whoever is in it.
     const here = k.camera.position, inKitchen = here.z < 1.95 && here.x > -2.9 && here.x < 2.6;
     sound.music(filming ? null : cafe.open() && cafe.shut() ? null : inKitchen ? 'kitchen' : cafe.night() ? 'night' : 'salon');
-    sound.murmur(filming || !cafe.open() || cafe.shut() ? 0 : Math.min(1, (customers?.count?.() ?? 3) / 6) * (inKitchen ? 0.35 : 1));
+    sound.murmur(filming || !cafe.open() || cafe.shut() ? 0 : Math.min(1, (customers?.sat?.() ?? 0) / 6), k.camera);
     root.dataset.phase = cafe.phase();
     // Restore covers, carton obstacles and regulars before assigning seats.
     // A reopened save can have orders waiting on its very first frame.
     // The player's own body (world.js › runSelf): where they stand or sit, and whether they walk.
     world?.update(dt, { ...cafe.world(), body: { eye: EYE, moving: !sitting && (moving() || Boolean(stroll)), seat: sitting ? { x: sitting.x, z: sitting.z, top: sitting.top, floor: sitting.floor, yaw: Math.atan2(sitting.fx, sitting.fz) } : null } });
+    customers?.call(canTake() && !cafe.shut() && !cafe.quiet());
     customers?.update(dt, cafe.mood(), cafe.open(), cafe.rail(), cafe.staff(), cafe.upstairs());
     glowTick(performance.now());
     upgrades?.update(dt, cafe.tech(), cafe.open());
@@ -2723,7 +2750,7 @@ export function initKitchen(root) {
       target.textContent = `${t('Throw')} ${'▮'.repeat(n)}${'▯'.repeat(10 - n)}`;
     } else if (door && !upstairs) target.textContent = door.open ? t('E: close storeroom') : t('E: open storeroom');
     else if (door) target.textContent = 'E · ' + t(door.open ? 'Close door' : 'Open door');
-    else target.textContent = !name && !busy && !holding && !carrying ? ambientAction() || describe(name) : describe(name);
+    else target.textContent = (!name && !busy && !holding && !carrying && ambientAction()) || (canTake() && !tillAhead() ? t('E: take the order') : describe(name));
     target.classList.toggle('is-wanted', !!name && name === wanted());
     requestAnimationFrame(frame);
   }
@@ -3042,7 +3069,7 @@ export function initKitchen(root) {
     if (e.code === 'Space') { if (!e.repeat) jump(); return; }
     if (e.code === 'KeyE') {
       if (e.repeat) return;
-      if (!startCharge('key', e)) use();          // something in hand: a short press uses, a long one throws
+      if (!startCharge('key', e)) use(true);          // something in hand: a short press uses, a long one throws
     } else keys.add(e.code);
   });
   document.addEventListener('keyup', (e) => {
@@ -3071,7 +3098,7 @@ export function initKitchen(root) {
     labelGraphics(); labelPicker(); labelDial(); labelFull(); labelSound(); settings.relabel();
     cafe.relabel();
     till?.label(t('Shop'));
-    again.textContent = t(againText);
+    sayAgain(againText);
     setStatus(statusText);
     if (!k) return;
     cold.relabel(t);

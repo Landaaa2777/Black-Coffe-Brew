@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {BACK} from './deeper.js';
 import {createBurn,WOOD,METAL,GLASS,PAPER} from './burn.js';
 import {createFlames} from './flames.js';
 import {SIMS} from './firesim.js';
@@ -20,7 +21,7 @@ const WATER_RADIUS=.115,FOAM_RADIUS=.18;           // m, from actual contact, no
 const GROUPS=110,BEADS=64;                         // flames of things that lie or stand, and of drops in the air
 const LIFE=.36,PUSH=9;                             // s that the gas of a flame one metre tall burns; how hard it leaves the wood
 const LAMP='Kit_Siphon_Lamp',STAND='Kit_Siphon_Pot';
-const TORCH={spot:[-1.80,.92,-1.30],yaw:-.5,reach:.2,peak:3.6e5};
+const TORCH={spot:[-1.80,.92,-1.30-BACK],yaw:-.5,reach:.2,peak:3.6e5};
 const clamp=THREE.MathUtils.clamp,mix=THREE.MathUtils.lerp,step=THREE.MathUtils.smoothstep;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const noise=(t,s)=>.5+.25*Math.sin(t*1.3+s*7)+.15*Math.sin(t*3.1+s*13)+.1*Math.sin(t*7.7+s*5);
@@ -568,7 +569,7 @@ export function createFire(k,{lab,M,sound,onLit}){
       }
       s.x+=s.vx*dt;s.y+=s.vy*dt;s.z+=s.vz*dt;
       const u=s.age/s.life;s.size+=dt*(.17-.09*u);s.alpha=s.top*Math.min(1,s.age*4)*(1-u)**1.3*Math.pow(s.from/s.size+.12,.42);
-      s.x=clamp(s.x,-2.42,2.42);s.z=clamp(s.z,-1.93,1.93);
+      s.x=clamp(s.x,-2.42,2.42);s.z=clamp(s.z,-1.93-BACK,1.93);
     }
     for(let i=sparks.length-1;i>=0;i--){
       const s=sparks[i];s.age+=dt;if(s.age>s.life){sparks[i]=sparks.at(-1);sparks.pop();continue;}

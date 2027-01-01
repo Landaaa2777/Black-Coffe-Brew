@@ -50,7 +50,8 @@ FACES = {
     'angry': {'mood.dominance': 2.0, 'mood.valence': -1.0},         # firm, held back
     'shout': {'delivery.loud': 1.5, 'mood.arousal': 2.0},
 }
-EVEN = {'brandt', 'building'}         # they never change their tone, and never hesitate
+EVEN = {'brandt', 'building', 'news', 'advert'}         # they never change their tone, and never hesitate
+TELLS = {'narrator': {'delivery.conversational': 1.0}}   # he tells it: near, but he does not hesitate either
 CODES = {'es': 'es', 'pt': 'pt_br', 'en': 'en_gb'}      # how the text is read: numbers, abbreviations
 VOICE = {'es': 'es', 'pt': 'pt', 'en': 'es'}     # whose voice: English is said with the Spanish one, or it comes out of the United States
 ACCENT = {'en': (2.0, 3.0, 1.5, 2.5)} # how tightly each try follows the voice: low, it can lose its accent in English; high, it can stop half way
@@ -86,7 +87,7 @@ def make_up(a, text, seed):
 
 
 def say(a, text, lang, who, face, seed, hold=1.0):
-    how = {} if who in EVEN else {**TALK, **FACES[face]}
+    how = {} if who in EVEN else TELLS.get(who) or {**TALK, **FACES[face]}
     body = {'text': text, 'language': CODES[lang], 'seed': seed, 'stream': False, 'format': 'wav', 'speaker_mode': 'reference', 'speaker_cfg_scale': hold,
             'speaker_reference_codes': np.load(PEOPLE / VOICE[lang] / f'{who}.codes.npy').tolist()}
     if how:

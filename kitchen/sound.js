@@ -28,6 +28,7 @@ const LOOPS = {
   hob_hum: 8, moka_flow: 4.5, moka_sputter: 12, crackle: 30, flames: 14, torch: 4,
   extinguisher: 4.8, foam_impact: 4, foam_bubbles: 9.3, foam_wash: 5.2,
   car: 4.4, tower_hum: 4.4,       // the films of the story (tools/story-sfx.py)
+  murmur: 24,                     // people talking at the tables (tools/voice/murmur.py)
 };
 // One-shots; several takes of the same sound are picked at random.
 const SHOTS = {
@@ -52,6 +53,8 @@ const FILES = [
 const FIRE = ['flames', 'crackle', 'crackle_deep']; // what a fire sounds of, see fire()
 const PLUNGER_LEN = 2.83;
 const UNDER = 0.35;      // the music under a voice
+const MURMUR = 0.5;      // the talk of a full room
+const TABLES = { x: 1.2, y: 1.2, z: 5.2 };      // the middle of the dining room
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // Sources are expressed in the camera's own frame: Web Audio's default
@@ -112,6 +115,7 @@ export function createSound() {
   let paused = false;      // the tab is hidden
   let music = null, band = null, mood = null;     // music.js, its own volume, and what it should be playing
   const loud = () => (muted ? 0 : 0.55 * option('volume'));
+  let crowd = null;        // where the talk of the tables comes from
   let spoken = false;      // somebody is speaking: the music steps back
   const bandLevel = () => option('music') * (spoken ? UNDER : 1);
   onOption(() => {
@@ -263,8 +267,12 @@ export function createSound() {
     unlock() { ensure(); },
     // What the music plays (music.js), or null for silence. It waits for the first click, as every sound does.
     music(next) { if (next === mood) return; mood = next; music?.play(mood); },
-    // How full the room sounds, 0 to 1: the voices of the people in it (music.js › murmur).
-    murmur(level) { music?.murmur(Math.round(level * 10) / 10); },
+    // How full the room sounds, 0 to 1: people talking at its tables, heard from there.
+    murmur(level, camera) {
+      if (!ctx || (!level && !loops.has('murmur'))) return;
+      crowd ??= spatialVoice(ctx, master);
+      spatialLoop('murmur', crowd, TABLES, camera, level * MURMUR, 1, 2.5, 2.5);
+    },
     // Everything waits while the tab is hidden, as the game does, and goes on from there.
     pause(on) {
       paused = on;
