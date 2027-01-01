@@ -16,6 +16,7 @@
    ========================================================================== */
 import * as THREE from 'three';
 import { WIDE } from '../fx/coast.js';      // how much wider the sand is than the pipes were drawn for
+import { stain } from '../fx/sea.js';
 
 const AT = { x: 250, z: 138 };           // the middle of its yard, on the headland
 const SEA = -62;                         // the height of the water in models/vista.glb
@@ -60,7 +61,7 @@ const shed = (seed) => canvas(1024, 256, (g, w, h) => {
   for (let x = 70; x < w - 120; x += 210) { g.fillStyle = '#2b3138'; g.fillRect(x, 130, 96, 112); g.fillStyle = 'rgba(255,255,255,0.05)'; for (let y = 136; y < 240; y += 9) g.fillRect(x + 4, y, 88, 2); }
   for (let i = 0; i < 70; i += 1) { g.fillStyle = 'rgba(30,22,14,0.16)'; g.fillRect(rand() * w, 64 + rand() * 30, 2 + rand() * 4, 40 + rand() * 150); }
 });
-// A soft round blot, for the stain and the smoke.
+// A soft round blot, for the smoke and the halo of a lamp.
 const blot = (inner, outer) => canvas(128, 128, (g) => {
   const f = g.createRadialGradient(64, 64, 4, 64, 64, 64);
   f.addColorStop(0, inner); f.addColorStop(0.55, outer); f.addColorStop(1, 'rgba(0,0,0,0)');
@@ -152,17 +153,9 @@ export function createShore(k) {
     for (let z = 128; z <= 172 + WIDE; z += 22) add(new THREE.BoxGeometry(1.4, 6, 1.4), steel, x, 7.4 - down.drop - 3.6, z);
     falls.push(add(new THREE.BoxGeometry(2.6, 7.4, 1.6), pour, x, SEA - YARD + 3.4, 187.6 + WIDE));
   }
-  // The stain on the water: one blot at the pipes and a long one drifting off with the current.
-  const stainMat = flat({ map: blot('rgba(58,44,22,0.95)', 'rgba(74,66,34,0.6)'), transparent: true, depthWrite: false, opacity: 0.8 });
-  const stains = [];
-  // (It drifts towards the café: that is the side it is seen from.)
-  for (const [x, z, w, d] of [[-19, 205, 0.8, 0.8], [-90, 262, 1.8, 1.1], [-215, 318, 2.6, 1.3]]) {
-    const s = add(new THREE.PlaneGeometry(120, 120), stainMat, x, SEA - YARD + 0.35 + stains.length * 0.05, z + WIDE);
-    s.rotation.x = -Math.PI / 2;
-    s.userData.size = [w, d];
-    s.renderOrder = 2;
-    stains.push(s);
-  }
+  // The stain on the water, a blot at the pipes and a long one drifting off with the current, is painted
+  // by the sea itself (fx/sea.js, `foul`). Three sheets laid over the water hid its waves and its
+  // light: seen along the water from the terrace they were a dark grey band across the bay.
   // The smoke of the stacks: puffs that rise, widen and thin out, over and over.
   const smokeMat = new THREE.SpriteMaterial({ map: blot('rgba(70,66,62,0.9)', 'rgba(96,92,88,0.45)'), transparent: true, depthWrite: false, fog: true });
   const puffs = [];
@@ -189,8 +182,7 @@ export function createShore(k) {
       const p = Math.max(0, Math.min(1, power));
       if (p !== shown) {
         shown = p;
-        for (const s of stains) { s.visible = p > 0; s.scale.set(s.userData.size[0] * (0.35 + 1.25 * p), s.userData.size[1] * (0.35 + 1.25 * p), 1); }
-        stainMat.opacity = 0.35 + 0.5 * p;
+        stain.value = p;
         for (const f of falls) f.visible = p > 0;
       }
       for (const f of falls) f.scale.x = 0.85 + Math.sin(time * 9 + f.position.x) * 0.15;

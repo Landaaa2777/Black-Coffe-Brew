@@ -7,7 +7,7 @@
 // `part` (0 to 1): how much of it this graphics level draws. look(): before each picture, it is put
 // away whole when the camera has its back to the sea.
 import * as THREE from 'three';
-import { setClock } from './coast.js';
+import { setClock, softenHead } from './coast.js';
 import { createBeach } from './beach.js';
 import { createCliff } from './cliff.js';
 import { setShade } from './crowd.js';
@@ -23,6 +23,7 @@ export function createCoastLife(root) {
   // The strips of foam of the model are ruled lines, and by the headland they drew an arrow on the water:
   // shorewater.js draws the wash and the waves.
   for (const i of [0, 1, 2]) { const ruled = root.getObjectByName(`Vista_Foam_${i}`); if (ruled) ruled.visible = false; }
+  softenHead(root);
   const parts = [createBeach(), createWater(), createCliff(root)];
   const pools = parts.flatMap((p) => p.pools ?? []);
   for (const p of parts) group.add(p.group);

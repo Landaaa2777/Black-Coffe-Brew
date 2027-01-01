@@ -11,7 +11,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { dress, SOFT } from '../looks.js';
 
 const DYNAMIC_LAYER = 1;      // render.js: the layer of what moves
-const JOINTS = ['hips', 'torso', 'head', 'arm_l', 'arm_r', 'fore_l', 'fore_r', 'leg_l', 'leg_r', 'shin_l', 'shin_r', 'brow_l', 'brow_r'];
+const JOINTS = ['hips', 'torso', 'head', 'arm_l', 'arm_r', 'fore_l', 'fore_r', 'leg_l', 'leg_r', 'shin_l', 'shin_r', 'brow_l', 'brow_r', 'opt_apron_skirt'];
 const HAIR = ['hair_short', 'hair_long', 'hair_bun', 'hair_side', 'hair_bald', 'hair_curly', 'hair_cap'];
 const SKINS = [0xe0b08c, 0xc98f68, 0xa9714b, 0x7d5033, 0xecc7a6, 0x5e3b26];
 const HAIRS = [0x1c120c, 0x0c0c0c, 0x4a2c17, 0x7a4a22, 0x9a9288, 0x5c1f12, 0xb48a4a];
@@ -196,7 +196,7 @@ export function makePerson(model, look = {}) {
         const c = m.clone();
         if (colors[m.name] !== undefined) c.color.setHex(colors[m.name]);
         // Skin, hair and cloth each take the layers of their kind (looks.js).
-        dress(c, /skin|sleeve/.test(m.name) && c.color.getHex() === skin ? 'skin' : /hair|stubble/.test(m.name) ? 'hair' : 'cloth');
+        dress(c, /skin|sleeve/.test(m.name) && c.color.getHex() === skin ? 'skin' : /hair|stubble/.test(m.name) ? 'hair' : /shoes|eyes/.test(m.name) ? 'leather' : 'cloth');
         own.set(m, c);
       }
       return own.get(m);
@@ -221,16 +221,40 @@ export function makePerson(model, look = {}) {
     for (const m of own.values()) m.dispose();
     own.clear();
   };
-  return { holder, body, j, look, size, rest, colors, blob, dispose, soft: false, t: rand() * 10, step: rand() * 6, sit: 0, sip: 0, stoop: look.stoop ?? 0, x: 0, z: 0 };
+  return { holder, body, j, look, size, rest, colors, blob, dispose, soft: false, t: rand() * 10, step: rand() * 6, sit: 0, sip: 0, stoop: look.stoop ?? 0, bag: chosen.includes('opt_bag'), x: 0, z: 0 };
 }
 
 const ease = (t) => t * t * (3 - 2 * t);
 const mix = (a, b, t) => a + (b - a) * t;
 
+/* The feet and the floor. All in the body's own metres: the leg hangs 0.9 over the sole, 0.4 of it
+   the thigh, and the shoe is a long rounded form fixed to the shin. */
+const THIGH = 0.4, SHIN = 0.5, HIP = THIGH + SHIN;
+// How far under the hip the lowest point of a shoe is, with the thigh and the shin turned this much.
+function sole(leg, shin) {
+  const b = leg + shin, sin = Math.sin(b), cos = Math.cos(b);
+  return THIGH * Math.cos(leg) + 0.453 * cos + 0.04 * sin + Math.hypot(0.118 * sin, 0.047 * cos);
+}
+// One leg of a stride, `step` along it (a whole one: two pi), `wide` the angle it opens to. On the floor it
+// turns evenly from the front to the back, as the body goes over it; then it bends and swings forward.
+function stride(step, wide) {
+  const u = ((step / Math.PI + 0.5) % 2 + 2) % 2;          // 0 to 1 on the floor, 1 to 2 in the air
+  if (u < 1) return [wide * (2 * u - 1), 0];
+  const q = u - 1, bend = Math.sin(Math.PI * q ** 0.62) * (0.35 + wide);
+  return [wide * (1 - 2 * ease(q)) - bend * 0.46, bend];
+}
+// What blends in and out instead of jumping: a stride, a mood, a tray. The first time it is there at once.
+function blend(p, key, on, dt, rate) {
+  const w = p.blends ??= {}, to = on ? 1 : 0, now = w[key] ?? to;
+  w[key] = now < to ? Math.min(to, now + dt * rate) : Math.max(to, now - dt * rate);
+  return ease(w[key]);
+}
+
 /* Poses the body. `p.sit` (0 standing, 1 seated) and `p.sip` (0 to 1, a hand to the mouth) blend
    in; `moving` swings arms and legs; `mood`: calm, tap, cross. `seat` is the height sat at. */
 export function pose(p, dt, { moving = false, mood = 'calm', seat = 0.49, carry = false, talk = false } = {}) {
-  const j = p.j, s = ease(p.sit), walk = moving ? Math.sin(p.step) : 0, walk2 = moving ? Math.cos(p.step) : 0;
+  const j = p.j, s = ease(p.sit);
+  const gait = blend(p, 'gait', moving, dt, 6), still = 1 - gait, cross = blend(p, 'cross', mood === 'cross', dt, 3.5), tap = blend(p, 'tap', mood === 'tap', dt, 3.5);
   p.t += dt;
   // Soft shadows (looks.js): a dark contact under the feet inside a wide penumbra, drawn away from the light.
   if (p.blob && p.soft !== SOFT.on) {
@@ -246,17 +270,28 @@ export function pose(p, dt, { moving = false, mood = 'calm', seat = 0.49, carry 
     p.blob.rotation.z = SHADE_TURN - yaw;
     p.blob.scale.y = 3.4 - 1.2 * s;
   }
-  if (moving) p.step += dt * 8.5;
+  // The stride follows the ground that was covered, so that the foot on the floor stays where it is:
+  // longer and quicker the faster they go.
+  const went = Math.hypot(p.x - (p.wasX ?? p.x), p.z - (p.wasZ ?? p.z));
+  p.wasX = p.x; p.wasZ = p.z;
+  const pace = dt > 0 && went > 0 && went / dt < 6 ? went / dt : 1.25;
+  p.pace = (p.pace ?? pace) + (pace - (p.pace ?? pace)) * Math.min(1, dt * 8);
+  const wide = Math.min(0.62, Math.max(0.2, 0.4 * Math.sqrt(p.pace / 1.25)));
+  if (moving) p.step += Math.PI / 2 / wide * pace * dt / (HIP * 0.97 * p.size);
   // Legs: a stride, or thighs forward and shins down when seated (bent back a little on a high stool).
   const high = seat > 0.6 ? 0.35 : 0;
-  j.leg_l.rotation.x = mix(walk * 0.55, -Math.PI / 2 + 0.06, s);
-  j.leg_r.rotation.x = mix(-walk * 0.55, -Math.PI / 2 + 0.06, s);
-  j.shin_l.rotation.x = mix(Math.max(0, -walk2) * 0.7 * (moving ? 1 : 0), Math.PI / 2 + high, s);
-  j.shin_r.rotation.x = mix(Math.max(0, walk2) * 0.7 * (moving ? 1 : 0), Math.PI / 2 + high, s);
+  const [ll, sl] = stride(p.step, wide), [lr, sr] = stride(p.step + Math.PI, wide), walk = Math.sin(p.step) * wide * gait;
+  // Seated, the thighs slope as far as it takes for the soles to rest on the floor.
+  const slope = high ? 0.06 : Math.asin(Math.min(0.24, Math.max(-0.14, ((seat + 0.075) / p.size - 0.02 - SHIN) / THIGH)));
+  j.leg_l.rotation.x = mix(ll * gait, -Math.PI / 2 + slope, s);
+  j.leg_r.rotation.x = mix(lr * gait, -Math.PI / 2 + slope, s);
+  j.shin_l.rotation.x = mix(sl * gait, Math.PI / 2 - (high ? 0 : slope) + high, s);
+  j.shin_r.rotation.x = mix(sr * gait, Math.PI / 2 - (high ? 0 : slope) + high, s);
   j.leg_l.rotation.z = j.leg_r.rotation.z = 0;
-  // Arms.
-  let al = -walk * 0.45, ar = walk * 0.45, fl = moving ? -0.25 : -0.08, fr = moving ? -0.25 : -0.08, zl = 0.05, zr = -0.05, turn = 0, nod = 0, lean = p.stoop * 0.5;
-  if (carry) { ar = -0.35; fr = -1.25; }
+  // Arms. The one over a bag hangs clear of it.
+  let al = -walk, ar = walk, fl = mix(-0.08, -0.25, gait), fr = fl, zl = 0.05, zr = p.bag ? mix(-0.2, -0.05, s) : -0.05, turn = 0, nod = 0, lean = p.stoop * 0.5;
+  const load = blend(p, 'carry', carry, dt, 5);
+  if (load) { ar = mix(ar, -0.35, load); fr = mix(fr, -1.25, load); }
   if (s > 0) {
     // Allow the sleeve and palm to rest above the actual surface. The
     // island stools, dining chairs and sofas have different seat heights.
@@ -276,20 +311,22 @@ export function pose(p, dt, { moving = false, mood = 'calm', seat = 0.49, carry 
     fl = mix(fl, fore, s) - 1.16*fold; fr = mix(fr, fore, s) - 1.16*fold;
     lean = mix(lean, restLean, s);
   }
-  if (!moving) {
-    if (mood === 'tap') {
-      if (s < 0.5) j.shin_r.rotation.x = Math.max(0, Math.sin(p.t * 9)) * 0.16;
-      else fl -= Math.max(0, Math.sin(p.t * 9)) * 0.12;           // fingers drum on the table
-      turn = Math.sin(p.t * 1.3) * 0.3;
-    } else if (mood === 'cross') {
-      al = -0.5; ar = -0.5; fl = -1.75; fr = -1.75; zl = -0.5; zr = 0.5;
-      turn = Math.sin(p.t * 4.5) * 0.3;
-    } else {
-      turn = Math.sin(p.t * 0.4) * 0.22;
-      nod = Math.sin(p.t * 0.7) * 0.04;
+  if (still > 0) {
+    if (tap > 0) {
+      const beat = Math.max(0, Math.sin(p.t * 9)) * tap * still;
+      if (s < 0.5) j.shin_r.rotation.x += beat * 0.16;
+      else fl -= beat * 0.12;           // fingers drum on the table
     }
-    if (talk) { nod += Math.sin(p.t * 6) * 0.05; al = mix(al, -0.6, 0.5 + 0.5 * Math.sin(p.t * 2.2)); fl = mix(fl, -1.4, 0.5 + 0.5 * Math.sin(p.t * 2.2)); }
+    if (cross > 0) {
+      const w = cross * still;
+      al = mix(al, -0.5, w); ar = mix(ar, -0.5, w); fl = mix(fl, -1.75, w); fr = mix(fr, -1.75, w); zl = mix(zl, -0.5, w); zr = mix(zr, 0.5, w);
+    }
+    const calm = Math.max(0, 1 - tap - cross);
+    turn = still * (tap * Math.sin(p.t * 1.3) * 0.3 + cross * Math.sin(p.t * 4.5) * 0.3 + calm * Math.sin(p.t * 0.4) * 0.22);
+    nod = still * calm * Math.sin(p.t * 0.7) * 0.04;
   }
+  const words = blend(p, 'talk', talk, dt, 4) * still;
+  if (words > 0) { const wave = (0.5 + 0.5 * Math.sin(p.t * 2.2)) * words; nod += Math.sin(p.t * 6) * 0.05 * words; al = mix(al, -0.6, wave); fl = mix(fl, -1.4, wave); }
   // Reach for the handle before lifting. From the sofa the cup sits on a
   // lower table, so lean forward first and straighten during the sip.
   const sip = Math.sin(Math.min(1, p.sip) * Math.PI);
@@ -308,14 +345,19 @@ export function pose(p, dt, { moving = false, mood = 'calm', seat = 0.49, carry 
   }
   j.arm_l.rotation.set(al, 0, zl); j.arm_r.rotation.set(ar, 0, zr);
   j.fore_l.rotation.x = fl; j.fore_r.rotation.set(fr, 0, sp * .595);
-  j.torso.rotation.x = lean + (moving ? 0.03 : Math.sin(p.t * 1.1) * 0.008);
-  j.torso.rotation.y = moving ? walk * 0.06 : 0;
+  j.torso.rotation.x = lean + gait * 0.03 + still * Math.sin(p.t * 1.1) * 0.008;
+  j.torso.rotation.y = walk * 0.11;
+  // The skirt of an apron hangs from the string: pushed by the thigh that goes forward, and over both of who sits.
+  const skirt = j.opt_apron_skirt;
+  if (skirt) skirt.rotation.x = mix(0.85 * Math.min(0, j.leg_l.rotation.x, j.leg_r.rotation.x), -Math.PI / 2 + slope + 0.1, s) - j.torso.rotation.x;
   j.head.rotation.set(p.stoop * 0.5 + nod, turn, 0);
-  const frown = mood === 'cross' ? 0.35 : mood === 'tap' ? 0.15 : 0;
-  if (j.brow_l) { j.brow_l.rotation.y = -frown; j.brow_r.rotation.y = frown; }
-  // Height: standing on the floor, or the hips on the seat.
-  const bob = moving ? Math.abs(walk2) * 0.012 : 0;
-  j.hips.position.y = mix(p.rest + bob, (seat + 0.075) / p.size, s);
+  const frown = cross * 0.35 + tap * 0.15;
+  if (j.brow_l) { j.brow_l.rotation.z = frown; j.brow_r.rotation.z = -frown; }
+  // Height: as high as the lower of the two feet needs to stand on the floor, or the hips on the seat.
+  const stand = p.rest - HIP + Math.max(sole(j.leg_l.rotation.x, j.shin_l.rotation.x), sole(j.leg_r.rotation.x, j.shin_r.rotation.x));
+  // Onto a high stool one climbs: the feet leave the floor, and the hands stay over the bar.
+  const from = high ? mix(stand, p.rest, still * Math.min(1, s * 8)) : stand;
+  j.hips.position.y = Math.max(mix(from, (seat + 0.075) / p.size, s), s < 1 ? stand : 0);
   j.hips.position.z = mix(0, -.06 + .086 * reach * (1-sp), s);
 }
 
@@ -359,8 +401,8 @@ export function snap(model, who, face = 'calm', guise = '') {
     const p = makePerson(model, look);
     pose(p, 0.016, {});
     const [tilt, nod] = FACES[face] ?? FACES.calm;
-    if (p.j.brow_l) p.j.brow_l.rotation.y = -tilt;
-    if (p.j.brow_r) p.j.brow_r.rotation.y = tilt;
+    if (p.j.brow_l) p.j.brow_l.rotation.z = tilt;
+    if (p.j.brow_r) p.j.brow_r.rotation.z = -tilt;
     if (p.j.head) p.j.head.rotation.x += nod;
     p.holder.rotation.y = -0.32;
     booth.room.background = new THREE.Color(BACKS[who] ?? 0x4b3a2c);

@@ -109,14 +109,16 @@ const combineShader=sunlight+`
   uniform sampler2D sceneColor,bounce,mask,surfaceDepth;
   uniform vec2 pixel;
   uniform bool reflections;
+  float away(float z){ vec4 v=invProj*vec4(0.,0.,z*2.-1.,1.); return -v.z/v.w; }
   void main() {
     vec4 base=texture2D(sceneColor,vUv);
     float conductor=0.;
     if(reflections){
       float m=texture2D(mask,vUv).a;
-      float gap=texture2D(surfaceDepth,vUv).r-texture2D(depthTex,vUv).r;
+      // In metres: told by the raw depth, at four metres a stool shone through the sheet thrown over it.
+      float there=away(texture2D(depthTex,vUv).r), gap=away(texture2D(surfaceDepth,vUv).r)-there, allow=max(.004,.0035*there);
       float nearby=1.-smoothstep(4.,${reflectionReach.toFixed(1)},distance(worldPoint(vUv),worldFromCamera[3].xyz));
-      conductor=nearby*smoothstep(.47,.53,m)*(1.-smoothstep(.00013,.0005,gap));
+      conductor=nearby*smoothstep(.47,.53,m)*(1.-smoothstep(allow,2.*allow,gap));
       vec2 soft=pixel*2.5;
       vec4 refl=.40*texture2D(bounce,vUv)+.15*(texture2D(bounce,vUv+soft)+texture2D(bounce,vUv-soft)
           +texture2D(bounce,vUv+vec2(-soft.x,soft.y))+texture2D(bounce,vUv+vec2(soft.x,-soft.y)));
@@ -199,7 +201,9 @@ export class KitchenLookPass extends Pass {
       if(!o.isMesh || Array.isArray(o.material)) return;
       const m=o.material;
       const glass=m.transmission===1 && m.name==='Borosilicate_2mm';
-      const metal=m.metalness>.5, counter=o.name==='Kitchen_Countertop', liquid=o.name.endsWith('_MeniscusCap');
+      // The hob's glass lies a millimetre over its steel: left out, the steel's reflection was traced from under the
+      // glass and came out in teeth.
+      const metal=m.metalness>.5, counter=o.name==='Kitchen_Countertop'||o.name==='Kitchen_Hob_GlassTop', liquid=o.name.endsWith('_MeniscusCap');
       if(!(glass||metal||counter||liquid)) return;
       // The front has its own reflection camera but still needs a metal mask.
       const strength=o.name==='Kitchen_Esp_FrontSplash' ? 1 : glass ? .23 : metal ? .54 : counter ? .27 : .45;

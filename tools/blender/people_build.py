@@ -263,6 +263,124 @@ def strap(C, name, pts, body, width, off, material):
     return o
 
 
+def belt(C, name, pts, high, thick, material):
+    """An upright band round the body, `high` tall, along `pts`, a closed line on it."""
+    rings, up, n = [], [], len(pts)
+    for i, p in enumerate(pts):
+        along = pts[(i + 1) % n] - pts[i - 1]
+        out = Vector((along.y, -along.x, 0)).normalized()
+        out = out if out.dot(p) > 0 else -out
+        rings.append([p + out * k + Vector((0, 0, h * high / 2)) for k, h in ((-0.006, -1), (thick, -0.9), (thick, 0.9), (-0.006, 1))])
+        up += [(out + Vector((0, 0, h))).normalized() for h in (-0.8, -0.35, 0.35, 0.8)]
+    o = loft(C, name, rings, material, closed=True)
+    o.data.normals_split_custom_set_from_vertices(up)
+    return o
+
+
+def front(t, reach=0.3):
+    """How far forward (y) the surface `t` is at (x, z). Past its edge it goes on round, as cloth would."""
+    def at(x, z):
+        for k in range(40):
+            hit = t.ray_cast(Vector((x * (1 - k * 0.02), -1, z)), Vector((0, 1, 0)), 1 + reach)[0]
+            if hit:
+                return hit.y + k * 0.02 * abs(x)
+        return 0.0
+    return at
+
+
+def patch(C, name, at, x, z0, z1, width, high, material, rows=12, cols=4, tip=1.0, sink=0.002):
+    """A piece of cloth that lies on the body: `at(x, z)` is the surface, `x(t)` and `width(t)` its middle and
+    half its width from the bottom (t = -1) to the top (1). It rises `high` off the surface and its edge goes `sink`
+    under it. `tip`: the rows gather at both ends, for round ones."""
+    grid = []
+    for i in range(rows + 1):
+        u = 2 * i / rows - 1
+        t = u * (1 - tip) + math.sin(u * math.pi / 2) * tip
+        z = (z0 + z1) / 2 + t * (z1 - z0) / 2
+        row = []
+        for j in range(cols + 1):
+            q = math.sin((2 * j / cols - 1) * math.pi / 2)
+            px = x(t) + q * max(width(t), 0.0004)
+            up = -sink if i in (0, rows) or j in (0, cols) else high
+            row.append(Vector((px, at(px, z) - up, z)))
+        grid.append(row)
+    bm = bmesh.new()
+    vs = [[bm.verts.new(p) for p in r] for r in grid]
+    for a, b in zip(vs, vs[1:]):
+        for j in range(cols):
+            bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
+    return _obj(C, name, bm, material)
+
+
+def cloth(C, name, rows, thick, material):
+    """A panel that hangs free: `rows` of points, each from one side to the other, `thick` from front to back."""
+    rings = []
+    for k, r in enumerate(rows):
+        end = k in (0, len(rows) - 1)
+        rings.append([p + Vector((0, (-thick / 2 if 0 < i < len(r) - 1 and not end else 0), 0)) for i, p in enumerate(r)]
+                     + [p + Vector((0, (thick / 2 if not end else 0.0005), 0)) for p in r[-2:0:-1]])
+    return loft(C, name, rings, material)
+
+
+def oval(n=2.4):
+    """Half the width of a rounded form at t (-1 to 1): the same outline the smoothed boxes have."""
+    return lambda t: max(0.0, 1 - abs(t) ** n) ** (1 / n)
+
+
+def profile(o):
+    """Half the width and half the depth of a form at each height, as it is now."""
+    t = tree(o)
+    def at(z):
+        a, b = t.ray_cast(Vector((1, 0.0001, z)), Vector((-1, 0, 0)), 1)[0], t.ray_cast(Vector((0.0001, -1, z)), Vector((0, 1, 0)), 1)[0]
+        return (a.x if a else 0.0, -b.y if b else 0.0)
+    return at
+
+
+def resize(o, height, size):
+    """Gives a form another outline: every point goes to height(z), and its slice to the size size(z)."""
+    was = profile(o)
+    for v in o.data.vertices:
+        x, y = was(min(max(v.co.z, BOTTOM(o) + 1e-4), TOP(o) - 1e-4))
+        z = height(v.co.z)
+        X, Y = size(z)
+        v.co = Vector((v.co.x * (X / x if x > 1e-4 else 0), v.co.y * (Y / y if y > 1e-4 else 0), z))
+    return o
+
+
+BOTTOM = lambda o: o.get('lo') or o.__setitem__('lo', min(v.co.z for v in o.data.vertices)) or o['lo']
+TOP = lambda o: o.get('hi') or o.__setitem__('hi', max(v.co.z for v in o.data.vertices)) or o['hi']
+WAIST = (0.155, 0.1)          # half the width and half the depth of the body at the belt
+
+
+def waist_of_chest(o):
+    """The chest goes down into the trousers and ends there as half a roller about the joint (z = 1.0): it
+    turns inside the belt, however far the body leans, and is never seen apart from the hips."""
+    was = profile(o)
+    lo, top, waist = min(v.co.z for v in o.data.vertices), was(1.16), (WAIST[0] - 0.002, WAIST[1] - 0.004)
+    def size(z):
+        if z >= 1.16:
+            return was(z)
+        if z >= 1.0:
+            k = ramp(1.0, 1.16, z)
+            return tuple(a + (b - a) * k for a, b in zip(waist, top))
+        k = math.sqrt(max(0.0, 1 - ((1.0 - z) / 0.1) ** 2))
+        return (waist[0] * k, waist[1] * k)
+    return resize(o, lambda z: z if z > 1.12 else 1.12 - (1.12 - z) * (1.12 - 0.9) / (1.12 - lo), size)
+
+
+def waist_of_hips(o):
+    """The trousers come straight up to the belt instead of closing under it."""
+    was = profile(o)
+    wide = was(0.935)
+    def size(z):
+        if z <= 0.935:
+            return was(z)
+        k = ramp(0.935, 1.03, z)
+        f = 1 if z < 1.027 else max(0.0, (1.04 - z) / 0.013)
+        return tuple((a + (b + 0.004 - a) * k) * f for a, b in zip(wide, WAIST))
+    return resize(o, lambda z: z, size)
+
+
 # The chest is an egg: its top is drawn out to the arms. For each height of the egg, how much wider it gets.
 SHOULDER = ((1.25, 1.0), (1.30, 1.06), (1.34, 1.26), (1.36, 1.45), (1.38, 1.68), (1.40, 2.02), (1.415, 2.1), (1.426, 1.6), (1.434, 1.4), (1.45, 1.4))
 
@@ -311,10 +429,15 @@ def main():
     wire = mat('wire', color=(0.02, 0.02, 0.02), rough=0.3, metal=1.0)
     out = []
 
-    pelvis = [blob(C, 'p', (0, 0, 0.935), (0.168, 0.108, 0.105), bottom, square=1),
-              blob(C, 'belt', (0, 0, 1.02), (0.160, 0.104, 0.02), shoes, square=1)]
-    chest = shoulders(blob(C, 'chest', (0, 0, 1.215), (0.178, 0.112, 0.225), top, square=1, fine=2))
+    chest = waist_of_chest(shoulders(blob(C, 'chest', (0, 0, 1.215), (0.178, 0.112, 0.225), top, square=1, fine=2)))
+    seat = waist_of_hips(blob(C, 'p', (0, 0, 0.935), (0.168, 0.108, 0.105), bottom, square=1, fine=2))
+    both = tree(chest, seat)
+    buckled = belt(C, 'belt', around((0, 0, 1.02), (1, 0, 0), (0, 1, 0), [(both, 0.0)], 36), 0.034, 0.006, shoes)
+    pelvis = [seat, buckled]
+    alone = tree(chest)
     body = tree(chest, *pelvis)            # what the straps and strings lie on
+    skull = blob(C, 'skull', (0, 0, 1.585), (0.104, 0.112, 0.126), skin, square=0, fine=3)
+    face, bust = front(tree(skull)), front(body)
     hips = part('hips', (0, 0, 0.92), pelvis)
     torso = part('torso', (0, 0, 1.0), [
         chest,
@@ -322,17 +445,17 @@ def main():
         ring(C, 'collar', (0, 0.0, 1.425), 0.058, 0.017, top),
     ], hips)
     head = part('head', (0, 0, 1.46), [
-        blob(C, 'skull', (0, 0, 1.585), (0.104, 0.112, 0.126), skin, square=0, fine=3),
+        skull,
         ball(C, 'ear_l', (0.103, 0.012, 1.58), (0.014, 0.022, 0.03), skin, segs=10),
         ball(C, 'ear_r', (-0.103, 0.012, 1.58), (0.014, 0.022, 0.03), skin, segs=10),
         ball(C, 'nose', (0, -0.113, 1.572), (0.016, 0.02, 0.022), skin, segs=10),
         ball(C, 'eye_l', (0.036, -0.107, 1.603), (0.013, 0.008, 0.017), eyes, segs=10),
         ball(C, 'eye_r', (-0.036, -0.107, 1.603), (0.013, 0.008, 0.017), eyes, segs=10),
-        tube(C, 'mouth', (-0.02, -0.109, 1.527), (0.02, -0.109, 1.527), 0.0045, stubble, segs=6),
+        cord(C, 'mouth', [Vector((x, face(x, 1.527) - 0.0005, 1.527)) for x in (-0.021, -0.01, 0.01, 0.021)], 0.0045, stubble),
     ], torso)
-    # Brows are their own node: they tilt with the mood.
+    # Brows are their own node: they tilt with the mood. They lie on the forehead, and turn on it.
     for s, n in ((1, 'l'), (-1, 'r')):
-        out.append(part(f'brow_{n}', (s * 0.038, -0.104, 1.633), [tube(C, 'b', (s * 0.02, -0.112, 1.634), (s * 0.056, -0.108, 1.636), 0.0055, hair, segs=6)], head))
+        out.append(part(f'brow_{n}', (s * 0.038, -0.104, 1.633), [cord(C, 'b', [Vector((s * x, face(s * x, z) - 0.001, z)) for x, z in ((0.02, 1.634), (0.032, 1.637), (0.045, 1.637), (0.056, 1.634))], 0.0055, hair)], head))
 
     H = (1.062, 1.06, 1.05)        # hair sits just off the skull
     hr = lambda k=1.0: (0.104 * H[0] * k, 0.112 * H[1] * k, 0.126 * H[2] * k)
@@ -341,6 +464,7 @@ def main():
         """From a shell round the head (k times the hair's size) to just under the skin."""
         r = r or hr(k)
         return lambda v: Vector(((v.x - c[0]) / r[0] * 0.100, (v.y - c[1]) / r[1] * 0.108, 1.585 + (v.z - c[2]) / r[2] * 0.121))
+    about = lambda v: abs(math.atan2(v.x, v.y))        # round the head: 0 at the nape, half a turn at the nose
     styles = {
         'hair_short': [blob(C, 'h', hc, hr(), hair, square=0, fine=3, inside=under(), keep=lambda v: v.z - (1.615 - 0.55 * v.y - 0.25 * abs(v.x)))],
         'hair_long': [blob(C, 'h', hc, hr(1.03), hair, square=0, fine=3, inside=under(1.03), keep=lambda v: v.z - (1.63 - 1.6 * max(v.y + 0.035, -0.02) - 0.3 * abs(v.x) * ramp(0.03, -0.03, v.y))),
@@ -349,9 +473,11 @@ def main():
                      ball(C, 'bun', (0, 0.07, 1.715), (0.05, 0.05, 0.045), hair, segs=14)],
         'hair_side': [blob(C, 'h', hc, hr(), hair, square=0, fine=3, inside=under(), keep=lambda v: v.z - (1.60 - 0.6 * v.y - 0.33 * v.x * ramp(0.05, -0.02, v.y))),
                       blob(C, 'quiff', (-0.03, -0.075, 1.705), (0.07, 0.045, 0.028), hair, square=1)],
-        'hair_bald': [blob(C, 'h', hc, hr(), hair, square=0, fine=3, inside=under(), keep=lambda v: min(v.y + 0.03, v.z - 1.525, 1.63 + 0.4 * v.y - 0.05 * ramp(0.105, 0.02, abs(v.x)) - v.z))],
+        # A fringe from ear to ear: close to the skin, down to the nape, and thinning out before the ears.
+        'hair_bald': [blob(C, 'h', (0, 0.002, 1.585), (0.1075, 0.116, 0.130), hair, square=0, fine=3, inside=under(1, (0, 0.002, 1.585), (0.1075, 0.116, 0.130)), thin=0.3, keep=lambda v: min(
+            v.z - (1.503 + 0.085 * ramp(0.35, 1.5, about(v)) + 0.02 * ramp(1.55, 1.9, about(v))), 1.612 + 0.026 * ramp(0, 0.9, about(v)) - 0.045 * ramp(1.1, 1.95, about(v)) - v.z))],
         'hair_curly': [ball(C, f'c{i}', (0.085 * math.cos(a) * math.cos(e), 0.012 + 0.09 * math.sin(a) * math.cos(e), 1.63 + 0.075 * math.sin(e)), (0.05, 0.05, 0.048), hair, segs=10)
-                       for i, (a, e) in enumerate([(math.radians(d), math.radians(el)) for el, ds in ((10, range(20, 180, 40)), (10, range(200, 360, 53)), (50, range(0, 360, 60)), (88, (0,))) for d in ds])],
+                       for i, (a, e) in enumerate([(math.radians(d), math.radians(el)) for el, ds in ((10, range(20, 180, 40)), (38, range(200, 360, 53)), (50, range(0, 360, 60)), (88, (0,))) for d in ds])],
         'hair_cap': [blob(C, 'cap', (0, 0.004, 1.60), hr(1.07), accent, square=0, fine=3, inside=under(1.07, (0, 0.004, 1.60)), thin=0, keep=lambda v: v.z - (1.625 - 0.35 * v.y)),
                      ring(C, 'brim', (0, 0.004, 1.632), 0.111, 0.02, accent)],
     }
@@ -360,7 +486,7 @@ def main():
     for name, pieces in styles.items():
         out.append(part(name, (0, 0, 1.46), pieces, head))
     opts = {
-        'opt_moustache': [blob(C, 'm', (0, -0.108, 1.546), (0.036, 0.012, 0.011), hair, square=1)],
+        'opt_moustache': [patch(C, 'm', face, lambda t: 0, 1.535, 1.557, lambda t: 0.036 * oval()(t), 0.009, hair, rows=6, cols=10)],
         'opt_beard': [blob(C, 'b', (0, -0.002, 1.584), (0.1065, 0.116, 0.13), stubble, square=0, fine=3, inside=under(1, (0, -0.002, 1.584), (0.1065, 0.116, 0.13)), thin=0.2,
                            keep=lambda v: min(1.563 - 0.018 * ramp(0.05, 0.018, abs(v.x)) * ramp(0.0, -0.02, v.y) - v.z, 0.05 - 0.07 * ramp(1.50, 1.525, v.z) - v.y))],
         'opt_glasses': [ring(C, 'g1', (0.038, -0.108, 1.603), 0.024, 0.0028, wire, axis='Y', segs=20), ring(C, 'g2', (-0.038, -0.108, 1.603), 0.024, 0.0028, wire, axis='Y', segs=20),
@@ -373,37 +499,47 @@ def main():
     for name, pieces in opts.items():
         out.append(part(name, (0, 0, 1.46), pieces, head))
     # What is worn over the chest. The straps and strings lie on the body, wherever it curves.
-    waist = around((0, 0, 1.02), (1, 0, 0), (0, 1, 0), [(body, 0.006)], 28)
-    halter = lambda s: [lay(Vector(p), body, 0.004) for p in [(s * 0.084, -0.113, 1.262)] + [(s * (0.09 - 0.035 * t), -0.113 + 0.078 * t, 1.31 + 0.125 * t) for t in (0, 0.2, 0.4, 0.6, 0.8, 1)]]
+    waist = around((0, 0, 1.045), (1, 0, 0), (0, 1, 0), [(alone, 0.001)], 28)       # over the belt and on the chest: it leans with it
+    # An apron: its half width at each height, and the front of what it covers. Under the waist it is a skirt,
+    # a piece of its own (people.js › pose turns it at the string: over the thighs of who sits or walks).
+    span = lambda z: 0.165 * oval(3)((z - 1.03) / 0.30)
+    spread = [math.sin(k * math.pi / 16) for k in range(-8, 9)]
+    hang = lambda x: min(bust(x, 0.935), bust(x, 0.98), bust(x, 1.02)) - 0.007
+    skirt = [[Vector((x, hang(x) - 0.004 * (1.03 - z) / 0.3, z)) for x in (q * span(z) for q in spread)] for z in [1.03 - 0.3 * math.sin(k * math.pi / 18) for k in range(10)]]
+    bib = [[Vector((x, bust(x, z) - 0.007, z)) for x in (q * span(z) for q in spread)] for z in [1.012 + 0.318 * math.sin(k * math.pi / 20) for k in range(11)]]
+    fall = lambda x, z: hang(x) - 0.004 * (1.03 - z) / 0.3 - 0.003
+    halter = lambda s: [Vector((x, bust(x, z) - 0.013, z)) for x, z in ((s * 0.084, 1.275), (s * 0.087, 1.292))] + [lay(Vector(p), body, 0.004) for p in [(s * (0.09 - 0.035 * t), -0.113 + 0.078 * t, 1.31 + 0.125 * t) for t in (0, 0.2, 0.4, 0.6, 0.8, 1)]]
     wear = {
         # An apron from the chest to the thighs, tied at the neck and the waist.
-        'opt_apron': [blob(C, 'a', (0, -0.112, 1.03), (0.165, 0.014, 0.30), apron, square=2),
-                      cord(C, 'a2', waist, 0.007, apron, closed=True),
-                      cord(C, 'a3', halter(1), 0.007, apron), cord(C, 'a4', halter(-1), 0.007, apron),
-                      blob(C, 'a5', (0, -0.128, 0.98), (0.07, 0.006, 0.05), apron, square=2)],
-        # A jacket: lapels, a shirt front and a tie.
-        'opt_suit': [blob(C, 'shirtfront', (0, -0.107, 1.30), (0.055, 0.012, 0.125), shirt, square=1),
-                     blob(C, 'tie', (0, -0.118, 1.27), (0.018, 0.006, 0.12), accent, square=1),
-                     blob(C, 'knot', (0, -0.118, 1.405), (0.022, 0.012, 0.02), accent, square=1),
-                     blob(C, 'lapel_l', (0.075, -0.113, 1.29), (0.035, 0.008, 0.13), top, square=2), blob(C, 'lapel_r', (-0.075, -0.113, 1.29), (0.035, 0.008, 0.13), top, square=2),
+        'opt_apron': [cloth(C, 'a', bib, 0.008, apron),
+                      belt(C, 'a2', waist, 0.016, 0.006, apron),
+                      cord(C, 'a3', halter(1), 0.007, apron), cord(C, 'a4', halter(-1), 0.007, apron)],
+        # A jacket: lapels, a shirt front and a tie. All of it lies on the chest.
+        'opt_suit': [patch(C, 'shirtfront', bust, lambda t: 0, 1.175, 1.425, lambda t: 0.055 * oval()(t), 0.004, shirt),
+                     patch(C, 'tie', bust, lambda t: 0, 1.15, 1.395, lambda t: 0.018 * oval(2)(t) * (1 - 0.25 * t), 0.009, accent, sink=-0.003),
+                     blob(C, 'knot', (0, bust(0, 1.398) - 0.006, 1.398), (0.02, 0.011, 0.018), accent, square=1),
+                     *[patch(C, f'lapel_{n}', bust, lambda t, s=s: s * (0.073 - 0.008 * t), 1.16, 1.42, lambda t: 0.035 * oval(3)(t), 0.008, top) for s, n in ((1, 'l'), (-1, 'r'))],
                      ring(C, 'shirtcollar', (0, 0.0, 1.432), 0.057, 0.016, shirt)],
         # A cardigan or open overshirt: two fronts and the shirt between.
-        'opt_open': [blob(C, 'in', (0, -0.108, 1.22), (0.05, 0.011, 0.20), shirt, square=1),
-                     tube(C, 'o1', (0.052, -0.119, 1.41), (0.052, -0.119, 1.02), 0.008, accent, segs=6), tube(C, 'o2', (-0.052, -0.119, 1.41), (-0.052, -0.119, 1.02), 0.008, accent, segs=6)],
-        'opt_bag': [blob(C, 'bag', (-0.2, 0.0, 0.98), (0.04, 0.10, 0.08), shoes, square=2)],
+        'opt_open': [patch(C, 'in', bust, lambda t: 0, 1.03, 1.42, lambda t: 0.05, 0.003, shirt, tip=0.3),
+                     *[patch(C, f'o{n}', bust, lambda t, s=s: s * 0.052, 1.008, 1.42, lambda t: 0.010, 0.008, accent, rows=14, tip=0.3) for s, n in ((1, 1), (-1, 2))]],
+        'opt_bag': [blob(C, 'bag', (-0.197, 0.02, 0.98), (0.03, 0.10, 0.08), shoes, square=2)],       # thin enough to stay inside the arm (people.js holds that arm off it)
     }
     # The bag's strap: from the shoulder to the other hip, front and back, over the open shirt when there is one.
     wear['opt_bag'].insert(0, strap(C, 'strap', around((-0.022, 0, 1.24), (0, 1, 0), (0.295, 0, 0.38), [(body, 0.008), (tree(*wear['opt_open']), 0.002)], 40, taut=200), body, 0.028, 0.008, shoes))
     for name, pieces in wear.items():
         out.append(part(name, (0, 0, 1.0), pieces, torso))
+        if name == 'opt_apron':
+            out.append(part('opt_apron_skirt', (0, hang(0), 1.02), [cloth(C, 'k', skirt, 0.008, apron),
+                       patch(C, 'k5', fall, lambda t: 0, 0.895, 0.995, lambda t: 0.07 * oval(3)(t), 0.006, apron, rows=8, cols=6)], out[-1]))
 
     for s, n in ((1, 'l'), (-1, 'r')):
         x = s * 0.212
         arm = part(f'arm_{n}', (x, 0, 1.385), [limb(C, 'u', x, 0, 1.375, 1.13, 0.052, 0.044, top)], torso)
         fore = part(f'fore_{n}', (x, 0, 1.12), [limb(C, 'f', x, 0, 1.125, 0.89, 0.043, 0.035, sleeve),
-                                               blob(C, 'hand', (x, -0.004, 0.835), (0.03, 0.042, 0.056), skin, square=0)], arm)
+                                               blob(C, 'hand', (x, -0.004, 0.835), (0.03, 0.042, 0.056), skin, square=0, fine=2)], arm)
         lx = s * 0.088
-        leg = part(f'leg_{n}', (lx, 0, 0.90), [limb(C, 't', lx, 0, 0.91, 0.50, 0.078, 0.058, bottom)], hips)
+        leg = part(f'leg_{n}', (lx, 0, 0.90), [limb(C, 't', lx, 0, 0.91, 0.50, 0.075, 0.058, bottom)], hips)
         shin = part(f'shin_{n}', (lx, 0, 0.50), [limb(C, 's', lx, 0, 0.505, 0.11, 0.056, 0.043, bottom),
                                                blob(C, 'shoe', (lx, -0.04, 0.047), (0.052, 0.118, 0.047), shoes, square=1)], leg)
         out += [arm, fore, leg, shin]

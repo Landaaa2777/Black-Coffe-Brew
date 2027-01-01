@@ -2,11 +2,13 @@
 // stays in the kitchen; loose pieces (filters, lids, spoons, baskets) rest beside
 // their brewer until a step seats them. Common materials are reused.
 import * as T from 'three';
-import {V,group,box,cyl,ring,pipe,shell,shade,finish,label,mesh} from './wares.js';
+import {V,group,box,cyl,ring,pipe,shell,footShade,finish,label,mesh} from './wares.js';
 
-// Footprint of each kit's soft contact shadow (width, depth) in metres.
-const SHADE={cowboy:[.3,.26],turkish:[.3,.26],percolator:[.3,.26],napoletana:[.3,.26],
-  cold:[.17,.17],kyoto:[.3,.3],siphon:[.27,.27],electric:[.36,.24],switch:[.2,.2],nel:[.22,.2],phin:[.15,.15]};
+// What each kit stands on, for its contact shadow: width and depth in metres, the radius of the corners and how dark.
+// Smaller than the foot itself, as they were, the shadows stayed hidden under it and the kits looked pasted on.
+const BURNER=[.213,.194,.01,.85];
+const FOOT={cowboy:BURNER,turkish:BURNER,percolator:BURNER,napoletana:BURNER,cold:[.104,.104,.052,.5],kyoto:[.214,.214,.107,.8],
+  siphon:[.198,.198,.099,.8],electric:[.262,.183,.012,.85],switch:[.118,.118,.059,.5],nel:[.118,.118,.059,.5],phin:[.074,.074,.037,.5]};
 
 export function buildKit(root,id,M){
   const {metal,brass,wood,copper,black,enamel,paper,glass,rim,rubber}=M;
@@ -87,12 +89,11 @@ export function buildKit(root,id,M){
       pieces.outRadius=r*.85;pieces.outHeight=h*.77;
       // The mug narrows towards its foot: the coffee follows the inside of the wall.
       pieces.outProfile=y=>r*.79-.0028+(y+.001)*r*.18/(h-.005);
-      shade(cup,r*2.9,r*2.9).name='Kit_Shadow';
+      footShade(cup,r*3.32,r*3.32,r*1.66,.8,.036).name='Kit_Shadow';
       body('cup',id==='turkish'?'Demitasse':'Enamel mug','ceramic',id==='turkish'?.1:.26,true);
     }
   }
-  const [sw,sd]=SHADE[id];
-  const shadow=shade(stove?main:pot,sw,sd);shadow.name='Kit_Shadow';
+  const shadow=footShade(stove?main:pot,...FOOT[id],.048,id==='electric'?-.044:0);shadow.name='Kit_Shadow';
   let floor=.006,r=.049,h=.09,top=.117,basketY=.009,basketR=.04,basketTop=.112,body0=pot,wet=0;
   if(id==='cowboy'||id==='turkish'){
     const turk=id==='turkish',m=turk?copper:metal;
@@ -106,7 +107,7 @@ export function buildKit(root,id,M){
       cyl(mill,brass,.031,.009,.162);cyl(mill,metal,.004,.026,.175);
       const crank=pieces.crank=group(mill,0,.189);
       box(crank,metal,.076,.004,.01,.033,0,0,.002);cyl(crank,wood,.009,.026,.015,.066);
-      shade(mill,.09,.09).name='Kit_Shadow';
+      footShade(mill,.06,.06,.03,.8,.036).name='Kit_Shadow';
       body('mill','Hand mill','metal',.45,true);
     }else tapered(pot,m,0,top,r);
     const stem=group(pot,r,.058,0);stem.rotation.z=.38;stem.rotation.y=.51;

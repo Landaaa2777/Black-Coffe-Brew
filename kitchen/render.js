@@ -41,7 +41,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createLooks } from './looks.js';
 import { createHours } from './fx/hours.js';
-import { seaWaves } from './fx/sea.js';
+import { farHill, seaWaves } from './fx/sea.js';
 import { createCoastLife } from './fx/coast-life.js';
 import { dressGround } from './fx/coast.js';
 import { breath } from './fx/breath.js';
@@ -412,6 +412,16 @@ function createIrradianceGrid(data, root) {
  * Calibrates PBR materials once per material instance (guarded by mat.userData.warmed)
  * so materials never receive cumulative warm tints across passes or reloads.
  */
+// What shines on things is a picture of the kitchen, with its big window. In the other room that window
+// is not in sight, and its glare lay as a milky veil on the floor and on the end of the bar.
+function withoutGlare(mat) {
+  if (/^(HerringboneParquet|KitchenWood|WalnutVeneer|SofaLeather)__LM_Salon$/.test(mat?.name) && !mat.userData.noGlare) {
+    mat.userData.noGlare = true;
+    mat.specularIntensity = 0.2 * (mat.specularIntensity ?? 1);
+  }
+  return mat;
+}
+
 function calibrateMaterial(mat, ownerName = '') {
   if (!mat || mat.userData.warmed) return mat;
   mat.userData.warmed = true;
@@ -985,13 +995,15 @@ function paintSky(sun, w = 1024, h = 512) {
       const i = (y * w + x) * 4;
       let r, gg, b;
       if (dy < 0) {
-        const t = Math.min(1, -dy * 4);
-        r = mix(shore[0], sea[0], t); gg = mix(shore[1], sea[1], t); b = mix(shore[2], sea[2], t);
-      } else {
-        const up = Math.sqrt(dy), a = step(0, 0.34, up), bb = step(0.3, 1, up);
-        r = mix(mix(haze[0], mid[0], a), high[0], bb); gg = mix(mix(haze[1], mid[1], a), high[1], bb); b = mix(mix(haze[2], mid[2], a), high[2], bb);
+        // The plane of the sea ends a little below the horizon: the haze goes on down to it, or a strip shows.
+        const t = Math.min(1, -dy * 4), s = step(0.012, 0.03, -dy);
+        r = mix(mix(haze[0], shore[0], s), sea[0], t); gg = mix(mix(haze[1], shore[1], s), sea[1], t); b = mix(mix(haze[2], shore[2], s), sea[2], t);
+      }
+      if (dy > -0.03) {
+        const up = Math.sqrt(Math.max(0, dy)), low = 1 - step(0.012, 0.03, -dy), a = step(0, 0.34, up), bb = step(0.3, 1, up);
+        if (dy >= 0) { r = mix(mix(haze[0], mid[0], a), high[0], bb); gg = mix(mix(haze[1], mid[1], a), high[1], bb); b = mix(mix(haze[2], mid[2], a), high[2], bb); }
         // Towards the colour of the glow, never added: adding ran into white and left a pale patch with an edge.
-        const d = Math.max(0, dx * sun.x + dy * sun.y + dz * sun.z), glow = d ** 14 * 0.72, disc = step(0.9992, 0.9998, d);
+        const d = Math.max(0, dx * sun.x + dy * sun.y + dz * sun.z), glow = low * d ** 14 * 0.72, disc = step(0.9992, 0.9998, d);
         r = mix(mix(r, 255, glow), 255, disc); gg = mix(mix(gg, 246, glow), 252, disc); b = mix(mix(b, 228, glow), 238, disc);
       }
       px[i] = Math.min(255, r); px[i + 1] = Math.min(255, gg); px[i + 2] = Math.min(255, b); px[i + 3] = 255;
@@ -1189,7 +1201,7 @@ export async function createKitchen(
         if (obj.name.startsWith('col_')) { obj.visible = false; return; }
         if (!obj.isMesh) return;
         // The far view is drawn as it is, without the rooms' light: sky, sea, foam, gliders, the island.
-        if (/^Vista_(Sky|Sea|Foam|Glider|Island)/.test(obj.name)) {
+        if (/^Vista_(Sky|Sea|Foam|Glider|Island|VistaHeadland)/.test(obj.name)) {
           const from = obj.material, sky = obj.name === 'Vista_Sky';
           if (sky) {
             // The sky is the scene's background, painted once from the sun's place: haze low, blue
@@ -1206,6 +1218,7 @@ export async function createKitchen(
           if (obj.name === 'Vista_Sea') { flat.color.setScalar(1.7); seaLook = seaWaves(flat); }      // the afternoon on the water
           flat.userData.warmed = true;
           obj.material = flat;
+          if (/Island|Headland/.test(obj.name)) { farHill(obj); obj.material.userData.warmed = true; }
           obj.userData.backdrop = true;
           obj.raycast = () => {};
           // A glider is one thing of several pieces (wing, lines, pilot): it flies whole.
@@ -1262,12 +1275,12 @@ export async function createKitchen(
 
       if (Array.isArray(obj.material)) {
         obj.material = obj.material.map((m) => {
-          const cal = calibrateMaterial(m, obj.name);
+          const cal = withoutGlare(calibrateMaterial(m, obj.name));
           if (cal) calibratedMaterials.add(cal);
           return cal;
         });
       } else if (obj.material) {
-        obj.material = calibrateMaterial(obj.material, obj.name);
+        obj.material = withoutGlare(calibrateMaterial(obj.material, obj.name));
         if (obj.material) calibratedMaterials.add(obj.material);
       }
     }
@@ -1475,8 +1488,10 @@ export async function createKitchen(
   const drinks = [];              // what the kits and the glasses hold (fx/brew-lab.js, tank)
   // Shades and stains painted on a flat sheet: they are no surface, and their edge drew a line on the floor.
   const painted = (m) => m.transparent && !m.depthWrite && (m.isMeshBasicMaterial || m.isShaderMaterial || m.name === 'ContactShadowMat');
+  const SOLID_FX = /^(Kit_|Chiller$|Extinguisher$|Shatter FX$)/, drinkBodies = new Set();
   gtaoPass.overrideVisibility = () => {
     gtaoHideFx();
+    if (drinkBodies.size !== drinks.length) for (const { body } of drinks) drinkBodies.add(body);
     scene.traverse((o) => { if (o.isMesh && o.visible && !Array.isArray(o.material) && painted(o.material)) o.visible = false; });
     contactShadows.receiverMesh.visible=false;
     if (coast) coast.group.visible = false;      // too far for a shadow of a hand's width to show
@@ -1487,7 +1502,16 @@ export async function createKitchen(
       const { fxAbsorb, fxCloud } = body.material.uniforms;
       if (fxAbsorb.value.x < 8 && fxCloud.value < .3) body.visible = meniscus.visible = false;
     }
-    fxGroup.traverse((o) => { o.visible = false; });
+    // Steam, drops and glass are no surface for it. The brewing kits, the refrigerator and the rest of the solid
+    // things that live in this group are: left out, they stood without a contact shade, and the light and the
+    // edges of the wall behind them were painted over them.
+    for (const o of fxGroup.children) {
+      if (!SOLID_FX.test(o.name)) { o.visible = false; continue; }
+      o.traverse((q) => {
+        if (!q.isMesh || Array.isArray(q.material)) return;
+        if (q.material.transparent ? !drinkBodies.has(q) : !q.material.depthWrite || q.material.isShaderMaterial) q.visible = false;
+      });
+    }
   };
   // The override material knows nothing of levels or of what is clear: liquids go in apart.
   const gtaoDraw = gtaoPass.renderOverride.bind(gtaoPass);

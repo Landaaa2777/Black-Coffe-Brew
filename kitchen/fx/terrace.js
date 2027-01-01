@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { Shape, chance, lit, vec } from './coast.js';
 import { nudge } from './geometry.js';
 import { terraceRail } from './terrace-rail.js';
 import { terraceRoof } from './terrace-roof.js';
@@ -18,7 +19,48 @@ const tables = [
 // Vista exports static objects batched by material. Select the old terrace in those
 // batches at load time, retaining the baked UVs on the park, buildings and furniture.
 // Once for each file: buildTerrace does it for what is there, render.js for what comes later.
+// The flower beds of the park (tools/blender/vista_build.py › Vista_Bed): x, and if it is on the bank.
+const beds = [[-8.5,1],[-5.5,1],[7,1],[9.5,.93],[-19.5,0],[20.5,0],[14,0],[-15.5,0]];
+const BED = { z: 14.9, y: -.158, out: 2.45, down: -.43, fall: -.45, rx: 1.17, ry: .315, rz: .54 };
+const bedZ = x => BED.z+.0009*x*x;
+// Their flowers were balls of six faces sunk in the bush, and the bush a smooth dome with corners: blooms
+// that lie on the leaves, and sprigs that break its outline. One mesh, drawn once.
+function bloom() {
+  const r = chance(515), S = new Shape(), sprig = new Shape(), list = [], green = [];
+  for (let k=0; k<5; k++) {
+    const a=k*1.2566, at=(t,l,y)=>vec(Math.sin(t)*l,y,Math.cos(t)*l);
+    S.paint(0xffffff).face([at(a,.008,.012),at(a-.5,.034,.02),at(a,.05,.014),at(a+.5,.034,.02)]);
+  }
+  S.paint(0xffd070).face([0,1,2,3,4].map(k=>vec(Math.sin(k*1.2566)*.013,.021,Math.cos(k*1.2566)*.013)));
+  for (let k=0; k<4; k++) {
+    const a=k*1.57+.4, out=vec(Math.sin(a),0,Math.cos(a)), side=vec(Math.cos(a),0,-Math.sin(a));
+    const p=(l,y,w)=>out.clone().multiplyScalar(l).addScaledVector(side,w).setY(y);
+    sprig.paint(k%2 ? 0xffffff : 0xc8d8b8).face([p(0,-.02,0),p(.05,.035,-.022),p(.1,.05,0),p(.05,.035,.022)].reverse());
+  }
+  const up=new T.Vector3(0,1,0), n=new T.Vector3(), q=new T.Quaternion(), turn=new T.Quaternion();
+  const colours=[[.80,.07,.05],[.95,.62,.06],[.85,.16,.34],[.93,.88,.80]].map(c=>new T.Color(...c));
+  for (const [b,[x,bank]] of beds.entries()) for (let k=0; k<190; k++) {
+    const flower=k<34, a=r()*6.283, l=Math.sqrt(r())*(flower ? .9 : .985), u=Math.sin(a)*l, v=Math.cos(a)*l, h=Math.sqrt(1-l*l);
+    n.set(u/BED.rx,h/BED.ry,v/BED.rz).normalize();
+    n.z -= BED.fall*bank*n.y; n.normalize();
+    q.setFromUnitVectors(up,n).multiply(turn.setFromAxisAngle(up,r()*6.283));
+    const front=bank>0, size=flower ? .75+r()*.6 : .7+r()*.8;
+    const m=new T.Matrix4().compose(new T.Vector3(x+u*BED.rx, BED.y+(front ? BED.down : 0)+h*BED.ry+v*BED.rz*BED.fall*bank+(flower ? .012 : 0), bedZ(x)+(front ? BED.out : 0)+v*BED.rz),q,new T.Vector3(size,size,size));
+    if (flower) list.push([m,colours[(b+(k%9<7 ? 0 : 1+k%3))%4]]);
+    else green.push([m,new T.Color(.05,.13,.025).multiplyScalar(.6+r()*.9)]);
+  }
+  const material=lit({ sheer:true, name:'ParkBeds' });
+  return [[S,list,'Park_Blooms'],[sprig,green,'Park_Sprigs']].map(([shape,all,name])=>{
+    const mesh=new T.InstancedMesh(shape.build(),material,all.length);
+    all.forEach(([m,c],i)=>{ mesh.setMatrixAt(i,m); mesh.setColorAt(i,c); });
+    mesh.name=name; mesh.userData.cafe=true; mesh.userData.backdrop=true; mesh.raycast=()=>{};
+    mesh.computeBoundingSphere();
+    return mesh;
+  });
+}
+
 export function adaptVista(scene) {
+  let park = null;
   scene.traverse(o => {
     if (/^(Cafe_TerraceStone|Vista_Rail_|Vista_Vista(Awning|Steel|Brass)__LM_Terrace)/.test(o.name)) {
       o.visible = false;
@@ -38,6 +80,8 @@ export function adaptVista(scene) {
     }
     const kind = /^Vista_Vista(Plaster|Canvas|Iron|Walnut|Hedge|FlowerRed|FlowerYellow)__LM_Terrace/.exec(o.name)?.[1];
     if (!kind) return;
+    if (/^Flower/.test(kind)) { o.visible=false; o.raycast=()=>{}; return; }      // bloom() has them
+    if (kind === 'Hedge' && !o.userData.beds) { o.userData.beds=true; park=o.parent; }
     const g = o.geometry, pos = g.attributes.position, ix = g.index.array;
     // The fence of the bank goes down 1.55 m between x = 8 and 12: its rails were left level, in mid-air.
     if (kind === 'Iron' && !o.userData.sloped) {
@@ -58,7 +102,7 @@ export function adaptVista(scene) {
       if (kind === 'Plaster' && (z>9 || [a,b,c].every(j=>pos.getY(j)>=3.249))) continue;
       if (kind === 'Hedge' && z<14.2) continue;
       // ...and down onto the bank the park is there (tools/blender/vista_build.py › BANK).
-      if (/^(Hedge|Flower)/.test(kind) && Math.abs(x)<11) { dz=2.45; dy=-.34; }
+      if (kind === 'Hedge' && Math.abs(x)<11) { dz=BED.out; dy=BED.down; }
       if (kind === 'Canvas' || kind === 'Iron' || kind === 'Walnut') {
         if (z<14.1 && Math.abs(x)<8) {
           if (kind === 'Canvas' && [a,b,c].every(j => Math.abs(pos.getZ(j)-11.9)<.002 || Math.abs(pos.getZ(j)-10.2)<.002)) continue;
@@ -70,7 +114,9 @@ export function adaptVista(scene) {
         }
       }
       kept.push(a,b,c);
-      if (dx || dz) for (const j of [a,b,c]) moved.set(j,[dx,dy,dz]);
+      // (The bank falls under them: level, their far side stood in the air.)
+      const fall=j=>kind === 'Hedge' ? BED.fall*(Math.abs(x)>9 ? .93 : 1)*(pos.getZ(j)-bedZ(pos.getX(j))) : 0;
+      if (dx || dz) for (const j of [a,b,c]) moved.set(j,[dx,dy+fall(j),dz]);
     }
     for (const [j,[dx,dy,dz]] of moved) {
       pos.setX(j,pos.getX(j)+dx);
@@ -85,6 +131,7 @@ export function adaptVista(scene) {
     g.computeBoundingBox();
     g.computeBoundingSphere();
   });
+  if (park) park.add(...bloom());
 }
 
 export function buildTerrace(scene, loungeMural=false) {

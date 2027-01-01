@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {createFireSim} from './firesim.js';
+import {lift,LIFT} from './hours.js';
 
 // How fire looks. The flames of burning things are a gas that is simulated while the game runs
 // (firesim.js). The two small ones, the flame of the alcohol lamp and the jet of the torch, are
@@ -14,16 +15,22 @@ const NOISE=`
       mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 // Flames and smoke fade out where they meet a surface instead of ending in a straight line. The
 // depth is that of the last frame.
-const SOFT=`
+const SOFT=LIFT+`
+  uniform mat4 unproject,cameraWorld;
   uniform sampler2D depth; uniform vec2 screen; uniform vec2 lens;
   float behind(float z,float reach){
     float d=texture2D(depth,gl_FragCoord.xy/screen).r;if(d<=0.)return 1.;
     float wall=lens.x*lens.y/(lens.y-(lens.y-lens.x)*d);
-    return smoothstep(0.,reach,wall-z+reach*.25);}`;
+    return smoothstep(0.,reach,wall-z+reach*.25);}
+  // The hour darkens a pixel by where the surface behind the flame is: so much brighter it is drawn.
+  vec3 bright(){
+    vec2 at=gl_FragCoord.xy/screen;float d=texture2D(depth,at).r;if(liftOn<.5||d<=0.||d>=1.)return vec3(1.);
+    vec4 q=unproject*vec4(vec3(at,d)*2.-1.,1.);return lifted((cameraWorld*vec4(q.xyz/q.w,1.)).xyz);}`;
 const over={transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendEquation:THREE.AddEquation};
 
 export function createFlames(k,group){
-  const shared={depth:{value:null},screen:{value:new THREE.Vector2(1,1)},lens:{value:new THREE.Vector2(k.camera.near,k.camera.far)},time:{value:0}};
+  const shared={depth:{value:null},screen:{value:new THREE.Vector2(1,1)},lens:{value:new THREE.Vector2(k.camera.near,k.camera.far)},time:{value:0},
+    unproject:{value:k.camera.projectionMatrixInverse},cameraWorld:{value:k.camera.matrixWorld},...lift};
   shared.depth.value=k.composer?.passes.find(p=>p.depthTexture&&p.normalTexture)?.depthTexture??null;
   const plain=new THREE.DataTexture(new Uint8Array(4),1,1);plain.needsUpdate=true;shared.depth.value??=plain;
   const add=(mesh,order)=>{mesh.frustumCulled=false;mesh.layers.set(LAYER);mesh.raycast=()=>{};mesh.renderOrder=order;mesh.castShadow=mesh.receiveShadow=false;group.add(mesh);return mesh;};
@@ -59,8 +66,8 @@ export function createFlames(k,group){
         vec2 along=length(v.xy)>1e-5?normalize(v.xy):vec2(0.,1.);
         float w=max(base.w,-q.z*.0011),l=w+length(v.xy)*.5;
         q.xy+=vec2(-along.y,along.x)*position.x*w*2.+along*position.y*l*2.;gl_Position=projectionMatrix*q;}`,
-    fragmentShader:`varying vec2 at; varying float glow;
-      void main(){float a=max(0.,1.-length(at)*2.);a*=a;gl_FragColor=vec4(mix(vec3(1.,.15,.0),vec3(1.,.34,.08),glow)*a*(1.2+9.*glow*glow),a*.5*glow);}`})),31);
+    fragmentShader:SOFT+`varying vec2 at; varying float glow;
+      void main(){float a=max(0.,1.-length(at)*2.);a*=a;gl_FragColor=vec4(bright()*mix(vec3(1.,.15,.0),vec3(1.,.34,.08),glow)*a*(1.2+9.*glow*glow),a*.5*glow);}`})),31);
 
   /* ---- The lamp and the torch: volumes -------------------------------------- */
   // The ray is followed through the flame in the flame's own frame, metres, y along it.
@@ -84,7 +91,7 @@ export function createFlames(k,group){
             light+=c.rgb*l*(1.-thick);thick=min(1.,thick+c.a*l*(1.-thick));t+=l;
           }
           if(max(light.r,light.b)<.003)discard;
-          gl_FragColor=vec4(light,thick);
+          gl_FragColor=vec4(light*bright(),thick);
         }`})),29);
     mesh.visible=false;return {mesh,u};
   };

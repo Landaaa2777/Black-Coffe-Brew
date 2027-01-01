@@ -15,6 +15,7 @@
 // `hour` goes from 0 (the day begins) to 1 (it has ended); null is the plain afternoon.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { air } from './sea.js';
 
 const LAMPS = 24;
 // Inside: x0, z0, x1, z1 and the heights. A little into the walls, which are 0.15 thick, so that
@@ -25,6 +26,28 @@ const ROOMS = [
   [2.55, -3.47, 7.67, 1.93, -0.3, 3.2],       // the logistics room
 ];
 const TERRACE = [-10.8, 2.0, 11.6, 16.7, -0.6, 3.05];
+
+// A flame gives its own light: the pass must not darken it with the room. What is drawn as light (flames.js,
+// firesim.js) or lit by a fire (burn.js) is drawn brighter by as much as the pass takes away at that place.
+const ROOM = ROOMS.length;
+export const lift = {
+  liftOn: { value: 0 }, liftRoom: { value: ROOMS.map((r) => new THREE.Vector4(r[0], r[1], r[2], r[3])) }, liftY: { value: ROOMS.map((r) => new THREE.Vector2(r[4], r[5])) },
+  liftLight: { value: ROOMS.map(() => 1) }, liftOut: { value: new THREE.Vector3(1, 1, 1) },
+  liftTerrace: { value: new THREE.Vector4(...TERRACE.slice(0, 4)) }, liftTerraceOut: { value: new THREE.Vector3(1, 1, 1) },
+};
+export const LIFT = /* glsl */`
+  uniform float liftOn, liftLight[${ROOM}]; uniform vec4 liftRoom[${ROOM}], liftTerrace; uniform vec2 liftY[${ROOM}]; uniform vec3 liftOut, liftTerraceOut;
+  vec3 lifted(vec3 p) {
+    if (liftOn < .5) return vec3(1.);
+    vec3 left = all(greaterThan(vec4(p.xz, -p.xz), vec4(liftTerrace.xy, -liftTerrace.zw))) ? liftTerraceOut : liftOut;
+    for (int i = 0; i < ${ROOM}; i++) {
+      vec4 b = liftRoom[i];
+      if (p.y < liftY[i].x || p.y > liftY[i].y) continue;
+      vec4 e = clamp(vec4(p.xz - b.xy, b.zw - p.xz) / .04, 0., 1.);
+      left = mix(left, liftLight[i] * mix(vec3(.80, .88, 1.), vec3(1.), liftLight[i]), e.x * e.y * e.z * e.w);
+    }
+    return 1. / max(left, vec3(.03));
+  }`;
 
 const AFTERNOON = new THREE.Vector3(-0.3, 0.37, 0.88).normalize();
 // Where the sun is at each hour: up from behind the city, over the roof, down into the sea.
@@ -82,7 +105,6 @@ const GRADE = /* glsl */`
   uniform sampler2D tDiffuse, tDepth;
   uniform mat4 invProj, camWorld;
   uniform vec3 outMul, inMul, lampCol;
-  uniform float evening; uniform vec3 farCol;
   uniform vec4 rooms[ROOM_COUNT]; uniform vec2 roomsY[ROOM_COUNT]; uniform float roomLight[ROOM_COUNT];
   uniform vec4 terrace; uniform vec2 terraceY; uniform float terraceOn;
   uniform vec4 lamps[${LAMPS}]; uniform int lampCount; uniform float lampOn, shell; uniform vec3 glowCol;
@@ -147,13 +169,16 @@ const GRADE = /* glsl */`
           pool += lampOn * k * k;
         }
         vec3 outdoors = c.rgb * mix(outMul, lampCol, min(1., pool));
-        // What is a long way off carries the grey haze of the afternoon in its colour. From sunset on the
-        // hills came out paler than the sky behind them, like cut paper: against the light they are dark.
-        outdoors = mix(outdoors, dot(c.rgb, vec3(.333)) * farCol, evening * smoothstep(500., 2200., reach) * smoothstep(-.012, .006, ray.y));
         col = mix(outdoors, indoors, inside);
       }
     }
     col = mix(behind, col, cover);
+    // The last row of the sea is part sky, which the hour has painted already: darkened as well, it drew
+    // a line along the horizon. There the sea has the colour of the sky over it.
+    if (z < 1. && ray.y < -.004 && reach > 3000.) {
+      float up = 1. / float(textureSize(tDepth, 0).y);
+      if (texture2D(tDepth, vUv + vec2(0., up)).x >= 1.) col = texture2D(tDiffuse, vUv + vec2(0., 2. * up)).rgb;
+    }
     // The night air round each lamp: the light a lamp gives to the air, added up along the look
     // as far as the first thing in the way (so a wall hides it), and more below the lamp than
     // above it, where its shade is.
@@ -183,7 +208,7 @@ class HoursPass extends Pass {
     this.uniforms = {
       tDiffuse: { value: null }, tDepth: { value: null },
       invProj: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() },
-      evening: { value: 0 }, farCol: { value: new THREE.Vector3() }, outMul: { value: new THREE.Vector3(1, 1, 1) }, inMul: { value: new THREE.Vector3(1, 1, 1) }, lampCol: { value: new THREE.Vector3(1, 1, 1) },
+      outMul: { value: new THREE.Vector3(1, 1, 1) }, inMul: { value: new THREE.Vector3(1, 1, 1) }, lampCol: { value: new THREE.Vector3(1, 1, 1) },
       rooms: { value: rooms.map((r) => new THREE.Vector4(r[0], r[1], r[2], r[3])) },
       roomsY: { value: rooms.map((r) => new THREE.Vector2(r[4], r[5])) },
       roomLight: { value: Array(rooms.length).fill(1) },
@@ -232,6 +257,22 @@ export function createHours({ renderer, scene, camera, target }) {
   const heavens = new THREE.Scene();
   heavens.add(ball);
   let painted = -9, mine = false, plain = null;
+
+  // What is far away ends in the colour of the sky behind it (fx/sea.js, `air`), and so does the haze
+  // over the coast: the haze of the afternoon, only darkened, was paler than the sky of the night.
+  // The plain afternoon is a picture and no cube: it is made into one the first time.
+  const fog = scene.fog, clear = fog?.color.clone(), mist = new THREE.Color();
+  let picture = null, pictured = null;
+  function airOf(sky, out, low, share) {
+    if (sky?.isCubeTexture) air.sky.value = sky;
+    else if (sky?.isTexture && sky.image) {
+      if (pictured !== sky) { picture?.dispose(); picture = new THREE.WebGLCubeRenderTarget(512).fromEquirectangularTexture(renderer, sky); pictured = sky; }
+      air.sky.value = picture.texture;
+    }
+    const back = out.map((v) => 1 / Math.max(v, 0.08));
+    air.back.value.set(...back);
+    if (fog) fog.color.copy(clear).lerp(mist.setRGB(low[0] * back[0], low[1] * back[1], low[2] * back[2]), share);
+  }
 
   // The street lamps: their globes come with the far view, which can arrive later.
   const posts = [], at = new THREE.Vector3();
@@ -307,6 +348,8 @@ export function createHours({ renderer, scene, camera, target }) {
       u.outMul.value.set(1, 1, 1); u.inMul.value.set(1, 1, 1); u.lampOn.value = 0; u.terraceOn.value = 0;
       for (const p of posts) p.globe.material.color.copy(p.base);
       if (mine) { scene.background = plain; mine = false; painted = -9; }
+      air.dark.value = 0;
+      airOf(scene.background, WHITE, WHITE, 0);
       water(0, 0, 0, WHITE, AFTERNOON, DOWN);
       return;
     }
@@ -315,7 +358,6 @@ export function createHours({ renderer, scene, camera, target }) {
     const dawn = 1 - smooth(0, 0.09, h), dusk = smooth(0.60, 0.72, h) * (1 - smooth(0.80, 0.90, h)), night = smooth(0.76, 0.93, h);
     const out = mix3(mix3(mix3(WHITE, EARLY, dawn), GOLD, dusk), DARK, night);
     u.outMul.value.set(...out);
-    u.evening.value = 1 - (1 - dusk) * (1 - night); u.farCol.value.set(...mix3([0.42, 0.22, 0.20], [0.035, 0.05, 0.10], Math.min(1, night * 1.7)));
     u.inMul.value.set(...mix3(WHITE, WARM, night));
     u.lampCol.value.set(...mix3(out, [1.15, 0.95, 0.68], smooth(0.2, 0.8, night)));
     lampOn = smooth(0.25, 0.6, night);
@@ -330,6 +372,8 @@ export function createHours({ renderer, scene, camera, target }) {
       sky.moon.value.copy(along(MOON, h, moonAt));
       water(dawn, dusk, night, out, sunAt, moonAt);
       paint(h);
+      air.dark.value = 1 - (1 - dusk) * (1 - night);
+      airOf(cube.texture, out, lin(mix3(mix3(mix3(SKY_LOW.day, SKY_LOW.dawn, dawn), SKY_LOW.dusk, dusk), SKY_LOW.night, night)), Math.max(night, 0.45 * dusk));
     }
   }
 
@@ -354,5 +398,14 @@ export function createHours({ renderer, scene, camera, target }) {
   }
 
   scan();
-  return { pass, set, scan, update, sea(uniforms) { sea = uniforms; water(0, 0, 0, WHITE, AFTERNOON, DOWN); painted = -9; }, get hour() { return now; }, get night() { return now === null ? 0 : smooth(0.76, 0.93, now); }, get sun() { return now === null ? 1 : 1 - smooth(0.64, 0.80, now); }, get lamps() { return posts.length; } };
+  // What the pass leaves of the light in each place, for the flames.
+  function tell(hour, options) {
+    set(hour, options);
+    lift.liftOn.value = pass.enabled ? 1 : 0;
+    for (let i = 0; i < ROOMS.length; i += 1) lift.liftLight.value[i] = u.roomLight.value[i];
+    lift.liftOut.value.copy(u.outMul.value);
+    lift.liftTerraceOut.value.copy(u.outMul.value).lerp(u.lampCol.value, u.terraceOn.value);
+  }
+
+  return { pass, set: tell, scan, update, sea(uniforms) { sea = uniforms; water(0, 0, 0, WHITE, AFTERNOON, DOWN); if (now === null) airOf(scene.background, WHITE, WHITE, 0); painted = -9; }, get hour() { return now; }, get night() { return now === null ? 0 : smooth(0.76, 0.93, now); }, get sun() { return now === null ? 1 : 1 - smooth(0.64, 0.80, now); }, get lamps() { return posts.length; } };
 }

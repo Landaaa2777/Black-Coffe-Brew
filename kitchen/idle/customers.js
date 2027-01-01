@@ -176,6 +176,60 @@ function ways(walkable, boxes, [minX, maxX, minZ, maxZ]) {
     canSit: (s, x, z) => clear([s.x, s.z], [x, z], true) };
 }
 
+/* The end of a way to a seat. Nobody walks into a chair: they stop beside it and `sit` takes them from
+   there onto it (settle). To a sofa they go along its front, between the seats and the low table,
+   and not through its arm. Returns where they stop and the way back out, for when they get up. */
+const FRONT = 0.43;           // m from the middle of a sofa's seat to where one stands before it
+export function toSeat(path, s) {
+  if (path.length < 2) return { path, back: [] };
+  const way = path.slice(0, -1), cell = way[way.length - 1], mark = (p) => (cell.length > 2 ? [...p, cell[2]] : p);
+  if (!s.sofa) return { path: way, back: [] };
+  const along = (cell[1] - s.z) * s.fx - (cell[0] - s.x) * s.fz, x = s.x + s.fx * FRONT, z = s.z + s.fz * FRONT;
+  const turn = mark([x - s.fz * along, z + s.fx * along]);
+  return { path: [...way, turn, mark([x, z])], back: [turn, cell] };
+}
+// Who sits down or gets up is between the seat and where they stopped, as far as they are seated.
+export function settle(p) {
+  if (!p.hop) return;
+  const k = p.sit * p.sit * (3 - 2 * p.sit), [x, z, toX, toZ] = p.hop;
+  p.x = x + (toX - x) * k; p.z = z + (toZ - z) * k;
+}
+
+/* Two people on the same spot of the way step aside, each to their own right, and come back to it.
+   Only the body moves over (p.aside): the way and who arrives when stay as they were. */
+const APART = 0.62, NONE = [0, 0];         // m between two who pass
+const nearness = (a, b, r) => { const u = Math.min(1, Math.max(0, (a - r) / (a - b))); return u * u * (3 - 2 * u); };
+export function stepAside(p, people, walking, dt, free) {
+  const a = p.aside ??= [0, 0];
+  let x = 0, z = 0;
+  if (walking) {
+    const hx = Math.sin(p.yaw), hz = Math.cos(p.yaw);
+    let want = 0, near = 0, other = 0;
+    for (const q of people) {
+      if (q === p || Boolean(q.up) !== Boolean(p.up) || q.sit > 0.5) continue;
+      const dx = q.x - p.x, dz = q.z - p.z, r = Math.hypot(dx, dz), side = dz * hx - dx * hz;   // over 0: on the right hand
+      if (r > 2.2 || dx * hx + dz * hz < -0.45 || Math.abs(side) > APART) continue;
+      const goes = q.path?.length > 0, meets = !goes || Math.sin(q.yaw) * hx + Math.cos(q.yaw) * hz < 0.2;
+      const w = meets ? nearness(2.2, 1.1, r) : nearness(0.65, 0.35, r);
+      if (w <= near) continue;
+      near = w;
+      // The side they are on already, as they are drawn: both of them see the same one. Level, each goes to the right.
+      const o = q.aside ?? NONE, now = side + (o[1] - a[1]) * hx - (o[0] - a[0]) * hz;
+      want = w * (goes ? 0.5 : 1) * (now > 0.06 ? side - APART : side + APART);
+      other = goes ? 0 : want > 0 ? w * (side - APART) : w * (side + APART);
+    }
+    const open = (v) => !free || free(p.x - hz * v, p.z + hx * v);
+    // Round who stands still, by whichever side there is room.
+    if (other && !open(want) && open(other)) want = other;
+    want = Math.min(0.5, Math.max(-0.5, want));
+    // To the right is (-hz, hx). Never into what stands there: then less of it.
+    for (const k of [1, 0.6, 0.3, 0]) if (!k || open(want * k)) { want *= k; break; }
+    x = -hz * want; z = hx * want;
+  }
+  const dx = x - a[0], dz = z - a[1], d = Math.hypot(dx, dz), go = d > 1e-4 ? Math.min(1, dt * 7, dt * 0.9 / d) : 0;
+  a[0] += dx * go; a[1] += dz * go;
+}
+
 // Walks p along its path. Returns true once at the end.
 export function follow(p, dt, speed = WALK) {
   let left = speed * dt;
@@ -304,6 +358,19 @@ export function createCustomers(k) {
     china.position.sub(cup.position).multiplyScalar(grip);
   }
 
+  const me = { x: 0, z: 0, sit: 0 };          // the player, for those who walk past them
+  // Where the paving comes from the street, round the corner of the building. Nobody appears or is gone
+  // before somebody's eyes: who leaves walks as far as this, and who comes in starts here when the
+  // player is looking at the door. Looked at from the kitchen they start by the door, as their orders are timed.
+  const STREET = [-7.7, 7.2], spot3 = new THREE.Vector3();
+  function seen(x, z) {
+    const eye = k.camera.position;
+    if (eye.z < 2.6) return false;
+    for (const y of [0.3, 1.6]) { spot3.set(x, y, z).project(k.camera); if (Math.abs(spot3.x) < 1.15 && Math.abs(spot3.y) < 1.15 && spot3.z < 1) return true; }
+    return false;
+  }
+  const street = (from, to) => (routes ? routes.path(from, to) : [to]);
+
   function enter(look) {
     const p = makePerson(model, look);
     p.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: signs.calm, depthWrite: false, transparent: true }));
@@ -320,7 +387,17 @@ export function createCustomers(k) {
     const offset = Math.ceil(lane/2) * (lane%2 ? -.78 : .78);
     p.x = outside[0] + offset + (Math.random()-.5)*.14;
     p.z = outside[1] + (waiting < 12 ? 1.98 : 1.02) + Math.random()*.25;
-    const time = Math.hypot(p.x-outside[0],p.z-outside[1])/WALK;
+    p.way = [];
+    let far = Math.hypot(p.x-outside[0],p.z-outside[1]);
+    if (routes && seen(p.x,p.z)) {
+      const n = queue.filter(q=>q.state==='in' && q.delay>0).length;
+      p.x = STREET[0] + (n%3)*.6; p.z = STREET[1] - Math.floor(n/3)%4*.6;
+      p.way = street([p.x,p.z],outside).slice(0,-1);
+      far = 0;
+      let [x,z] = [p.x,p.z];
+      for (const q of [...p.way,outside]) { far += Math.hypot(q[0]-x,q[1]-z); [x,z] = q; }
+    }
+    const time = far/WALK;
     p.delay = Math.max(0,nextEntry-time);
     nextEntry = time + p.delay + .64;
     p.yaw = Math.PI;
@@ -343,7 +420,9 @@ export function createCustomers(k) {
     p.seat = seat; seat.by = p;
     p.state = 'in';
     // By the door into the room, or straight along the paving to the stairs.
-    p.path = seat.up ? way(p, [seat.x, seat.z], true) : [outside, ...way({ x: outside[0], z: outside[1] }, [seat.x, seat.z])];
+    const to = toSeat(seat.up ? way(p, [seat.x, seat.z], true) : way({ x: outside[0], z: outside[1] }, [seat.x, seat.z]), seat);
+    p.path = seat.up ? to.path : [...p.way, outside, ...to.path];
+    p.back = to.back;
     return p;
   }
   function leave(p, glad) {
@@ -473,12 +552,12 @@ export function createCustomers(k) {
     const shake = p.hooked ? 0.011 * Math.sin(p.t * 41) * (0.6 + 0.4 * Math.sin(p.t * 2.3)) : 0;
     // The stretch being walked says which floor the feet are on; the steps give their height.
     if (p.path?.length) p.up = p.path[0][2] === 1;
-    p.holder.position.set(p.x + shake, p.up ? lookoutHeight(p.x, p.z) : 0, p.z - shake * 0.6);
+    p.holder.position.set(p.x + shake + (p.aside?.[0] ?? 0), p.up ? lookoutHeight(p.x, p.z) : 0, p.z - shake * 0.6 + (p.aside?.[1] ?? 0));
     p.holder.rotation.y = p.yaw + shake * 1.5;
     p.bubble?.position.set(0, (p.sit > 0.5 ? p.seat.top + 1.02 : 1.95), 0);
   }
 
-  function runWaiter(w, dt) {
+  function runWaiter(w, dt, all) {
     let moving = false;
     if (w.state === 'idle') {
       const job = jobs.shift();
@@ -503,11 +582,12 @@ export function createCustomers(k) {
         w.state = 'idle';
       }
     }
+    stepAside(w, all, moving, dt, (w.up ? deck : routes)?.free);
     pose(w, dt, { moving, carry: w.tray.visible, talk: w.state === 'at' && w.job.kind === 'ask' });
     place(w);
     if (w.tray.visible) { const h = handAt(w); w.tray.position.set(h.x, h.y - 0.02, h.z); }
     w.pad.visible = Boolean(w.job) && w.job.kind === 'ask';
-    if (w.pad.visible) { w.pad.position.set(w.x + Math.sin(w.yaw) * 0.26, w.holder.position.y + 1.12, w.z + Math.cos(w.yaw) * 0.26); w.pad.rotation.set(-0.5, w.yaw, 0, 'YXZ'); }
+    if (w.pad.visible) { w.pad.position.set(w.holder.position.x + Math.sin(w.yaw) * 0.26, w.holder.position.y + 1.12, w.holder.position.z + Math.cos(w.yaw) * 0.26); w.pad.rotation.set(-0.5, w.yaw, 0, 'YXZ'); }
   }
 
   return {
@@ -526,7 +606,9 @@ export function createCustomers(k) {
         if (!p) break;
         queue.push(p);
       }
-      const first = queue[0];
+      const first = queue[0], all = [...queue, ...others, ...crew];
+      // The player is somebody to walk round as well.
+      if (k.camera.position.y < 2.6) { me.x = k.camera.position.x; me.z = k.camera.position.z; all.push(me); }
       for (const p of [...queue, ...others]) {
         const s = p.seat;
         let moving = false, mood = 'calm';
@@ -534,9 +616,10 @@ export function createCustomers(k) {
           const step = Math.max(0,dt-p.delay);
           p.delay = Math.max(0,p.delay-dt);
           moving = step > 0;
-          if (moving && follow(p, step)) { p.state = 'sit'; jobs.push({ kind: 'ask', p, done: () => { if (p.state === 'sit') p.state = 'asked'; } }); }
+          if (moving && follow(p, step)) { p.state = 'sit'; p.hop = [p.x, p.z, s.x, s.z]; jobs.push({ kind: 'ask', p, done: () => { if (p.state === 'sit') p.state = 'asked'; } }); }
         } else if (p.state === 'sit' || p.state === 'asked' || p.state === 'has') {
           p.sit = Math.min(1, p.sit + dt * 2.2);
+          settle(p);
           p.yaw += Math.atan2(Math.sin(s.yaw - p.yaw), Math.cos(s.yaw - p.yaw)) * Math.min(1, dt * 8);
           if (p === first && p.state !== 'has') mood = wait >= MOOD.cross ? 'cross' : wait >= MOOD.tap ? 'tap' : 'calm';
           if (p.state === 'has') {
@@ -547,7 +630,8 @@ export function createCustomers(k) {
           }
         } else if (p.state === 'up') {
           p.sit = Math.max(0, p.sit - dt * 2.5);
-          if (p.sit === 0) { p.state = 'out'; go(p, outside); p.path.push([outside[0] + (Math.random() - 0.5) * 4, outside[1] + 3]); }
+          settle(p);
+          if (p.sit === 0) { p.state = 'out'; const back = p.hop ? p.back : []; p.hop = null; if (back.length) { const [x, z] = back[back.length - 1]; p.path = [...back, ...way({ x, z, up: p.up }, outside)]; } else go(p, outside); p.path.push(...street(outside, STREET)); }
         } else if (p.state === 'out') {
           moving = true;
           p.gone = follow(p, dt);
@@ -555,6 +639,7 @@ export function createCustomers(k) {
         if (p.look !== 'glad') show(p, mood);
         p.bubble.visible = p.sit > 0.9 && ((p === first && p.state !== 'has') || p.look === 'glad' && p.gladFor > 0);
         if (p.gladFor > 0) { p.gladFor -= dt; if (p.gladFor <= 0) p.look = 'calm'; }
+        stepAside(p, all, moving, dt, (p.up ? deck : routes)?.free);
         pose(p, dt, { moving, mood, seat: s?.top ?? 0.49 });
         place(p);
         if (p.cup) placeCup(p,s);
@@ -565,7 +650,7 @@ export function createCustomers(k) {
         }
       }
       others = others.filter((p) => !p.gone);
-      for (const w of crew) runWaiter(w, dt);
+      for (const w of crew) runWaiter(w, dt, all);
       // Nobody to wait the tables yet: the owner hears the order from the kitchen, after a moment.
       if (!crew.length && jobs.length && (alone += dt) > 1.8) { alone = 0; const job = jobs.shift(); if (job.p.state !== 'up' && job.p.state !== 'out') job.done(); }
       if (barista) { pose(barista, dt, { talk: Math.sin(barista.t * 0.23) > 0.6 }); barista.holder.position.set(barista.x, 0, barista.z); barista.holder.rotation.y = barista.yaw; }

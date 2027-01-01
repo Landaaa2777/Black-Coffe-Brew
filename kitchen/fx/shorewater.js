@@ -3,7 +3,7 @@
 //
 //   createWater() → { group, pools, update(dt, { night, dirty }) }     (kitchen/fx/coast-life.js runs it)
 import * as THREE from 'three';
-import { LAMP, LOW, OWN, PANE, SEA, Shape, TOP, WIDE, at, chance, coastTime, lit, seaward, slope, vec } from './coast.js';
+import { HEAD_GLSL, LAMP, LOW, OWN, PANE, SEA, Shape, TOP, WIDE, at, chance, coastTime, lit, seaward, slope, vec } from './coast.js';
 import { BRIGHT, HAIRS, SKINS, figure, pool } from './crowd.js';
 
 // The holes and threads of foam.
@@ -34,7 +34,7 @@ function breakers() {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.coastTime = coastTime;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float coastTime; attribute vec4 aWave; varying vec4 vWave; varying vec2 vFoamAt;')
+      .replace('#include <common>', '#include <common>\nuniform float coastTime; attribute vec4 aWave; varying vec4 vWave; varying vec2 vFoamAt;\n' + HEAD_GLSL)
       .replace('#include <begin_vertex>', /* glsl */`
         float s = fract(coastTime / aWave.w + aWave.z), u = position.x, v = position.z;
         float x = aWave.x + u * aWave.y;
@@ -43,7 +43,7 @@ function breakers() {
         float grow = smoothstep(.02, .34, s) * (1. - smoothstep(.70, 1., s));
         float up = v < .2 ? smoothstep(0., .2, v) : 1. - smoothstep(.2, .85, v);
         float d = mix(${FAR}., ${NEAR}., s) + 2.6 * sin(x * .045 + aWave.z * 9.) + v * mix(6., 15., broke * smoothstep(.3, .8, s));
-        vec3 transformed = vec3(x, ${SEA.toFixed(1)} + .10 + 1.45 * up * grow * ends * mix(1., .55, broke), ${(14 + WIDE).toFixed(1)} + d + .0009 * x * x);
+        vec3 transformed = vec3(x, ${SEA.toFixed(1)} + .10 + 1.45 * up * grow * ends * mix(1., .55, broke), ${(14 + WIDE).toFixed(1)} + d + .0009 * x * x + coastHead(x));
         vWave = vec4(v, broke, grow * ends, s); vFoamAt = vec2(x, d - s * 26.);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', /* glsl */`#include <common>

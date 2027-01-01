@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {lift,LIFT} from './hours.js';
 
 // What the heat does to things. Every surface of the kitchen is divided into small cells: the
 // room and the furniture in one grid of 3 cm, and each thing that can be picked up in its own
@@ -42,7 +43,7 @@ const PLACE=`#include <project_vertex>
     #endif
     burnAt=modelMatrix*burnAt;burnW=burnAt.xyz;burnP=(burnFrom*burnAt).xyz;
   }`;
-const COMMON=`
+const COMMON=LIFT+`
   varying vec3 burnW; varying vec3 burnP;
   #ifdef BURN_SHARD
     varying float burnA;                           // a broken piece keeps the stain it had (fracture.js)
@@ -153,7 +154,7 @@ const NORMAL=`#include <normal_fragment_maps>
   if(burnHigh<-1e-6)normal=burnBump(-vViewPosition,normal,burnHigh);`;
 const EMIT=`#include <emissivemap_fragment>
   totalEmissiveRadiance*=1.-max(burnCoal,burnSoot);
-  totalEmissiveRadiance+=burnGlow;`;
+  vec3 burnLift=lifted(burnW);totalEmissiveRadiance+=burnGlow*burnLift;`;
 const COAT=`#include <lights_physical_fragment>
   #ifdef USE_CLEARCOAT
     material.clearcoat*=1.-max(burnScale*.8,max(burnCoal,burnSoot));
@@ -169,7 +170,7 @@ const LIGHT=`
   for(int i=0;i<3;i++){
     if(fireAt[i].w<=0.)continue;
     vec3 toFire=fireAt[i].xyz-burnW;float d2=dot(toFire,toFire),fade=max(0.,1.-d2*d2/400.);
-    directLight.color=fireTint[i]*(fireAt[i].w*fade*fade/(d2+.035+.25*fireAt[i].w));
+    directLight.color=burnLift*fireTint[i]*(fireAt[i].w*fade*fade/(d2+.035+.25*fireAt[i].w));
     // The flames stand out from what burns: they also light the wood they lie against.
     directLight.direction=normalize((viewMatrix*vec4(toFire,0.)).xyz+geometryNormal*min(.4,.12*sqrt(fireAt[i].w)));
     float burnWide=min(.5,.11*sqrt(sqrt(fireAt[i].w)*2.)/sqrt(d2+.02));
@@ -207,7 +208,7 @@ function patch(mat,g,kind){
     burnDiv:{value:g?new THREE.Vector3(1/(g.nx*g.cell),1/(g.ny*g.cell),1/(g.nz*g.cell)):new THREE.Vector3(1,1,1)},
     burnLo:{value:g?new THREE.Vector3(g.lo[0]/width,g.lo[1]/height,g.lo[2]/depth):new THREE.Vector3()},
     burnSpan:{value:g?new THREE.Vector3(g.nx/width,g.ny/height,g.nz/depth):new THREE.Vector3(1,1,1)},
-    fireTime:lights.time,fireAt:lights.at,fireTint:lights.tint};
+    fireTime:lights.time,fireAt:lights.at,fireTint:lights.tint,...lift};
   mat.onBeforeCompile=function(shader,r){
     prev?.call(this,shader,r);
     Object.assign(shader.uniforms,uniforms);

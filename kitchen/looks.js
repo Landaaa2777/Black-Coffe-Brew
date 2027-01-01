@@ -41,10 +41,11 @@ const KINDS = {
   wood: { scale: 1.1, fine: 18, tint: 0.22, bump: 0, relief: 0, shade: 0, rough: 0.45 },
   floor: { scale: 0.55, fine: 9, tint: 0.2, bump: 0, relief: 0, shade: 0, rough: 0.16 },
   stone: { scale: 2.2, fine: 30, tint: 0.2, bump: 22, relief: 0.6, shade: 0.5, rough: 0.3 },
-  cloth: { scale: 7, fine: 170, tint: 0.26, bump: 150, relief: 0.5, shade: 0, rough: 0.2, local: true, rim: 1 },
+  cloth: { scale: 7, fine: 420, grain: 0.35, tint: 0.2, bump: 480, relief: 0.34, shade: 0, rough: 0.2, local: true, rim: 1 },
+  leather: { scale: 9, fine: 300, grain: 0.15, tint: 0.12, bump: 260, relief: 0.05, shade: 0, rough: 0.12, local: true, rim: 0.2 },
   seat: { scale: 5, fine: 120, tint: 0.26, bump: 110, relief: 0.45, shade: 0.3, rough: 0.3 },
-  skin: { scale: 9, fine: 90, tint: 0.1, bump: 70, relief: 0.18, shade: 0, rough: 0.25, local: true, skin: true, rim: 1 },
-  hair: { scale: 12, fine: 140, tint: 0.2, bump: 120, relief: 0.6, shade: 0, rough: 0.3, local: true, rim: 0.6 },
+  skin: { scale: 9, fine: 300, grain: 0.4, tint: 0.07, bump: 300, relief: 0.1, shade: 0, rough: 0.25, local: true, skin: true, rim: 1 },
+  hair: { scale: 12, fine: 420, grain: 0.3, tint: 0.16, bump: 420, relief: 0.14, shade: 0, rough: 0.12, local: true, rim: 0.6 },
 };
 
 const HEAD = /* glsl */`
@@ -86,11 +87,14 @@ export function dress(mat, kind) {
           limb[1]/dot(limb[1],limb[1]),limb[2]/dot(limb[2],limb[2]));`);
       f='varying mat3 vPartNormal;\n'+f;
     }
+    // The grain of who wears it is finer than a pixel from a few steps away: it fades there instead of flickering.
+    const fade = (size) => (K.local ? ` * (1.0 - smoothstep(0.25, 0.9, ${num(size)} * lkPixel))` : '');
+    if (K.local) f = f.replace('#include <color_fragment>', 'float lkPixel = length(fwidth(vLookPos));\n      #include <color_fragment>');
     // 1. Noise: broad blotches and a fine grain, over the colour.
     f = f.replace('#include <color_fragment>', `#include <color_fragment>
       if (uLookNoise > 0.0) {
         float lkBroad = lkFbm(vLookPos * ${num(K.scale)}), lkFine = lkNoise(vLookPos * ${num(K.fine)});
-        diffuseColor.rgb *= 1.0 + uLookNoise * ${num(K.tint)} * ((lkBroad - 0.5) * 2.4 + (lkFine - 0.5) * ${num(K.grain ?? 0.7)});
+        diffuseColor.rgb *= 1.0 + uLookNoise * ${num(K.tint)} * ((lkBroad - 0.5) * 2.4 + (lkFine - 0.5) * ${num(K.grain ?? 0.7)}${fade(K.fine)});
       }`);
     // 3. Roughness: the same blotches, worn or polished.
     f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -105,7 +109,7 @@ export function dress(mat, kind) {
         vec3 lkG = vec3(lkRelief(lkQ + vec3(lkE, 0, 0)) - lkH, lkRelief(lkQ + vec3(0, lkE, 0)) - lkH, lkRelief(lkQ + vec3(0, 0, lkE)) - lkH) / lkE;
         vec3 lkGv = ${K.local ? (shader.instancing ? 'vPartNormal' : 'normalMatrix') + ' * lkG' : 'mat3(viewMatrix) * lkG'};
         lkGv -= normal * dot(lkGv, normal);
-        normal = normalize(normal - uLookBump * ${num(K.relief)} * lkGv);
+        normal = normalize(normal - uLookBump * ${num(K.relief)}${fade(K.bump)} * lkGv);
         ${K.shade ? `diffuseColor.rgb *= clamp(1.0 - uLookBump * ${num(K.shade)} * dot(lkGv, uLookSun), 0.55, 1.5);` : ''}
       }`);
     }
@@ -291,7 +295,7 @@ export function createLooks({ scene, camera, composer, gtaoPass, before, tier })
     for (const [m, coat, rough, spec] of satin) {
       m.clearcoat = on(7) ? 0.05 : coat;
       m.clearcoatRoughness = on(7) ? 0.64 : rough;
-      m.specularIntensity = on(7) ? 0.43 : spec;
+      m.specularIntensity = on(7) ? Math.min(0.43, spec) : spec;
     }
     // Never a blend over 1: it goes past black and leaves soot on the wall behind every cup. The baked light
     // already holds the wide shade of what stands still.

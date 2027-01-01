@@ -770,6 +770,8 @@ export function initKitchen(root) {
     if (name === 'Chiller') return k.nodes.Chiller ?? null;
     return k.nodes[name === 'Scale' && k.nodes.Scale_Display ? 'Scale' : name] ?? null;
   }
+  // While it runs into a vessel, the white wash on that vessel would hide how full it is getting.
+  const filling = () => tilting && pouring.engaged;
   function outline(dt) {
     const want = running && recipe && !recipe.free && step < recipe.steps.length && !recipe.steps[step]?.auto && !sitting ? wanted() : '';
     if (want !== edge.name) {
@@ -778,7 +780,7 @@ export function initKitchen(root) {
       const root = edgeRoot(want);
       if (root) {
         const found = [];
-        root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry?.attributes.normal && !o.name.startsWith('FX_') && found.length < 80) found.push(o); });
+        root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry?.attributes.normal && !o.name.startsWith('FX_') && !/shadow/i.test(o.name) && found.length < 80) found.push(o); });
         for (const o of found) {
           const sh = new THREE.Mesh(o.geometry, edgeMat);
           sh.name = 'FX_edge'; sh.layers.mask = o.layers.mask; sh.raycast = () => {}; sh.renderOrder = 5;
@@ -788,7 +790,7 @@ export function initKitchen(root) {
     }
     edge.t += dt;
     edgeMat.opacity = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(edge.t * 5.5));
-    const on = !busy;
+    const on = !busy && !filling();
     for (const sh of edge.shells) sh.visible = on && sh.parent.visible;
   }
 
@@ -1025,7 +1027,7 @@ export function initKitchen(root) {
     const done = new Set();
     for (const [tool, node] of toolsOf(recipe)) {
       node.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.name.startsWith('FX_') || done.has(o) || !o.geometry?.attributes?.position) return;
+        if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.name.startsWith('FX_') || /shadow/i.test(o.name) || done.has(o) || !o.geometry?.attributes?.position) return;
         if (o.material?.transparent && (o.material.opacity ?? 1) < 0.05) return;      // a helper nobody sees
         done.add(o);
         const shell = new THREE.Mesh(o.geometry, glow.now);
@@ -1045,7 +1047,7 @@ export function initKitchen(root) {
     if (!glow.on) return;
     const want = wanted(), alias = want && PARTS[want]?.alias;
     glow.now.opacity = 0.42 + 0.22 * Math.sin(time * 0.006);
-    const on = running && !recipe?.free && step < recipe.steps.length;
+    const on = running && !recipe?.free && step < recipe.steps.length && !filling();
     for (const s of glow.shells) s.shell.visible = on && (s.tool === want || (Boolean(alias) && s.tool === alias) || (want === 'Grinder' && s.tool === 'Grinder_Button'));
   }
 

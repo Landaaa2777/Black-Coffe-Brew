@@ -4,6 +4,7 @@
 // here put a bather on the sand and a car on its lane. If the coast changes there, it changes here.
 // A place is `x` along the coast and `d` metres out to sea from the terrace's old edge (z = 14):
 //   d 7 the edge · 57 the foot of the cliff · 59 to 83 the road · 84 the sand · 116 the water's edge
+// (The headland is the exception: see softenHead.)
 // Those are the numbers of the layout, which beach.js and shorewater.js use. On the ground the sand
 // is wider (WIDE): at() puts each place of the layout where it really is.
 //
@@ -12,6 +13,7 @@
 //   Shape                                           builds one mesh out of boxes, limbs, balls…
 //   lit(options)                                    their material: the afternoon sun, no lights
 //   dressGround(material)                           the cliff and the sand of vista.glb, less alike
+//   softenHead(root)                                the turn of its coast towards the headland, rounder
 import * as THREE from 'three';
 
 export const SEA = -62.4;
@@ -28,11 +30,15 @@ const DRY = [92, 108], STRETCH = (DRY[1] - DRY[0] + WIDE) / (DRY[1] - DRY[0]);
 // From a place of the layout to metres from the terrace's edge, and back.
 export const toWorld = (d) => (d <= DRY[0] ? d : d < DRY[1] ? DRY[0] + (d - DRY[0]) * STRETCH : d + WIDE);
 export const toLayout = (w) => (w <= DRY[0] ? w : w < DRY[1] + WIDE ? DRY[0] + (w - DRY[0]) / STRETCH : w - WIDE);
-const HEAD = { x: 250, flat: 78, ramp: 45, out: 130 };     // the headland of the rival's plant
-function head(x) {
-  const t = Math.max(0, Math.min(1, (HEAD.flat + HEAD.ramp - Math.abs(x - HEAD.x)) / HEAD.ramp));
+// The headland of the rival's plant. In vista.glb the coast gets there in 45 m (`drawn`): the road, the
+// beach and the water's edge folded as if cut with scissors. It takes `ramp` metres since softenHead().
+const HEAD = { x: 250, flat: 78, drawn: 45, ramp: 118, out: 130 };
+function head(x, ramp = HEAD.ramp) {
+  const t = Math.max(0, Math.min(1, (HEAD.flat + ramp - Math.abs(x - HEAD.x)) / ramp));
   return HEAD.out * t * t * (3 - 2 * t);
 }
+// The same, for a shader.
+export const HEAD_GLSL = `float coastHead(float x) { float t = clamp((${(HEAD.flat + HEAD.ramp).toFixed(1)} - abs(x - ${HEAD.x.toFixed(1)})) / ${HEAD.ramp.toFixed(1)}, 0., 1.); return ${HEAD.out.toFixed(1)} * t * t * (3. - 2. * t); }`;
 export const level = (d) => (d < 84 ? -60 : -60 - (d - 84) * FALL);
 export const at = (x, d, out = new THREE.Vector3()) => out.set(x, level(d), EDGE + toWorld(d) + BEND * x * x + head(x));
 // The place of the layout something at (x, z) is on.
@@ -47,6 +53,75 @@ export const seaward = (x) => Math.atan2(-slope(x), 1);
 export function chance(seed) {
   let s = seed % 2147483647;
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+/* ---- The turn towards the headland ---------------------------------------- */
+// Moves the ground of vista.glb, with its lightmap, from the coast it was drawn with to the one of
+// head(). Once, at load, before anything is stood on it. Its slices are up to 40 m wide there: they are
+// cut in four first, or the curve would be a few straight pieces.
+export function softenHead(root) {
+  const near = (x) => { const u = Math.abs(x - HEAD.x); return u > HEAD.flat - 1 && u < HEAD.flat + HEAD.ramp + 1; };
+  // How much of the headland there is at a place: none on the city's side of the edge (vista_build.py › ground).
+  const share = (x, z) => Math.max(0, Math.min(1, (z - EDGE - BEND * x * x) / (1.2 + head(x, HEAD.drawn))));
+  root.traverse((o) => {
+    const kind = /^Vista_Vista(Asphalt|Kerb|Sand|Cliff|Grass|Iron|RoadLine)__LM_Vista/.exec(o.name)?.[1];
+    if (!kind || o.userData.softened) return;
+    o.userData.softened = true;
+    const g = o.geometry, names = Object.keys(g.attributes), size = names.map((n) => g.attributes[n].itemSize);
+    const data = names.map((n, a) => { const from = g.attributes[n], out = []; for (let k = 0; k < from.count; k += 1) for (let c = 0; c < size[a]; c += 1) out.push(from.getComponent(k, c)); return out; });
+    const P = names.indexOf('position'), N = names.indexOf('normal'), pos = data[P];
+    let ix = Array.from(g.index.array);
+    if (kind === 'RoadLine') {
+      // Painted lines, a box each (24 corners): one is laid again between the two places it joins, as wide as it was.
+      for (let b = 0; b < pos.length / 3; b += 24) {
+        let cx = 0, cz = 0;
+        for (let k = b; k < b + 24; k += 1) { cx += pos[k * 3] / 24; cz += pos[k * 3 + 2] / 24; }
+        const half = Math.abs(cx / 9 - Math.floor(cx / 9) - 0.5) < 0.1 ? 4.5 : 2.25, xs = [cx - half, cx + half];
+        if (!xs.some(near)) continue;
+        const was = xs.map((x) => BEND * x * x + head(x, HEAD.drawn)), is = xs.map((x) => BEND * x * x + head(x));
+        const a = Math.atan2(was[1] - was[0], half * 2), e = Math.atan2(is[1] - is[0], half * 2), grow = Math.cos(a) / Math.cos(e), zc = cz + (is[0] + is[1] - was[0] - was[1]) / 2;
+        for (let k = b; k < b + 24; k += 1) {
+          const u = pos[k * 3] - cx, v = pos[k * 3 + 2] - cz, l = (u * Math.cos(a) + v * Math.sin(a)) * grow, w = v * Math.cos(a) - u * Math.sin(a);
+          pos[k * 3] = cx + l * Math.cos(e) - w * Math.sin(e); pos[k * 3 + 2] = zc + l * Math.sin(e) + w * Math.cos(e);
+        }
+      }
+    } else {
+      const part = [];      // what share of the headland each corner has; the coast without it
+      for (let k = 0; k < pos.length / 3; k += 1) { const x = pos[k * 3]; part[k] = share(x, pos[k * 3 + 2]); pos[k * 3 + 2] -= head(x, HEAD.drawn) * part[k]; }
+      if (kind !== 'Iron') for (let cut = 0; cut < 2; cut += 1) {
+        const made = new Map(), next = [];
+        const middle = (a, b) => {
+          const key = a < b ? `${a},${b}` : `${b},${a}`;
+          if (made.has(key)) return made.get(key);
+          const k = part.length;
+          data.forEach((d, n) => { for (let c = 0; c < size[n]; c += 1) d.push((d[a * size[n] + c] + d[b * size[n] + c]) / 2); });
+          part.push((part[a] + part[b]) / 2);
+          made.set(key, k);
+          return k;
+        };
+        for (let i = 0; i < ix.length; i += 3) {
+          const [a, b, c] = [ix[i], ix[i + 1], ix[i + 2]];
+          if (![a, b, c].some((k) => near(pos[k * 3]))) { next.push(a, b, c); continue; }
+          const ab = middle(a, b), bc = middle(b, c), ca = middle(c, a);
+          next.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+        }
+        ix = next;
+      }
+      for (let k = 0; k < pos.length / 3; k += 1) {
+        const x = pos[k * 3];
+        pos[k * 3 + 2] += head(x) * part[k];
+        if (N >= 0 && near(x)) {
+          const d = data[N], turn = part[k] * (head(x + 0.5) - head(x - 0.5) - head(x + 0.5, HEAD.drawn) + head(x - 0.5, HEAD.drawn));
+          const nx = d[k * 3] - turn * d[k * 3 + 2], l = Math.hypot(nx, d[k * 3 + 1], d[k * 3 + 2]) || 1;
+          d[k * 3] = nx / l; d[k * 3 + 1] /= l; d[k * 3 + 2] /= l;
+        }
+      }
+    }
+    const made = new THREE.BufferGeometry();
+    names.forEach((n, a) => made.setAttribute(n, new THREE.Float32BufferAttribute(data[a], size[a])));
+    made.setIndex(ix);
+    o.geometry = made;
+  });
 }
 
 /* ---- The rock ------------------------------------------------------------ */

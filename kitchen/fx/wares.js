@@ -131,6 +131,19 @@ export function curve(out,a,b,c,d,t){
   return out.set(0,0,0).addScaledVector(a,s*s*s).addScaledVector(b,3*s*s*t)
     .addScaledVector(c,3*s*t*t).addScaledVector(d,t*t*t);
 }
+// The same round the foot of a brewing kit: darkest where the piece meets the counter and gone `spread` metres
+// further out. w and d are the foot's width and depth; `corner`, the radius of its corners (half of w: a disc).
+export function footShade(p,w,d,corner=w/2,strength=.8,spread=.048,x=0,y=.001,z=0){
+  const half=new T.Vector2(w/2,d/2);
+  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{foot:{value:new T.Vector4(half.x,half.y,corner,spread)},strength:{value:strength}},
+    vertexShader:'uniform vec4 foot;varying vec2 v; void main(){v=(uv*2.-1.)*(foot.xy+foot.w);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform vec4 foot;uniform float strength;varying vec2 v;
+      void main(){
+        float away=max(0.,length(max(abs(v)-foot.xy+foot.z,0.))-foot.z)/foot.w, fade=max(0.,1.-away);
+        gl_FragColor=vec4(.021,.012,.006,strength*fade*fade);
+      }`});
+  const o=mesh(p,new T.PlaneGeometry(w+2*spread,d+2*spread),m,x,y,z);o.rotation.x=-Math.PI/2;o.raycast=()=>{};return o;
+}
 // Small soft contact shadow for the equipment that wasn't present at bake time.
 export function shade(p,w,d,x=0,y=.001,z=0){
   const m=new T.ShaderMaterial({transparent:true,depthWrite:false,

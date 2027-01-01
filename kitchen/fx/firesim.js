@@ -270,7 +270,7 @@ export function createFireSim(k,group,shared,SOFT,{texels=3.8e6}={}){
             a=b;known=true;last=t;t+=b.r>.002||a.r>.002?.7:1.4;
           }
           if(max(light.r,light.b)<.002)discard;
-          gl_FragColor=vec4(light,1.-clear);
+          gl_FragColor=vec4(light*bright(),1.-clear);
         }`.replace(/\b(BASE|TIP|HIDE)\b/g,q=>typeof LOOK[q]==='number'?LOOK[q].toFixed(3):LOOK[q])}));
     mesh.frustumCulled=false;mesh.layers.set(LAYER);mesh.raycast=()=>{};mesh.renderOrder=30;mesh.castShadow=mesh.receiveShadow=false;mesh.visible=false;group.add(mesh);return {mesh,u};
   };

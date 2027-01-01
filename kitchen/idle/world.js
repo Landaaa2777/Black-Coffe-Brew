@@ -20,7 +20,7 @@ import { createDirt } from '../fx/dirt.js';
 import { createShore } from './shore.js';
 import { loadPeople, makePerson, pose, snap, LOOKS, OWNERS } from './people.js';
 import { who } from '../options.js';
-import { follow } from './customers.js';
+import { follow, toSeat, settle as ontoSeat } from './customers.js';
 import { streetHeight, terraceHeight } from '../fx/terrace-ground.js';
 import { buildApartment } from '../fx/apartment.js';
 
@@ -80,10 +80,12 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     const eye = camera.position;
     for (const p of people.values()) {
       let moving = false;
-      if (p.state === 'walk') { moving = !follow(p, dt, p.speed ?? 1.15); if (!moving) { p.state = p.seat ? 'sit' : 'stand'; p.then?.(); p.then = null; } }
-      else if (p.state === 'sit') { p.sit = Math.min(1, p.sit + dt * 2.2); turn(p, p.seat.yaw, dt, 8); }
+      if (p.state === 'walk') { moving = !follow(p, dt, p.speed ?? 1.15); if (!moving) { p.state = p.seat ? 'sit' : 'stand'; if (p.seat) p.hop = [p.x, p.z, p.seat.x, p.seat.z]; p.then?.(); p.then = null; } }
+      else if (p.state === 'sit') { p.sit = Math.min(1, p.sit + dt * 2.2); ontoSeat(p); turn(p, p.seat.yaw, dt, 8); }
       else {
         p.sit = Math.max(0, p.sit - dt * 2.5);
+        ontoSeat(p);
+        if (!p.sit) p.hop = null;
         // Whoever can be talked to looks at the player who comes near.
         const near = p.talks && !film && Math.hypot(eye.x - p.x, eye.z - p.z) < 2.6;
         turn(p, near || p.speaks ? Math.atan2(eye.x - p.x, eye.z - p.z) : p.home, dt, 4);
@@ -147,7 +149,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
     self.holder.rotation.y = self.yaw;
   }
 
-  const walkTo = (p, to, then) => { const r = customers.routes(); p.path = r ? r.path([p.x, p.z], to) : [to]; p.state = 'walk'; p.then = then; };
+  const walkTo = (p, to, then) => { const r = customers.routes(); p.path = r ? r.path([p.x, p.z], to) : [to]; if (p.seat) p.path = toSeat(p.path, p.seat).path; p.state = 'walk'; p.then = then; };
   const headOf = (p) => v3(p.x, (p.lift ?? 0) + (p.sit > 0.5 && p.seat ? p.seat.top + 0.62 : 1.56 * (p.holder.scale.y || 1)), p.z);
 
   /* ---- Who is back ------------------------------------------------------- */
@@ -1288,7 +1290,7 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       // Soft, overlapping marks. Wrap each mark at the texture borders
       // to keep the side of a long sheet free of square seams.
       const dust = g.createRadialGradient(0,0,0,0,0,1);
-      dust.addColorStop(0, 'rgba(97,81,59,.14)');
+      dust.addColorStop(0, 'rgba(97,81,59,.075)');
       dust.addColorStop(1, 'rgba(97,81,59,0)');
       g.fillStyle = dust;
       for (let i = 0; i < 100; i++) {
@@ -1320,16 +1322,18 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
           return .80 + .106*back + .068*Math.exp(-25*(x*x+z*z)) + ripple;
         }
         const back = smooth(name.endsWith('SheetA') ? z : -z,-.1,.10);
-        const arm = smooth(Math.abs(x),.63,.87);
-        return .55 + .14*arm + (.32-.14*arm)*back + ripple;
+        const arm = smooth(Math.abs(x),.42,.96);      // a slow slope: a short one went dark, like a hole
+        return .55 + .11*arm + (.32-.11*arm)*back + ripple;
       }
       const pos = [], col = [], uv = [], idx = [];
-      const put = (x, y, z, shade) => { pos.push(cx + x, box.min.y + y, cz + z); col.push(shade, shade * 0.985, shade * 0.95); uv.push(x * 0.9 + z * 0.13, y * 0.9 + z * 0.9); return pos.length / 3 - 1; };
-      // The top: a grid that keeps a little inside the edge, lifted over the humps.
-      const NX = 14, NZ = 14, hw = w / 2 + 0.01, hd = d / 2 + 0.01, grid = [];
+      const put = (x, y, z, shade, u, v) => { pos.push(cx + x, box.min.y + y, cz + z); col.push(shade, shade * 0.985, shade * 0.95); uv.push(u * 0.9, v * 0.9); return pos.length / 3 - 1; };
+      // The top: a grid fine enough for the folds that start at its edge (with fourteen squares a side
+      // they came out as the facets of a rock), and the edge itself rounded.
+      const hw = w / 2 + 0.01, hd = d / 2 + 0.01, NX = Math.min(72, Math.round(hw * 2 / 0.035)), NZ = Math.min(72, Math.round(hd * 2 / 0.035)), grid = [];
+      const lie = (x, z) => top(x, z) - 0.034 * Math.max(0, 1 - Math.min(hw - Math.abs(x), hd - Math.abs(z)) / 0.075) ** 2;
       for (let j = 0; j <= NZ; j += 1) for (let i = 0; i <= NX; i += 1) {
-        const x = -hw + 2 * hw * i / NX, z = -hd + 2 * hd * j / NZ, y = top(x, z);
-        grid.push(put(x, y, z, .76 + rnd() * .04));
+        const x = -hw + 2 * hw * i / NX, z = -hd + 2 * hd * j / NZ;
+        grid.push(put(x, lie(x, z), z, 0.78 + 0.018 * Math.sin(5 * x + 3 * z + seed0), x, z));
       }
       for (let j = 0; j < NZ; j += 1) for (let i = 0; i < NX; i += 1) { const a = grid[j * (NX + 1) + i], b = a + 1, c = a + NX + 1, e = c + 1; idx.push(a, c, b, b, c, e); }
       // The skirt: from the edge of the top to the floor, flaring out in folds.
@@ -1338,32 +1342,43 @@ export function createWorld(k, { t, customers, root, restore, sfx }) {
       for (let j = 1; j <= NZ; j += 1) rim.push([NX, j]);
       for (let i = NX - 1; i >= 0; i -= 1) rim.push([i, NZ]);
       for (let j = NZ - 1; j >= 1; j -= 1) rim.push([0, j]);
-      const ROWS = 9, n = rim.length, phase = rnd() * 6, folds = Math.round((w + d) * 3.2), rows = [];
-      for (let k = 0; k < n; k += 1) {
-        const [i, j] = rim[k], x = -hw + 2 * hw * i / NX, z = -hd + 2 * hd * j / NZ;
+      const ROWS = 12, n = rim.length, phase = rnd() * 6, long = 4 * (hw + hd), folds = Math.round(long / 0.27), rows = [];
+      // One more column than the edge has points: the last lies on the first, with the texture gone all the way round.
+      let gone = 0, px = 0, pz = 0;
+      for (let k = 0; k <= n; k += 1) {
+        const [i, j] = rim[k % n], x = -hw + 2 * hw * i / NX, z = -hd + 2 * hd * j / NZ;
+        if (k) gone += Math.hypot(x - px, z - pz);
+        px = x; pz = z;
         // Outwards from the edge (the corners go out along both axes).
         let ox = i === 0 ? -1 : i === NX ? 1 : 0, oz = j === 0 ? -1 : j === NZ ? 1 : 0; const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
-        const u = k / n * Math.PI * 2, fold = Math.sin(u * folds + phase) * 0.5 + Math.sin(u * folds * 2.3 + phase * 1.7) * 0.25, hem = 0.01 + (0.5 + 0.5 * Math.sin(u * 5 + phase)) * 0.05 * (rnd() * 0.5 + 0.75);
-        const col = [grid[j * (NX + 1) + i]], start = top(x,z);
-        for (let r = 1; r <= ROWS; r += 1) {
-          const v = r / ROWS, out = 0.015 + v * (0.03 + 0.03 * (fold + 0.75)) + v * v * (0.07 + 0.06 * (fold + 0.75)), y = start * (1 - v) + hem * v;
+        // Folds of uneven width and depth, each starting at its own height.
+        const u = gone / long * Math.PI * 2, turn = u * folds + 1.2 * Math.sin(3 * u + phase) + 0.8 * Math.sin(7 * u + 2 * phase);
+        const deep = 0.62 + 0.38 * Math.sin(5 * u + 3 * phase), fold = (Math.sin(turn) + 0.28 * Math.sin(2 * turn + 0.9)) / 1.2 * deep;
+        const from = 0.12 + 0.12 * Math.sin(11 * u + phase), hem = 0.012 + 0.012 * (1 + Math.sin(5 * u + phase));
+        const line = [], start = lie(x, z);
+        for (let r = 0; r <= ROWS; r += 1) {
+          const v = r / ROWS, grown = smooth(v, from, 0.95), out = (0.045 * v + 0.13 * v * v) * spread + 0.031 * fold * grown, y = start * (1 - v) + hem * v;
           // The window sofa backs onto the sill. Its hem falls straight
           // down here, without poking through the outside of the frame.
-          const dz = oz * out * spread;
-          const skirt = name.endsWith('SheetA') ? Math.min(.037, dz) : dz;
-          col.push(put(x + ox * out * spread, y, z + skirt, (0.7 + fold * 0.14 * v) * (1 - 0.3 * v * v)));
+          const dz = oz * out, skirt = name.endsWith('SheetA') ? Math.min(.037, dz) : dz;
+          line.push(put(x + ox * out, y, z + skirt, (0.77 + 0.1 * fold * grown) * (1 - 0.22 * v * v), gone, y));
         }
-        rows.push(col);
+        rows.push(line);
       }
       // Outward winding matters even with DoubleSide. The occlusion prepass
       // draws only front faces and would imprint the hidden furniture on the cloth.
-      for (let k = 0; k < n; k += 1) { const A = rows[k], B = rows[(k + 1) % n]; for (let r = 0; r < ROWS; r += 1) idx.push(A[r], B[r], A[r + 1], B[r], B[r + 1], A[r + 1]); }
+      for (let k = 0; k < n; k += 1) { const A = rows[k], B = rows[k + 1]; for (let r = 0; r < ROWS; r += 1) idx.push(A[r], B[r], A[r + 1], B[r], B[r + 1], A[r + 1]); }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geo.setIndex(idx);
       geo.computeVertexNormals();
+      // The edge has its points twice, for the texture: the light must not see the seam.
+      const nor = geo.attributes.normal, a = v3(0, 0, 0), b = v3(0, 0, 0);
+      const join = (...ids) => { a.set(0, 0, 0); for (const i of ids) a.add(b.fromBufferAttribute(nor, i)); a.normalize(); for (const i of ids) nor.setXYZ(i, a.x, a.y, a.z); };
+      for (let r = 1; r <= ROWS; r += 1) join(rows[0][r], rows[n][r]);
+      rim.forEach(([i, j], k) => join(grid[j * (NX + 1) + i], rows[k][0], ...(k ? [] : [rows[n][0]])));
       return geo;
     };
     mess.filter((m) => /Sheet/.test(m.name)).forEach((m, i) => {

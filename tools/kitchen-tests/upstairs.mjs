@@ -55,7 +55,7 @@ await p.waitForFunction(() => D.world()?.loaded() && D.customers().loaded() && D
 // against the steps under them, how often the waiter is up there, and with the tray.
 await p.evaluate(() => {
   const steps = (z) => 3.36 * Math.min(1, Math.max(0, (9.52 - z) / 5.84));
-  const on = (q) => q.x <= -4.5 && q.z > 3.68 && q.z < 9.52;
+  const on = (q) => q.x >= -6.35 && q.x <= -4.5 && q.z > 3.68 && q.z < 9.52;
   window.W = { off: 0, up: 0, down: 0, waiter: 0, served: 0, tray: 0, low: 0 };
   setInterval(() => {
     const c = D.customers();

@@ -18,12 +18,14 @@ import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
 
 const [out = '.', w = '1600', h = '900'] = process.argv.slice(2);
-const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', protocolTimeout: 380_000,
+const open = [], launch = () => puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', protocolTimeout: 380_000,
   args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=en-US', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [], log = [], checks = [], loads = [];
 const check = (name, ok, seen) => { checks.push(!!ok); log.push(`${ok ? 'ok    ' : 'FAILED'} ${name}: ${JSON.stringify(seen)}`); };
 
 async function kitchen() {
+  const b = await launch();          // its own browser: a page behind another one never loads
+  open.push(b);
   const p = await b.newPage(), t0 = Date.now();
   await keepMouse(p);
   p.on('pageerror', (e) => errors.push(e.message));
@@ -123,7 +125,7 @@ async function rest() {
     }, name, mouth);
   }
   await shot('tipped');
-  await D(() => k.fx.setQuality(typeof tier === 'string' ? tier : 'high'));
+  await D(() => { k.fx.setQuality(typeof tier === 'string' ? tier : 'high'); });     // not waited for: it waits for a frame, and the clock is ours
   check('7 each runs out of its own mouth', Object.values(mouths).every((m) => m.off !== null && m.off < 4 && m.gave > 10 && Math.abs(m.gave - m.floor) < 1), mouths);
 
   const stack = await D(() => { const r = pour('Kettle', 'Kitchen_WarmerCup_1', 1.5, .06); return { into: r.into, top: ml('Kitchen_WarmerCup_2'), below: ml('Kitchen_WarmerCup_1') }; });
@@ -178,7 +180,7 @@ async function thrown() {
 try {
   // Three pages side by side: they share nothing.
   await Promise.all([everywhere(['Kettle', 'Kitchen_OatMilkCarton', 'MilkBottle'], 1), everywhere(['WaterCarafe', 'SyrupCaramel', 'SyrupVanilla'], 4), rest().then(thrown)]);
-} catch (e) { errors.push(String(e.message).slice(0, 400)); } finally { await b.close(); }
+} catch (e) { errors.push(String(e.message).slice(0, 400)); } finally { await Promise.all(open.map((b) => b.close())); }
 log.sort((x, y) => parseInt(x.slice(7), 10) - parseInt(y.slice(7), 10));
 const passed = checks.filter(Boolean).length;
 console.log(JSON.stringify({ end: { ok: passed === checks.length && checks.length === 14, passed, total: checks.length }, loads, errors, log }, null, 1));
