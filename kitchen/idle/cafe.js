@@ -295,7 +295,7 @@ export function createCafe(root, hooks) {
   books.hidden = true;
   books.setAttribute('role', 'dialog');
   hud.append(box, shop, vault, lab, hall, tales, freight, bar, chain, books);
-  const talk = createDialogue(hud, { t, speech: () => hooks.speech?.(), voice: (who) => hooks.voice?.(who), click: () => hooks.click?.(), photo: (who, face, guise) => hooks.photo?.(who, face, guise) ?? '' });
+  const talk = createDialogue(hud, { t, inFilm: () => filming, free: () => document.exitPointerLock?.(), back: () => hooks.lock?.(), pause: () => hooks.pause?.(), speech: () => hooks.speech?.(), voice: (who) => hooks.voice?.(who), click: () => hooks.click?.(), photo: (who, face, guise) => hooks.photo?.(who, face, guise) ?? '' });
   const phoneEl = box.querySelector('[data-cafe-phone]');
   const sabotageEl = box.querySelector('[data-cafe-sabotage]'), proofEl = box.querySelector('[data-cafe-proof]');
   const lookEl = box.querySelector('[data-cafe-look]'), lookHint = box.querySelector('[data-cafe-look-hint]');
@@ -529,7 +529,7 @@ export function createCafe(root, hooks) {
     if (talk.open()) return false;
     if (scene.sfx) hooks.sfx?.(scene.sfx);        // a sound of its own (story.js)
     shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; chain.hidden = true;
-    document.exitPointerLock?.();
+    if (!filming) document.exitPointerLock?.();        // in a film the game keeps it (world.js › begin)
     const t0 = performance.now();
     talk.play(scene).then((reply) => {
       if (order) order.t0 += performance.now() - t0;
@@ -1341,7 +1341,7 @@ export function createCafe(root, hooks) {
   // Clicking back into the kitchen takes the mouse again: the shop closes with it.
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { putAway(); shop.hidden = true; vault.hidden = true; lab.hidden = true; hall.hidden = true; tales.hidden = true; freight.hidden = true; bar.hidden = true; chain.hidden = true; } });
   document.addEventListener('keydown', (e) => {
-    if (hud.hidden || off || paused || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (hud.hidden || off || paused || filming || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!books.hidden) { if (e.code === 'Enter' || e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); const leave = e.code === 'Enter' && document.activeElement?.closest?.('[data-cafe-tomorrow]') ? tomorrow : putAway; if (performance.now() - booksAt > BOOKS_HOLD && !leave()) hooks.lock?.(); } return; }
     // While the save is being typed or pasted, the keys are letters.
     if (!vault.hidden) { if (e.code === 'Escape') openShop(false); return; }
@@ -1449,6 +1449,7 @@ export function createCafe(root, hooks) {
     pause(on) {
       if (paused === on) return;
       paused = on;
+      if (filming) talk.hold(on);
       if (on) pausedAt = performance.now(); else if (order) order.t0 += performance.now() - pausedAt;
     },
     mistake() { if (order) order.mistakes += 1; },

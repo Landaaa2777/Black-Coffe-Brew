@@ -1,5 +1,5 @@
-// Two films of the story (idle/world.js): the drive down the avenue of the closed cafés that opens
-// the game (PART=1), and what the laboratory of the first tower held (PART=2).
+// Two films of the story (idle/world.js): the night at home, the job that was lost and the drive
+// down the avenue of the closed cafés that open the game (PART=1, with the mouse and the pause of a film), and what the laboratory of the first tower held (PART=2).
 // Usage: PART=1|2 node tools/kitchen-tests/films.mjs <outDir>   (dev server on 5180)
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
@@ -44,29 +44,52 @@ if (part === 1) {
   // The drive is down the street of the game itself (tools/blender/street.py), not a set.
   const eyeX = () => dbg((k) => k.kitchen().camera.position.x);
   // Before the drive the owner wakes at home (fx/apartment.js): a set far below the café, with
-  // the bedroom that used to be upstairs. It has no words, and it is gone once the car is moving.
+  // the bedroom that used to be upstairs. They go back to the job they lost and say what they do with
+  // the severance; the flat is gone once the car is moving.
   const home = () => dbg((k) => {
     const s = k.kitchen(), flat = s.scene.getObjectByName('Owner_Flat');
     return { y: Math.round(s.camera.position.y), shown: Boolean(flat?.visible), pieces: ['sofa', 'table', 'tv', 'cover', 'Flat_door_front'].filter((n) => flat?.getObjectByName(n)).length };
   });
   await p.waitForFunction(() => document.querySelector('[data-kitchen]').kitchenDebug.kitchen().scene.getObjectByName('Owner_Flat')?.visible, { timeout: 60000 }).catch(() => {});
   const woke = await home();
-  check('a new game opens with the owner waking at home', woke.shown && woke.y < -100 && woke.pieces === 5 && !(await caption()), JSON.stringify(woke));
+  check('a new game opens with the owner waking at home', woke.shown && woke.y < -100 && woke.pieces === 5, JSON.stringify(woke));
   if (outDir) { await wait(1800); await p.screenshot({ path: `${outDir}/wake.png` }); }
-  await p.waitForFunction(() => document.querySelector('[data-film-caption]')?.textContent, { timeout: 60000 }).catch(() => {});
+  const mouse = () => p.evaluate(() => { const c = document.querySelector('[data-kitchen-canvas]'); return { taken: document.pointerLockElement === c, cursor: getComputedStyle(c).cursor }; });
+  check('the mouse is the game\'s and there is no pointer over the film', JSON.stringify(await mouse()) === '{"taken":true,"cursor":"none"}', JSON.stringify(await mouse()));
+  // Space stops all of it, and goes on from the same place.
+  const menu = () => p.evaluate(() => { const m = document.querySelector('[data-kitchen-menu]'); return !m.hidden && getComputedStyle(m).visibility === 'visible' && getComputedStyle(m).cursor === 'auto'; });
+  const now = () => dbg((k) => JSON.stringify([...k.kitchen().camera.position.toArray(), document.querySelector('[data-film-caption]').textContent]));
+  const halt = async () => { await p.keyboard.press('Space'); await wait(300); const up = await menu(), then = await now(); await wait(4000); return up && then === await now(); };
+  check('Space pauses it: the menu, and nothing moves', await halt());
+  const still = await now();
+  await p.keyboard.press('Space');
+  await p.waitForFunction((was) => { const k = document.querySelector('[data-kitchen]').kitchenDebug; return JSON.stringify([...k.kitchen().camera.position.toArray(), document.querySelector('[data-film-caption]').textContent]) !== was; }, { timeout: 30000 }, still).catch(() => {});
+  check('Space again and it goes on', !(await menu()) && still !== await now() && (await dbg((k) => k.world().filming())) && (await mouse()).taken);
+  const told = await watch('w', async () => (await dbg((k) => k.kitchen().camera.position.y)) > -100, 120);
+  const night = [/tossing and turning/, /same counter/, /MegaBrew bought/, /severance in an envelope/, /two years of little jobs/, /all of it into a café/, /everything I have/];
+  check('what they lost and what they do today, in seven lines', night.every((line, i) => line.test(told[i])), told.map((x) => x.slice(0, 24)).join(' | '));
+  await p.waitForFunction(() => /down this street/.test(document.querySelector('[data-film-caption]')?.textContent), { timeout: 60000 }).catch(() => {});
   const from = await eyeX();
   check('then the drive, down the street of the game', from < -30 && (await dbg((k) => k.kitchen().hours.lamps)) > 10, String(Math.round(from)));
   check('and the flat is put away', !(await home()).shown);
   const seen = await watch('d', async () => Boolean(await talking()) || (await eyeX()) > -20);
   // drive() now has four captions of its own. The aerial shot after it
   // introduces the cliff; verify that transition separately and in order.
-  const lines = [/apron/, /Closed, every one/, /same cup/, /One address left/];
+  const lines = [/down this street to work/, /Closed, every one/, /same cup/, /There is one left/];
   check('the drive says its four lines', lines.every((line, i) => line.test(seen[i])), seen.join(' | '));
   check('the aerial shot introduces the cliff after the drive', /above the sea/.test(seen[4]), seen[4]);
   check('the car comes up the street towards the café', (await eyeX()) > from + 20, `${Math.round(from)} → ${Math.round(await eyeX())}`);
   for (let i = 0; i < 150 && !(await talking()); i += 1) { await dbg((k) => k.world().skip()); await wait(2000); }
   const t = await talking();
   check('and the film goes on to Don Anselmo at his door', t?.name === 'Don Anselmo', JSON.stringify(t).slice(0, 90));
+  await p.keyboard.press('Space'); await wait(300);
+  const held = JSON.stringify(await talking()), up = await menu();
+  await wait(3000);
+  check('what he says is paused too', up && held === JSON.stringify(await talking()), held.slice(0, 90));
+  await p.keyboard.press('Space'); await wait(300);
+  const line = (await talking())?.line;
+  for (let i = 0; i < 4 && (await talking())?.line === line; i += 1) { await p.mouse.click(400, 200); await wait(200); }
+  check('and goes on, with a click too', !(await menu()) && (await talking())?.line > line, JSON.stringify(await talking()).slice(0, 90));
 }
 if (part === 2) {
   await start(JSON.stringify({ v: 8, savedAt: Date.now(), coins: 100, earned: 100, lifetime: 1.2e9, served: 60, staff: 2,

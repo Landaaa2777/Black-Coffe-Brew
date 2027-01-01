@@ -13,7 +13,8 @@ Los textos del juego viven en [kitchen/idle/story.js](kitchen/idle/story.js) (en
 Lo que ya se puede jugar de la versión 3. Ojo: cuenta parte de la historia.
 
 **El comienzo**
-- La partida abre en tu depa, sin una palabra: la mañana en la ventana, tú en la cama; te levantas, sales del cuarto, cruzas la sala y te vas por la puerta. Es un depa sencillo: dormitorio, baño y sala. El dormitorio es el que antes estaba en la planta alta de la cafetería.
+- La partida abre en tu depa, de madrugada. Das vueltas en la cama, de un lado al otro; miras el techo, cierras los ojos y vuelves a la barra donde trabajaste ocho años, con tu mandil mostaza. Después, la misma barra con el letrero de MegaBrew y un robot con tu mandil puesto, y un encargado que te da tu liquidación en un sobre.
+- Ya es de mañana. Te sientas en el borde de la cama con ese sobre en la mano: dos años de trabajitos sin tocarlo, y hoy lo inviertes todo en una cafetería. «Ojalá salga bien. Porque esto es todo lo que tengo.» Te paras, sales del cuarto, cruzas la sala y te vas por la puerta, sobre en mano. Las frases están en `story.js` (`FILM.wake`). Es un depa sencillo: dormitorio, baño y sala. El dormitorio es el que antes estaba en la planta alta de la cafetería.
 - Después vas manejando por la calle de la costa, la misma que después se puede caminar: tiendas abiertas, una plaza con su pileta, y entre ellas las cafeterías cerradas, con la persiana baja y tablas en el vidrio. En las esquinas, quioscos de MegaBrew «24 H · SIN PERSONAL» con una cola que no se mueve. Al final de la calle aparecen el mar, el acantilado y la cafetería.
 - Don Anselmo te espera en la puerta. Cuenta por qué vende, te pone en las manos su caja de herramientas y se va caminando. Tú te quedas afuera, frente a la puerta, y entras cuando quieras. Tu carro viejo queda estacionado en la calle.
 - La cafetería no tiene luz. El tablero está en el cuarto de logística, al fondo: se abre, se cambian los fusibles quemados y se sube la llave general. Después la puerta del tablero se cierra. Hasta entonces no entra nadie y no hay pedidos ni recetas.
@@ -71,7 +72,7 @@ Para hacer eso sin que nadie lo cuente hacen falta robots: un obrero habría hab
 
 ### Quién eres
 
-Eras barista. MegaBrew compró la cafetería donde trabajabas y puso robots. Te quedaste sin trabajo, con una liquidación y con lo único que sabes hacer: preparar café a mano. Con la liquidación compras la de Anselmo. No tienes nombre.
+Eras barista. MegaBrew compró la cafetería donde trabajabas y puso robots. Te quedaste sin trabajo, con una liquidación y con lo único que sabes hacer: preparar café a mano. Viviste dos años de trabajitos sin tocar la liquidación, y con ella entera compras la de Anselmo. No tienes nombre.
 
 ### Los personajes
 
@@ -91,7 +92,7 @@ Brandt, en detalle. El Hugo Brandt de verdad fundó la empresa y lo primero que 
 
 ### Los actos
 
-**0. El camino.** Película. Despiertas en tu depa, sales del cuarto y te vas. Vas en tu carro por la ciudad: edificios, y cafetería tras cafetería cerrada, con la persiana abajo, cada una de otro color. Llegas al barranco. El cartel de «se vende».
+**0. El camino.** Película. Una noche sin dormir, el recuerdo del trabajo que perdiste y la mañana en que decides poner toda la liquidación en una cafetería. Sales de tu depa con el sobre. Vas en tu carro por la ciudad: edificios, y cafetería tras cafetería cerrada, con la persiana abajo, cada una de otro color. Llegas al barranco. El cartel de «se vende».
 
 **1. La llegada.** Llegas en tu carro por la calle de la costa. Don Anselmo te recibe en la puerta, te cuenta por qué vende, te da su caja de herramientas y deja la llave puesta. La cafetería está triste y abandonada: sin luz, sucia, la puerta descuadrada, la ventana clavada, tablas en el vidrio del frente, sábanas sobre los muebles, cajas y sacos caídos en el cuarto de logística. Estás solo y todavía no viene nadie: primero la luz, después las tablas.
 
@@ -274,7 +275,7 @@ Reglas:
 5. Las estaciones siguen ganando mientras se habla, y el pedido en mano no cuenta ese tiempo contra la propina. Toda escena se puede saltar y se puede releer en la tienda, en la fila «La historia».
 6. Los retratos son inquietantes a propósito: mucha sombra, ojos demasiado abiertos, colores apagados. El de Brandt es el único con color vivo: el rojo de los ojos.
 7. Los textos van en `story.js` (`SCENES`) y se traducen como los demás. Los dibuja `kitchen/idle/dialogue.js`; los retratos son SVG en `kitchen/idle/portraits.js`.
-8. Enter, espacio o un clic avanzan; 1, 2 y 3 eligen respuesta; Esc salta la escena. Saltar una escena con respuestas elige la de callar.
+8. Enter, espacio o un clic avanzan; 1, 2 y 3 eligen respuesta; Esc salta la escena. Dentro de una película el ratón sigue siendo del juego y no se ve ningún puntero: Espacio, P y Esc pausan, S salta la conversación, y el puntero vuelve solo para elegir una respuesta. Saltar una escena con respuestas elige la de callar.
 
 Dónde hay diálogos:
 

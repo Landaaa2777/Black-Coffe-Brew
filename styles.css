@@ -692,7 +692,10 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 .talk.is-dark .talk__photo { filter: brightness(0.22) saturate(0.5) contrast(1.3); }
 /* A film (kitchen/idle/world.js): the camera is not the player's; only the picture, two bars and what is said. */
 .kitchen.is-film > :not(canvas, .film) { visibility: hidden; }
-.kitchen.is-film .talk { visibility: visible; }
+.kitchen.is-film :is(.talk, .pause, .options) { visibility: visible; }
+/* No pointer over a film: the mouse is the game's (game.js). It is back for the pause and to pick a reply. */
+.kitchen.is-film, .kitchen.is-film :is(.kitchen__canvas, .talk) { cursor: none; }
+.kitchen.is-film :is(.pause, .options, .talk:has(.talk__replies:not([hidden]))) { cursor: auto; }
 .ending { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: #000; color: #f3ead9; text-align: center; }
 .ending[hidden] { display: none; }
 .ending__card { display: grid; gap: var(--space-md); max-width: 34rem; padding: var(--space-lg); justify-items: center; }
@@ -701,6 +704,12 @@ html:not(.js) .fall__canvas, .facts__fall:not(.is-playing) .fall__canvas { displ
 .ending__card p { margin: 0; color: color-mix(in oklab, #f3ead9 70%, transparent); }
 .film { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-rows: 9vh 1fr 9vh; pointer-events: none; }
 .film__bar--low { grid-row: 3; }
+.film__pause { border: 0; padding: var(--space-xs) 0; background: none; color: inherit; font: inherit; pointer-events: auto; cursor: none; }
+@media (pointer: coarse) { .film__pause { min-width: 44px; min-height: 44px; } }
+/* The light of a shot: before dawn, or something remembered (world.js › wake). */
+.film__tone { position: absolute; z-index: -1; inset: 0; opacity: 0; pointer-events: none; }
+.film__tone[data-tone='night'] { opacity: 1; background: radial-gradient(ellipse at 55% 50%, rgb(20 30 80 / 0.06) 20%, rgb(8 12 34 / 0.55)); }
+.film__tone[data-tone='memory'] { opacity: 1; background: radial-gradient(ellipse at center, rgb(232 190 120 / 0.13) 30%, rgb(70 38 12 / 0.42) 70%, rgb(24 12 4 / 0.86)); }
 .film__bar { background: #000; display: flex; align-items: center; justify-content: flex-end; padding-inline: var(--space-md); color: color-mix(in oklab, var(--crema) 55%, transparent); font-size: var(--step--1, 0.8rem); }
 .film__caption { grid-row: 2; align-self: end; justify-self: center; margin: 0 0 var(--space-lg); padding: var(--space-xs) var(--space-md); max-width: 46rem; text-align: center; color: #f3ead9; font-size: clamp(1rem, 2.2vw, 1.5rem); text-shadow: 0 2px 12px #000, 0 0 3px #000; }
 .film__caption:empty { display: none; }

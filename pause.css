@@ -6,6 +6,7 @@
    ========================================================================== */
 .pause { position: absolute; inset: 0; z-index: 6; display: grid; grid-template-rows: 1fr auto; padding: clamp(1rem, 4vh, 3rem) clamp(1.25rem, 5vw, 5rem) clamp(0.75rem, 2.5vh, 1.5rem); overflow: hidden auto; background: var(--cream); color: var(--espresso); animation: pause 220ms var(--ease-out); }
 .pause[hidden] { display: none; }
+.pause.is-film li:has([data-kitchen-restart], [data-kitchen-leave]) { display: none; }
 @keyframes pause { from { opacity: 0; } }
 .pause__title, .pause__item, .pause__word { font-family: var(--font-display); font-weight: 900; font-variation-settings: "SOFT" 100, "WONK" 1; letter-spacing: var(--tracking-display); }
 .pause__word { position: absolute; inset: 0 0 clamp(4rem, 11vh, 6rem) 38%; display: grid; place-items: center; margin: 0; overflow: hidden; font-size: clamp(6rem, 18vw, 21rem); line-height: 1; color: var(--brass); white-space: nowrap; pointer-events: none; transition: opacity var(--dur-long) var(--ease-out); }

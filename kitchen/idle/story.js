@@ -507,11 +507,22 @@ export const GUEST_SAYS = {
    scenes; on the drive of the first morning it is whoever plays, thinking aloud: a woman or a man
    (options.js › WHO), each with a recording of their own. Only texts go in quotes inside FILM. */
 export const FILM = {
+  // The owner at home, before it is light (idle/world.js › wake): a night without sleep, what they
+  // go back to with their eyes shut, and what they get up to do.
+  wake: [
+    'Another night of tossing and turning.',
+    'I always go back to the same counter. Eight years I stood behind it, and I knew how everybody took their coffee.',
+    'Until MegaBrew bought the place. And one Monday, they gave my apron to a machine.',
+    'I got my severance in an envelope, and an “it’s nothing personal”. Eight years, and they fit in one hand.',
+    'Since then, two years of little jobs. A shift here, a delivery there. Whatever came up.',
+    'But the severance, I never touched. And today, finally, I’m putting all of it into a café.',
+    'I hope it goes well. I really do. Because this is everything I have.',
+  ],
   drive: [
-    'Two years since they gave my apron to a machine.',
+    'I used to come down this street to work, every morning.',
     'I worked in half of these. Closed, every one of them.',
     'And on every corner, that same cup. I never liked it.',
-    'One address left on my list. An old café, by the sea. Let it be this one.',
+    'There is one left, at the end of the street. An old café, by the sea. From today, mine.',
   ],
   cliff: 'A café on the cliff, above the sea. It has seen better years.',
   door: 'Somebody is at the door.',

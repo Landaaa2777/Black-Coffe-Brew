@@ -18,12 +18,13 @@ import { finishSacks } from '../fx/storeroom.js';
 import { debrisSites, debris, coverPanes, finishCartons } from '../fx/cleanup.js';
 import { createDirt } from '../fx/dirt.js';
 import { createShore } from './shore.js';
-import { loadPeople, makePerson, pose, snap, LOOKS, OWNERS } from './people.js';
+import { loadPeople, makePerson, pose, snap, handAt, LOOKS, OWNERS } from './people.js';
 import { who, subtitles } from '../options.js';
 import { FILM } from './story.js';
 import { follow, toSeat, settle as ontoSeat } from './customers.js';
 import { streetHeight, terraceHeight } from '../fx/terrace-ground.js';
 import { buildApartment } from '../fx/apartment.js';
+import { buildOldJob, buildEnvelope } from '../fx/old-job.js';
 
 const DYNAMIC_LAYER = 1;
 const TV = { w: 480, h: 270, each: 14, ad: 10, after: 3 };                     // s for a programme, for the ad; programmes between ads
@@ -40,7 +41,7 @@ const owner = () => OWNERS[who()] ?? OWNERS.woman;   // who plays, when a film o
 const ease = (u) => u * u * (3 - 2 * u);
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
-export function createWorld(k, { t, customers, root, restore, sfx, speech }) {
+export function createWorld(k, { t, customers, root, restore, sfx, speech, film: mouse = {} }) {
   const scene = k.scene, camera = k.camera;
   const group = new THREE.Group();
   group.name = 'Cafe_Cast';
@@ -405,9 +406,10 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech }) {
   const veil = document.createElement('div');
   veil.className = 'film';
   veil.hidden = true;
-  veil.innerHTML = '<div class="film__bar"></div><p class="film__caption" data-film-caption></p><div class="film__bar film__bar--low"><span data-film-skip></span></div><div class="film__fade" data-film-fade></div>';
+  veil.innerHTML = '<div class="film__tone" data-film-tone></div><div class="film__bar film__bar--high"><button class="film__pause" type="button" data-film-pause></button></div><p class="film__caption" data-film-caption></p><div class="film__bar film__bar--low"><span data-film-skip></span></div><div class="film__fade" data-film-fade></div>';
   root.append(veil);
-  const captionEl = veil.querySelector('[data-film-caption]'), fadeEl = veil.querySelector('[data-film-fade]'), skipEl = veil.querySelector('[data-film-skip]');
+  const captionEl = veil.querySelector('[data-film-caption]'), fadeEl = veil.querySelector('[data-film-fade]'), skipEl = veil.querySelector('[data-film-skip]'), toneEl = veil.querySelector('[data-film-tone]'), pauseEl = veil.querySelector('[data-film-pause]');
+  pauseEl.addEventListener('click', () => mouse.pause?.());
   let film = null;            // { pos, look, run(dt) } while the camera is not the player's
   // The sign stands outside, in the part of the café that may come in later (render.js › loadLater).
   let sign = [];
@@ -453,7 +455,12 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech }) {
     });
   }
   const fade = async (to, secs = 0.5) => { fadeEl.style.transitionDuration = `${secs}s`; fadeEl.style.opacity = String(to); await wait(secs); };
-  const onKey = (e) => { if (film?.skip && (e.type === 'pointerdown' || ['Enter', 'Space', 'Escape'].includes(e.code))) { hush(); film.skip(); } };
+  // Enter goes on, and so does a tap. Not a click: the mouse is the game's while a film runs, and the
+  // first click only gives it back (game.js). Space, P and Esc stop the film there.
+  const onKey = (e) => {
+    if (!film?.skip || mouse.held?.() || e.target.closest?.('[data-film-pause]')) return;
+    if (e.type === 'pointerdown' ? e.pointerType !== 'mouse' : e.code === 'Enter') { hush(); film.skip(); }
+  };
   /* What is told over the picture (story.js › FILM), written and, when it has a recording, said
      aloud (speech.js). With the subtitles off it is only heard. `by`: whose voice, if it has several.
        utter(text)   change it now,
@@ -487,8 +494,11 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech }) {
     k.looks?.film(true);          // what is not looked at goes soft (looks.js)
     root.classList.add('is-film');
     utter(caption);
-    skipEl.textContent = matchMedia('(pointer: coarse)').matches ? t('Tap: skip') : t('Enter: skip');
-    document.exitPointerLock?.();
+    const touch = matchMedia('(pointer: coarse)').matches;
+    skipEl.textContent = touch ? t('Tap: skip') : t('Enter: skip');
+    pauseEl.textContent = touch ? t('Pause') : t('Space: pause');
+    pauseEl.tabIndex = -1;
+    mouse.take?.();
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onKey);
   }
@@ -608,49 +618,184 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech }) {
 
   /* ---- Waking up ----------------------------------------------------------- */
   // Before the drive: the owner's flat (fx/apartment.js), far below the café like the rooms of
-  // the tower, and built the first time the film goes there. The morning in the window and the
-  // owner asleep; then up, out of the bedroom, across the living room and out by the door.
-  // It has no words: the drive says them.
-  const FLAT = { x: -60, y: -200, z: 0 };
-  let flat = null;
+  // the tower, and built the first time the film goes there. Before dawn, turning over in bed;
+  // with their eyes shut they are back at the bar they were let go from (fx/old-job.js). Then it
+  // is morning: they sit up, and go out with the envelope they were given. They tell it
+  // themselves (story.js › FILM.wake), each shot as long as its line takes to say.
+  const FLAT = { x: -60, y: -200, z: 0 }, OLD_JOB = { x: -60, y: -230, z: 0 }, APRON = 0xd29a34;
+  let flat = null, oldJob = null;
+  const stage = (set, at) => {
+    set.root.position.set(at.x, at.y, at.z);
+    set.root.visible = false;
+    set.root.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; });
+    group.add(set.root);
+    return set;
+  };
   async function wake() {
     fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
-    if (!flat) {
-      flat = buildApartment();
-      flat.root.position.set(FLAT.x, FLAT.y, FLAT.z);
-      flat.root.visible = false;
-      group.add(flat.root);
-    }
-    const F = flat, at = (x, y, z) => v3(FLAT.x + x, FLAT.y + y, FLAT.z + z);
+    flat ??= stage(buildApartment(), FLAT);
+    oldJob ??= stage(buildOldJob(), OLD_JOB);
+    const F = flat, B = oldJob, at = (x, y, z) => v3(FLAT.x + x, FLAT.y + y, FLAT.z + z), there = ([x, y, z]) => v3(OLD_JOB.x + x, OLD_JOB.y + y, OLD_JOB.z + z);
     await Promise.race([F.ready, wait(4)]);
-    F.root.traverse((o) => { o.userData.cafe = true; o.layers.set(DYNAMIC_LAYER); o.raycast = () => {}; });
+    stage(F, FLAT);               // what came with the model too
     // A key or a click goes straight to the car.
     let live = true;
     const cut = new Promise((done) => { film.skip = () => { live = false; done(); }; });
     const pause = (secs) => Promise.race([wait(secs), cut]);
+    // Resolves when the line has been said: or, with nobody to say it, when there was time to read it.
+    const said = async (text) => {
+      utter(text, who());
+      const mine = take, read = wait(1.2 + t(text).length * 0.055);
+      const sounds = mine && await Promise.race([mine.started, cut]);
+      if (live) await Promise.race([sounds ? Promise.race([mine.ended, wait(mine.secs + 3)]) : read, cut]);
+      if (live) await pause(0.35);
+    };
+    const [restless, before, taken, paid, since, today, hope] = FILM.wake;
     const me = cast('owner', owner(), FLAT.x + F.bed.x, FLAT.z + F.bed.foot, 0);
-    const scene = async () => {
-      // Asleep on their back under the quilt, head on the pillow. The head comes up.
-      me.lift = FLAT.y + F.bed.top + 0.11;
+    // Their eyes: a line when they are shut.
+    let eyes = null;
+    me.j.head.traverse((o) => { if (o.isMesh && o.material.name === 'eyes' && !/shades/.test(o.name) && !/shades/.test(o.parent?.name)) eyes = o; });
+    const MID = 0.143, look = (open) => { if (eyes) { eyes.scale.y = Math.max(0.1, open); eyes.position.y = MID * (1 - eyes.scale.y); } };
+    const paper = buildEnvelope();
+    paper.userData.cafe = true; paper.layers.set(DYNAMIC_LAYER); paper.raycast = () => {};
+    const ramp = (secs, from, long) => ease(THREE.MathUtils.clamp((secs - from) / long, 0, 1));
+    // Lying down: on their back under the quilt, `roll` of a turn over to one side.
+    const lie = (roll) => {
+      const side = Math.abs(Math.sin(roll));
+      me.yaw = me.home = roll;
+      me.lift = FLAT.y + F.bed.top + 0.11 + 0.07 * side;
+      if (F.cover) F.cover.scale.y = 1 + 0.56 * side;
+    };
+    const inBed = () => {
       me.holder.rotation.x = -Math.PI / 2;
       me.blob.visible = false;
+      me.x = FLAT.x + F.bed.x; me.z = FLAT.z + F.bed.foot;
+      me.state = 'stand'; me.seat = null; me.sit = 0;
       F.open(0);
       if (F.cover) F.cover.visible = true;
       F.root.visible = true;
-      const from = at(...F.views.bed), pillow = at(F.bed.x, F.bed.top + 0.22, F.bed.head + 0.3);
-      const near = from.clone().lerp(pillow, 0.22);
+      lie(0);
+    };
+    const pillow = at(F.bed.x, F.bed.top + 0.22, F.bed.head + 0.3);
+    const memory = async () => {
+      const [barX, barZ] = B.spots.behind, cam = there(B.views.bar), eye = there(B.views.barLook);
+      const put = (id, look, [x, z], yaw) => { const p = cast(`old:${id}`, look, OLD_JOB.x + x, OLD_JOB.z + z, yaw); p.lift = OLD_JOB.y; return p; };
+      // The bar as it was: who serves, in their apron, and two people who came in for the coffee.
+      put('me', { ...owner(), opts: ['opt_apron'], apron: APRON }, [barX, barZ], 0);
+      B.spots.guests.forEach((spot, n) => put(`guest${n}`, { seed: 520 + n * 9 }, spot, Math.PI));
+      B.taken(false);
+      F.root.visible = false; B.root.visible = true;
+      toneEl.dataset.tone = 'memory';
       let secs = 0;
+      const push = (from, to, look, long) => { film.run = (dt) => { secs += dt; camera.position.lerpVectors(from, to, Math.min(1, secs / long)); camera.lookAt(look); }; };
+      push(cam, cam.clone().lerp(eye, 0.2), eye, 9);
+      fade(0, 0.9);
+      await beforeSaid;
+      if (!live) return;
+      // The same picture, one Monday: a machine with the apron on, and its owner on the other side of the bar.
+      await Promise.race([fade(1, 0.25), cut]);
+      if (!live) return;
+      for (const id of ['me', 'guest0', 'guest1']) drop(`old:${id}`);
+      put('robot', { ...LOOKS.robot, opts: ['opt_apron'], apron: APRON }, [barX, barZ], 0);
+      const out = put('me', owner(), B.spots.out, Math.PI + 0.55);
+      B.taken(true);
+      secs = 0;
+      push(cam, cam.clone().lerp(eye, 0.07), eye, 8);
+      sfx?.shot('screen');
+      fade(0, 0.25);
+      await said(taken);
+      if (!live) return;
+      // What they were given for it.
+      const boss = put('boss', { seed: 540, top: 0x2a2d35, long: true, bottom: 0x2a2d35, shoes: 0x0c0c0c, opts: ['opt_suit'], accent: 0x39424e, hair: 'hair_side', hairColor: 0x2b1a10, skin: 0xd9a988 }, B.spots.boss, Math.PI / 2);
+      out.x = boss.x + 0.86; out.z = boss.z; out.yaw = out.home = -Math.PI / 2;
+      const view = there(B.views.hands), hands = there(B.views.handsLook);
+      group.add(paper);
+      secs = 0;
       film.run = (dt) => {
         secs += dt;
-        camera.position.lerpVectors(from, near, ease(Math.min(1, secs / 3.6)));
-        camera.lookAt(pillow);
-        me.j.head.rotation.set(0.42 * ease(THREE.MathUtils.clamp((secs - 2.2) / 0.9, 0, 1)), 0, 0);
+        // One arm comes up with it, the other to take it.
+        const give = ramp(secs, 0.3, 0.9), have = ramp(secs, 1.2, 0.8), gone = ramp(secs, 2.3, 0.8);
+        boss.j.arm_r.rotation.x = -0.9 * give * (1 - gone); boss.j.fore_r.rotation.x = -0.08 - 0.62 * give * (1 - gone);
+        out.j.arm_r.rotation.x = -0.9 * have + 0.35 * gone; out.j.fore_r.rotation.x = -0.08 - 0.62 * have - 0.3 * gone;
+        out.j.head.rotation.x = 0.35 * gone;
+        const from = handAt(boss), to = handAt(out);
+        paper.position.lerpVectors(from, to, secs < 2.2 ? 0.5 * give : 0.5 + 0.5 * gone);
+        if (secs < 1.2) paper.position.copy(from);
+        paper.position.y += 0.012;
+        paper.rotation.set(0.5, 0, 0);
+        camera.position.lerpVectors(view, view.clone().lerp(hands, 0.16), Math.min(1, secs / 8));
+        camera.lookAt(hands);
       };
-      fade(0, 1.4);
-      await pause(3.6);
+      sfx?.shot('paper');
+      await said(paid);
+      if (live) utter('');
+    };
+    let beforeSaid = null;
+    const scene = async () => {
+      // Before dawn. They turn over to one side, and to the other, with their eyes shut.
+      F.hour(0);
+      toneEl.dataset.tone = 'night';
+      inBed(); look(0);
+      const from = at(...F.views.bed), near = from.clone().lerp(pillow, 0.3);
+      let secs = 0, rolls = [[0.9, 1.15], [3.1, -1.2], [5.4, 0]], roll = 0;
+      film.run = (dt) => {
+        secs += dt;
+        if (rolls.length && secs > rolls[0][0]) { roll = rolls.shift()[1]; sfx?.shot('cloth'); }
+        me.turned = (me.turned ?? 0) + (roll - (me.turned ?? 0)) * Math.min(1, dt * 3.2);
+        lie(me.turned);
+        camera.position.lerpVectors(from, near, ease(Math.min(1, secs / 7)));
+        camera.lookAt(pillow);
+      };
+      fade(0, 1.6);
+      await pause(1.5);
       if (!live) return;
-      // Sitting on the edge of the bed, then standing, a step clear of it.
+      await Promise.all([said(restless), pause(5.1)]);
+      if (!live) return;
+      utter('');
+      // Their face: awake, looking at the ceiling; then they shut their eyes and go back to it.
+      const close = at(...F.views.face), face = at(F.bed.x, F.bed.top + 0.2, F.bed.head + 0.19);
+      secs = 0;
+      film.run = (dt) => {
+        secs += dt;
+        lie(0);
+        look(ramp(secs, 0.25, 0.2) - ramp(secs, 1.9, 0.45));
+        camera.position.lerpVectors(close, close.clone().lerp(face, 0.14), Math.min(1, secs / 5));
+        camera.lookAt(face);
+      };
+      await pause(2.1);
+      if (!live) return;
+      beforeSaid = said(before);
+      await pause(0.9);
+      await Promise.race([fade(1, 0.6), cut]);
+      if (live) await memory();
+      if (!live) return;
+      await Promise.race([fade(1, 0.6), cut]);
+      if (!live) return;
+      // It is morning: the eyes open, and up.
+      group.remove(paper);
+      B.root.visible = false;
+      toneEl.dataset.tone = '';
+      F.hour(1);
+      inBed(); look(0);
+      secs = 0;
+      film.run = (dt) => {
+        secs += dt;
+        look(ramp(secs, 1, 0.14));
+        me.j.head.rotation.set(0.42 * ramp(secs, 1.9, 0.8), 0, 0);
+        camera.position.lerpVectors(close, close.clone().lerp(face, -0.12), Math.min(1, secs / 4));
+        camera.lookAt(face);
+      };
+      sfx?.shot('beep');
+      fade(0, 0.7);
+      await pause(1.5);
+      if (!live) return;
+      const sinceSaid = said(since);
+      await pause(1.7);
+      if (!live) return;
+      // Sitting on the edge of the bed, with the envelope they have kept.
       if (F.cover) F.cover.visible = false;
+      sfx?.shot('cloth');
+      look(1);
       me.holder.rotation.x = 0;
       me.blob.visible = true;
       me.lift = FLAT.y;
@@ -658,16 +803,32 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech }) {
       me.yaw = me.home = Math.PI / 2;
       me.seat = { yaw: Math.PI / 2, top: F.bed.quilt };
       me.state = 'sit'; me.sit = 1;
-      camera.position.copy(at(...F.views.room));
-      film.run = () => camera.lookAt(headOf(me));
-      await pause(1.3);
+      const sitting = at(...F.views.room);
+      film.run = () => { camera.position.copy(sitting); camera.lookAt(headOf(me)); };
+      await sinceSaid;
       if (!live) return;
+      const hold = (down) => { me.j.head.rotation.x = 0.5 * down; paper.position.copy(handAt(me)).add(v3(0.03, 0.03, 0)); paper.rotation.set(0, Math.PI / 2, 0.35); };
+      const low = at(...F.views.hands);
+      group.add(paper);
+      sfx?.shot('paper');
+      secs = 0;
+      film.run = (dt) => {
+        secs += dt;
+        hold(ramp(secs, 0, 0.5) * (1 - ramp(secs, 3.6, 0.9)));
+        camera.position.copy(low);
+        camera.lookAt(headOf(me).lerp(paper.position, 0.6));
+      };
+      await said(today);
+      if (!live) return;
+      // On their feet, a step clear of the bed.
       me.state = 'stand';
       const sat = me.x;
+      const carried = () => { paper.position.copy(handAt(me)).add(v3(0, -0.04, 0)); paper.rotation.set(Math.PI / 2, me.yaw + Math.PI / 2, 0, 'YXZ'); };
       secs = 0;
-      film.run = (dt) => { secs += dt; me.x = sat + 0.42 * ease(Math.min(1, secs / 0.6)); camera.lookAt(headOf(me)); };
-      await pause(0.9);
+      film.run = (dt) => { secs += dt; me.x = sat + 0.42 * ease(Math.min(1, secs / 0.6)); carried(); camera.position.copy(sitting); camera.lookAt(headOf(me)); };
+      await pause(1);
       if (!live) return;
+      const hopeSaid = said(hope);
       // Out of the bedroom: the camera waits at the far end of the living room and sees them cross
       // it. The front door opens before them.
       me.seat = null;
@@ -678,6 +839,7 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech }) {
       let seen = false, open = 0, dark = false;
       const [doorX, doorZ] = [FLAT.x + F.exit[0], FLAT.z + F.exit[1] - 1.1], across = at(...F.views.across);
       film.run = (dt) => {
+        carried();
         if (!seen && me.x > FLAT.x + F.way[1][0] - 0.75) { seen = true; camera.position.copy(at(...F.views.living)); }
         const left = Math.hypot(me.x - doorX, me.z - doorZ);
         if (left < 1.5) { if (!open) sfx?.shot('door'); open = Math.min(1, open + dt / 0.55); F.open(ease(open)); }
@@ -685,13 +847,19 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech }) {
         camera.lookAt(seen ? headOf(me).lerp(across, 0.6) : headOf(me));
       };
       await Promise.race([walked, pause(14)]);
-      if (live) await pause(0.5);
+      if (live) await hopeSaid;
+      if (live) await pause(0.3);
     };
     await scene();
     film.skip = null; film.run = null;
     fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
-    drop('owner');
-    F.root.visible = false;
+    toneEl.dataset.tone = '';
+    utter('');
+    for (const id of [...people.keys()]) if (id === 'owner' || id.startsWith('old:')) drop(id);
+    group.remove(paper);
+    for (const m of paper.material) { m.map?.dispose(); m.dispose(); }
+    paper.geometry.dispose();
+    F.root.visible = B.root.visible = false;
   }
 
   /* ---- The drive ---------------------------------------------------------- */
@@ -908,7 +1076,7 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech }) {
     async opening(talk) {
       begin('');
       customers.hush(true);         // nobody comes to a café that is for sale
-      near(FILM.drive, who()); near([FILM.cliff]);
+      near([...FILM.wake, ...FILM.drive], who()); near([FILM.cliff]);
       await wake();
       await drive();
       await tell(FILM.cliff);

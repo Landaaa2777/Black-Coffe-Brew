@@ -69,7 +69,7 @@ The menu lists the main ones under **How to play**. Besides the coffee methods t
 - **Outside:** walk through the room and out of its front door to the terrace over the sea. The stairs beside it go up to the lookout on the roof.
 - With something in your hand: hold **E** to throw it, the **wheel** brings it closer or moves it away, **F** and the mouse turn it, **X** straightens it.
 - **Backspace** (or *Restart* on the card): starts the mode again. What breaks stays broken until then; restarting brings it back whole, and the pieces stay on the floor.
-- **Esc:** frees the mouse.
+- **Esc:** the pause menu. In a film, **Space** or **P** too; **Enter** skips the shot.
 
 It runs in Chrome, Edge and Firefox on a computer. On a phone the kitchen has a stick to walk and three buttons, and loads the far view later so it starts sooner; a computer is still the better way to play.
 

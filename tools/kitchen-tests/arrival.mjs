@@ -30,6 +30,8 @@ await p.evaluate(() => localStorage.clear());
 await p.goto('http://localhost:5180/kitchen.html', { waitUntil: 'domcontentloaded' });
 await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenDebug?.world()?.filming(), { timeout: 200000 });
 
+// The night at home is films.mjs: here a key takes them straight to the car.
+for (let i = 0; i < 60 && (await eye()).y < -100; i += 1) { await dbg((k) => k.world().skip()); await wait(1000); }
 // The drive.
 const seen = [], xs = [];
 for (let i = 0; i < 40 && !(await talking()); i += 1) {
@@ -39,7 +41,7 @@ for (let i = 0; i < 40 && !(await talking()); i += 1) {
   if (seen.length >= 5) break;
   await wait(2200);
 }
-const drive = [/apron/, /Closed, every one/, /same cup/, /One address left/];
+const drive = [/down this street to work/, /Closed, every one/, /same cup/, /There is one left/];
 check('the game opens with the drive and its four lines', drive.every((line,i)=>line.test(seen[i])), seen.join(' | '));
 check('the aerial shot follows the drive', /above the sea/.test(seen[4]), seen[4]);
 check('the drive is down the street of the game', xs.length >= 3 && xs[0] < xs.at(-1) && (await dbg((k) => k.kitchen().hours.lamps)) > 10, JSON.stringify(xs.slice(0, 8)));

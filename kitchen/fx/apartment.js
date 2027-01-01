@@ -4,6 +4,7 @@
 // with the same walls, windows, bed and wardrobe. What stands in the living
 // room, the quilt and the door leaves are models/apartment.glb
 // (models/src/apartment.sculta). Local +Z is the way out.
+// It is seen before dawn and then in the morning: `hour(0)` and `hour(1)`.
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -33,6 +34,7 @@ const SHUT=0, HINGES={
 };
 
 // The morning outside every window, and beyond the front door.
+const NIGHT={walls:new T.Color(0x7486bd),sky:new T.Color(0x5a78bd),lamp:new T.Color(0x6a6a86)}, DAY=new T.Color(0xffffff), LAMP=new T.Color(0xfff0c8);
 function daylight(){
   const c=document.createElement('canvas');
   c.width=8;c.height=128;
@@ -115,7 +117,12 @@ export function buildApartment(){
     bed:{x:BED.x+.69,head:BED.z+.3,foot:BED.z+1.92,top:.53,edge:BED.x+1.38,quilt:.605},
     way:[[2.2,3.3],[3.3,3.42],[5.1,5.9]],
     exit:[(out[0]+out[1])/2,D+1.1],
-    views:{bed:[2.3,1.72,2.75],room:[2.36,1.5,.42],living:[3.78,1.78,.36],across:[5,1.05,4.6]},
+    views:{bed:[2.3,1.72,2.75],face:[BED.x+1.22,1.16,BED.z+.98],room:[2.36,1.5,.42],hands:[2.42,1.2,1.62],living:[3.78,1.78,.36],across:[5,1.05,4.6]},
+    hour(u){
+      flat.color.lerpColors(NIGHT.walls,DAY,u);
+      sky.color.lerpColors(NIGHT.sky,DAY,u);
+      glow.color.lerpColors(NIGHT.lamp,LAMP,u);
+    },
     open(u){ if(flatSet.door)flatSet.door.rotation.y=SHUT-1.85*u; },
     ready:null,
   };

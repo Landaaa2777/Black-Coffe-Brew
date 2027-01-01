@@ -558,7 +558,9 @@ export function initKitchen(root) {
       // A film may leave the player somewhere else (the first one: outside the door).
       if(place){const p=k.camera.position;upstairs=false;p.set(place.x,EYE+(k.nodes.Terrace_Turf?terraceHeight(place.x,place.z):0),place.z);
         if(place.look){look.yaw=Math.atan2(-(place.look[0]-p.x),-(place.look[2]-p.z));look.pitch=Math.atan2(place.look[1]-p.y,Math.hypot(place.look[0]-p.x,place.look[2]-p.z));}}
-      applyLook();},sfx:{shot:(n)=>(n==='order'?sound.ring([[1568,0,0.16],[2093,0.12,0.3]],0.05):sound.story(n)),bed:(n)=>sound.bed(n)},speech:()=>sound.speech});
+      applyLook();},sfx:{shot:(n)=>(n==='order'?sound.ring([[1568,0,0.16],[2093,0.12,0.3]],0.05):sound.story(n)),bed:(n)=>sound.bed(n)},speech:()=>sound.speech,
+      // A film keeps the mouse, as the game does: no pointer over the picture (styles.css › is-film).
+      film:{take:()=>{letGo();if(running&&!paused&&matchMedia('(pointer: fine)').matches)lockPointer();},held:()=>paused,pause:()=>pause(true)}});
     // The rest of the café comes in while the game is already on: what it blocks, and the ways round it.
     upgrades=createUpgrades(k);
     machines=createMachines(k);
@@ -2440,6 +2442,7 @@ export function initKitchen(root) {
     mess: () => (world?.loaded() ? world.mess().map((m) => m.name) : null),
     next: (id) => nextOrder(id),
     lock: () => { if (running) lockPointer(); },
+    pause: () => pause(true),
     click: () => sound.click(),
     voice: (who) => sound.voice(who),
     speech: () => sound.speech,
@@ -2779,13 +2782,16 @@ export function initKitchen(root) {
   // Esc: the game stands still (the brew, the walk, the customers' patience) and the menu comes up.
   // With the mouse taken, the browser keeps that key for itself and only lets the mouse go: that is
   // the sign (pointerlockchange), unless a card of the café or a scene asked for the mouse.
+  // A film stops the same way, and with Space or P: picture, voices and letters go on from there.
   const menu = root.querySelector('[data-kitchen-menu]');
   let paused = false;
-  const cardOpen = () => Boolean(world?.filming() || root.querySelector('.cafe__shop:not([hidden]), .talk:not([hidden]), .options:not([hidden]), .ending:not([hidden])'));
+  const cardOpen = () => Boolean(root.querySelector(world?.filming() ? '.talk__replies:not([hidden]), .options:not([hidden]), .ending:not([hidden])' : '.cafe__shop:not([hidden]), .talk:not([hidden]), .options:not([hidden]), .ending:not([hidden])'));
   function pause(on) {
     if (paused === on || (on && !running)) return;
     paused = on;
     menu.hidden = !on;
+    // Half way through a film there is no recipe to start again, and nowhere else to go.
+    menu.classList.toggle('is-film', on && Boolean(world?.filming()));
     cafe.pause(on);
     sound.pause(on);
     if (on) { letGo(); document.exitPointerLock?.(); menu.querySelector('[data-kitchen-resume]').focus(); }
@@ -2891,17 +2897,18 @@ export function initKitchen(root) {
     if (!running) return;
     if (charge.swallowClick) { charge.swallowClick = false; return; }
     if (matchMedia('(pointer: fine)').matches && document.pointerLockElement !== canvas) { lockPointer(); return; }
+    if (world?.filming()) return;
     use();
   });
   // Hold the left button while carrying something to wind up a throw.
   canvas.addEventListener('mousedown', (e) => {
-    if (e.button === 0 && running && document.pointerLockElement === canvas) startCharge('mouse', e);
+    if (e.button === 0 && running && document.pointerLockElement === canvas && !world?.filming()) startCharge('mouse', e);
   });
   document.addEventListener('mouseup', (e) => {
     if (e.button === 0 && charge.on && charge.from === 'mouse' && endCharge(e)) charge.swallowClick = true;
   });
   document.addEventListener('mousemove', (e) => {
-    if (!running || document.pointerLockElement !== canvas) return;
+    if (!running || document.pointerLockElement !== canvas || world?.filming()) return;
     if(carrying && keys.has('KeyF')){
       if(e.shiftKey)turnGrip(0,0,-e.movementX*.008);
       else turnGrip(e.movementX*.008,e.movementY*.008);
@@ -2947,7 +2954,13 @@ export function initKitchen(root) {
   root.querySelector('[data-kitchen-pause]').addEventListener('click', () => pause(true));
   // Before anybody else hears the key: a card that is open closes itself with it, and is left to.
   document.addEventListener('keydown', (e) => {
-    if (e.code !== 'Escape' || e.repeat || !running || cardOpen()) return;
+    const film = Boolean(world?.filming()), stops = film ? ['Escape', 'Space', 'KeyP'] : ['Escape'];
+    if (!running || e.repeat || cardOpen()) return;
+    // The browser gives the mouse only after a click or a key: in a film, the first one of any kind.
+    if (film && !paused && e.code !== 'Escape' && !document.pointerLockElement && matchMedia('(pointer: fine)').matches) lockPointer();
+    if (!stops.includes(e.code)) return;
+    // Space on a button of the menu presses it.
+    if (paused && e.code === 'Space' && e.target.closest?.('button, a, select')) return;
     e.preventDefault(); e.stopPropagation();
     pause(!paused);
   }, true);
@@ -3043,7 +3056,7 @@ export function initKitchen(root) {
   const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyE', 'Space', 'KeyR', 'KeyF', 'KeyX'];
   document.addEventListener('keydown', (e) => {
     fast = e.shiftKey;
-    if (!running || document.pointerLockElement !== canvas) return;
+    if (!running || document.pointerLockElement !== canvas || world?.filming()) return;
     if (tour && recipe.free && /^Digit[0-9]$/.test(e.code) && !holding && !carrying && !busy && !sitting) {
       e.preventDefault();
       if (!e.repeat) visit((Number(e.code.at(-1))+9)%10);
@@ -3090,7 +3103,7 @@ export function initKitchen(root) {
   const settings = optionsCard(root, t, { free: () => document.exitPointerLock?.(), closed: () => { if (running && !paused) lockPointer(); } });
   root.querySelector('[data-kitchen-options]').addEventListener('click', () => settings.open(true));
   document.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyO' || !running || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.code !== 'KeyO' || !running || world?.filming() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault(); settings.open(true);
   });
   // A new language: everything this file wrote is written again, the brew goes on.

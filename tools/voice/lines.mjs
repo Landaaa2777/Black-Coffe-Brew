@@ -50,10 +50,10 @@ export function lines() {
   S.STORY.forEach((s, i) => add(`tower-boss-${i + 1}`, S.BRANDT, 'angry', s.boss));
   T.notices.forEach((x, i) => add(`tower-notice-${i}`, 'building', 'calm', x));
   for (const [k, v] of Object.entries(T.beto)) [v].flat().forEach((x, i, all) => add(`tower-beto-${k}${all.length > 1 ? `-${i}` : ''}`, 'beto', ['left', 'right', 'behind', 'ahead'].includes(k) ? 'shout' : 'calm', x));
-  // The films: the narrator, and on the drive each of the two who can play.
+  // The films: the narrator, and at home and on the drive each of the two who can play.
   for (const [k, v] of Object.entries(S.FILM)) [v].flat().forEach((x, i, all) => {
     const id = `film-${k}${all.length > 1 ? `-${i + 1}` : ''}`;
-    if (k === 'drive') for (const who of ['woman', 'man']) add(`${id}-${who}`, `owner-${who}`, 'calm', x, { key: `${x}|${who}` }); else tell(id, x);
+    if (k === 'wake' || k === 'drive') for (const who of ['woman', 'man']) add(`${id}-${who}`, `owner-${who}`, 'calm', x, { key: `${x}|${who}` }); else tell(id, x);
   });
   // The story of each company: the radio of the kitchen, and the papers on each floor of its tower.
   // The income it leaves is a number of each game: it is read, not said.

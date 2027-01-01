@@ -34,7 +34,7 @@ Inicia Vite en el puerto 5180. En la [visita al salón](http://127.0.0.1:5180/ki
 | `PART=1 node tools/kitchen-tests/summons.mjs <carpeta>` (y `PART=2`, `PART=3`) | La cita en la torre: rechazar (1); firmar, el ingreso se duplica y los tres pasos del contrato (2); el final y empezar otra vez (3). |
 | `node tools/kitchen-tests/file.mjs <carpeta>` | El expediente: Beto lo abre, Vidal vuelve, Beto y Carmen dan lo suyo, la tienda lo muestra, y el reportaje sale solo cuando está completo. |
 | `node tools/kitchen-tests/tower-truth.mjs <carpeta>` | La última torre: Brandt cae, se levanta, nada lo hiere mientras tanto, habla y vuelve a pelear; la segunda vez se apaga. En las otras cae una vez. |
-| `PART=1 node tools/kitchen-tests/films.mjs <carpeta>` (y `PART=2`) | El despertar en el depa y el recorrido por la calle del juego que abren la partida (1) y la película del aditivo al volver del piso 7 (2): sus frases, y que siguen a su escena. |
+| `PART=1 node tools/kitchen-tests/films.mjs <carpeta>` (y `PART=2`) | La noche en el depa, el recuerdo del trabajo perdido y el recorrido por la calle del juego que abren la partida, el ratón tomado sin puntero y la pausa de la película y de la charla (1) y la película del aditivo al volver del piso 7 (2): sus frases, y que siguen a su escena. |
 | `node tools/kitchen-tests/fixes.mjs <carpeta>` (`ONLY=1` o `ONLY=2` para una parte) | Polvo, focos y tablas se despejan y se guardan; el tablero junto a Beto; clientes que tiemblan; el informe en el televisor. |
 | `node tools/kitchen-tests/direct.mjs <carpeta>` | El juego empieza solo con el primer pedido; la pantalla de comandas; la tablet del mozo; `?menu` abre la práctica. |
 | `node tools/kitchen-tests/back.mjs <carpeta>` | El primer día no hay nadie; Tomás y Beto vuelven con su película y se quedan; una partida anterior los conserva. |
@@ -89,6 +89,7 @@ Ejecuta `node tools/kitchen-tests/scene-memory.mjs http://127.0.0.1:5180/ 10` co
 15. Cargar con la red lenta: la barra muestra un porcentaje desde el primer segundo y nunca retrocede.
 
 ## Historial
+- 2027-01-01: el prólogo nuevo (D-059) y el ratón y la pausa de las películas (D-060): `films.mjs` con `PART=1` 14/14, `dialogue.mjs` 33/33 y `summons.mjs` 5/5, con Chrome sin tarjeta gráfica. Aparte, con un navegador que niega el ratón hasta el primer clic y con una pantalla táctil: no se ve el puntero, el primer clic no salta nada y se pausa con el botón. Los planos se miraron en capturas con los dos personajes. Falta oír el prólogo entero con parlantes.
 - 2026-12-30: `world.mjs` salta la película de apertura hasta ver a Don Anselmo (ahora empieza en el depa y sigue en el carro, D-038); 17/17. `films.mjs` con `PART=1` 8/8, `regulars.mjs` 8/8, `residence-geometry.mjs` y `salon.mjs` OK, con Chrome sin tarjeta gráfica.
 - 2026-12-30: `upstairs.mjs` 19/19 con Chrome sin tarjeta gráfica y las esperas de la prueba alargadas (a 3 cuadros por segundo, con sus esperas normales quedan 15/19: el mozo, las sombrillas y el paseo con W no llegan a tiempo).
 - 2026-12-30: `night.mjs` 33/33 (turno de noche y conversaciones de Rosa, Inés y Ofelia) y `regulars.mjs` 8/8 después de añadir a Inés y Ofelia a la lista de habituales. La oscuridad de la madrugada se miró en capturas del salón y de la cocina: el salón queda al 45 % de su luz, la cocina al 18 % y el almacén al 29 %, y la encimera se sigue leyendo.
