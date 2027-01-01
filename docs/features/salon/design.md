@@ -166,7 +166,7 @@ La cafetería entera, fuera de la cocina: el salón donde se sientan los cliente
 102. Las sábanas son telas: caen en pliegues hasta el piso, se abultan sobre lo que tapan y están grises de polvo y manchas.
 103. Caminar suena: una pisada por cada 0,7 m andados de verdad (ninguna contra una pared).
 104. Suenan también sentarse y levantarse, quitar una sábana, abrir y cerrar la tienda, tomar la comanda y el cliente que se va.
-105. Quien habla se oye: un tono corto cada tres letras, a la altura de su voz; Brandt suena plano, como máquina. Un pensamiento es un tic suave.
+105. Quien habla se oye: cada línea tiene su grabación en los tres idiomas (`kitchen/speech.js`, `kitchen/assets/voice/`). Las letras van con la voz; al terminar, la línea siguiente sigue sola, y la última espera al jugador. La música baja mientras alguien habla. Brandt suena por teléfono, por pantalla o por megafonía, según dónde esté. El volumen de las voces y los subtítulos se ajustan en las opciones. Una línea sin grabación tiene un tono corto cada tres letras, y un pensamiento es un tic suave.
 106. El recorrido inicial lo piensa el jugador en primera persona; nadie lo narra.
 107. La imagen del salón tiene doce capas en orden (`kitchen/looks.js`): ruido procedural, relieve, rugosidad, oclusión más ancha, sombras suaves de la gente, luz bajo la piel, reflejo plano del piso, luz de contorno, niebla bajo las lámparas, profundidad de campo, resplandor y curva tonal.
 108. La profundidad de campo solo actúa en las películas: jugando, todo se ve nítido.

@@ -37,6 +37,7 @@ Solo lo que comparten varias funciones del juego de cafetería. La cocina 3D (re
 | `tower.html`, `tower/game.js` | La torre: una página y una escena propias; comparte con la cocina el guardado, `economy.js`, los textos de `story.js` y los retratos de `portraits.js` |
 | `tower/config.js` | Los números de la pelea de la torre |
 | `tower/sound.js` | El sonido de la torre, sintetizado con Web Audio |
+| `kitchen/speech.js` | Las voces, en la cocina y en la torre: una grabación por línea e idioma, buscada por su texto en inglés en `kitchen/assets/voice/index.json`. `tools/voice/` las hace; `node tools/voice/lines.mjs` dice cuáles faltan o cambiaron |
 | `models/src/tower/*.sculta` → `models/tower/*.glb` | Los modelos de la torre, generados con sculta-3d |
 | `index.html`, `menu.css`, `menu.js` | El menú del juego: lee el guardado, sus opciones son las de `kitchen/options.js` y sus objetos son los cuadros de `images/seq/` (`SCENES`) |
 | `i18n/i18n.js` | Los idiomas: traduce la página, `I18N.t()` para el código y el selector; ver [Idiomas](#idiomas) |

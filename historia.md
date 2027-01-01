@@ -268,7 +268,7 @@ Conversaciones en 2D sobre la cocina, como en las novelas visuales de terror de 
 Reglas:
 
 1. Un retrato dibujado por personaje, con dos o tres caras (normal, preocupado, enfadado). El retrato tiembla un poco y parpadea; nada más se mueve.
-2. El texto se escribe letra a letra. Un clic lo completa; otro pasa a la línea siguiente.
+2. El texto se escribe letra a letra. Un clic lo completa; otro pasa a la línea siguiente. Si la línea tiene grabación se oye, las letras van con la voz y al terminar sigue la otra sola ([el salón](docs/features/salon/design.md), regla 105).
 3. Seis líneas como máximo por escena. Si hay que decir más, son dos escenas en dos momentos. La única excepción es la apertura, que es una conversación entera en la puerta. Cada línea responde a la anterior: nada de frases sueltas.
 4. Como mucho una respuesta a elegir por escena, entre dos o tres. La respuesta cambia el tono de la contestación, no los números, salvo donde este documento diga otra cosa.
 5. Las estaciones siguen ganando mientras se habla, y el pedido en mano no cuenta ese tiempo contra la propina. Toda escena se puede saltar y se puede releer en la tienda, en la fila «La historia».
@@ -292,27 +292,27 @@ Dónde hay diálogos:
 
 En la puerta de la cafetería, al final de la película de llegada. Retrato de Don Anselmo. No avisa de las llamadas: son parte de la sorpresa. Tampoco presenta a Beto: llega después y dice él mismo cómo llamarlo.
 
-> **Anselmo:** Tú debes ser quien compra. Yo soy Anselmo, y vas a tener que disculpar cómo está el local, porque nadie abre esta puerta desde hace dos años.
+> **Anselmo:** Ah, tú eres quien compra. Yo soy Anselmo. Disculpa cómo está esto, ¿no? Son dos años que nadie abre esta puerta.
 >
-> **Anselmo:** Antes de eso la abrí yo mismo cada mañana durante treinta años, y en todo ese tiempo la gente entraba por el café y después se quedaba un rato más por el mar.
+> **Anselmo:** Antes la abría yo, todas las mañanas, treinta años. La gente venía por el café y se quedaba por el mar.
 >
-> **Anselmo:** Después la cadena puso un quiosco en cada esquina, con una taza a mitad de precio y nadie detrás del mostrador para prepararla, y mis mesas se fueron vaciando una por una.
+> **Anselmo:** Después llegó la cadena. Un quiosco en cada esquina, a mitad de precio, y nadie atendiendo. Y mis mesas, pues... se me fueron vaciando, una por una.
 >
-> **Anselmo:** Aguanté hasta que mis proveedores dejaron de contestar el teléfono, uno tras otro y sin una palabra de explicación, y después de eso ya no hubo nada que servir.
+> **Anselmo:** Yo aguanté, ¿ah? Hasta que mis proveedores dejaron de contestarme. Primero uno, después otro, y nadie me decía por qué. Y así, ¿qué vas a servir?
 >
 > *(Saca un sobre del saco y le da vueltas entre las manos: lleva un solo sello, MegaBrew Corp., y nunca fue abierto.)*
 >
-> **Anselmo:** Nunca me hizo falta leerlo para saber lo que querían, que era comprar esta cafetería y cerrarla, y yo prefiero mil veces vendérsela a alguien que perdió el mandil por una de sus máquinas.
+> **Anselmo:** Nunca lo abrí. ¿Para qué? Ya sé lo que quieren: comprar la cafetería y cerrarla. No, no. Mil veces prefiero vendérsela a alguien que perdió el mandil por una de esas máquinas.
 >
-> **Anselmo:** Necesita trabajo y en eso no te voy a mentir: la luz se fue el invierno en que cerré, el tablero está en el cuarto de logística, al fondo, y hay que arreglarlo antes que cualquier otra cosa.
+> **Anselmo:** Trabajo le falta, no te voy a mentir. La luz se fue el invierno que cerré. El tablero está al fondo, en el cuarto de logística. Arregla eso primero, y ya después lo demás.
 >
 > *(Te pone en las manos una caja de herramientas roja y abollada, que resulta pesar más de lo que parece.)*
 >
-> **Anselmo:** En esa caja hay treinta años de arreglos, así que lo que encuentres roto ahí adentro, con ella se compone. Cuando vuelva la luz, quita las tablas de la ventana del frente y limpia el polvo, que el barrio se va a dar cuenta.
+> **Anselmo:** Ahí tienes treinta años de arreglos. Lo que encuentres malogrado, con eso lo compones. Cuando haya luz, saca las tablas de la ventana y pásale un trapo a todo. Vas a ver cómo el barrio se da cuenta.
 >
-> **Anselmo:** Mi gente tuvo que irse a buscarse la vida en otra parte, y no los culpo por eso, pero cuando vean las luces prendidas otra vez creo que algunos van a volver.
+> **Anselmo:** Mi gente tuvo que buscarse la vida por otro lado. No los culpo, ¿cómo los voy a culpar? Pero cuando vean las luces prendidas... algunos van a volver. Yo los conozco.
 >
-> **Anselmo:** Eso es todo lo que tenía que decirte. La llave está en la puerta y el local ya es tuyo, así que cuídalo.
+> **Anselmo:** Bueno... eso es todo. La llave está en la puerta. Ya es tuya. Cuídamela, ¿sí?
 
 Anselmo se va caminando por la calle. Tú quedas afuera, frente a la puerta. No hay pedidos hasta que haya luz, la ventana del frente esté libre y el primer cliente haya pedido.
 
@@ -547,7 +547,10 @@ Lo que no puede pasar: que aceptar los sacos cierre el camino bueno. Se pueden t
 
 La cocina es seria con el café; la historia es una sátira que da un poco de miedo. El puente son las noticias y los diálogos: empiezan creíbles (una clienta enferma, un hombre cansado que vende) y se vuelven absurdos poco a poco (un director «que se parece mucho a Hugo Brandt con bigote»), de modo que una pelea a tazazos contra un hombre hipercafeinado ya no sale de la nada. Reglas para escribir textos nuevos:
 
-- Frases secas y sin adorno, pero completas. Cada línea de un diálogo son de una a tres oraciones que fluyen, unidas con comas y conjunciones, y responde a la anterior, como habla la gente. Nada de frases cortadas a punto seguido («Sacos. Cuento sacos. Es lo que hago.»). El humor está en lo que dice el documento, no en chistes añadidos.
+- Los diálogos se escriben para decirse en voz alta, no para leerse. Antes de dar por buena una línea, léela hablando: si te quedas sin aire o nadie lo diría así, se reescribe. Frases cortas, con sus dudas, sus muletillas («pues», «¿no?», «mira») y sus pausas («...»), pero que respondan a la anterior y digan algo; nada de telegramas («Sacos. Cuento sacos. Es lo que hago.») ni de oraciones largas unidas con «y… y… porque…». Hasta el 2026-12-31 se pedía lo segundo, y dicho en voz alta sonaba a máquina.
+- Cada uno habla a su manera: Don Anselmo, cálido y despacio; Beto, corto y literal; Rosa, directa; Don Lucho, con sorna de pescador; Doña Carmen, exacta, de maestra; Inés, cansada y amable; Ofelia, tranquila, del valle; Tomás, joven; Vidal, educado y luego asustado. Brandt es la excepción: educado, parejo y sin una sola muletilla, siempre de usted, porque no es una persona.
+- El español es el de acá, peruano sin exagerar (plata, carro, botar, «¿ah?»); el portugués es el hablado en Brasil («pra», «né»); el inglés usa contracciones y no es estadounidense. En `story.js` el apóstrofo es ’ y no ', porque la prueba de idiomas lee las comillas.
+- El humor está en lo que se dice, no en chistes añadidos.
 - Los secretos no se dicen a la cara. Antes de que la historia los revele (el expediente, el reportaje, el laboratorio, la última torre), los personajes solo dan detalles que se pueden ver y el malestar que dejan: manos que tiemblan, una cola antes de abrir, un hombre que nunca toma el café de su propia empresa, una cuenta de sacos que no cuadra. Quien juega une los puntos. Las escenas que revelan lo hacen con pruebas y con lo que el personaje vio, y no explican más de lo que esa escena necesita.
 - Lo que se lee en plena acción sigue corto: la megafonía y Beto en la torre, y el comentario suelto de un cliente.
 - Lo que la empresa hace mal es siempre una trampa con el café: lo que lleva, de dónde sale o a quién se le quita.

@@ -5,7 +5,7 @@
    locked, and the numbers below are theirs. Each option puts its word and its
    object on the stage; going in falls into the cup and opens the game.
    ========================================================================== */
-import { RANGES, option, setOption, whoRow } from './kitchen/options.js';
+import { RANGES, option, setOption, whoRow, subsRow, pickRow } from './kitchen/options.js';
 
 const KEY = 'black-coffee-brew.cafe';
 const t = window.I18N?.t ?? ((text) => text);
@@ -65,13 +65,13 @@ function draw() {
   drawOptions();
 }
 
-/* ---- The options: the same three the game keeps ---------------------------- */
+/* ---- The options: the same ones the game keeps ----------------------------- */
 function drawOptions() {
-  const names = { volume: t('Volume'), music: t('Music'), look: t('Speed of the view') };
+  const names = { volume: t('Volume'), music: t('Music'), voice: t('Voices'), look: t('Speed of the view') };
   $('[data-menu-options]').innerHTML = Object.entries(names).map(([k, name]) => {
     const [lo, hi, , step] = RANGES[k], v = Math.round(option(k) * 100);
     return `<label class="opt"><span>${name}</span><input type="range" data-option="${k}" min="${lo}" max="${hi}" step="${step}" value="${v}"><output>${v} %</output></label>`;
-  }).join('') + whoRow(t);
+  }).join('') + subsRow(t) + whoRow(t);
   // Who plays is asked again where a game starts: with no game yet, and on starting over.
   for (const el of $$('[data-menu-who]')) el.innerHTML = whoRow(t);
 }
@@ -192,8 +192,7 @@ function close(back = true) {
 
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-level][data-state="locked"] summary')) { e.preventDefault(); return; }
-  const pick = e.target.closest('[data-who]');
-  if (pick) { setOption('who', pick.dataset.who); for (const b of $$('[data-who]')) b.setAttribute('aria-pressed', String(b.dataset.who === pick.dataset.who)); return; }
+  if (pickRow(document, e.target)) return;
   if (e.target.closest('[data-menu-begin]')) { close(false); goIn(); return; }
   if (e.target.closest('[data-menu-erase]')) { erase(); return; }
   if (e.target.closest('[data-close]')) { close(); return; }

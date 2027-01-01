@@ -187,6 +187,7 @@ export const BETO = {
 export const SAY = {
   line: 6.5,             // s a line stays on the screen
   shout: 1.8,            // s for a warning
+  breath: 0.6,           // s after a line said aloud, before the next
   notice: 20,            // s into a floor the recorded voice speaks
 };
 

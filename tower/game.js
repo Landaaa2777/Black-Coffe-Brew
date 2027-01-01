@@ -36,7 +36,7 @@ import { tale, TOWER } from '../kitchen/idle/story.js';
 import { portrait, NAMES } from '../kitchen/idle/portraits.js';
 import { ROOM, PLAYER, CUP, JET, SUIT, CEO, PICKUP, GUARD, CHAIR, PROP, MOOD, PUDDLE, MANAGER, WAKE, SEATED, HUSK, AMBUSH, SURGE, LURK, BETO, SAY, RANK, CREW, PERK, PERKS } from './config.js';
 import { createSound } from './sound.js';
-import { option, optionsCard } from '../kitchen/options.js';
+import { option, optionsCard, subtitles } from '../kitchen/options.js';
 import { loadCast } from './people.js';
 
 const { t } = window.I18N;    // languages (i18n/i18n.js)
@@ -1194,6 +1194,7 @@ function loadFloor(n) {
   lurkers = n === MANAGER.floor || n === RIVAL.floors ? 0 : LURK.count(n);
   betoLamp.intensity = 0;
   said = []; saying = null; sayEl.hidden = true;
+  sound.speech.stop();
   Object.assign(stats, { knocked: 0, thrown: 0, chairHits: 0 });
   for (const s of sheets) s.on = false;
   for (const m of stains) m.visible = false;
@@ -1696,6 +1697,9 @@ const VOICES = {
 };
 let said = [];            // lines waiting: { who, text, seconds }
 let saying = null, sayUntil = 0;
+// How each of them is heard (speech.js): over the speakers, or out of the machine once its face is open.
+const MACHINE = new Set([...TOWER.truth.up, ...TOWER.truth.down]);
+const heardAs = ({ who, text }) => (who === 'speakers' || who === 'voice' ? 'speakers' : MACHINE.has(text) ? 'machine' : '');
 function say(who, text, seconds = SAY.line, shout = false) {
   if (shout) { said.unshift({ who, text, seconds }); saying = null; } else said.push({ who, text, seconds });
 }
@@ -1714,8 +1718,18 @@ function speak() {
   sayEl.hidden = !saying;
   if (!saying) return;
   writeSay();
-  sayUntil = time + saying.seconds;
   if (saying.who === 'speakers' || saying.who === 'voice') sound.speakers();
+  // Said aloud, the line stays for as long as its voice and a breath more.
+  const take = sound.speech.say(saying.text, heardAs(saying));
+  sayEl.classList.toggle('is-heard', Boolean(take) && !subtitles());
+  sayUntil = time + (take ? take.secs + SAY.breath : saying.seconds);
+  // It counts from when it sounds: the file may come a moment after the words.
+  const line = saying;
+  take?.started.then((ok) => {
+    if (saying !== line) return;
+    if (ok) sayUntil = time + take.secs + SAY.breath; else sayEl.classList.remove('is-heard');
+  });
+  sound.speech.near(said.map((x) => x.text));
 }
 
 /* ---- Beto ------------------------------------------------------------------------ */
