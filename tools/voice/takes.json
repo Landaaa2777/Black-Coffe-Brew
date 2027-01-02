@@ -1048,24 +1048,24 @@
   "secs": 9.79
  },
  "en/opening-0": {
-  "mark": "f456cb819cbc",
-  "secs": 7.7
+  "mark": "0da41275c60a",
+  "secs": 7.96
  },
  "en/opening-1": {
-  "mark": "29bd7df04c67",
-  "secs": 10.37
+  "mark": "0ba36041c6ef",
+  "secs": 9.58
  },
  "en/opening-10": {
   "mark": "a7a9d5ab7def",
   "secs": 7.27
  },
  "en/opening-2": {
-  "mark": "21b1b7b07aa7",
-  "secs": 10.66
+  "mark": "37eccecaf399",
+  "secs": 11.05
  },
  "en/opening-3": {
-  "mark": "64f4c274472a",
-  "secs": 13.21
+  "mark": "0ede22ca6dbc",
+  "secs": 11.05
  },
  "en/opening-4": {
   "mark": "3baf32153358",
@@ -3084,32 +3084,32 @@
   "secs": 2.7
  },
  "es/summons-0": {
-  "mark": "a9b27bc7e377",
-  "secs": 8.24
+  "mark": "50d5d6ee0c9f",
+  "secs": 8.75
  },
  "es/summons-1": {
-  "mark": "bbefadc583a9",
+  "mark": "d52f542c0c76",
   "secs": 6.7
  },
  "es/summons-2": {
-  "mark": "574a1263b7cd",
-  "secs": 6.7
+  "mark": "e52f5eed55e2",
+  "secs": 7.31
  },
  "es/summons-3": {
-  "mark": "21bdfeee8902",
-  "secs": 6.84
+  "mark": "0bde0f5f278b",
+  "secs": 7.81
  },
  "es/summons-4": {
-  "mark": "ce4689da4645",
-  "secs": 6.91
+  "mark": "5a474d92ea25",
+  "secs": 6.66
  },
  "es/summons-5": {
-  "mark": "07457332b908",
-  "secs": 6.08
+  "mark": "8563029362e6",
+  "secs": 7.34
  },
  "es/summons-6": {
-  "mark": "21ede5de5785",
-  "secs": 5.44
+  "mark": "0cdbb5bc964c",
+  "secs": 5.51
  },
  "es/summons-answer1-0": {
   "mark": "62d4cdd194c6",
@@ -3800,16 +3800,16 @@
   "secs": 7.92
  },
  "pt/betoBack-0": {
-  "mark": "fd4564bb3258",
-  "secs": 7.34
+  "mark": "92db912908bf",
+  "secs": 7.63
  },
  "pt/betoBack-1": {
-  "mark": "728fe62c4a90",
-  "secs": 10.76
+  "mark": "2535673d0976",
+  "secs": 10.4
  },
  "pt/betoBack-2": {
-  "mark": "75257212138b",
-  "secs": 4.39
+  "mark": "22cd147cca7c",
+  "secs": 5.98
  },
  "pt/betoCount-0": {
   "mark": "6072482919b8",
@@ -4116,168 +4116,168 @@
   "secs": 2.95
  },
  "pt/film-after-1": {
-  "mark": "ecd3339889f9",
-  "secs": 3.24
+  "mark": "fdaaa96a5339",
+  "secs": 4.1
  },
  "pt/film-after-2": {
-  "mark": "996e6367e8fa",
-  "secs": 4.57
+  "mark": "21f164aff4fc",
+  "secs": 4.25
  },
  "pt/film-after-3": {
-  "mark": "6c9667b7badd",
-  "secs": 2.7
+  "mark": "baa9e23e28f1",
+  "secs": 3.17
  },
  "pt/film-after-4": {
-  "mark": "66a1b7da21b6",
-  "secs": 0.9
+  "mark": "5948a5462872",
+  "secs": 1.22
  },
  "pt/film-behind": {
   "mark": "7ddc35104938",
   "secs": 2.23
  },
  "pt/film-car": {
-  "mark": "16dbd6b9ebe0",
-  "secs": 3.92
+  "mark": "0a813134dbc3",
+  "secs": 4.43
  },
  "pt/film-cliff": {
-  "mark": "e330b128ae57",
-  "secs": 4.28
+  "mark": "bc77da9af197",
+  "secs": 4.5
  },
  "pt/film-closing": {
-  "mark": "2d56ddf03fbd",
-  "secs": 0.94
+  "mark": "f1871e125aa2",
+  "secs": 1.8
  },
  "pt/film-door": {
   "mark": "3b58be05feb6",
   "secs": 1.26
  },
  "pt/film-drive-1-man": {
-  "mark": "3a956fbf8972",
-  "secs": 4.21
+  "mark": "ac01445ade6b",
+  "secs": 5.8
  },
  "pt/film-drive-1-woman": {
-  "mark": "3a956fbf8972",
-  "secs": 4.43
+  "mark": "ac01445ade6b",
+  "secs": 6.16
  },
  "pt/film-drive-2-man": {
-  "mark": "158399f977ad",
-  "secs": 4.03
+  "mark": "f3bfb4d75c5d",
+  "secs": 5.54
  },
  "pt/film-drive-2-woman": {
-  "mark": "158399f977ad",
-  "secs": 4.21
+  "mark": "f3bfb4d75c5d",
+  "secs": 5.51
  },
  "pt/film-drive-3-man": {
-  "mark": "bd02cc370193",
-  "secs": 4.32
- },
- "pt/film-drive-3-woman": {
-  "mark": "bd02cc370193",
-  "secs": 4.36
- },
- "pt/film-drive-4-man": {
-  "mark": "b3dee8d23725",
-  "secs": 8.64
- },
- "pt/film-drive-4-woman": {
-  "mark": "b3dee8d23725",
-  "secs": 8.75
- },
- "pt/film-lab-1": {
-  "mark": "ecdd4e245c1d",
-  "secs": 6.12
- },
- "pt/film-lab-2": {
-  "mark": "8ca62394236a",
-  "secs": 6.34
- },
- "pt/film-lab-3": {
-  "mark": "d61f4eddef4a",
-  "secs": 8.57
- },
- "pt/film-lab-4": {
-  "mark": "10cf7e7065ba",
-  "secs": 6.59
- },
- "pt/film-lobby": {
-  "mark": "56f416017010",
-  "secs": 4.57
- },
- "pt/film-lobbyAgain": {
-  "mark": "43c63342af08",
+  "mark": "50363fdb6e82",
   "secs": 3.89
  },
+ "pt/film-drive-3-woman": {
+  "mark": "50363fdb6e82",
+  "secs": 4.21
+ },
+ "pt/film-drive-4-man": {
+  "mark": "34972b7f3bb5",
+  "secs": 6.16
+ },
+ "pt/film-drive-4-woman": {
+  "mark": "34972b7f3bb5",
+  "secs": 6.16
+ },
+ "pt/film-lab-1": {
+  "mark": "04b56f045551",
+  "secs": 5.94
+ },
+ "pt/film-lab-2": {
+  "mark": "b8586d5557ec",
+  "secs": 6.73
+ },
+ "pt/film-lab-3": {
+  "mark": "1c22351eed62",
+  "secs": 9.5
+ },
+ "pt/film-lab-4": {
+  "mark": "02835e85ac29",
+  "secs": 6.26
+ },
+ "pt/film-lobby": {
+  "mark": "b915c226aea6",
+  "secs": 5.4
+ },
+ "pt/film-lobbyAgain": {
+  "mark": "966677591a46",
+  "secs": 5.26
+ },
  "pt/film-night": {
-  "mark": "965cebc31369",
-  "secs": 1.44
+  "mark": "e7164b5d2906",
+  "secs": 1.51
  },
  "pt/film-outside": {
   "mark": "57457e1a7796",
   "secs": 1.19
  },
  "pt/film-table": {
-  "mark": "d66dc54b76f7",
-  "secs": 4.72
+  "mark": "63df30bca878",
+  "secs": 5.47
  },
  "pt/film-tableAgain": {
-  "mark": "8e1e3d19b453",
-  "secs": 3.35
+  "mark": "713c85557b18",
+  "secs": 4.18
  },
  "pt/film-wake-1-man": {
-  "mark": "599150a96253",
-  "secs": 2.09
+  "mark": "aa0208092f2f",
+  "secs": 5.54
  },
  "pt/film-wake-1-woman": {
-  "mark": "599150a96253",
-  "secs": 2.3
+  "mark": "aa0208092f2f",
+  "secs": 5.87
  },
  "pt/film-wake-2-man": {
-  "mark": "27b38781a9b7",
-  "secs": 7.09
- },
- "pt/film-wake-2-woman": {
-  "mark": "27b38781a9b7",
+  "mark": "a8c32cc3c73e",
   "secs": 8.57
  },
+ "pt/film-wake-2-woman": {
+  "mark": "a8c32cc3c73e",
+  "secs": 8.35
+ },
  "pt/film-wake-3-man": {
-  "mark": "bd0b3e99cada",
-  "secs": 7.7
+  "mark": "15b68e0550b5",
+  "secs": 7.24
  },
  "pt/film-wake-3-woman": {
-  "mark": "bd0b3e99cada",
-  "secs": 7.63
+  "mark": "15b68e0550b5",
+  "secs": 5.9
  },
  "pt/film-wake-4-man": {
-  "mark": "861807997719",
-  "secs": 9.36
+  "mark": "f3b279f2274a",
+  "secs": 7.24
  },
  "pt/film-wake-4-woman": {
-  "mark": "861807997719",
-  "secs": 8.17
+  "mark": "f3b279f2274a",
+  "secs": 7.6
  },
  "pt/film-wake-5-man": {
-  "mark": "c4ac5ee44c53",
-  "secs": 7.52
+  "mark": "93b065087e7e",
+  "secs": 8.64
  },
  "pt/film-wake-5-woman": {
-  "mark": "c4ac5ee44c53",
-  "secs": 7.96
+  "mark": "93b065087e7e",
+  "secs": 9.65
  },
  "pt/film-wake-6-man": {
-  "mark": "7ac29abc4d66",
-  "secs": 7.27
+  "mark": "bea44296bef0",
+  "secs": 6.16
  },
  "pt/film-wake-6-woman": {
-  "mark": "7ac29abc4d66",
-  "secs": 7.31
- },
- "pt/film-wake-7-man": {
-  "mark": "77c663c0ab2d",
+  "mark": "bea44296bef0",
   "secs": 7.02
  },
+ "pt/film-wake-7-man": {
+  "mark": "4d6935e39fbb",
+  "secs": 4.68
+ },
  "pt/film-wake-7-woman": {
-  "mark": "77c663c0ab2d",
-  "secs": 6.41
+  "mark": "4d6935e39fbb",
+  "secs": 3.78
  },
  "pt/guest-dirt-1": {
   "mark": "75798f602fa2",
@@ -4760,20 +4760,20 @@
   "secs": 4.86
  },
  "pt/rosa-0": {
-  "mark": "3a2fdf81a665",
-  "secs": 10.8
+  "mark": "bd69c082eed4",
+  "secs": 10.94
  },
  "pt/rosa-1": {
-  "mark": "b6b60eb32a1e",
-  "secs": 18.18
+  "mark": "5529fc94ae0b",
+  "secs": 13.21
  },
  "pt/rosa-2": {
-  "mark": "0a7a3a9ab51e",
-  "secs": 11.81
+  "mark": "8f223106ee47",
+  "secs": 12.02
  },
  "pt/rosa-3": {
-  "mark": "e327b1278bc4",
-  "secs": 10.66
+  "mark": "d8f46b73a283",
+  "secs": 10.12
  },
  "pt/rosa-clean-0-0": {
   "mark": "47fcffb02413",
@@ -4904,16 +4904,16 @@
   "secs": 6.95
  },
  "pt/tomas-1": {
-  "mark": "07e16882cf25",
-  "secs": 11.09
+  "mark": "c3d2fbcbc5ed",
+  "secs": 12.42
  },
  "pt/tomas-2": {
-  "mark": "95c5338a4490",
-  "secs": 11.92
+  "mark": "827c2ce171b9",
+  "secs": 12.35
  },
  "pt/tomas-3": {
-  "mark": "0e8799c5e041",
-  "secs": 8.32
+  "mark": "f54b9cfcb614",
+  "secs": 7.6
  },
  "pt/tower-beto-again-0": {
   "mark": "eedf2e8a0ecc",
