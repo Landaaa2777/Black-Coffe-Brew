@@ -77,8 +77,16 @@ def spoken(text):
 
 def ask(url, body):
     req = urllib.request.Request(url, json.dumps(body).encode(), {'Content-Type': 'application/json'})
-    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=900) as r:
-        wav, rate = sf.read(io.BytesIO(r.read()), dtype='float32')
+    # The server fails now and then on a line it can say a moment later: one of those must not stop the rest.
+    for left in (2, 1, 0):
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=900) as r:
+                wav, rate = sf.read(io.BytesIO(r.read()), dtype='float32')
+            break
+        except OSError:
+            if not left:
+                raise
+            time.sleep(3)
     return (wav if wav.ndim == 1 else wav.mean(1)), rate
 
 
