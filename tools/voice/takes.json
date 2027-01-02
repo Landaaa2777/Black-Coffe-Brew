@@ -52,8 +52,8 @@
   "secs": 9.32
  },
  "en/anselmo-first-1": {
-  "mark": "1d373c23cdd9",
-  "secs": 9.14
+  "mark": "9e34489e1285",
+  "secs": 8.5
  },
  "en/anselmo-first-2": {
   "mark": "a4d4d7d572b1",
@@ -380,8 +380,8 @@
   "secs": 4.28
  },
  "en/carmen-clean-0-0": {
-  "mark": "76b22d4fbbe9",
-  "secs": 7.45
+  "mark": "c1c205909968",
+  "secs": 7.7
  },
  "en/carmen-clean-1-0": {
   "mark": "8c16117be541",
@@ -392,12 +392,12 @@
   "secs": 4.61
  },
  "en/carmen-dirty-1-0": {
-  "mark": "3e4a053ac2ec",
-  "secs": 4.9
+  "mark": "66a76b6508e2",
+  "secs": 4.61
  },
  "en/carmen-dirty-2-0": {
-  "mark": "f153ccce0053",
-  "secs": 10.19
+  "mark": "083f485b8a56",
+  "secs": 7.78
  },
  "en/carmen-first-0": {
   "mark": "b12804563883",
@@ -416,20 +416,20 @@
   "secs": 6.26
  },
  "en/carmen-mid-0-0": {
-  "mark": "bb35cae34ec5",
-  "secs": 8.17
+  "mark": "a31d5f356f6e",
+  "secs": 7.2
  },
  "en/carmen-mid-1-0": {
-  "mark": "34bfbf125d41",
-  "secs": 6.77
+  "mark": "7427e62dcad8",
+  "secs": 7.45
  },
  "en/carmen-won-0-0": {
-  "mark": "a5004a17302e",
-  "secs": 6.62
+  "mark": "701839a7c101",
+  "secs": 6.52
  },
  "en/carmen-won-1-0": {
-  "mark": "cab0215475ce",
-  "secs": 6.84
+  "mark": "0395157fad26",
+  "secs": 6.01
  },
  "en/carmenList-0": {
   "mark": "7ac28337d45d",
@@ -484,8 +484,8 @@
   "secs": 7.74
  },
  "en/envoy-3": {
-  "mark": "7a724710cbd3",
-  "secs": 12.42
+  "mark": "621a8da506f0",
+  "secs": 17.75
  },
  "en/envoy-4": {
   "mark": "ebf63e1e4fd7",
@@ -536,8 +536,8 @@
   "secs": 12.2
  },
  "en/faces-1-3": {
-  "mark": "96f22b04e04c",
-  "secs": 5.62
+  "mark": "c8391b9c7294",
+  "secs": 7.02
  },
  "en/faces-2-0": {
   "mark": "2c1197c5942b",
@@ -1248,8 +1248,8 @@
   "secs": 10.58
  },
  "en/rosa-clean-0-0": {
-  "mark": "5ecc3709edfc",
-  "secs": 9.18
+  "mark": "b23565b180db",
+  "secs": 5.72
  },
  "en/rosa-dirty-0-0": {
   "mark": "ae743ff4235e",
@@ -1260,8 +1260,8 @@
   "secs": 9.04
  },
  "en/rosa-first-1": {
-  "mark": "a6d846269fcc",
-  "secs": 11.81
+  "mark": "88b6751c46f0",
+  "secs": 9.83
  },
  "en/rosa-mid-0-0": {
   "mark": "5df29d748d00",
@@ -1276,8 +1276,8 @@
   "secs": 5.83
  },
  "en/rosa-talks-1-0": {
-  "mark": "9d3fa64a63db",
-  "secs": 7.85
+  "mark": "b287c9575f89",
+  "secs": 8.57
  },
  "en/rosa-talks-1-1": {
   "mark": "d22d1d7b2c8d",
@@ -1288,8 +1288,8 @@
   "secs": 13.97
  },
  "en/rosa-talks-2-1": {
-  "mark": "c1667d85d220",
-  "secs": 11.74
+  "mark": "c8390468c85a",
+  "secs": 9.97
  },
  "en/rosa-won-0-0": {
   "mark": "0f875a624437",
