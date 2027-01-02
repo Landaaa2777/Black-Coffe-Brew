@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Black Coffe Brew | The game</title>
+  <meta name="description" content="A first-person café game: grind, pour and serve with 15 real brewing methods, and make your café grow.">
+
+  <!-- Google Fonts: Fraunces (chunky titles) and Inter (body). -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,900,100,1&family=Inter:wght@400;600&display=swap">
+
+  <link rel="icon" href="data:,">
+  <script type="module" crossorigin src="./assets/main-ClnYM_aT.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/options-DHXVGRti.js">
+  <link rel="stylesheet" crossorigin href="./assets/main-KLGm8blZ.css">
+</head>
+<body>
+  <!-- THE GAME'S MENU: one screen. The coffee site this page grew from is kept whole in web-cafeteria/.
+       Each option has its word and its object on the stage (menu.js, SCENES). -->
+  <main class="menu" data-menu>
+    <div class="menu__stage" aria-hidden="true">
+      <p class="menu__word" data-menu-word>Open</p>
+      <img class="menu__still" data-menu-still src="./assets/0079-DxL9-ez5.webp" width="840" height="1725" alt="" fetchpriority="high">
+      <canvas class="menu__canvas" data-menu-canvas></canvas>
+    </div>
+
+    <div class="menu__side">
+      <p class="menu__brand">Black Coffe Brew</p>
+      <h1 class="menu__title">Brew the cup <br>of your life</h1>
+      <p class="menu__lede" data-menu-lede>Grind, pour and serve in first person. 15 real brewing methods and a café that grows with you.</p>
+
+      <nav class="menu__nav" aria-label="Menu">
+        <ul class="menu__list">
+          <li><a class="menu__item" href="kitchen.html" data-item="play"><span data-play-label>Play</span></a></li>
+          <li hidden data-new-row><button class="menu__item" type="button" data-item="new">New game</button></li>
+          <li><button class="menu__item" type="button" data-item="levels">Levels</button></li>
+          <li><button class="menu__item" type="button" data-item="how">How to play</button></li>
+          <li><button class="menu__item" type="button" data-item="options">Options</button></li>
+        </ul>
+      </nav>
+    </div>
+
+    <footer class="menu__foot">
+      <dl class="menu__stats" data-menu-stats hidden>
+        <div><dt>Day</dt><dd data-stat="day">1</dd></div>
+        <div><dt>Level</dt><dd data-stat="level">1</dd></div>
+        <div><dt>Cafés</dt><dd data-stat="cafes">1</dd></div>
+        <div><dt>Served by hand</dt><dd data-stat="served">0</dd></div>
+        <div><dt>Coins earned</dt><dd data-stat="coins">0</dd></div>
+      </dl>
+      <p class="menu__keys" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> <span>Choose</span> <kbd>Enter</kbd> <span>Go in</span></p>
+      <button class="menu__small" type="button" data-item="credits">Credits</button>
+      <select class="menu__lang" data-lang aria-label="Language"></select>
+    </footer>
+
+    <section class="panel" role="dialog" aria-labelledby="new-title" data-panel="new" hidden>
+      <h2 class="panel__title" id="new-title">Start over?</h2>
+      <button class="panel__close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+      <p>The saved game is erased and you start from the closed café. This cannot be undone.</p>
+      <div data-menu-who></div>
+      <p class="panel__go">
+        <button class="btn" type="button" data-close data-first>Keep my game</button>
+        <button class="btn btn--line" type="button" data-menu-erase>Erase it and start over</button>
+      </p>
+    </section>
+
+    <section class="panel" role="dialog" aria-labelledby="who-title" data-panel="who" hidden>
+      <h2 class="panel__title" id="who-title">Your café</h2>
+      <button class="panel__close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+      <p>You will see them wake up, drive to the cliff and, looking down, at work. It can be changed later in the options.</p>
+      <div data-menu-who></div>
+      <p class="panel__go">
+        <button class="btn" type="button" data-menu-begin data-first>Open the café</button>
+      </p>
+    </section>
+
+    <section class="panel" role="dialog" aria-labelledby="levels-title" data-panel="levels" hidden>
+      <h2 class="panel__title" id="levels-title">Six levels</h2>
+      <button class="panel__close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+      <div class="levels">
+        <details class="level" name="levels" data-level="0">
+          <summary><b class="level__n">1</b><span class="level__name">The closed café</span><span class="level__secret">Keep playing to find out</span><span class="level__state" data-level-state>Locked</span></summary>
+          <div class="level__body">
+            <p class="level__flavour">Two years shut. Dust, sheets over the chairs, dead bulbs.</p>
+            <p class="level__need"><span>Opens with</span> <b>From your first cup</b></p>
+            <ol><li>Serve your first espressos by hand.</li><li>Buy the espresso rig, then a station that brews by itself.</li><li>Clear away what the closed years left: look at it and press E.</li><li>Open the shutters. Look at what is across the bay.</li></ol>
+          </div>
+        </details>
+        <details class="level" name="levels" data-level="1">
+          <summary><b class="level__n">2</b><span class="level__name">The old crew</span><span class="level__secret">Keep playing to find out</span><span class="level__state" data-level-state>Locked</span></summary>
+          <div class="level__body">
+            <p class="level__flavour">The people who worked here see the lights on again.</p>
+            <p class="level__need"><span>Opens with</span> <b>A café that is tidy and busy</b></p>
+            <ol><li>Keep clearing the room and serving.</li><li>Unlock pour over, French press and the moka pot.</li><li>Hire people: each one adds to what the café earns.</li><li>Listen to those who come back. They know the place.</li></ol>
+          </div>
+        </details>
+        <details class="level" name="levels" data-level="2">
+          <summary><b class="level__n">3</b><span class="level__name">Three cafés</span><span class="level__secret">Keep playing to find out</span><span class="level__state" data-level-state>Locked</span></summary>
+          <div class="level__body">
+            <p class="level__flavour">The chain on every corner has noticed you.</p>
+            <p class="level__need"><span>Opens with</span> <b>Three cafés open</b></p>
+            <ol><li>Sell the café well and open the next one.</li><li>A man in a suit sits down. Hear him out.</li><li>Expect trouble: bad reviews, prices cut next door.</li><li>Answer each one in time and keep what it proves.</li></ol>
+          </div>
+        </details>
+        <details class="level" name="levels" data-level="3">
+          <summary><b class="level__n">4</b><span class="level__name">The call from the tower</span><span class="level__secret">Keep playing to find out</span><span class="level__state" data-level-state>Locked</span></summary>
+          <div class="level__body">
+            <p class="level__flavour">An invitation, with a car waiting outside.</p>
+            <p class="level__need"><span>Opens with</span> <b>Eight cafés open</b></p>
+            <ol><li>Reach eight cafés.</li><li>Go up when they send for you.</li><li>Read the contract.</li><li>Sign or refuse. One of the two cannot be undone.</li></ol>
+          </div>
+        </details>
+        <details class="level" name="levels" data-level="4">
+          <summary><b class="level__n">5</b><span class="level__name">The file</span><span class="level__secret">Keep playing to find out</span><span class="level__state" data-level-state>Locked</span></summary>
+          <div class="level__body">
+            <p class="level__flavour">What you know is not enough. What you can prove is.</p>
+            <p class="level__need"><span>Opens with</span> <b>After the tower</b></p>
+            <ol><li>Keep three proofs from the sabotages you answered.</li><li>Talk to your people: each one has a piece.</li><li>Win customers back, cup by cup.</li><li>Reach ten cafés and wait for the evening news.</li></ol>
+          </div>
+        </details>
+        <details class="level" name="levels" data-level="5">
+          <summary><b class="level__n">6</b><span class="level__name">The tower</span><span class="level__secret">Keep playing to find out</span><span class="level__state" data-level-state>Locked</span></summary>
+          <div class="level__body">
+            <p class="level__flavour">Buy the company. Then go up, floor by floor.</p>
+            <p class="level__need"><span>Opens with</span> <b>Ten cafés and the file complete</b></p>
+            <ol><li>Buy MegaBrew in the shop.</li><li>Walk into the tower: every floor is defended.</li><li>Find the office on the top floor.</li><li>Meet the founder.</li></ol>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="panel" role="dialog" aria-labelledby="how-title" data-panel="how" hidden>
+      <h2 class="panel__title" id="how-title">How to play</h2>
+      <button class="panel__close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+      <ol class="hows">
+        <li class="how">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+          <h3 class="how__title">1. Read the order screen</h3>
+          <p>The waiter takes the order on a tablet. It shows up on the screen in your kitchen.</p>
+        </li>
+        <li class="how">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg>
+          <h3 class="how__title">2. Brew it by hand</h3>
+          <p>The recipe card lists the steps. Walk, pick up, pour: the counter has everything.</p>
+        </li>
+        <li class="how">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.75 1.75 0 0 1 0 3.5h-3a1.75 1.75 0 0 0 0 3.5h4"/></svg>
+          <h3 class="how__title">3. Serve and get paid</h3>
+          <p>A clean brew in good time earns the full tip. The next order is already waiting.</p>
+        </li>
+        <li class="how">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 11 9-9"/><path d="M14.6 12.6c.8.8.9 2.1.2 3L10 22l-8-8 6.4-4.8c.9-.7 2.2-.6 3 .2Z"/><path d="m6.8 10.4 6.8 6.8"/></svg>
+          <h3 class="how__title">4. Fix up the café</h3>
+          <p>Sheets, dust, dead bulbs, a boarded-up pane. Clear them and the room fills.</p>
+        </li>
+        <li class="how">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <h3 class="how__title">5. Buy machines, hire people</h3>
+          <p>Press B for the shop. Stations brew while you are busy, or away.</p>
+        </li>
+        <li class="how">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg>
+          <h3 class="how__title">6. Open more cafés</h3>
+          <p>Sell at the top and start the next one faster.</p>
+        </li>
+      </ol>
+      <p class="panel__note">Mouse to look, W A S D to walk, E to use, B for the shop, T for another order.</p>
+      <p class="panel__note">On a phone: a stick to walk and three buttons.</p>
+    </section>
+
+    <section class="panel" role="dialog" aria-labelledby="options-title" data-panel="options" hidden>
+      <h2 class="panel__title" id="options-title">Options</h2>
+      <button class="panel__close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+      <div data-menu-options></div>
+      <p class="panel__note">They also open inside the game, with O.</p>
+    </section>
+
+    <section class="panel" role="dialog" aria-labelledby="credits-title" data-panel="credits" hidden>
+      <h2 class="panel__title" id="credits-title">Credits</h2>
+      <button class="panel__close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+      <p>Brewers, iced latte, coffee beans and the grinder, pour-over and cup animations made with Gemini. Falling beans modelled, animated and rendered in Blender for this page. The kitchen is modelled by Gemini in Blender, with textures, light and props from Poly Haven (CC0).</p>
+      <p class="panel__go"><a href="https://github.com/Landaaa2777/Black-Coffe-Brew">The code</a></p>
+    </section>
+  </main>
+
+  <!-- The way in: the picture falls into the cup and the game opens. -->
+  <canvas class="dive" data-dive aria-hidden="true"></canvas>
+
+  <!-- Languages: the texts above are the English source (i18n/i18n.js). -->
+  <script src="i18n/es.js"></script>
+  <script src="i18n/pt.js"></script>
+  <script src="i18n/i18n.js"></script>
+</body>
+</html>

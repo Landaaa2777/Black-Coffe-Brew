@@ -1,0 +1,267 @@
+{
+ "portafilter": {
+  "size": [
+   800,
+   1800
+  ],
+  "anchors": {
+   "anc_bean": [
+    0.2812,
+    0.1544
+   ],
+   "anc_roast": [
+    0.25,
+    0.2733
+   ],
+   "anc_notes": [
+    0.7188,
+    0.2733
+   ]
+  }
+ },
+ "bean-1": {
+  "size": [
+   320,
+   320
+  ],
+  "anchors": {}
+ },
+ "latte": {
+  "size": [
+   600,
+   1225
+  ],
+  "anchors": {
+   "anc_espresso": [
+    0.38,
+    0.292
+   ],
+   "anc_poly": [
+    0.714,
+    0.466
+   ],
+   "anc_milk": [
+    0.38,
+    0.739
+   ]
+  }
+ },
+ "espresso": {
+  "size": [
+   1200,
+   1200
+  ],
+  "anchors": {
+   "anc_head": [
+    0.52,
+    0.445
+   ],
+   "anc_basket": [
+    0.55,
+    0.497
+   ],
+   "anc_cup": [
+    0.56,
+    0.69
+   ],
+   "anc_steam": [
+    0.52,
+    0.62
+   ]
+  }
+ },
+ "bean-2": {
+  "size": [
+   320,
+   320
+  ],
+  "anchors": {}
+ },
+ "bean-3": {
+  "size": [
+   320,
+   320
+  ],
+  "anchors": {}
+ },
+ "bean-4": {
+  "size": [
+   320,
+   320
+  ],
+  "anchors": {}
+ },
+ "bean-5": {
+  "size": [
+   320,
+   320
+  ],
+  "anchors": {}
+ },
+ "bean-6": {
+  "size": [
+   320,
+   320
+  ],
+  "anchors": {}
+ },
+ "bean-raw": {
+  "size": [
+   600,
+   720
+  ],
+  "anchors": {}
+ },
+ "bean-dry": {
+  "size": [
+   600,
+   720
+  ],
+  "anchors": {}
+ },
+ "bean-cinnamon": {
+  "size": [
+   600,
+   720
+  ],
+  "anchors": {}
+ },
+ "bean-medium": {
+  "size": [
+   600,
+   720
+  ],
+  "anchors": {}
+ },
+ "bean-dark": {
+  "size": [
+   600,
+   720
+  ],
+  "anchors": {}
+ },
+ "pour": {
+  "size": [
+   750,
+   1200
+  ],
+  "anchors": {
+   "anc_lip": [
+    0.6344,
+    0.2163
+   ],
+   "anc_surface": [
+    0.6018,
+    0.3246
+   ]
+  }
+ },
+ "v60": {
+  "size": [
+   1200,
+   1200
+  ],
+  "anchors": {
+   "anc_pour": [
+    0.57,
+    0.373
+   ],
+   "anc_filter": [
+    0.43,
+    0.405
+   ],
+   "anc_server": [
+    0.44,
+    0.81
+   ],
+   "anc_steam": [
+    0.52,
+    0.4
+   ]
+  }
+ },
+ "press": {
+  "size": [
+   1200,
+   1200
+  ],
+  "anchors": {
+   "anc_plunger": [
+    0.466,
+    0.155
+   ],
+   "anc_mesh": [
+    0.362,
+    0.63
+   ],
+   "anc_grounds": [
+    0.373,
+    0.776
+   ]
+  }
+ },
+ "aeropress": {
+  "size": [
+   1200,
+   1200
+  ],
+  "anchors": {
+   "anc_plunger": [
+    0.502,
+    0.119
+   ],
+   "anc_chamber": [
+    0.512,
+    0.393
+   ],
+   "anc_cap": [
+    0.564,
+    0.621
+   ]
+  }
+ },
+ "moka": {
+  "size": [
+   1200,
+   1200
+  ],
+  "anchors": {
+   "anc_collector": [
+    0.466,
+    0.44
+   ],
+   "anc_basket": [
+    0.479,
+    0.595
+   ],
+   "anc_boiler": [
+    0.466,
+    0.776
+   ],
+   "anc_steam": [
+    0.362,
+    0.3
+   ]
+  }
+ },
+ "coldbrew": {
+  "size": [
+   1200,
+   1200
+  ],
+  "anchors": {
+   "anc_water": [
+    0.331,
+    0.569
+   ],
+   "anc_grounds": [
+    0.362,
+    0.839
+   ],
+   "anc_lid": [
+    0.673,
+    0.207
+   ]
+  }
+ }
+}

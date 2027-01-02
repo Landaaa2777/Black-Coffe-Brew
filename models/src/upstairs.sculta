@@ -1,0 +1,58 @@
+# The furniture of the floor upstairs (kitchen/idle/upstairs.js): bistro sets on the deck
+# of the lookout. Z up, every part on z = 0 and centred on its own axis.
+# Five nodes: "table"; "chair" (its back toward +Y: whoever sits faces -Y); "mast" (the
+# parasol's pole, which goes through the table); "canopy_open" and "canopy_shut" (the same
+# canvas, spread or tied down round the mast).
+iron = (0.13, 0.19, 0.19)
+stone = (0.88, 0.85, 0.78)
+wood = (0.66, 0.43, 0.25)
+canvas = (0.94, 0.88, 0.74)
+stripe = (0.72, 0.31, 0.2)
+brass = (0.78, 0.6, 0.27)
+def bar(pts, r) = tube(pts, r=r) | mat("up_iron", color=iron, metallic=0.6, roughness=0.45)
+def slat(w, d, h, y, z) = box(w, d, h, at=(0, y, 0), z0=z) | bevel(vertical, 0.008) | mat("up_wood", color=wood, roughness=0.6)
+
+# A round table for two: a pale top with an iron band, one column, a spreading foot.
+table = cyl(0.36, 0.028, segs=36, z0=0.712) | mat("up_top", color=stone, roughness=0.5)
+  | add(cyl(0.345, 0.03, segs=36, z0=0.684) | mat("up_iron", color=iron, metallic=0.6, roughness=0.45))
+  | add(cyl(0.034, 0.66, segs=16, z0=0.03) | mat("up_iron", color=iron, metallic=0.6, roughness=0.45))
+  | add(cone(0.24, 0.05, 0.05, segs=28, z0=0) | mat("up_iron", color=iron, metallic=0.6, roughness=0.45))
+  | add(cone(0.05, 0.11, 0.05, segs=16, z0=0.636) | mat("up_iron", color=iron, metallic=0.6, roughness=0.45))
+
+# A bistro chair: iron legs that splay a little, a seat of three slats at 0.46, two slats for the back.
+chair = slat(0.4, 0.118, 0.024, -0.132, 0.436)
+  | add(slat(0.4, 0.118, 0.024, 0, 0.436)) | add(slat(0.4, 0.118, 0.024, 0.132, 0.436))
+  | add([bar([(x, -0.165, 0.436), (x * 1.16, -0.2, 0)], 0.012) for x in [-0.17, 0.17]])
+  | add([bar([(x, 0.19, 0), (x, 0.172, 0.436), (x, 0.215, 0.88)], 0.012) for x in [-0.17, 0.17]])
+  | add([bar([(-0.17, y, 0.424), (0.17, y, 0.424)], 0.01) for y in [-0.165, 0.172]])
+  | add([bar([(x, -0.165, 0.424), (x, 0.172, 0.424)], 0.01) for x in [-0.17, 0.17]])
+  | add(box(0.4, 0.022, 0.1, at=(0, 0.21, 0), z0=0.77) | bevel(vertical, 0.008) | mat("up_wood", color=wood, roughness=0.6))
+  | add(box(0.4, 0.022, 0.07, at=(0, 0.197, 0), z0=0.61) | bevel(vertical, 0.008) | mat("up_wood", color=wood, roughness=0.6))
+
+# The mast: from the deck, through the middle of the table, to a brass knob over the canvas.
+mast = cyl(0.021, 2.5, segs=14, z0=0) | mat("up_mast", color=wood, roughness=0.55)
+  | add(cyl(0.05, 0.02, segs=18, z0=0.74) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3))
+  | add(sphere(0.034, segs=14) | move(0, 0, 2.52) | mat("up_brass", color=brass, metallic=0.9, roughness=0.3))
+
+# One gore of the open canvas, between two ribs 45 degrees apart: its rim hangs at 2.07, clear of a head.
+R = 1.12
+c8 = cos(pi / 8)
+s8 = sin(pi / 8)
+def gore(name, col) = sheet([[(0.03 * c8, -0.03 * s8, 2.44), (0.03 * c8, 0.03 * s8, 2.44)], [(R * c8, -R * s8, 2.07), (R * c8, R * s8, 2.07)]], t=0.012) | mat(name, color=col, roughness=0.85, double_sided=true)
+def valance(name, col) = sheet([[(R * c8, -R * s8, 2.076), (R * c8, R * s8, 2.076)], [(R * c8, -R * s8, 1.985), (R * c8, R * s8, 1.985)]], t=0.012) | mat(name, color=col, roughness=0.85, double_sided=true)
+def rib(a) = bar([(0.03 * cos(a), 0.03 * sin(a), 2.425), (R * cos(a), R * sin(a), 2.058)], 0.008)
+def stay(a) = bar([(0.03 * cos(a), 0.03 * sin(a), 2.0), (0.52 * cos(a), 0.52 * sin(a), 2.245)], 0.007)
+canopy_open = add([gore("up_canvas", canvas) | rot(0, 0, i * 90) for i in range(4)])
+  | add([gore("up_stripe", stripe) | rot(0, 0, 45 + i * 90) for i in range(4)])
+  | add([valance("up_canvas", canvas) | rot(0, 0, i * 90) for i in range(4)])
+  | add([valance("up_stripe", stripe) | rot(0, 0, 45 + i * 90) for i in range(4)])
+  | add([rib(pi / 8 + i * pi / 4) for i in range(8)])
+  | add([stay(pi / 8 + i * pi / 4) for i in range(8)])
+  | add(cyl(0.04, 0.05, segs=14, z0=1.975) | mat("up_iron", color=iron, metallic=0.6, roughness=0.45))
+
+# The same canvas shut: it hangs in folds round the mast, with a strap round its middle.
+def fold(name, col) = sheet([[(0.03 * c8, -0.03 * s8, 2.44), (0.03 * c8, 0.03 * s8, 2.44)], [(0.125 * c8, -0.125 * s8, 1.9), (0.125 * c8, 0.125 * s8, 1.9)], [(0.08 * c8, -0.08 * s8, 1.33), (0.08 * c8, 0.08 * s8, 1.33)]], t=0.03) | mat(name, color=col, roughness=0.85, double_sided=true)
+canopy_shut = add([fold("up_canvas", canvas) | rot(0, 0, i * 90) for i in range(4)])
+  | add([fold("up_stripe", stripe) | rot(0, 0, 45 + i * 90) for i in range(4)])
+  | add(cyl(0.128, 0.035, segs=16, z0=1.7) | mat("up_stripe", color=stripe, roughness=0.85))
+  | add(cyl(0.04, 0.05, segs=14, z0=1.28) | mat("up_iron", color=iron, metallic=0.6, roughness=0.45))

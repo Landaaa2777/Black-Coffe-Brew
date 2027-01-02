@@ -1,0 +1,44 @@
+# A customer of the café, waiting for their order (kitchen/idle/customers.js).
+# Z up, feet on z = 0, facing -Y. Each named part is a node of the .glb: the game
+# swings the arms and legs. It recolours "top", "skin" and "hair": keep their names.
+topc = (0.62, 0.3, 0.22)
+skin = (0.86, 0.66, 0.52)
+jeans = (0.16, 0.2, 0.3)
+shoec = (0.9, 0.88, 0.84)
+hairc = (0.2, 0.13, 0.08)
+def rect(w, d) = [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)]
+def leg(x) = box(0.16, 0.18, 0.78, at=(x, 0, 0), z0=0.07) | bevel(vertical, 0.05, segs=2) | mat("jeans", color=jeans, roughness=0.85)
+  | add(box(0.17, 0.19, 0.04, at=(x, 0, 0), z0=0.08) | bevel(vertical, 0.05) | mat("jeans", color=jeans, roughness=0.85))
+  | add(box(0.16, 0.29, 0.08, at=(x, -0.05, 0), z0=0.015) | bevel(vertical, 0.07, segs=2) | mat("shoe", color=shoec, roughness=0.6))
+  | add(box(0.17, 0.3, 0.02, at=(x, -0.05, 0), z0=0) | bevel(vertical, 0.07) | mat("sole", color=(0.75, 0.72, 0.68), roughness=0.7))
+def arm(x) = box(0.115, 0.135, 0.5, at=(x, 0, 0), z0=0.93) | bevel(vertical, 0.045, segs=2) | mat("top", color=topc, roughness=0.9)
+  | add(sphere(0.082, segs=14) | scale(1.0, 1.05, 0.9) | move(x, 0, 1.4) | mat("top", color=topc, roughness=0.9))
+  | add(box(0.125, 0.145, 0.04, at=(x, 0, 0), z0=0.92) | bevel(vertical, 0.045) | mat("top", color=topc, roughness=0.9))
+  | add(sphere(0.056, segs=12) | scale(0.9, 1.05, 1.25) | move(x, 0, 0.87) | mat("skin", color=skin, roughness=0.7))
+  | add(box(0.03, 0.05, 0.07, at=(x, -0.05, 0), z0=0.84) | bevel(vertical, 0.012) | mat("skin", color=skin, roughness=0.7))
+leg_l = leg(-0.11)
+leg_r = leg(0.11)
+# a loose jumper, its hem and its round collar
+body = loft([(0.82, rect(0.4, 0.24)), (1.02, rect(0.4, 0.24)), (1.28, rect(0.46, 0.26)), (1.42, rect(0.47, 0.25)), (1.47, rect(0.3, 0.2))]) | mat("top", color=topc, roughness=0.9)
+  | add(box(0.42, 0.26, 0.05, at=(0, 0, 0), z0=0.82) | bevel(vertical, 0.06) | mat("top", color=topc, roughness=0.9))
+  | add(torus(0.075, 0.022, segs=18) | move(0, 0, 1.47) | mat("top", color=topc, roughness=0.9))
+  | add(cyl(0.058, 0.09, segs=14, at=(0, 0, 0), z0=1.44) | mat("skin", color=skin, roughness=0.7))
+  # a bag across the chest: the strap and the bag at the hip
+  | add(box(0.045, 0.012, 0.66, at=(0, -0.135, 1.16), rot=(0, 32, 0)) | mat("bag", color=(0.3, 0.22, 0.14), roughness=0.7))
+  | add(box(0.2, 0.07, 0.17, at=(0.2, -0.13, 0), z0=0.8) | bevel(vertical, 0.02) | mat("bag", color=(0.3, 0.22, 0.14), roughness=0.7))
+  | add(box(0.21, 0.02, 0.07, at=(0.2, -0.17, 0), z0=0.9) | bevel(vertical, 0.008) | mat("bag", color=(0.3, 0.22, 0.14), roughness=0.7))
+head = sphere(0.132, segs=20) | scale(0.95, 1.02, 1.1) | move(0, 0, 1.635) | mat("skin", color=skin, roughness=0.7)
+  # the jaw, the ears, the nose, the eyes and the mouth
+  | add(box(0.185, 0.195, 0.1, at=(0, -0.012, 0), z0=1.5) | bevel(vertical, 0.07, segs=2) | mat("skin", color=skin, roughness=0.7))
+  | add(sphere(0.03, segs=10) | scale(0.5, 0.8, 1.2) | move(-0.125, 0.01, 1.625) | mat("skin", color=skin, roughness=0.7))
+  | add(sphere(0.03, segs=10) | scale(0.5, 0.8, 1.2) | move(0.125, 0.01, 1.625) | mat("skin", color=skin, roughness=0.7))
+  | add(box(0.032, 0.05, 0.055, at=(0, -0.137, 0), z0=1.59) | bevel(vertical, 0.012) | mat("skin", color=skin, roughness=0.7))
+  | add(sphere(0.016, segs=10) | move(-0.05, -0.122, 1.662) | mat("eye", color=(0.06, 0.05, 0.05), roughness=0.3))
+  | add(sphere(0.016, segs=10) | move(0.05, -0.122, 1.662) | mat("eye", color=(0.06, 0.05, 0.05), roughness=0.3))
+  | add(box(0.06, 0.012, 0.01, at=(0, -0.12, 0), z0=1.55) | mat("eye", color=(0.45, 0.2, 0.18), roughness=0.6))
+  # hair: a cap of it, the back and a fringe
+  | add(sphere(0.138, segs=16) | scale(0.99, 1.05, 0.78) | move(0, 0.02, 1.71) | mat("hair", color=hairc, roughness=0.9))
+  | add(box(0.25, 0.12, 0.16, at=(0, 0.085, 0), z0=1.56) | bevel(vertical, 0.05, segs=2) | mat("hair", color=hairc, roughness=0.9))
+  | add(box(0.21, 0.06, 0.04, at=(-0.01, -0.1, 1.775), rot=(0, -6, 0)) | bevel(vertical, 0.02) | mat("hair", color=hairc, roughness=0.9))
+arm_l = arm(-0.29)
+arm_r = arm(0.29)

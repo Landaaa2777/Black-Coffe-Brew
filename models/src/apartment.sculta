@@ -1,0 +1,75 @@
+# The owner's flat, seen in the first film only (kitchen/fx/apartment.js): what stands in
+# its living room, the quilt over whoever sleeps, and the door leaves. One node for each
+# piece. Z up; each stands on z = 0 and faces -Y; its origin is the middle of its base,
+# except the door, whose origin is its hinge. The pieces stand in a row here only so that
+# the preview shows them all: the game puts each one in its place.
+# The colours are those of the rooms (kitchen/fx/rooms.js), which the game sets again by
+# the name of each material.
+teal = (0.161, 0.396, 0.373)
+mint = (0.522, 0.686, 0.584)
+terra = (0.749, 0.345, 0.220)
+oak = (0.765, 0.541, 0.333)
+walnut = (0.384, 0.220, 0.145)
+ink = (0.157, 0.243, 0.231)
+gold = (0.957, 0.718, 0.337)
+cream = (1.0, 0.906, 0.745)
+white = (1.0, 0.953, 0.855)
+def leg(x, y, h) = cyl(0.03, h, segs=10, at=(x, y, 0), z0=0) | mat("apt_walnut", color=walnut, roughness=0.6)
+def post(x, y, h) = box(0.05, 0.05, h, at=(x, y, 0), z0=0) | mat("apt_walnut", color=walnut, roughness=0.6)
+
+# A sofa for two: low arms, loose seat cushions, one small cushion against the back.
+sofa = box(1.9, 0.86, 0.22, z0=0.1) | bevel(vertical, 0.04) | mat("apt_terra", color=terra, roughness=0.9)
+  | add(box(1.9, 0.2, 0.52, at=(0, 0.33, 0), z0=0.32) | bevel(vertical, 0.04) | mat("apt_terra", color=terra, roughness=0.9))
+  | add(box(0.2, 0.86, 0.3, at=(-0.85, 0, 0), z0=0.32) | bevel(vertical, 0.04) | mat("apt_terra", color=terra, roughness=0.9))
+  | add(box(0.2, 0.86, 0.3, at=(0.85, 0, 0), z0=0.32) | bevel(vertical, 0.04) | mat("apt_terra", color=terra, roughness=0.9))
+  | add(box(0.73, 0.62, 0.12, at=(-0.375, -0.1, 0), z0=0.32) | bevel(vertical, 0.05) | mat("apt_cream", color=cream, roughness=0.9))
+  | add(box(0.73, 0.62, 0.12, at=(0.375, -0.1, 0), z0=0.32) | bevel(vertical, 0.05) | mat("apt_cream", color=cream, roughness=0.9))
+  | add(box(0.38, 0.12, 0.34, at=(-0.48, 0.17, 0), z0=0.44) | bevel(vertical, 0.04) | mat("apt_mint", color=mint, roughness=0.9))
+  | add([leg(x, y, 0.1) for (x, y) in [(-0.85, -0.35), (0.85, -0.35), (-0.85, 0.35), (0.85, 0.35)]])
+  | pivot("base")
+
+# A low table in front of it, with a book and yesterday's cup.
+table = box(1.0, 0.55, 0.04, z0=0.36) | bevel(vertical, 0.03) | mat("apt_oak", color=oak, roughness=0.5)
+  | add([post(x, y, 0.36) for (x, y) in [(-0.43, -0.21), (0.43, -0.21), (-0.43, 0.21), (0.43, 0.21)]])
+  | add(box(0.86, 0.42, 0.02, z0=0.14) | mat("apt_walnut", color=walnut, roughness=0.6))
+  | add(box(0.21, 0.15, 0.03, at=(0.2, 0.05, 0), z0=0.4) | mat("apt_teal", color=teal, roughness=0.7))
+  | add(cyl(0.04, 0.075, segs=14, at=(-0.26, -0.06, 0), z0=0.4) | mat("apt_white", color=white, roughness=0.4))
+  | move(2.2, 0, 0) | pivot("base")
+
+# A low cabinet with three doors and a television on it.
+tv = box(1.5, 0.4, 0.46, z0=0.06) | bevel(vertical, 0.02) | mat("apt_walnut", color=walnut, roughness=0.6)
+  | add([box(0.46, 0.02, 0.36, at=(-0.5 + i * 0.5, -0.205, 0), z0=0.11) | mat("apt_oak", color=oak, roughness=0.5) for i in range(3)])
+  | add([box(0.03, 0.02, 0.1, at=(-0.31 + i * 0.5, -0.222, 0), z0=0.24) | mat("apt_gold", color=gold, metallic=0.8, roughness=0.4) for i in range(3)])
+  | add([leg(x, y, 0.06) for (x, y) in [(-0.68, -0.14), (0.68, -0.14), (-0.68, 0.14), (0.68, 0.14)]])
+  | add(box(0.34, 0.18, 0.02, z0=0.52) | mat("apt_ink", color=ink, roughness=0.4))
+  | add(box(0.07, 0.04, 0.08, z0=0.54) | mat("apt_ink", color=ink, roughness=0.4))
+  | add(box(1.06, 0.05, 0.62, z0=0.61) | bevel(vertical, 0.012) | mat("apt_ink", color=ink, roughness=0.4))
+  | add(box(0.98, 0.012, 0.54, at=(0, -0.027, 0), z0=0.65) | mat("apt_screen", color=(0.09, 0.11, 0.13), roughness=0.15))
+  | move(3.9, 0, 0) | pivot("base")
+
+# A standing lamp: a round foot, a thin pole, a shade that glows.
+lamp = cyl(0.16, 0.03, segs=20, z0=0) | mat("apt_gold", color=gold, metallic=0.8, roughness=0.4)
+  | add(cyl(0.014, 1.4, segs=8, z0=0.03) | mat("apt_walnut", color=walnut, roughness=0.6))
+  | add(cone(0.2, 0.13, 0.26, segs=20) | move(0, 0, 1.4) | mat("apt_glow", color=cream, emissive=(0.6, 0.45, 0.25), roughness=0.9))
+  | move(5.0, 0, 0) | pivot("base")
+
+# The rug under the table: a border and a lighter middle.
+rug = box(2.3, 1.6, 0.012, z0=0) | bevel(vertical, 0.03) | mat("apt_terra", color=terra, roughness=1)
+  | add(box(2.0, 1.3, 0.006, z0=0.012) | mat("apt_cream", color=cream, roughness=1))
+  | move(6.6, 0, 0) | pivot("base")
+
+# The quilt pulled up over whoever sleeps: flat on the mattress, a long rise down its middle.
+# Its head end is at +Y.
+cover = box(1.36, 1.27, 0.07, z0=0) | mat("apt_teal", color=teal, roughness=0.9)
+  | add(box(0.6, 1.27, 0.3, z0=0) | bevel(top_rim, 0.12, segs=3) | mat("apt_teal", color=teal, roughness=0.9))
+  | add(box(1.36, 0.13, 0.012, at=(0, 0.57, 0), z0=0.07) | mat("apt_mint", color=mint, roughness=0.9))
+  | move(-1.9, 0, 0) | pivot("base")
+
+# A door leaf, hinged at x = 0 and reaching +X: two panels and a round knob on each face.
+door = box(0.9, 0.045, 2.12, at=(0.45, 0, 0), z0=0) | mat("apt_teal", color=teal, roughness=0.6)
+  | add(box(0.68, 0.06, 0.59, at=(0.45, 0, 0), z0=0.2) | mat("apt_oak", color=oak, roughness=0.5))
+  | add(box(0.68, 0.06, 1.0, at=(0.45, 0, 0), z0=0.94) | mat("apt_oak", color=oak, roughness=0.5))
+  | add(cyl(0.012, 0.14, segs=10, axis=y) | move(0.82, 0, 1.04) | mat("apt_gold", color=gold, metallic=0.8, roughness=0.4))
+  | add(sphere(0.034, segs=12) | move(0.82, -0.08, 1.04) | mat("apt_gold", color=gold, metallic=0.8, roughness=0.4))
+  | add(sphere(0.034, segs=12) | move(0.82, 0.08, 1.04) | mat("apt_gold", color=gold, metallic=0.8, roughness=0.4))
+  | move(-3.8, 0, 0) | pivot((-3.8, 0, 0))

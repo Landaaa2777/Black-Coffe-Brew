@@ -1,0 +1,27 @@
+{
+ "grind": {
+  "frames": 110,
+  "width": 900,
+  "height": 1000
+ },
+ "pour": {
+  "frames": 120,
+  "width": 1000,
+  "height": 900
+ },
+ "sip": {
+  "frames": 64,
+  "width": 1400,
+  "height": 800
+ },
+ "fall": {
+  "frames": 110,
+  "width": 720,
+  "height": 1080
+ },
+ "latte": {
+  "frames": 72,
+  "width": 600,
+  "height": 1225
+ }
+}

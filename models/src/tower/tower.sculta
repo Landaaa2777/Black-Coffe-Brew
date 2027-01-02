@@ -1,0 +1,12 @@
+# The rival's tower from the street: a lobby, ten floors of dark glass, the CEO's floor
+# glowing red and a giant mug on the roof. Z up, on z = 0, the entrance faces -Y.
+glass = (0.08, 0.12, 0.16)
+lobby = box(15, 15, 4, z0=0) | mat("tower_stone", color=(0.3, 0.3, 0.32), roughness=0.8)
+  | add(box(4, 0.4, 3, at=(0, -7.5, 0), z0=0) | mat("tower_door", color=(0.8, 0.62, 0.25), metallic=0.9, roughness=0.3))
+floors = [box(11, 11, 2.5, z0=4 + i * 3.3) for i in range(9)] | mat("tower_glass", color=glass, metallic=0.9, roughness=0.12)
+slabs = [box(11.6, 11.6, 0.8, z0=6.5 + i * 3.3) for i in range(9)] | mat("tower_stone", color=(0.3, 0.3, 0.32), roughness=0.8)
+penthouse = box(11, 11, 3.2, z0=33.7) | mat("tower_red", color=(0.7, 0.05, 0.03), emissive=(0.8, 0.06, 0.02), roughness=0.3)
+  | add(box(12.4, 12.4, 0.9, z0=36.9) | mat("tower_stone", color=(0.3, 0.3, 0.32), roughness=0.8))
+roof_mug = pipe(2.4, 2.1, 3.4, z0=37.8) | add(cyl(2.4, 0.3, z0=37.8)) | mat("tower_mug", color=(0.93, 0.92, 0.88), roughness=0.4)
+  | add(torus(1.3, 0.35, segs=16, rings=10, at=(2.9, 0, 39.5), rot=(90, 0, 0)) | mat("tower_mug", color=(0.93, 0.92, 0.88), roughness=0.4))
+  | add(cyl(2.15, 0.2, z0=40.7) | mat("toxic", color=(0.35, 0.8, 0.1), emissive=(0.2, 0.6, 0.0), roughness=0.4))

@@ -1,0 +1,22 @@
+# The radio of the kitchen: the news of the rival and its adverts come out of it
+# (kitchen/idle/radio.js). Z up, on z = 0, its speaker faces -Y.
+# Two nodes: "lamp" (the dial, lit while it speaks) and "radio".
+wood = (0.36, 0.2, 0.1)
+cloth = (0.72, 0.62, 0.42)
+brass = (0.78, 0.6, 0.27)
+cream = (0.93, 0.89, 0.8)
+dark = (0.07, 0.05, 0.04)
+def knob(x) = cyl(0.011, 0.012, segs=16, axis=y) | move(x, -0.051, 0.03) | mat("radio_knob", color=cream, roughness=0.4)
+lamp = box(0.07, 0.004, 0.022, at=(0.058, -0.047, 0), z0=0.074) | mat("radio_dial", color=cream, emissive=(0.5, 0.36, 0.14), roughness=0.5)
+radio = box(0.22, 0.09, 0.13, z0=0.006) | bevel(vertical, 0.018) | bevel(top_rim, 0.012) | mat("radio_wood", color=wood, roughness=0.55)
+  # four feet, the speaker cloth with its slats, the frame of the dial
+  | add([box(0.02, 0.02, 0.008, at=(sx * 0.08, sy * 0.028, 0), z0=0) | mat("radio_dark", color=dark, roughness=0.6) for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]])
+  | add(box(0.105, 0.004, 0.085, at=(-0.042, -0.045, 0), z0=0.03) | mat("radio_cloth", color=cloth, roughness=0.9))
+  | add([box(0.1, 0.006, 0.004, at=(-0.042, -0.047, 0), z0=0.04 + i * 0.014) | mat("radio_brass", color=brass, metallic=0.9, roughness=0.35) for i in range(5)])
+  | add(box(0.078, 0.004, 0.03, at=(0.058, -0.045, 0), z0=0.07) | mat("radio_brass", color=brass, metallic=0.9, roughness=0.35))
+  | add(knob(0.036))
+  | add(knob(0.08))
+  # the handle on top and the aerial, folded back
+  | add(arc_tube(center=(0, 0, 0.134), rx=0.06, rz=0.022, start=0, end=180, r=0.004) | mat("radio_brass", color=brass, metallic=0.9, roughness=0.35))
+  | add(tube([(0.095, 0.03, 0.136), (0.02, 0.034, 0.215)], r=0.0022) | mat("radio_brass", color=brass, metallic=0.9, roughness=0.35))
+  | add(sphere(0.005, segs=10) | move(0.02, 0.034, 0.215) | mat("radio_brass", color=brass, metallic=0.9, roughness=0.35))
