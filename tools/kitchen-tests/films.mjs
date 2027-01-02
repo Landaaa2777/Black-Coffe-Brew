@@ -119,7 +119,7 @@ if (part === 2) {
     rival: { paid: true, floor: 7, level: 0, age: 0, perks: [] }, locals: Array(9).fill({ rent: 1, staff: 1, lead: true }), methods: { espresso: { unlocked: true, rig: true, n: 3 } } }));
   const seen = await watch('l', async () => Boolean(await talking()), 120);
   const said = seen.filter(Boolean);
-  check('back from floor 7: four captions over the plant', said.length === 4 && /laboratory/.test(said[0]) && /Residue/.test(said[3]), `${said.length}: ${said.map((x) => x.slice(0, 30)).join(' | ')}`);
+  check('back from floor 7: four captions over the plant', said.length === 4 && /laboratory/.test(said[0]) && /the residue goes into the sea/.test(said[3]), `${said.length}: ${said.map((x) => x.slice(0, 30)).join(' | ')}`);
   const t = await talking();
   check('Rosa closes it', t?.name === 'Rosa', JSON.stringify(t).slice(0, 90));
   for (let i = 0; i < 40 && await talking(); i += 1) { await p.keyboard.press('Enter'); await wait(200); }

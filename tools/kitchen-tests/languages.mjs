@@ -5,8 +5,9 @@
 import puppeteer from 'puppeteer-core';
 import { keepMouse } from './keep-mouse.mjs';
 const [outDir, w = '1600', h = '900'] = process.argv.slice(2);
-// The browser is in Portuguese, so the first visit must be too.
-const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=pt-BR'] });
+// The browser is in Portuguese, so the first visit must be too (on Linux it takes its language from LANGUAGE).
+const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--lang=pt-BR'],
+  env: { ...process.env, LANGUAGE: 'pt_BR' } });
 const p = await b.newPage();
 await keepMouse(p);
 const errors = [];

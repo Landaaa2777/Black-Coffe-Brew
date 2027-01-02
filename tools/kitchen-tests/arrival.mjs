@@ -34,7 +34,7 @@ await p.waitForFunction(() => document.querySelector('[data-kitchen]')?.kitchenD
 for (let i = 0; i < 200 && !/out of work/.test(await caption()); i += 1) { if ((await eye()).y < -100) await dbg((k) => k.world().skip()); await wait(500); }
 // The drive.
 const seen = [], xs = [];
-for (let i = 0; i < 40 && !(await talking()); i += 1) {
+for (let i = 0; i < 120 && !(await talking()); i += 1) {
   const c = await caption(), at = await eye();
   if (c && !seen.includes(c)) { seen.push(c); await shot(`drive-${seen.length}`); }
   if (at.x < -30 && at.y < 3) xs.push(Math.round(at.x));
@@ -53,7 +53,7 @@ await shot('anselmo');
 const said = [];
 for (let i = 0; i < 60 && (await talking()); i += 1) { const t = await talking(); if (t?.text && said.at(-1) !== t.text) said.push(t.text); await p.keyboard.press('Enter'); await wait(260); }
 check('he hands over the toolbox and never says they will call', said.some((s) => /toolbox/.test(s)) && !said.some((s) => /will call/.test(s)), `${said.length} lines`);
-for (let i = 0; i < 40 && (await dbg((k) => k.world().filming())); i += 1) await wait(500);
+for (let i = 0; i < 240 && (await dbg((k) => k.world().filming())); i += 1) await wait(500);
 await wait(600);
 const out = await eye(), door = await dbg((k) => { const o = k.kitchen().scene.getObjectByName('anc_door_main'); return o ? o.getWorldPosition(o.position.clone()).z : 10.6; });
 check('the film leaves the player outside, in front of the door', !(await dbg((k) => k.world().filming())) && out.z > door + 2 && out.y > 1.2 && out.y < 2.2, JSON.stringify(out));
@@ -78,7 +78,7 @@ await dbg((k, c, x, z) => k.standAt(x - 0.2, z + 1.3, x, 1.4, z), fuse.x, fuse.z
 await wait(900); await shot('store-dark');
 const steps = [];
 for (let i = 0; i < 3; i += 1) { await dbg((k) => k.use()); await wait(900); steps.push((await dbg((k) => k.world().board())).step); if (i === 0) await shot('board-open'); }
-await wait(1600);
+for (let i = 0; i < 40 && (await dbg((k) => k.world().board())).glow <= 0.9; i += 1) await wait(400);
 const lit = await dbg((k, c) => ({ board: k.world().board(), lit: c.lit(), shut: c.shut() }));
 check('three goes at it bring the light back', steps.join() === '1,2,3' && lit.board.power === true && lit.lit && lit.board.glow > 0.9, JSON.stringify({ steps, lit }));
 check('with light, the café is still shut until the room is clear', lit.shut && /Clear the room/.test(await card()), (await card()).slice(0, 120));

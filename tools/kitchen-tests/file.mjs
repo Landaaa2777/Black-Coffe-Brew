@@ -66,7 +66,7 @@ for (let i = 0; i < 150 && await dbg((k) => k.world().filming()); i += 1) { awai
 await talkTo('beto');
 await scene(/I count sacks/, 'Beto gives his counts');
 await talkTo('carmen');
-await scene(/keeping a file on those people/, 'Doña Carmen gives her list');
+await scene(/collecting proof against those people/, 'Doña Carmen gives her list');
 const s1 = await stored();
 check('the three are kept', ['vidal:papers', 'beto:count', 'carmen:list'].every((id) => id in s1), Object.keys(s1).join());
 check('the story is not out before the file is complete', !('scandal' in s1) && (await can()) === false);
@@ -81,7 +81,7 @@ await p.keyboard.press('KeyB');
 await wait(800);
 // The last proofs and the last customers: the story goes out, and the company can be bought.
 await dbg((k, c) => c.edit((s) => { s.proofs = 3; s.quit = 12; }));
-await scene(/a journalist is holding a school notebook/, 'the file complete: the story is on television', 'f3-news');
+await scene(/holding a school notebook up to the camera/, 'the file complete: the story is on television', 'f3-news');
 await wait(1500);
 // On a slow machine the rival has grown meanwhile: the market is put back, the file is what is tested.
 const share = await dbg((k, c) => { let v; c.edit((s, E) => { v = E.marketShare(s); s.lifetime = Math.max(s.lifetime, E.rivalWorth(s) * 10); }); return v; });

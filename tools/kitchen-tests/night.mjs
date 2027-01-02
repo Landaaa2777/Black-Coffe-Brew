@@ -70,8 +70,9 @@ try {
   const now = await dbg((k, c) => c.tickets().length);
   check(`the rail is short: ${NIGHT.queue} tickets`, now === NIGHT.queue && rail > NIGHT.queue, `${rail} → ${now}`);
   check('a night under way is saved', (await saved()).shift.night === 1);
-  await wait(4000);
-  const shade = await dbg((k) => k.world().shade());
+  // They go down little by little, and by frames: a slow machine needs longer.
+  let shade = 0;
+  for (let i = 0; i < 60 && Math.abs(shade - NIGHT.dark) >= 0.03; i += 1) { await wait(500); shade = await dbg((k) => k.world().shade()); }
   check('most of the lamps are out', Math.abs(shade - NIGHT.dark) < 0.03, shade);
   await shot('night-2-kitchen');
   check('Inés comes in and sits at the bar', await comes('ines'));
