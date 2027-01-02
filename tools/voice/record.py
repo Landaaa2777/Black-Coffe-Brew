@@ -30,6 +30,7 @@ import sys
 import tempfile
 import time
 import unicodedata
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -83,8 +84,8 @@ def ask(url, body):
             with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=900) as r:
                 wav, rate = sf.read(io.BytesIO(r.read()), dtype='float32')
             break
-        except OSError:
-            if not left:
+        except OSError as e:
+            if not left or (isinstance(e, urllib.error.HTTPError) and left < 2):
                 raise
             time.sleep(3)
     return (wav if wav.ndim == 1 else wav.mean(1)), rate
@@ -220,7 +221,12 @@ def record(a, ear, origin):
             # A face can take the accent away: after three tries the line is said without it.
             face = 'calm' if origin and lang == 'en' and n > 2 else l['face']
             holds = (1.0,) if l['who'] in LOOSE else ACCENT.get(lang, (1.0,))
-            wav, rate = say(a, text, lang, l['who'], face, a.seed + n, holds[n % len(holds)])
+            try:
+                wav, rate = say(a, text, lang, l['who'], face, a.seed + n, holds[n % len(holds)])
+            except urllib.error.HTTPError as e:
+                # Some lines cannot be said one way, and always fail: the next try says it another way.
+                print(f'  try {n + 1} of {lang}/{l["id"]}: {e}', flush=True)
+                continue
             wav = trim(wav, rate)
             pace = len(text) / (len(wav) / rate)
             good = match(text, ear.heard(wav, rate, lang), lang) - (0.3 if not 5 < pace < 28 else 0)
@@ -231,6 +237,10 @@ def record(a, ear, origin):
                 best = (rank, good, home, wav, rate)
             if good >= 0.95 and home < NATIVE:
                 break
+        if not best:
+            bad.append((lang, l['id'], 0, text))
+            print(f'  left out  {lang}/{l["id"]}  not said', flush=True)
+            continue
         _, good, home, wav, rate = best
         if good < RIGHT:
             bad.append((lang, l['id'], round(good, 2), text))
