@@ -59,7 +59,7 @@ for (let i = 0; i < 150 && !(await talking()); i += 1) { await dbg((k) => k.worl
 await wait(1200);
 if (outDir) await p.screenshot({ path: `${outDir}/f1-vidal.png` });
 const vidal = await said();
-check('Mr. Vidal comes back with his papers', /I’m not here/.test(vidal), vidal.replace(/\s+/g, ' ').slice(0, 70));
+check('Mr. Vidal comes back with his papers', /I wasn’t here/.test(vidal), vidal.replace(/\s+/g, ' ').slice(0, 70));
 await through();
 for (let i = 0; i < 150 && await dbg((k) => k.world().filming()); i += 1) { await dbg((k) => k.world().skip()); await wait(2000); }
 // Beto and Doña Carmen give theirs when they are talked to.

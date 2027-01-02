@@ -66,18 +66,40 @@ if (part === 1) {
   await p.waitForFunction((was) => { const k = document.querySelector('[data-kitchen]').kitchenDebug; return JSON.stringify([...k.kitchen().camera.position.toArray(), document.querySelector('[data-film-caption]').textContent]) !== was; }, { timeout: 30000 }, still).catch(() => {});
   check('Space again and it goes on', !(await menu()) && still !== await now() && (await dbg((k) => k.world().filming())) && (await mouse()).taken);
   const told = await watch('w', async () => (await dbg((k) => k.kitchen().camera.position.y)) > -100, 120);
-  const night = [/tossing and turning/, /same counter/, /MegaBrew bought/, /severance in an envelope/, /two years of little jobs/, /all of it into a café/, /everything I have/];
+  const night = [/can’t sleep/, /eight years in the last one/, /MegaBrew bought/, /envelope with my severance/, /nobody hires me/, /all of it into a café/, /everything I have/];
   check('what they lost and what they do today, in seven lines', night.every((line, i) => line.test(told[i])), told.map((x) => x.slice(0, 24)).join(' | '));
-  await p.waitForFunction(() => /down this street/.test(document.querySelector('[data-film-caption]')?.textContent), { timeout: 60000 }).catch(() => {});
+  await p.waitForFunction(() => /out of work/.test(document.querySelector('[data-film-caption]')?.textContent), { timeout: 60000 }).catch(() => {});
   const from = await eyeX();
   check('then the drive, down the street of the game', from < -30 && (await dbg((k) => k.kitchen().hours.lamps)) > 10, String(Math.round(from)));
   check('and the flat is put away', !(await home()).shown);
-  const seen = await watch('d', async () => Boolean(await talking()) || (await eyeX()) > -20);
+  // Every frame of the drive: how far the bonnet (1.9 m wide, up to 3.2 m ahead) is from the car parked
+  // at the near kerb at x = -33, and whether the owner's own old car is still at the kerb (fx/old-car.js).
+  await dbg((k) => {
+    const s = k.kitchen(), old = s.scene.children.length && [], out = { near: 99, last: -999, parked: 0, frames: 0 };
+    s.scene.traverse((o) => { if (/^Vista_StreetOldCar/.test(o.name)) old.push(o); });
+    window.__drive = out;
+    const look = () => {
+      const c = s.camera.position;
+      if (c.y > 0 && c.y < 2 && !document.querySelector('[data-talk]:not([hidden])')) {
+        out.frames += 1;
+        out.last = Math.max(out.last, c.x);
+        if (c.x + 3.2 > -35.1 && c.x - 1 < -30.9) out.near = Math.min(out.near, (-11 - 0.86 + 0.0009 * 33 * 33) - (c.z + 0.95));
+        if (old.some((o) => o.visible)) out.parked += 1;
+      } else if (out.frames) { out.back = old.length > 0 && old.every((o) => o.visible); if (out.back) return; }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  // The drive ends behind the café, and the aerial shot starts up the street again.
+  const aloft = async () => (await dbg((k) => k.kitchen().camera.position.y)) > 3;
+  const seen = await watch('d', async () => Boolean(await talking()) || ((await aloft()) && (await eyeX()) > -20));
   // drive() now has four captions of its own. The aerial shot after it
   // introduces the cliff; verify that transition separately and in order.
-  const lines = [/down this street to work/, /Closed, every one/, /same cup/, /There is one left/];
+  const lines = [/out of work for two years/, /half of these cafés/, /generic franchise coffee/, /one real café left/];
   check('the drive says its four lines', lines.every((line, i) => line.test(seen[i])), seen.join(' | '));
   check('the aerial shot introduces the cliff after the drive', /above the sea/.test(seen[4]), seen[4]);
+  const way = await p.evaluate(() => window.__drive);
+  check('the car goes round the one that is parked, and takes its own place', way.near > 0.3 && way.near < 90 && way.last > -16.5 && way.parked === 0, JSON.stringify(way));
   check('the car comes up the street towards the café', (await eyeX()) > from + 20, `${Math.round(from)} → ${Math.round(await eyeX())}`);
   for (let i = 0; i < 150 && !(await talking()); i += 1) { await dbg((k) => k.world().skip()); await wait(2000); }
   const t = await talking();

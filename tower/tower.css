@@ -9,7 +9,7 @@
 .tower__panel[hidden] { display: none; }
 .tower__card { align-self: center; justify-self: center; display: grid; justify-items: center; gap: var(--space-lg); max-width: 46rem; text-align: center; }
 .tower__title { font-size: clamp(2.2rem, 4vw, 4.25rem); line-height: 1; color: var(--crema); overflow-wrap: break-word; min-width: 0; }
-.tower__story { max-width: 52ch; margin: 0; font-size: var(--text-lead); line-height: 1.45; color: var(--crema-dim); }
+.tower__story { max-width: 52ch; margin: 0; font-style: italic; font-size: var(--text-lead); line-height: 1.45; color: var(--crema-dim); }
 /* That button is drawn for cream cards; here it lies on the dark. */
 .tower__card .kitchen__text-btn { color: var(--crema-dim); text-decoration-color: currentColor; }
 .tower__card .kitchen__text-btn:hover { color: var(--crema); }
@@ -35,7 +35,7 @@
 .tower__boss[hidden] { display: none; }
 .tower__boss i { background: var(--color-error); }
 .tower__boss span { line-height: 1.5rem; text-align: center; }
-.tower__memo { position: absolute; right: var(--space-md); top: var(--space-md); max-width: 24rem; margin: 0; padding: var(--space-sm) var(--space-md); border-left: 3px solid var(--brass); border-radius: var(--space-2xs); background: color-mix(in oklab, var(--black-coffee) 78%, transparent); font-size: var(--text-sm); line-height: 1.4; }
+.tower__memo { position: absolute; right: var(--space-md); top: var(--space-md); max-width: 24rem; margin: 0; font-style: italic; padding: var(--space-sm) var(--space-md); border-left: 3px solid var(--brass); border-radius: var(--space-2xs); background: color-mix(in oklab, var(--black-coffee) 78%, transparent); font-size: var(--text-sm); line-height: 1.4; }
 .tower__memo:empty, .tower__hint:empty { display: none; }
 .tower__hint { position: absolute; left: 50%; bottom: calc(var(--space-sm) + 3.4rem); transform: translateX(-50%); max-width: calc(100% - 2 * var(--space-md)); margin: 0; padding: var(--space-xs) var(--space-md); border-radius: var(--space-xs); background: color-mix(in oklab, var(--black-coffee) 78%, transparent); font-size: var(--text-md); text-align: center; }
 .tower__fade { position: absolute; inset: 0; opacity: 0; background: var(--black-coffee); pointer-events: none; transition: opacity var(--dur-short) var(--ease-in-out); }

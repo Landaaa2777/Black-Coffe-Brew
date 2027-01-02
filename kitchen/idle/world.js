@@ -24,6 +24,7 @@ import { FILM } from './story.js';
 import { follow, toSeat, settle as ontoSeat } from './customers.js';
 import { streetHeight, terraceHeight } from '../fx/terrace-ground.js';
 import { buildApartment } from '../fx/apartment.js';
+import { oldCar, SPOT } from '../fx/old-car.js';
 import { buildOldJob, buildEnvelope } from '../fx/old-job.js';
 
 const DYNAMIC_LAYER = 1;
@@ -866,7 +867,15 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech, film:
   // The first film comes in by the street behind the café (tools/blender/street.py): its shops,
   // open and shut, the rival's kiosks with their queues, the square; the café is at the end of it.
   // The street bends with the bay: z = off + BEND x².
-  const BEND = 0.0009, STREET = { from: -168, to: -34, speed: 8.5, rest: 0.8, lane: -11.4, far: -18.05, kiosks: [-118, -43], shops: [-109, -80, -23] };
+  // The owner keeps to their side, goes round the car parked at x = -33 and pulls in behind the café,
+  // where the old car is from then on: until it gets there it is not at the kerb (fx/old-car.js).
+  const HOOD = 3.2, BEND = 0.0009, STREET = { from: -168, to: SPOT.x + SPOT.front - HOOD, speed: 8.5, rest: 0.8, brake: 15, far: -18.05, kiosks: [-118, -43], shops: [-109, -80, -23] };
+  // [x, how far from the back wall of the café]: the way, eased from one to the next.
+  const WAY = [[-168, -12.35], [-58, -12.35], [-44, -13.5], [-27, -13.5], [-17.5, SPOT.off], [0, SPOT.off]];
+  const lane = (x) => {
+    const n = Math.max(1, WAY.findIndex(([at]) => x < at)), [a, from] = WAY[n - 1], [b, to] = WAY[n];
+    return from + (to - from) * ease(THREE.MathUtils.clamp((x - a) / (b - a), 0, 1)) + BEND * x * x;
+  };
   async function drive() {
     const extras = [];
     const stand = (look, x, off, yaw) => { const id = `street:${extras.length}`; extras.push(id); cast(id, look, x, off + BEND * x * x, yaw); };
@@ -883,14 +892,17 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech, film:
     const secs = says.map((x) => Math.max(long / STREET.speed / says.length, (speech?.()?.secs(x, me) ?? 0) + STREET.rest));
     const whole = secs.reduce((a, b) => a + b, 0), from = secs.map((_, i) => STREET.from + long * secs.slice(0, i).reduce((a, b) => a + b, 0) / whole);
     const place = (x) => {
-      const z = STREET.lane + BEND * x * x, sway = Math.sin(x * 0.05);
+      // Looking from side to side, and less and less as they arrive.
+      const z = lane(x), turn = (lane(x + 0.5) - lane(x - 0.5)), sway = Math.sin(x * 0.05) * Math.min(1, (STREET.to - x) / 30);
       camera.position.set(x, 1.12, z);
-      camera.lookAt(x + 12, 1.55, z + 12 * 2 * BEND * x - 1.2 + sway * 4.6);
-      hood.position.set(x + 2.1, 0.42, z + 2.1 * 2 * BEND * x);
-      hood.rotation.y = -Math.atan(2 * BEND * x);
+      camera.lookAt(x + 12, 1.55, z + 12 * turn - 1.2 + sway * 4.6);
+      hood.position.set(x + 2.1, 0.42, z + 2.1 * turn);
+      hood.rotation.y = -Math.atan(turn);
     };
     fadeEl.style.transitionDuration = '0s'; fadeEl.style.opacity = '1';
     place(STREET.from);
+    const parked = oldCar(scene);
+    parked?.show(false);
     sfx?.bed('car');
     await wait(0.4);
     fade(0, 1.5);
@@ -898,7 +910,7 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech, film:
       let x = STREET.from, said = -1;
       film.skip = () => { x = STREET.to; };
       film.run = (dt) => {
-        x = Math.min(STREET.to, x + dt * long / whole);
+        x = Math.min(STREET.to, x + dt * long / whole * Math.min(1, 0.1 + Math.sqrt((STREET.to - x) / STREET.brake)));
         place(x);
         if (said + 1 < says.length && x >= from[said + 1]) { said += 1; utter(says[said], me); }
         if (x >= STREET.to) { film.skip = null; film.run = null; done(); }
@@ -910,6 +922,7 @@ export function createWorld(k, { t, customers, root, restore, sfx, speech, film:
     group.remove(hood);
     hood.geometry.dispose(); hood.material.dispose();
     for (const id of extras) drop(id);
+    parked?.show(true);
   }
 
   /* ---- The tower, from the inside ---------------------------------------- */

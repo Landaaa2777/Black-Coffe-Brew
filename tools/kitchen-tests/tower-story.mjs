@@ -138,7 +138,7 @@ check('it cannot be lost: at the end of their health, Beto comes up', held.mode 
 check('the robots that were too many are off, the rest knocked over, some light back', held.extra === 0 && held.n === 10 && held.stunned === 10 && held.dark < 1, JSON.stringify(held));
 await tower((d) => d.step(0.1));
 const line = await tower((d) => d.said());
-check('Beto says his line, with his picture', line.now?.who === 'beto' && /Twenty years/.test(line.shown?.text) && line.shown?.name === 'Beto' && await p.evaluate(() => Boolean(document.querySelector('.tower__say [data-who=beto]'))), JSON.stringify(line));
+check('Beto says his line, with his picture', line.now?.who === 'beto' && /twenty years/.test(line.shown?.text) && line.shown?.name === 'Beto' && await p.evaluate(() => Boolean(document.querySelector('.tower__say [data-who=beto]'))), JSON.stringify(line));
 check('meeting him is saved', (await saved()).scenes.beto === 0, JSON.stringify((await saved()).scenes));
 await wait(300);
 await p.screenshot({ path: `${outDir}/tower-story-beto.png` });
@@ -179,13 +179,13 @@ check('he calls out where a charge comes from', Boolean(warned), String(warned))
 await openTower(save(9));
 await tower((d) => d.step(0.1));
 const top = await tower((d) => ({ said: d.said(), beto: Boolean(d.beto()), n: d.enemies().length }));
-check('on floor 10 Hugo Brandt speaks in person, and Beto is beside the player', top.said.now?.who === 'brandt' && top.said.shown?.name === 'Hugo Brandt' && /robot costs/.test(top.said.shown?.text) && top.beto && top.n === 1, JSON.stringify(top));
+check('on floor 10 Hugo Brandt speaks in person, and Beto is beside the player', top.said.now?.who === 'brandt' && top.said.shown?.name === 'Hugo Brandt' && /cost less than a barista/.test(top.said.shown?.text) && top.beto && top.n === 1, JSON.stringify(top));
 await wait(300);
 await p.screenshot({ path: `${outDir}/tower-story-brandt.png` });
 await openTower(save(9), 'es');
 await tower((d) => d.step(0.1));
 const es = await tower((d) => d.said().shown);
-check('the lines are translated', /robot/.test(es?.text ?? '') && !/Do you know/.test(es?.text ?? ''), JSON.stringify(es));
+check('the lines are translated', /robot/.test(es?.text ?? '') && !/thrown coffee/.test(es?.text ?? ''), JSON.stringify(es));
 } catch (err) {
   check('the test ran to its end', false, String(err.stack ?? err).slice(0, 600));
 }

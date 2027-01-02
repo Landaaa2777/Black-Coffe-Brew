@@ -515,7 +515,8 @@ function calibrateMaterial(mat, ownerName = '') {
   if (
     rawName === 'BorosilicateGlass' ||
     rawName === 'ArchGlass' ||
-    key.includes('glass') ||
+    // The windows of the street are dark and closed: see-through, the parked cars had a roof on nothing.
+    (key.includes('glass') && !key.startsWith('streetglass')) ||
     key.includes('v60server') ||
     key.includes('hopperglass')
   ) {

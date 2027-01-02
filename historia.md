@@ -13,9 +13,9 @@ Los textos del juego viven en [kitchen/idle/story.js](kitchen/idle/story.js) (en
 Lo que ya se puede jugar de la versión 3. Ojo: cuenta parte de la historia.
 
 **El comienzo**
-- La partida abre en tu depa, de madrugada. Das vueltas en la cama, de un lado al otro; miras el techo, cierras los ojos y vuelves a la barra donde trabajaste ocho años, con tu mandil mostaza. Después, la misma barra con el letrero de MegaBrew y un robot con tu mandil puesto, y un encargado que te da tu liquidación en un sobre.
-- Ya es de mañana. Te sientas en el borde de la cama con ese sobre en la mano: dos años de trabajitos sin tocarlo, y hoy lo inviertes todo en una cafetería. «Ojalá salga bien. Porque esto es todo lo que tengo.» Te paras, sales del cuarto, cruzas la sala y te vas por la puerta, sobre en mano. Las frases están en `story.js` (`FILM.wake`). Es un depa sencillo: dormitorio, baño y sala. El dormitorio es el que antes estaba en la planta alta de la cafetería.
-- Después vas manejando por la calle de la costa, la misma que después se puede caminar: tiendas abiertas, una plaza con su pileta, y entre ellas las cafeterías cerradas, con la persiana baja y tablas en el vidrio. En las esquinas, quioscos de MegaBrew «24 H · SIN PERSONAL» con una cola que no se mueve. Al final de la calle aparecen el mar, el acantilado y la cafetería.
+- La partida abre en tu depa, de madrugada. Das vueltas en la cama, de un lado al otro; miras el techo, cierras los ojos y vuelves a la última barra donde trabajaste, ocho años, con tu mandil mostaza. Después, la misma barra con el letrero de MegaBrew y un robot con tu mandil puesto, y un encargado que te da tu liquidación en un sobre.
+- Ya es de mañana. Te sientas en el borde de la cama con ese sobre en la mano: dos años tocando puertas sin que nadie te contrate y sin tocar esa plata, y hoy la inviertes toda en tu propia cafetería. «Solo espero que salga bien, porque es todo lo que tengo.» Te paras, sales del cuarto, cruzas la sala y te vas por la puerta, sobre en mano. Las frases están en `story.js` (`FILM.wake`). Es un depa sencillo: dormitorio, baño y sala. El dormitorio es el que antes estaba en la planta alta de la cafetería.
+- Después vas manejando por la calle de la costa, la misma que después se puede caminar: tiendas abiertas, una plaza con su pileta, y entre ellas las cafeterías cerradas, con la persiana baja y tablas en el vidrio. En las esquinas, quioscos de MegaBrew «24 H · SIN PERSONAL» con una cola que no se mueve. «Trabajé en la mitad de estas cafeterías, y hoy yacen cerradas.» Esquivas un carro estacionado, llegas detrás de la cafetería y te estacionas. Aparecen el mar, el acantilado y la cafetería.
 - Don Anselmo te espera en la puerta. Cuenta por qué vende, te pone en las manos su caja de herramientas y se va caminando. Tú te quedas afuera, frente a la puerta, y entras cuando quieras. Tu carro viejo queda estacionado en la calle.
 - La cafetería no tiene luz. El tablero está en el cuarto de logística, al fondo: se abre, se cambian los fusibles quemados y se sube la llave general. Después la puerta del tablero se cierra. Hasta entonces no entra nadie y no hay pedidos ni recetas.
 - Con luz y el salón despejado del todo (las tablas, las cajas, las sábanas, el polvo y los focos quemados), la cafetería abre. Nadie entra antes, tampoco Don Lucho. El primer pedido llega a la pantalla cuando el primer cliente ya pidió; la receta sale recién al tomar ese pedido.
@@ -72,14 +72,14 @@ Para hacer eso sin que nadie lo cuente hacen falta robots: un obrero habría hab
 
 ### Quién eres
 
-Eras barista. MegaBrew compró la cafetería donde trabajabas y puso robots. Te quedaste sin trabajo, con una liquidación y con lo único que sabes hacer: preparar café a mano. Viviste dos años de trabajitos sin tocar la liquidación, y con ella entera compras la de Anselmo. No tienes nombre.
+Eras barista. MegaBrew compró la cafetería donde trabajabas y puso robots. Te quedaste sin trabajo, con una liquidación y con lo único que sabes hacer: preparar café a mano. Toda tu vida trabajaste en cafeterías. Llevas dos años sin trabajo, desde que cambiaron a los humanos por máquinas, y no has tocado la liquidación: con ella entera compras la de Anselmo. No tienes nombre.
 
 ### Los personajes
 
 | Quién | Qué quiere | Qué sabe o guarda | Cómo entra |
 |---|---|---|---|
 | **Don Anselmo** | Que la cafetería no acabe en manos de MegaBrew | Por qué cerró la ventana | Te recibe en la puerta el primer día. Vuelve como habitual cuando el salón está limpio y explica cada cosa nueva con una frase |
-| **Tomás**, el repartidor | Dejar la bici y volver a su trabajo | Fue el último mozo de Anselmo | Pasa en bici haciendo delivery, frena al ver luz: «Yo trabajaba aquí». Es tu primer mozo |
+| **Tomás**, el repartidor | Dejar la bici y volver a su trabajo | Fue el último mozo de Anselmo | Pasa en bici haciendo delivery, frena al ver luz: «¡Entonces era verdad que alguien la había vuelto a abrir!». Es tu primer mozo |
 | **Beto**, logística | Nada, parece. Contar sacos | Repartió veinte años para MegaBrew: conoce los muelles, los montacargas y qué lotes salen de la planta y no del puerto | Pasa un día, desaliñado, casi sin mirar. Se queda en el almacén. El juego nunca dice que importa |
 | **Rosa**, la barista | Volver a hacer café con las manos | Trabajó en un local de MegaBrew hasta que la cambiaron por un robot: vio cómo se dosifica el aditivo | Llega cuando hay barra que atender |
 | **Don Lucho**, pescador | Volver a pescar | Cómo era el mar antes de la planta | Entra por costumbre, como si nunca hubiera cerrado |
@@ -293,27 +293,27 @@ Dónde hay diálogos:
 
 En la puerta de la cafetería, al final de la película de llegada. Retrato de Don Anselmo. No avisa de las llamadas: son parte de la sorpresa. Tampoco presenta a Beto: llega después y dice él mismo cómo llamarlo.
 
-> **Anselmo:** Ah, tú eres quien compra. Yo soy Anselmo. Disculpa cómo está esto, ¿no? Son dos años que nadie abre esta puerta.
+> **Anselmo:** Así que tú eres quien va a comprar la cafetería. Yo soy Anselmo, y disculpa el desorden, pero hace dos años que nadie abre esta puerta.
 >
-> **Anselmo:** Antes la abría yo, todas las mañanas, treinta años. La gente venía por el café y se quedaba por el mar.
+> **Anselmo:** Durante treinta años la abrí yo todas las mañanas, y la gente que venía por un café siempre se terminaba quedando por el mar.
 >
-> **Anselmo:** Después llegó la cadena. Un quiosco en cada esquina, a mitad de precio, y nadie atendiendo. Y mis mesas, pues... se me fueron vaciando, una por una.
+> **Anselmo:** Todo cambió cuando llegó la cadena y puso un quiosco en cada esquina, a mitad de precio y sin nadie atendiendo. Ahí mis mesas empezaron a quedarse vacías.
 >
-> **Anselmo:** Yo aguanté, ¿ah? Hasta que mis proveedores dejaron de contestarme. Primero uno, después otro, y nadie me decía por qué. Y así, ¿qué vas a servir?
+> **Anselmo:** Aguanté todo lo que pude, hasta que mis proveedores dejaron de contestarme el teléfono sin decirme por qué. Y sin café, no hay cafetería que aguante.
 >
-> *(Saca un sobre del bolsillo y le da vueltas entre las manos: lleva un solo sello, MegaBrew Corp., y nunca fue abierto.)*
+> *(Saca del bolsillo un sobre con el sello de MegaBrew Corp. que nunca abrió, y le da vueltas entre las manos mientras habla.)*
 >
-> **Anselmo:** Nunca lo abrí. ¿Para qué? Ya sé lo que quieren: comprar la cafetería y cerrarla. No, no. Mil veces prefiero vendérsela a alguien que perdió el mandil por una de esas máquinas.
+> **Anselmo:** Nunca lo abrí porque ya sé lo que quieren, que es comprarme la cafetería para cerrarla. Por eso prefiero vendérsela a alguien que perdió su trabajo por una de esas máquinas.
 >
-> **Anselmo:** Trabajo le falta, no te voy a mentir. La luz se fue el invierno que cerré. El tablero está al fondo, en el cuarto de logística. Arregla eso primero, y ya después lo demás.
+> **Anselmo:** No te voy a mentir, le falta bastante trabajo. La luz se fue el invierno en que cerré y el tablero está al fondo, en el cuarto de logística, así que yo empezaría por ahí.
 >
-> *(Te pone en las manos una caja de herramientas roja y abollada, que resulta pesar más de lo que parece.)*
+> *(Te entrega una caja de herramientas roja y abollada, que pesa bastante más de lo que parece.)*
 >
-> **Anselmo:** Ahí tienes treinta años de arreglos. Lo que encuentres malogrado, con eso lo compones. Cuando haya luz, saca las tablas de la ventana y pásale un trapo a todo. Vas a ver cómo el barrio se da cuenta.
+> **Anselmo:** Con esas herramientas arreglé este lugar durante treinta años, así que te van a servir. Cuando tengas luz, quita las tablas de la ventana y dale una buena limpiada, que el barrio se va a dar cuenta.
 >
-> **Anselmo:** Mi gente tuvo que buscarse la vida por otro lado. No los culpo, ¿cómo los voy a culpar? Pero cuando vean las luces prendidas... algunos van a volver. Yo los conozco.
+> **Anselmo:** La gente que trabajaba conmigo tuvo que buscarse la vida en otro lado, y no la culpo. Pero los conozco, y cuando vean las luces prendidas más de uno va a querer volver.
 >
-> **Anselmo:** Bueno... eso es todo. La llave está en la puerta. Ya es tuya. Cuídamela, ¿sí?
+> **Anselmo:** Bueno, eso es todo. La llave está en la puerta y la cafetería ya es tuya, así que cuídamela mucho.
 
 Anselmo se va caminando por la calle. Tú quedas afuera, frente a la puerta. No hay pedidos hasta que haya luz, la ventana del frente esté libre y el primer cliente haya pedido.
 
@@ -538,19 +538,20 @@ De dónde salen: clientes con historia que hablan mientras preparas (Coffee Talk
 Hasta aquí solo se elegía una vez: firmar o no el contrato. Ahora hay dos decisiones antes, más pequeñas, y las dos se notan. Reglas y números en [El día](docs/features/day/design.md).
 
 - **La respuesta al enviado.** Vidal se sienta, hace su oferta y espera. «Este café no se vende»: las dos mesas de la pared lo oyen, y los sabotajes llegan antes. «Lo voy a pensar»: deja una tarjeta bajo la azucarera y por un tiempo nadie molesta. No cambia lo que pasa después en la torre.
-- **Los granos baratos.** Con cuatro cafeterías llega un camión que Beto no conoce: cuarenta sacos a mitad de precio, sin finca en la etiqueta. Beto los pone donde le digan, pero esos no los cuenta. Si se aceptan, la cafetería gana más y sus tazas dejan de significar algo. Unos pedidos después Doña Carmen deja la suya a medias: «No sabe a nada, y aun así antes de llegar a la mitad ya quería otra». Conoce esa sensación; tiene un cuaderno lleno. No acusa: pregunta si lo sabes.
+- **Los granos baratos.** Con cuatro cafeterías llega un camión que Beto no conoce: cuarenta sacos a mitad de precio, sin finca en la etiqueta. Beto los pone donde le digan, pero esos no los cuenta. Si se aceptan, la cafetería gana más y sus tazas dejan de significar algo. Unos pedidos después Doña Carmen deja la suya a medias: «Lo raro es que todavía no la terminaba y ya estaba pensando en pedirte otra». Conoce esa sensación; tiene un cuaderno lleno. No acusa: pregunta si lo sabes.
 
 Lo que no puede pasar: que aceptar los sacos cierre el camino bueno. Se pueden tirar siempre.
 
-**La cata, en directo.** Brandt acepta porque cree que no puede perder: «Las mías son siempre iguales, todas, en cada cafetería y a cualquier hora. ¿Puede decir eso de las suyas?». Es la misma idea del final, dicha antes y por él.
+**La cata, en directo.** Brandt acepta porque cree que no puede perder: «Las mías salen siempre iguales, en cualquier cafetería y a cualquier hora. ¿Puede usted decir lo mismo de las suyas?». Es la misma idea del final, dicha antes y por él.
 
 ## El tono
 
 La cocina es seria con el café; la historia es una sátira que da un poco de miedo. El puente son las noticias y los diálogos: empiezan creíbles (una clienta enferma, un hombre cansado que vende) y se vuelven absurdos poco a poco (un director «que se parece mucho a Hugo Brandt con bigote»), de modo que una pelea a tazazos contra un hombre hipercafeinado ya no sale de la nada. Reglas para escribir textos nuevos:
 
-- Los diálogos se escriben para decirse en voz alta, no para leerse. Antes de dar por buena una línea, léela hablando: si te quedas sin aire o nadie lo diría así, se reescribe. Frases cortas, con sus dudas, sus muletillas («pues», «¿no?», «mira») y sus pausas («...»), pero que respondan a la anterior y digan algo; nada de telegramas («Sacos. Cuento sacos. Es lo que hago.») ni de oraciones largas unidas con «y… y… porque…». Hasta el 2026-12-31 se pedía lo segundo, y dicho en voz alta sonaba a máquina.
-- Cada uno habla a su manera: Don Anselmo, cálido y despacio; Beto, corto y literal; Rosa, directa; Don Lucho, con sorna de pescador; Doña Carmen, exacta, de maestra; Inés, cansada y amable; Ofelia, tranquila, del valle; Tomás, joven; Vidal, educado y luego asustado. Brandt es la excepción: educado, parejo y sin una sola muletilla, siempre de usted, porque no es una persona.
-- El español es el de acá, peruano sin exagerar (plata, carro, botar, «¿ah?»); el portugués es el hablado en Brasil («pra», «né»); el inglés usa contracciones y no es estadounidense. En `story.js` el apóstrofo es ’ y no ', porque la prueba de idiomas lee las comillas.
+- Los diálogos suenan como una persona normal que cuenta algo. El modelo son las cuatro frases del camino: «Ya llevo dos años sin trabajar, desde que cambiaron a los humanos por máquinas. Trabajé en la mitad de estas cafeterías, y hoy yacen cerradas. Y las reemplazan por un café genérico de franquicia. Aún queda una cafetería auténtica junto al mar. Vieja, pero funciona.» Es decir: frases completas, de unas catorce palabras, que dicen un hecho y lo enlazan con el siguiente («desde que», «hasta que», «así que», «aunque», «pero»). Una línea son una, dos o tres de esas frases.
+- Lo que no va: trozos sueltos («Cerrados, todos.»), pausas con puntos suspensivos, muletillas de adorno («pues», «¿ah?», «¿no?») y preguntas que uno mismo se contesta. Hasta el 2027-01-01 se pedía justo eso, y se sentía estático. Tampoco oraciones largas que encadenan tres o más ideas con «y… y… porque…»: si al decirla te quedas sin aire, son dos frases. Lo que se grita en plena pelea («¡A tu izquierda!») sí va suelto.
+- Cada uno habla a su manera: Don Anselmo, cálido, cuenta las cosas con calma; Beto, literal y práctico; Rosa, directa; Don Lucho, con sorna de pescador; Doña Carmen, exacta, de maestra; Inés, cansada y amable; Ofelia, tranquila, del valle; Tomás, joven; Vidal, educado y luego asustado. Brandt es la excepción: educado, parejo y sin una sola muletilla, siempre de usted, porque no es una persona.
+- El español es el de acá, peruano sin exagerar (plata, carro, botar); el portugués es el hablado en Brasil; el inglés usa contracciones y no es estadounidense. En `story.js` el apóstrofo es ’ y no ', porque la prueba de idiomas lee las comillas.
 - El humor está en lo que se dice, no en chistes añadidos.
 - Los secretos no se dicen a la cara. Antes de que la historia los revele (el expediente, el reportaje, el laboratorio, la última torre), los personajes solo dan detalles que se pueden ver y el malestar que dejan: manos que tiemblan, una cola antes de abrir, un hombre que nunca toma el café de su propia empresa, una cuenta de sacos que no cuadra. Quien juega une los puntos. Las escenas que revelan lo hacen con pruebas y con lo que el personaje vio, y no explican más de lo que esa escena necesita.
 - Lo que se lee en plena acción sigue corto: la megafonía y Beto en la torre, y el comentario suelto de un cliente.
@@ -645,7 +646,7 @@ Lo que pidió el dueño, tal como manda a partir de aquí. Hecho por fases; el e
 
 10. **Más ligero.** [en código] La vista lejana se carga con el juego ya en marcha; la gente ya no obliga a redibujar las sombras; la mira solo prueba lo que está al alcance.
 11. **El celular.** [en código] Palanca para caminar, teclas E, X y R en pantalla, tarjeta de receta plegada, pantalla ordenada en vertical y en horizontal.
-12. **La planta del rival y la ventana.** [en código] La planta está sobre una punta del acantilado, a la izquierda de la terraza mirando al mar: enorme, con un tubo que baja por la roca y bota desperdicios al mar; la mancha y el humo crecen con la parte del mercado que tiene el rival. La ventana del salón está en la pared derecha según se entra y se abre con E: una película sin personaje que hable, solo lo que ves. Beto ya no aparece ahí: se presenta él mismo cuando vuelve al almacén («Dime Beto»).
+12. **La planta del rival y la ventana.** [en código] La planta está sobre una punta del acantilado, a la izquierda de la terraza mirando al mar: enorme, con un tubo que baja por la roca y bota desperdicios al mar; la mancha y el humo crecen con la parte del mercado que tiene el rival. La ventana del salón está en la pared derecha según se entra y se abre con E: una película sin personaje que hable, solo lo que ves. Beto ya no aparece ahí: se presenta él mismo cuando vuelve al almacén («Me dicen Beto»).
 13. **Los habituales.** [en código] Don Lucho, pescador, en la barra; Doña Carmen, maestra jubilada, junto a la pared cuando el salón está medio despejado. Lo que dicen cambia con el agua: sucia, mejorando, limpia o con la planta parada.
 
 **Por confirmar** [por confirmar]: si despejar el salón debe dar reputación; más cosas que comprar para el salón; si el mar sucio debe quitar clientes.

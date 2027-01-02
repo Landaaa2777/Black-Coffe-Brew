@@ -188,7 +188,7 @@ await cafe((c) => { c.tell('opening'); });
 await wait(200);
 await key('Enter');
 const es = await peek();
-check('the scenes speak the language of the page', es?.text === 'Ah, tú eres quien compra. Yo soy Anselmo. Disculpa cómo está esto, ¿no? Son dos años que nadie abre esta puerta.', es?.text);
+check('the scenes speak the language of the page', es?.text === 'Así que tú eres quien va a comprar la cafetería. Yo soy Anselmo, y disculpa el desorden, pero hace dos años que nadie abre esta puerta.', es?.text);
 await key('Enter'); await key('Enter');
 await wait(200);
 await p.screenshot({ path: `${outDir}/spanish.jpg`, type: 'jpeg', quality: 88 });
