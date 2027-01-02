@@ -1,35 +1,35 @@
 {
  "en/advice-branch-0": {
-  "mark": "fc5b8d1f931e",
-  "secs": 15.08
+  "mark": "04fbbf273535",
+  "secs": 17.53
  },
  "en/advice-cafe-0": {
-  "mark": "2226be8d71dd",
-  "secs": 13.14
+  "mark": "c334d4871cfc",
+  "secs": 14.9
  },
  "en/advice-freight-0": {
-  "mark": "6b6e086f30e7",
-  "secs": 12.56
+  "mark": "797c4d6bcb6b",
+  "secs": 13.79
  },
  "en/advice-hire-0": {
-  "mark": "7c359d54698a",
-  "secs": 10.87
+  "mark": "1b30f22dfc1d",
+  "secs": 10.04
  },
  "en/advice-machine-0": {
-  "mark": "892c75b7c8e7",
-  "secs": 9.97
+  "mark": "549931bf11bc",
+  "secs": 11.45
  },
  "en/advice-rig-0": {
-  "mark": "46c91bbf970f",
-  "secs": 12.42
+  "mark": "a5741ba9e4bb",
+  "secs": 13.28
  },
  "en/advice-station-0": {
-  "mark": "83f89832a0d2",
-  "secs": 11.48
+  "mark": "b08d211d73fb",
+  "secs": 13.1
  },
  "en/advice-tech-0": {
-  "mark": "2bba420d2a19",
-  "secs": 9.36
+  "mark": "b5b902a4d7e3",
+  "secs": 10.58
  },
  "en/anselmo-clean-0-0": {
   "mark": "2e8de2d24bfb",
@@ -104,56 +104,56 @@
   "secs": 7.96
  },
  "en/beans-0": {
-  "mark": "b602c9e510e5",
-  "secs": 12.71
+  "mark": "dcf741f7437c",
+  "secs": 9.83
  },
  "en/beans-1": {
-  "mark": "75402d8eaba6",
-  "secs": 7.88
+  "mark": "53b3db3fd3d9",
+  "secs": 8.96
  },
  "en/beans-2": {
-  "mark": "21460c377585",
-  "secs": 10.48
+  "mark": "8bff292763da",
+  "secs": 10.12
  },
  "en/beans-answer1-0": {
-  "mark": "5e63e3bfb51a",
-  "secs": 8.89
+  "mark": "9ba4dfa1f13d",
+  "secs": 7.74
  },
  "en/beans-answer2-0": {
-  "mark": "e45e4236e995",
-  "secs": 4.75
- },
- "en/beans-answer2-1": {
-  "mark": "513a10c38132",
-  "secs": 2.02
- },
- "en/beansNoticed-0": {
-  "mark": "5960968b781d",
-  "secs": 9.72
- },
- "en/beansNoticed-1": {
-  "mark": "01de0ceb22d6",
-  "secs": 6.66
- },
- "en/beansNoticed-2": {
-  "mark": "420664e0a7ed",
-  "secs": 5.65
- },
- "en/beansNoticed-answer1-0": {
-  "mark": "de7b28b9005c",
-  "secs": 6.91
- },
- "en/beansNoticed-answer1-1": {
-  "mark": "fb1010359758",
+  "mark": "323346ef9ef5",
   "secs": 5.36
  },
+ "en/beans-answer2-1": {
+  "mark": "6b3a5f7cba00",
+  "secs": 2.84
+ },
+ "en/beansNoticed-0": {
+  "mark": "3d6ff3306cd0",
+  "secs": 9.9
+ },
+ "en/beansNoticed-1": {
+  "mark": "a4f6d17016d4",
+  "secs": 6.23
+ },
+ "en/beansNoticed-2": {
+  "mark": "22d206dc6820",
+  "secs": 6.7
+ },
+ "en/beansNoticed-answer1-0": {
+  "mark": "5c3173597332",
+  "secs": 5.65
+ },
+ "en/beansNoticed-answer1-1": {
+  "mark": "6343048f3c24",
+  "secs": 4.75
+ },
  "en/beansNoticed-answer2-0": {
-  "mark": "f0c321cdceee",
-  "secs": 5.29
+  "mark": "49342da6e841",
+  "secs": 7.49
  },
  "en/beansNoticed-answer2-1": {
-  "mark": "c86b8cab1e46",
-  "secs": 2.41
+  "mark": "fdc7d4ce31f4",
+  "secs": 2.16
  },
  "en/beto-blackout-0": {
   "mark": "6ff287c06271",
@@ -444,16 +444,16 @@
   "secs": 6.55
  },
  "en/duel-0": {
-  "mark": "c1e5f8d0df56",
-  "secs": 6.48
+  "mark": "4991e83711ea",
+  "secs": 6.91
  },
  "en/duel-1": {
-  "mark": "6aad9930c401",
-  "secs": 6.41
+  "mark": "20de00fc63e9",
+  "secs": 6.84
  },
  "en/duel-2": {
-  "mark": "eabb55687780",
-  "secs": 4.54
+  "mark": "8543d06768e0",
+  "secs": 4.21
  },
  "en/endless-0": {
   "mark": "c536a69dd85b",
@@ -488,52 +488,52 @@
   "secs": 12.42
  },
  "en/envoy-4": {
-  "mark": "a212649aa87d",
-  "secs": 8.64
+  "mark": "ebf63e1e4fd7",
+  "secs": 7.24
  },
  "en/envoy-answer1-0": {
-  "mark": "8fd8479a8d61",
-  "secs": 10.91
+  "mark": "a42b29f4bc80",
+  "secs": 8.03
  },
  "en/envoy-answer1-1": {
-  "mark": "5e1092f38650",
-  "secs": 5.54
+  "mark": "4df89d20713b",
+  "secs": 5.18
  },
  "en/envoy-answer2-0": {
-  "mark": "5e94dbeca39e",
-  "secs": 5.94
+  "mark": "06c00e7d7acb",
+  "secs": 7.99
  },
  "en/envoy-answer2-1": {
-  "mark": "d5de9f948007",
-  "secs": 5.62
+  "mark": "0255485727b5",
+  "secs": 5.94
  },
  "en/faces-0-0": {
-  "mark": "d0dfda0bbafc",
-  "secs": 6.23
+  "mark": "af4e6f857af4",
+  "secs": 6.98
  },
  "en/faces-0-1": {
-  "mark": "764381e4a5b4",
-  "secs": 12.49
+  "mark": "ef98c44df68c",
+  "secs": 11.52
  },
  "en/faces-0-2": {
-  "mark": "b37f19148c8c",
-  "secs": 11.7
+  "mark": "aa898e6c83c7",
+  "secs": 11.74
  },
  "en/faces-0-3": {
-  "mark": "812fb66f7043",
-  "secs": 8.32
+  "mark": "0f6745281556",
+  "secs": 9.22
  },
  "en/faces-1-0": {
-  "mark": "aa32620dd8ab",
-  "secs": 7.02
+  "mark": "8365e5d0b80c",
+  "secs": 6.7
  },
  "en/faces-1-1": {
-  "mark": "d34a9b6fb740",
-  "secs": 9.54
+  "mark": "a9ae20b31281",
+  "secs": 13.72
  },
  "en/faces-1-2": {
-  "mark": "3ccf9fd41600",
-  "secs": 9.97
+  "mark": "63e303c3093e",
+  "secs": 12.2
  },
  "en/faces-1-3": {
   "mark": "96f22b04e04c",
@@ -1920,16 +1920,16 @@
   "secs": 2.34
  },
  "es/beto-blackout-0": {
-  "mark": "f0e8fa075000",
-  "secs": 7.74
+  "mark": "cb30cd19fb65",
+  "secs": 6.88
  },
  "es/beto-blackout-1": {
-  "mark": "b53cf703523f",
-  "secs": 6.98
+  "mark": "70319013e096",
+  "secs": 5.94
  },
  "es/beto-blackout-2": {
-  "mark": "fd3715107a6f",
-  "secs": 9.9
+  "mark": "772a6c6586ec",
+  "secs": 11.63
  },
  "es/beto-hello-again-0-0": {
   "mark": "ba99c92c69cb",
@@ -1960,40 +1960,40 @@
   "secs": 8.64
  },
  "es/beto-inspector-0": {
-  "mark": "18a7c2edf340",
+  "mark": "e60d32671073",
   "secs": 6.7
  },
  "es/beto-inspector-1": {
-  "mark": "fc7ea435dd5b",
-  "secs": 8.78
+  "mark": "84dfcfaa6eac",
+  "secs": 9.36
  },
  "es/beto-inspector-2": {
-  "mark": "2dfd3d2348dc",
-  "secs": 7.81
+  "mark": "638a7293faba",
+  "secs": 8.82
  },
  "es/beto-locals-0": {
-  "mark": "3c0f555794c8",
-  "secs": 9.68
+  "mark": "de1ef45f4012",
+  "secs": 9.5
  },
  "es/beto-locals-1": {
-  "mark": "f821fe503724",
-  "secs": 9.47
+  "mark": "84f6e5dd7197",
+  "secs": 8.71
  },
  "es/beto-locals-2": {
-  "mark": "6242460096c3",
-  "secs": 7.02
+  "mark": "05f222cefadb",
+  "secs": 6.19
  },
  "es/beto-prices-0": {
-  "mark": "c48f18bdf129",
-  "secs": 8.03
+  "mark": "44f6e928caa8",
+  "secs": 5.47
  },
  "es/beto-prices-1": {
-  "mark": "190047121354",
-  "secs": 7.09
+  "mark": "13cf4ea8a4f6",
+  "secs": 7.78
  },
  "es/beto-prices-2": {
-  "mark": "a75019578223",
-  "secs": 8.71
+  "mark": "7a984646e61a",
+  "secs": 9.79
  },
  "es/beto-reviews-0": {
   "mark": "3ac86467e396",
@@ -2892,32 +2892,32 @@
   "secs": 8.35
  },
  "es/radio-ad-1-1": {
-  "mark": "1a0e25af6ddf",
-  "secs": 7.31
+  "mark": "3aaa331dbd10",
+  "secs": 8.17
  },
  "es/radio-ad-1-2": {
-  "mark": "139f3735ca46",
-  "secs": 8.1
+  "mark": "8e62ec058a37",
+  "secs": 8.32
  },
  "es/radio-ad-1-3": {
-  "mark": "c6977f9369bc",
-  "secs": 6.77
+  "mark": "7d93419c0039",
+  "secs": 6.7
  },
  "es/radio-ad-2-1": {
-  "mark": "713fc44e58d8",
-  "secs": 7.38
- },
- "es/radio-ad-2-2": {
-  "mark": "8639681b71fb",
-  "secs": 8.75
- },
- "es/radio-ad-2-3": {
-  "mark": "6bedceb2df89",
+  "mark": "41b6a9417ec5",
   "secs": 8.96
  },
+ "es/radio-ad-2-2": {
+  "mark": "c86eb81f36e6",
+  "secs": 8.5
+ },
+ "es/radio-ad-2-3": {
+  "mark": "43b43f49392a",
+  "secs": 8.93
+ },
  "es/radio-ad-3-1": {
-  "mark": "eb568fc8001b",
-  "secs": 6.62
+  "mark": "a9a6498b9359",
+  "secs": 6.77
  },
  "es/radio-ad-3-2": {
   "mark": "57f94533577d",
@@ -2940,40 +2940,40 @@
   "secs": 9.61
  },
  "es/radio-news-1-1": {
-  "mark": "eec5f42f81e4",
-  "secs": 5.22
+  "mark": "6219fbc639d1",
+  "secs": 6.08
  },
  "es/radio-news-1-2": {
-  "mark": "74d5de7046c0",
-  "secs": 6.88
+  "mark": "b44fbcf7f931",
+  "secs": 6.23
  },
  "es/radio-news-1-3": {
-  "mark": "768ebbb82ac4",
-  "secs": 5.8
+  "mark": "4a93ee6364a8",
+  "secs": 7.09
  },
  "es/radio-news-2-1": {
-  "mark": "50ce5eb44571",
-  "secs": 5.54
+  "mark": "733a9e5cf50b",
+  "secs": 6.7
  },
  "es/radio-news-2-2": {
-  "mark": "25fa87242573",
-  "secs": 4.97
+  "mark": "d42442369cb7",
+  "secs": 5.83
  },
  "es/radio-news-2-3": {
-  "mark": "1f099f094cb2",
-  "secs": 8.21
+  "mark": "04105cd93e09",
+  "secs": 8.75
  },
  "es/radio-news-3-1": {
-  "mark": "d34f40531ff4",
-  "secs": 6.48
+  "mark": "d52e1e78aabc",
+  "secs": 7.88
  },
  "es/radio-news-3-2": {
-  "mark": "3fd5a0bafa25",
-  "secs": 4.9
+  "mark": "a3f52ea13315",
+  "secs": 6.37
  },
  "es/radio-news-3-3": {
-  "mark": "55653aecb208",
-  "secs": 6.37
+  "mark": "f7ae625d08d9",
+  "secs": 6.52
  },
  "es/radio-news-4-1": {
   "mark": "36157c39ef10",
@@ -3152,40 +3152,40 @@
   "secs": 7.6
  },
  "es/tower-beto-again-0": {
-  "mark": "20bd8af72ff8",
-  "secs": 4.43
+  "mark": "7703bcdbcea7",
+  "secs": 4.82
  },
  "es/tower-beto-again-1": {
-  "mark": "71eed67a6ace",
-  "secs": 5.47
+  "mark": "9ed98188b88b",
+  "secs": 5.54
  },
  "es/tower-beto-again-2": {
-  "mark": "10a2b38a5e3c",
-  "secs": 6.08
+  "mark": "de32a49fc9ff",
+  "secs": 6.77
  },
  "es/tower-beto-ahead": {
   "mark": "4c45b6e56716",
   "secs": 0.9
  },
  "es/tower-beto-arrive-0": {
-  "mark": "a909caccda65",
+  "mark": "4ded60d11898",
   "secs": 5.22
  },
  "es/tower-beto-arrive-1": {
-  "mark": "43c4516c090c",
-  "secs": 4.18
+  "mark": "3b60663d8efb",
+  "secs": 3.64
  },
  "es/tower-beto-behind": {
   "mark": "66b6977e83f1",
   "secs": 1.3
  },
  "es/tower-beto-box": {
-  "mark": "f0152fdfbc8e",
-  "secs": 4.61
+  "mark": "32498024d470",
+  "secs": 4.82
  },
  "es/tower-beto-cart": {
-  "mark": "4546bfe9227a",
-  "secs": 4.93
+  "mark": "a78b759be18b",
+  "secs": 4.68
  },
  "es/tower-beto-left": {
   "mark": "6dc8b8c929b3",
@@ -3196,32 +3196,32 @@
   "secs": 0.9
  },
  "es/tower-block-1": {
-  "mark": "0f0e980ac1ff",
-  "secs": 2.92
+  "mark": "bd7b29005cd8",
+  "secs": 3.13
  },
  "es/tower-block-2": {
-  "mark": "8a0192804ca7",
-  "secs": 2.56
+  "mark": "c67d9afbd981",
+  "secs": 2.09
  },
  "es/tower-block-3": {
-  "mark": "40a7f6588764",
-  "secs": 2.95
+  "mark": "bb53820dc710",
+  "secs": 2.74
  },
  "es/tower-boss-1": {
-  "mark": "cf51813195f8",
-  "secs": 5.76
+  "mark": "0228a92b1e69",
+  "secs": 5.04
  },
  "es/tower-boss-2": {
-  "mark": "a2e52d1ef16e",
-  "secs": 3.42
+  "mark": "b5c5cb225056",
+  "secs": 4.97
  },
  "es/tower-boss-3": {
-  "mark": "10cd15262c4c",
-  "secs": 3.24
+  "mark": "f0440cf77cb3",
+  "secs": 3.28
  },
  "es/tower-boss-4": {
-  "mark": "f6223517f2b3",
-  "secs": 4.97
+  "mark": "1cfd999343a7",
+  "secs": 4.28
  },
  "es/tower-down-0": {
   "mark": "9c62e5430e9f",
@@ -3232,12 +3232,12 @@
   "secs": 0.97
  },
  "es/tower-intro-1": {
-  "mark": "da110a0f5954",
-  "secs": 15.3
+  "mark": "19d0619b3497",
+  "secs": 17.64
  },
  "es/tower-intro-2": {
-  "mark": "16eec06efb8d",
-  "secs": 12.24
+  "mark": "5997ba672e61",
+  "secs": 14.9
  },
  "es/tower-intro-3": {
   "mark": "6d09bd8429b4",
@@ -3252,84 +3252,84 @@
   "secs": 6.01
  },
  "es/tower-memo-1-1": {
-  "mark": "bd23e2715623",
-  "secs": 7.81
- },
- "es/tower-memo-1-10": {
-  "mark": "d6d9d18c2cd6",
-  "secs": 7.27
- },
- "es/tower-memo-1-2": {
-  "mark": "4b8dc37dcbec",
-  "secs": 5.51
- },
- "es/tower-memo-1-3": {
-  "mark": "90cab687268a",
-  "secs": 4.72
- },
- "es/tower-memo-1-4": {
-  "mark": "f4f965de09d1",
-  "secs": 4.79
- },
- "es/tower-memo-1-5": {
-  "mark": "cb39bfaee51b",
-  "secs": 7.24
- },
- "es/tower-memo-1-6": {
-  "mark": "83d0c5d085ce",
-  "secs": 6.05
- },
- "es/tower-memo-1-7": {
-  "mark": "3854f0143d43",
-  "secs": 10.62
- },
- "es/tower-memo-1-8": {
-  "mark": "cce44e509130",
-  "secs": 5.65
- },
- "es/tower-memo-1-9": {
-  "mark": "ae9844606fd5",
-  "secs": 4.61
- },
- "es/tower-memo-2-1": {
-  "mark": "4f318b43ed0d",
-  "secs": 7.31
- },
- "es/tower-memo-2-10": {
-  "mark": "b6510b624b5f",
-  "secs": 7.49
- },
- "es/tower-memo-2-2": {
-  "mark": "4311699a28aa",
-  "secs": 6.23
- },
- "es/tower-memo-2-3": {
-  "mark": "dda44c08146b",
-  "secs": 7.16
- },
- "es/tower-memo-2-4": {
-  "mark": "274f166addd7",
-  "secs": 4.97
- },
- "es/tower-memo-2-5": {
-  "mark": "4fe5373bc363",
-  "secs": 6.77
- },
- "es/tower-memo-2-6": {
-  "mark": "8c327536839d",
+  "mark": "2fa34c2a0483",
   "secs": 5.9
  },
+ "es/tower-memo-1-10": {
+  "mark": "a169cb5a8118",
+  "secs": 7.16
+ },
+ "es/tower-memo-1-2": {
+  "mark": "b43e414a2eb4",
+  "secs": 5.29
+ },
+ "es/tower-memo-1-3": {
+  "mark": "7ef3fb6f9efb",
+  "secs": 6.23
+ },
+ "es/tower-memo-1-4": {
+  "mark": "7ab31b47a757",
+  "secs": 4.5
+ },
+ "es/tower-memo-1-5": {
+  "mark": "d5d546d22a75",
+  "secs": 6.91
+ },
+ "es/tower-memo-1-6": {
+  "mark": "9771102a452f",
+  "secs": 5.54
+ },
+ "es/tower-memo-1-7": {
+  "mark": "7dcd477bed76",
+  "secs": 11.52
+ },
+ "es/tower-memo-1-8": {
+  "mark": "11a698e36d77",
+  "secs": 4.68
+ },
+ "es/tower-memo-1-9": {
+  "mark": "d6dc2c8ee0aa",
+  "secs": 4.68
+ },
+ "es/tower-memo-2-1": {
+  "mark": "7263d34bf96b",
+  "secs": 6.77
+ },
+ "es/tower-memo-2-10": {
+  "mark": "43b5cce39a3a",
+  "secs": 7.42
+ },
+ "es/tower-memo-2-2": {
+  "mark": "e343ca319e3f",
+  "secs": 5.9
+ },
+ "es/tower-memo-2-3": {
+  "mark": "6abac2d5b450",
+  "secs": 8.21
+ },
+ "es/tower-memo-2-4": {
+  "mark": "2a4b8feca613",
+  "secs": 4.28
+ },
+ "es/tower-memo-2-5": {
+  "mark": "5a7a4e33a8ad",
+  "secs": 6.16
+ },
+ "es/tower-memo-2-6": {
+  "mark": "3c162140ac8a",
+  "secs": 4.97
+ },
  "es/tower-memo-2-7": {
-  "mark": "d2e301e91a91",
-  "secs": 7.02
+  "mark": "09c0d0a56ce7",
+  "secs": 6.59
  },
  "es/tower-memo-2-8": {
-  "mark": "587688b21719",
-  "secs": 5.18
+  "mark": "f39e0f149c1b",
+  "secs": 4.36
  },
  "es/tower-memo-2-9": {
-  "mark": "f497391f8140",
-  "secs": 4.14
+  "mark": "b1050bde3c2d",
+  "secs": 4.28
  },
  "es/tower-memo-3-1": {
   "mark": "44efe1ed87f9",
@@ -3428,39 +3428,39 @@
   "secs": 4.57
  },
  "es/tower-speakers-1": {
-  "mark": "e96f2d02fb2d",
-  "secs": 4.14
+  "mark": "30721626b175",
+  "secs": 4.03
  },
  "es/tower-speakers-2": {
-  "mark": "b23facaa35e2",
-  "secs": 2.99
+  "mark": "d06af0a5b6dc",
+  "secs": 3.78
  },
  "es/tower-speakers-3": {
-  "mark": "555551713163",
-  "secs": 3.64
+  "mark": "718624243040",
+  "secs": 3.82
  },
  "es/tower-speakers-4": {
-  "mark": "2155fc399b15",
-  "secs": 3.38
+  "mark": "9535a0488b2e",
+  "secs": 3.35
  },
  "es/tower-speakers-5": {
-  "mark": "9a2fe19da840",
-  "secs": 3.49
+  "mark": "75a9fad9f360",
+  "secs": 3.82
  },
  "es/tower-speakers-6": {
-  "mark": "bb04ed25bf23",
-  "secs": 3.31
+  "mark": "057e4f8a9247",
+  "secs": 3.46
  },
  "es/tower-speakers-7": {
-  "mark": "754926933c22",
-  "secs": 3.64
+  "mark": "56ac960dbed7",
+  "secs": 4.1
  },
  "es/tower-speakers-8": {
-  "mark": "75867161e74b",
-  "secs": 4.97
+  "mark": "dd8eb98bad09",
+  "secs": 4.18
  },
  "es/tower-speakers-9": {
-  "mark": "8d92108c71b7",
+  "mark": "b35e3b9efca4",
   "secs": 4.25
  },
  "es/tower-up-0": {
@@ -3468,20 +3468,20 @@
   "secs": 2.2
  },
  "es/tower-up-1": {
-  "mark": "d27301a90e40",
-  "secs": 3.96
+  "mark": "7a3a7d2c327d",
+  "secs": 5.22
  },
  "es/tower-up-2": {
   "mark": "161e7c5d57ea",
   "secs": 2.23
  },
  "es/tower-won-1": {
-  "mark": "c3922e1aad72",
-  "secs": 12.24
+  "mark": "c5191ce02429",
+  "secs": 13.43
  },
  "es/tower-won-2": {
-  "mark": "ce2b83fd5b33",
-  "secs": 10.62
+  "mark": "ee18f3348de4",
+  "secs": 10.58
  },
  "es/tower-won-3": {
   "mark": "ac36785185c0",
