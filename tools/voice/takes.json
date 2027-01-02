@@ -272,16 +272,16 @@
   "secs": 7.63
  },
  "en/betoBack-0": {
-  "mark": "2a7d4575b96e",
-  "secs": 7.63
+  "mark": "b464072409d1",
+  "secs": 8.06
  },
  "en/betoBack-1": {
-  "mark": "aa4c06e7a5ce",
-  "secs": 10.62
+  "mark": "e7baf3712389",
+  "secs": 11.81
  },
  "en/betoBack-2": {
-  "mark": "2a1ce201a576",
-  "secs": 5.11
+  "mark": "c1f51d832143",
+  "secs": 5.4
  },
  "en/betoCount-0": {
   "mark": "70eeffb76cde",
@@ -1056,8 +1056,8 @@
   "secs": 9.58
  },
  "en/opening-10": {
-  "mark": "a7a9d5ab7def",
-  "secs": 7.27
+  "mark": "358eb28d743f",
+  "secs": 7.09
  },
  "en/opening-2": {
   "mark": "37eccecaf399",
@@ -1068,28 +1068,28 @@
   "secs": 11.05
  },
  "en/opening-4": {
-  "mark": "3baf32153358",
-  "secs": 8.57
+  "mark": "51677676a260",
+  "secs": 7.52
  },
  "en/opening-5": {
-  "mark": "0c477c8c874c",
-  "secs": 13.82
+  "mark": "71a50841ddc1",
+  "secs": 11.48
  },
  "en/opening-6": {
-  "mark": "a1d58a63e5e0",
-  "secs": 11.12
+  "mark": "fa5ef410aca3",
+  "secs": 11.92
  },
  "en/opening-7": {
-  "mark": "a3b361799fe0",
-  "secs": 4.82
+  "mark": "3d54cf025df3",
+  "secs": 4.25
  },
  "en/opening-8": {
-  "mark": "524fec53afd4",
-  "secs": 13.93
+  "mark": "a8307a97ffd6",
+  "secs": 13.64
  },
  "en/opening-9": {
-  "mark": "12221a6995cf",
-  "secs": 10.94
+  "mark": "b77859005063",
+  "secs": 11.38
  },
  "en/pact-0-0": {
   "mark": "4c81e0003e59",
@@ -1232,16 +1232,16 @@
   "secs": 5.36
  },
  "en/rosa-0": {
-  "mark": "42b32882272f",
-  "secs": 10.51
+  "mark": "185f77295055",
+  "secs": 9.61
  },
  "en/rosa-1": {
-  "mark": "5d6d99266645",
-  "secs": 17.68
+  "mark": "8bacc9a431eb",
+  "secs": 14
  },
  "en/rosa-2": {
-  "mark": "86fae2491bd9",
-  "secs": 12.92
+  "mark": "7d12d56187d2",
+  "secs": 13.28
  },
  "en/rosa-3": {
   "mark": "9b7e1417e79b",
@@ -1372,20 +1372,20 @@
   "secs": 2.38
  },
  "en/tomas-0": {
-  "mark": "0cba0dbc3b41",
-  "secs": 8.75
+  "mark": "c52b7b5acb2e",
+  "secs": 8.1
  },
  "en/tomas-1": {
-  "mark": "2940b5cf7371",
-  "secs": 10.08
+  "mark": "50ee6cc41673",
+  "secs": 9.47
  },
  "en/tomas-2": {
-  "mark": "e13034ae1da0",
-  "secs": 8.75
+  "mark": "ca786fa51d82",
+  "secs": 9.83
  },
  "en/tomas-3": {
-  "mark": "776df8fdbe14",
-  "secs": 6.88
+  "mark": "7ae00dd4a07e",
+  "secs": 6.08
  },
  "en/tower-beto-again-0": {
   "mark": "f2d07a5c7fc9",
@@ -2196,16 +2196,16 @@
   "secs": 7.16
  },
  "es/carmenList-0": {
-  "mark": "d7a30a224466",
-  "secs": 6.98
+  "mark": "55585fbc57d6",
+  "secs": 7.16
  },
  "es/carmenList-1": {
-  "mark": "d8eeaa8aeba6",
-  "secs": 9.22
+  "mark": "2e750c71e498",
+  "secs": 9.58
  },
  "es/carmenList-2": {
-  "mark": "7cc490baafc2",
-  "secs": 7.38
+  "mark": "621412229f13",
+  "secs": 8.71
  },
  "es/duel-0": {
   "mark": "4d4c78310655",
@@ -2220,20 +2220,20 @@
   "secs": 4.5
  },
  "es/endless-0": {
-  "mark": "f248165850fb",
-  "secs": 8.93
+  "mark": "cb82d344421e",
+  "secs": 8.28
  },
  "es/endless-1": {
-  "mark": "a25ddfc744fd",
-  "secs": 13.9
+  "mark": "892258e1a65f",
+  "secs": 11.23
  },
  "es/endless-2": {
-  "mark": "383304f73527",
-  "secs": 7.7
+  "mark": "e3b53dc17dc9",
+  "secs": 6.91
  },
  "es/endless-3": {
-  "mark": "05e3501d029b",
-  "secs": 3.42
+  "mark": "6e854bcb7adb",
+  "secs": 3.64
  },
  "es/envoy-0": {
   "mark": "024333fe75f4",
@@ -2336,19 +2336,19 @@
   "secs": 15.3
  },
  "es/file-0": {
-  "mark": "19b4ecf004cd",
-  "secs": 8.71
+  "mark": "033c385a13ed",
+  "secs": 9.83
  },
  "es/file-1": {
-  "mark": "651e3141fa93",
-  "secs": 10.12
+  "mark": "9ff06ab49a15",
+  "secs": 9.54
  },
  "es/file-2": {
-  "mark": "3a9444f7d2eb",
-  "secs": 5.9
+  "mark": "291975328889",
+  "secs": 8.93
  },
  "es/file-3": {
-  "mark": "5b34af7103ab",
+  "mark": "911b7c7252f8",
   "secs": 3.17
  },
  "es/film-after-1": {
@@ -2684,16 +2684,16 @@
   "secs": 10.66
  },
  "es/lab-0": {
-  "mark": "27f449b9952a",
-  "secs": 13.61
+  "mark": "ddb96f73faf6",
+  "secs": 13.21
  },
  "es/lab-1": {
-  "mark": "6b0a78abe5e1",
-  "secs": 9.79
+  "mark": "7393081b4657",
+  "secs": 8.5
  },
  "es/lab-2": {
-  "mark": "1c42e453d948",
-  "secs": 10.44
+  "mark": "a08ef687e992",
+  "secs": 12.35
  },
  "es/lucho-clean-0-0": {
   "mark": "531ba53a16c2",
@@ -2856,40 +2856,40 @@
   "secs": 12.1
  },
  "es/pact-0-0": {
-  "mark": "69b20701a2eb",
-  "secs": 9.5
+  "mark": "6cbee864484a",
+  "secs": 6.3
  },
  "es/pact-0-1": {
-  "mark": "f67c0e0c6170",
-  "secs": 9
+  "mark": "dbf4bdfc4b85",
+  "secs": 8.1
  },
  "es/pact-0-2": {
-  "mark": "0030610e1889",
-  "secs": 7.7
+  "mark": "0d4cb04d6cc1",
+  "secs": 7.49
  },
  "es/pact-1-0": {
-  "mark": "9d28927aa68f",
-  "secs": 13.97
+  "mark": "c17d5101bb1f",
+  "secs": 15.62
  },
  "es/pact-1-1": {
-  "mark": "036c6f502973",
-  "secs": 8.64
+  "mark": "67fb06818e0e",
+  "secs": 8.86
  },
  "es/pact-1-2": {
-  "mark": "d6ecebe68110",
-  "secs": 7.92
+  "mark": "600c9b50230c",
+  "secs": 7.49
  },
  "es/pact-2-0": {
-  "mark": "d21d19282bdf",
-  "secs": 8.5
+  "mark": "bd280bdb01ca",
+  "secs": 9.04
  },
  "es/pact-2-1": {
-  "mark": "31e7f692ce2a",
-  "secs": 9.97
+  "mark": "9142b506ec4e",
+  "secs": 10.58
  },
  "es/pact-2-2": {
-  "mark": "ec6fa78040f3",
-  "secs": 8.03
+  "mark": "ffca56a7dac5",
+  "secs": 8.35
  },
  "es/radio-ad-1-1": {
   "mark": "1a0e25af6ddf",
@@ -2988,11 +2988,11 @@
   "secs": 6.16
  },
  "es/replaced-0": {
-  "mark": "223453a3a195",
-  "secs": 6.19
+  "mark": "ee5ba65eb291",
+  "secs": 7.78
  },
  "es/replaced-1": {
-  "mark": "b2a149a72267",
+  "mark": "27f575ff8112",
   "secs": 5
  },
  "es/rosa-0": {
@@ -3112,28 +3112,28 @@
   "secs": 5.51
  },
  "es/summons-answer1-0": {
-  "mark": "62d4cdd194c6",
-  "secs": 5.58
+  "mark": "0cbcec47ba33",
+  "secs": 5.98
  },
  "es/summons-answer1-1": {
-  "mark": "f810b6ed9625",
-  "secs": 3.1
+  "mark": "3aca9f2c0a2a",
+  "secs": 3.56
  },
  "es/summons-answer2-0": {
-  "mark": "76c409173599",
-  "secs": 0.58
+  "mark": "c3d93f3d4ec0",
+  "secs": 2.77
  },
  "es/summons-answer2-1": {
-  "mark": "914b2ffe5bee",
-  "secs": 9.58
+  "mark": "d8106589a15b",
+  "secs": 7.16
  },
  "es/summons-answer2-2": {
-  "mark": "f0f9fe8926c3",
-  "secs": 8.32
+  "mark": "4cacfb9a700e",
+  "secs": 7.92
  },
  "es/summons-answer2-3": {
-  "mark": "b6ae16b64497",
-  "secs": 2.99
+  "mark": "da8d4658e310",
+  "secs": 3.42
  },
  "es/tomas-0": {
   "mark": "ef173ab6cc20",
